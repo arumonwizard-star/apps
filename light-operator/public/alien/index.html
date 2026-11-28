@@ -403,6 +403,17 @@ input[type=color]{width:34px;height:22px;border:1px solid #3c3c3c;background:#1a
 .fthumb{position:absolute;left:50%;width:34px;height:18px;margin:0 0 -9px -17px;background:transparent;cursor:grab}
 .fthumb:after{content:"";position:absolute;left:0;right:0;top:8px;height:2px;background:#e8c53a;border-radius:1px}
 .fdb{width:56px!important;text-align:center}
+.lvl{display:flex;gap:34px;padding:8px 6px}.lvl-l{display:flex;flex-direction:column;gap:14px;width:300px}.lvbtn{height:32px;font-size:14.5px;background:#3d3d3d}
+.lvnm,.lvclr{display:flex;align-items:center;gap:8px}.lvnm span{color:#aaa;font-size:13px;margin-right:2px}.lvl-l .btn[disabled]{opacity:.4}.lvclr{margin-top:auto}
+.lvl-r{display:flex;gap:26px;align-items:flex-start}.lvl .fticks{display:none}.lvl .fl{color:#bbb;justify-content:center}
+.lvl .frail{width:18px;margin-left:-9px;background:#5e5e5e;border-radius:9px;box-shadow:none}
+.lvl .fthumb{width:32px;height:14px;margin:0 0 -7px -16px}.lvl .fthumb:after{top:0;height:14px;border-radius:7px;background:#dce04a}
+.lvl .fstrip{width:80px}.lvl .ftrack{height:96px}.lvl .fmeter{display:none}
+.lvl .fdb{width:76px!important;height:38px;font-size:19px;background:#161616;border-radius:5px}
+.lvmx{display:grid;grid-template-columns:18px 76px 18px 76px 76px;gap:8px 8px;align-items:center;justify-items:center;color:#aaa;font-size:15px;margin-top:6px}
+.lvmx b{font-weight:500;color:#bbb}.lvmx .mh1{grid-column:1/3}.lvmx .mh2{grid-column:3/6}
+.lvmx .lvb{width:76px!important;height:38px;font-size:19px;text-align:center;background:#161616;border-radius:5px}
+.fsw{}
 .fsep{width:1px;background:#333;margin:18px 2px 30px}
 .fside{display:flex;flex-direction:column;gap:6px;justify-content:center;margin-left:10px}
 .layer.text .tx{position:absolute;left:0;top:0;display:block}
@@ -418,9 +429,15 @@ input[type=color]{width:34px;height:22px;border:1px solid #3c3c3c;background:#1a
 button,input,select,textarea{font-family:inherit}
 .tsub{display:flex;gap:2px;margin-bottom:8px}.tsub button{padding:3px 12px;border:1px solid #3a3a3a;background:#262626;color:#aaa;font-size:12.5px;border-radius:4px}.tsub button.on{background:#3a5a8a;color:#fff;border-color:#4a6a9a}
 .tsec{border-top:1px solid #333;padding:6px 0 4px}.tsec>.th{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#ddd;margin-bottom:4px}
-.tsec.off .trow{opacity:.4;pointer-events:none}
-.trow{display:grid;grid-template-columns:92px 1fr 64px 22px;align-items:center;gap:6px;height:24px}
-.trow>label{font-size:12.5px;color:#aaa;text-align:right}
+.trow{display:grid;grid-template-columns:118px 1fr 66px 26px;align-items:center;gap:8px;min-height:30px;padding:0 8px}
+.fcp .tsec{border:0;padding:0;margin:0 0 4px;background:#222;border-radius:5px;overflow:hidden}
+.fcp .tsec>.th{background:#333;padding:0 10px;height:28px;margin:0;font-size:13.5px;color:#eee}
+.fcp .tsec>.th .rst{margin-left:auto;border:0;background:transparent;color:#aaa;font-size:15px;cursor:pointer;padding:0 4px}.fcp .tsec>.th .btn+.rst{margin-left:6px}
+.fcp .tsec>.th .rst:hover{color:#fff}
+.fcp .trow:nth-child(even){background:rgba(255,255,255,.03)}.fcp .trow>label{color:#c8c8c8}
+.fcp .tbd{padding:2px 0 4px}.fcp .olbox{margin:4px 8px 8px}.fcp .cb{display:flex;justify-content:flex-start}
+.fcp .tsec.off .tbd{opacity:.4;pointer-events:none}
+.trow>label{font-size:13px;color:#aaa;text-align:left}
 .trow input[type=range]{width:100%}
 .trow .in.num{width:60px!important}
 .trow .u{font-size:11.4px;color:#777}
@@ -520,13 +537,13 @@ button,input,select,textarea{font-family:inherit}
     <span class="mon" id="mon" title="動作状況"></span>
     <span class="warn" id="warn"></span>
     <span class="spacer"></span>
-    <span class="ver">v0.21.0</span>
+    <span class="ver">v0.22.0</span>
     <button class="fbtn rmbtn" id="btnRemote" title="スマホ"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="2.5" width="6" height="11" rx="1.4"/><path d="M2.6 5.5a6 6 0 0 0 0 5M13.4 5.5a6 6 0 0 1 0 5"/></svg><span id="rmCount"></span></button>
     <button class="fbtn" id="btnPhones" title="スマホ"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="4.5" y="1.5" width="7" height="13" rx="1.6"/><path d="M7 12.5h2"/></svg></button>
     <button class="fbtn" id="btnStage" title="映像出力ウィンドウ"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="9" rx="1.2"/><path d="M5.5 14h5M8 11.5V14"/></svg></button>
     <button class="fbtn" id="btnSide" title="Lists, Carts & Active Cues"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
     <button class="fbtn" id="btnStatus" title="Workspace Status"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><polyline points="1.5,9 4.5,9 6.5,4 9.5,12 11.5,7 14.5,7"/></svg></button>
-    <button class="fbtn" id="btnSettings" title="Settings"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="2.3"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg></button>
+    <button class="fbtn" id="btnSettings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   </div>
 
   <div class="stagewin hide" id="stagewin">
@@ -607,7 +624,10 @@ button,input,select,textarea{font-family:inherit}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.21.0';
+const VERSION = '0.22.0';
+const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
+const BLENDS=[['normal','Normal'],['multiply','Multiply'],['screen','Screen'],['overlay','Overlay'],['darken','Darken'],['lighten','Lighten'],['color-dodge','Color Dodge'],['color-burn','Color Burn'],['hard-light','Hard Light'],['soft-light','Soft Light'],['difference','Difference'],['exclusion','Exclusion'],['hue','Hue'],['saturation','Saturation'],['color','Color'],['luminosity','Luminosity'],['plus-lighter','Add']];
+const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
 const PANIC_SEC = 1.5;
 /* ================= icons ================= */
 const S = (p) => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -719,7 +739,7 @@ const CONT_AF = `<svg viewBox="0 0 12 14"><path d="M6 1v9M2.5 6.5L6 10l3.5-3.5M2
 let uid = 1;
 const DEFAULTS = {slot:null,type:'memo',number:'',name:'',file:'',mediaDur:0,targetCue:'',preWait:0,duration:0,postWait:0,cont:'none',color:null,notes:'',armed:true,flagged:false,
   children:null,collapsed:false,groupMode:'all',
-  loop:1,rate:1,startOff:0,endOff:0,fadeIn:0,fadeOut:0,holdLast:true,volume:0,lvL:0,lvR:0,
+  loop:1,rate:1,startOff:0,endOff:0,fadeIn:0,fadeOut:0,holdLast:true,volume:0,lvL:0,lvR:0,inL:0,inR:0,xpL:0,xpR:0,trim:0,blend:'normal',frameColor:'',
   posX:0,posY:0,scale:1,rotation:0,opacity:100,
   text:'',fontSize:120,textColor:'#ffffff',
   fadeVolOn:true,fadeVol:-60,fadeOpOn:true,fadeOp:0,stopWhenDone:true,fadeGeoOn:false,fadeX:0,fadeY:0,fadeScale:100,fadeRot:0,
@@ -824,7 +844,8 @@ function targetText0(c){ if(c.type==='timecode') return `MTC ${c.tcStart} @${c.t
   if(c.type==='phone') return `${c.phoneTarget==='all'?'全台':c.phoneTarget} · ${PHONE_ACT[c.phoneAction]||''}`; return ''; }
 const LOG = [];
 function log(msg){ const d=new Date(); const line = `${d.toTimeString().slice(0,8)}.${String(d.getMilliseconds()).padStart(3,'0')}  ${msg}`; LOG.push(line); if(LOG.length>500) LOG.shift(); console.log('[AlienLab] '+line); }
-function cueLabel(c){ return `${c.number?c.number+' ':''}${c.name||TYPE_NAME[c.type]}`; }
+function dispName(c){ if(c.name) return c.name; if(c.type==='text'){ const t=String(c.text||'').split('\n')[0].trim(); if(t) return t; } return TYPE_NAME[c.type]; }
+function cueLabel(c){ return `${c.number?c.number+' ':''}${dispName(c)}`; }
 
 /* ================= persistence ================= */
 const KEY = 'alienlab.workspace.v1';
@@ -1098,7 +1119,7 @@ function rebuildChain(p, c){
   let prev=ax.chainIn; for(const b of ax.blocks){ prev.connect(b.in); prev=b.out; } prev.connect(ax.chainOut); ax.key=afxKey(c);
 }
 function applyFx(p, c){ const ax=p.ax; if(!ax||!actx) return; if((c.outPair||0)!==p.pair) routeOut(p, p.gain, c.outPair||0); if(ax.key!==afxKey(c)) rebuildChain(p, c);
-  for(const b of ax.blocks) b.update(b.fx.p); setP(ax.pan.pan, clamp(c.pan,-1,1)); setP(ax.gL.gain, dbToGain(c.lvL||0)); setP(ax.gR.gain, dbToGain(c.lvR||0)); }
+  for(const b of ax.blocks) b.update(b.fx.p); setP(ax.pan.pan, clamp(c.pan,-1,1)); setP(ax.gL.gain, dbToGain((c.lvL||0)+(c.inL||0)+(c.xpL||0))); setP(ax.gR.gain, dbToGain((c.lvR||0)+(c.inR||0)+(c.xpR||0))); }
 const disc = (...ns) => ns.forEach(n=>{ try{ n.disconnect(); }catch(e){} });
 function dryWet(ctx){ const i=ctx.createGain(), o=ctx.createGain(), dry=ctx.createGain(), w=ctx.createGain(); i.connect(dry); dry.connect(o); w.connect(o); return {i,o,dry,w}; }
 function setNow(param, v, first){ if(first) param.value=v; else setP(param, v); }
@@ -1175,9 +1196,9 @@ function applyVfx(p, c){
     if(f.type==='vignette'){ vg=f; continue; } if(f.type==='grain'){ gr=f; continue; }
     const body=svgFilterBody(f); if(body){ const id='svgf'+(svgfSeq++); const el=document.createElementNS(svgNS,'filter'); el.setAttribute('id',id); el.setAttribute('x','-20%'); el.setAttribute('y','-20%'); el.setAttribute('width','140%'); el.setAttribute('height','140%'); el.setAttribute('color-interpolation-filters','sRGB'); el.innerHTML=body; fxDefs().appendChild(el); p.svgf.push(el); parts.push(`url(#${id})`); } }
   p.layer.style.filter = parts.join(' ') || 'none';
-  if(vg){ if(!p.vgEl){ p.vgEl=document.createElement('div'); p.vgEl.className='ov'; p.layer.appendChild(p.vgEl); } const a=vg.p.size, b=Math.min(160,a+vg.p.falloff); p.vgEl.style.background=`radial-gradient(ellipse at center, rgba(0,0,0,0) ${a}%, rgba(0,0,0,${vg.p.amount/100}) ${b}%)`; }
+  if(vg){ p.ovKey=''; if(!p.vgEl){ p.vgEl=document.createElement('div'); p.vgEl.className='ov'; p.layer.appendChild(p.vgEl); } const a=vg.p.size, b=Math.min(160,a+vg.p.falloff); p.vgEl.style.background=`radial-gradient(ellipse at center, rgba(0,0,0,0) ${a}%, rgba(0,0,0,${vg.p.amount/100}) ${b}%)`; }
   else if(p.vgEl){ p.vgEl.remove(); p.vgEl=null; }
-  if(gr){ if(!p.grainEl){ p.grainEl=document.createElement('div'); p.grainEl.className='ov'; p.grainEl.style.backgroundImage=GRAIN_URL; p.grainEl.style.mixBlendMode='overlay'; p.layer.appendChild(p.grainEl); } p.grainEl.style.opacity=gr.p.amount/100*1.6; p.grainEl.style.backgroundSize=`${gr.p.size*100}px`; }
+  if(gr){ p.ovKey=''; if(!p.grainEl){ p.grainEl=document.createElement('div'); p.grainEl.className='ov'; p.grainEl.style.backgroundImage=GRAIN_URL; p.grainEl.style.mixBlendMode='overlay'; p.layer.appendChild(p.grainEl); } p.grainEl.style.opacity=gr.p.amount/100*1.6; p.grainEl.style.backgroundSize=`${gr.p.size*100}px`; }
   else if(p.grainEl){ p.grainEl.remove(); p.grainEl=null; }
 }
 function disposeSvgf(p){ if(p.svgf) p.svgf.forEach(el=>el.remove()); p.svgf=[]; }
@@ -1216,9 +1237,9 @@ function makeGL(p){
 }
 function drawMesh(p, M, w, h){
   const G=p.gl; const gl=G.gl;
-  if(G.cv.width!==w||G.cv.height!==h){ G.cv.width=w; G.cv.height=h; G.cv.style.width=w+'px'; G.cv.style.height=h+'px'; gl.viewport(0,0,w,h); }
+  const S=p.kind==='text'?(p.el._k||1):1, pw=w*S, ph=h*S; if(G.cv.width!==pw||G.cv.height!==ph){ G.cv.width=pw; G.cv.height=ph; G.cv.style.width=w+'px'; G.cv.style.height=h+'px'; gl.viewport(0,0,pw,ph); G.texOK=false; G.tk=''; }
   const el=p.el; const ready = p.kind==='text' ? true : p.kind==='camera' ? (p.real ? el.readyState>=2 : true) : p.kind==='image' ? el.complete && el.naturalWidth : el.readyState>=2;
-  if(ready && (p.kind!=='image' || !G.texOK)){ try{ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el); G.texOK=true; }catch(e){} }
+  const tk=p.kind==='text'?(p.lastText+'|'+p.typeN):''; if(ready && (p.kind!=='image' || !G.texOK) && (p.kind!=='text' || G.tk!==tk || !G.texOK)){ G.tk=tk; try{ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el); G.texOK=true; }catch(e){} }
   const key=JSON.stringify(M.mesh)+w+'x'+h;
   if(G.key!==key){ G.key=key; const m=M.mesh, P=meshPts(M,w,h), N=MESH_RES, pos=[];
     for(let j=0;j<=N;j++) for(let i=0;i<=N;i++){ const u=i/N*m.cols, v=j/N*m.rows, ci=Math.min(m.cols-1,Math.floor(u)), cj=Math.min(m.rows-1,Math.floor(v)), fu=u-ci, fv=v-cj;
@@ -1227,7 +1248,7 @@ function drawMesh(p, M, w, h){
     gl.bindBuffer(gl.ARRAY_BUFFER,G.pb); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.DYNAMIC_DRAW); }
   gl.uniform2f(G.uS,w,h); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); if(G.texOK) gl.drawElements(gl.TRIANGLES,G.n,gl.UNSIGNED_SHORT,0);
 }
-function contentSize(p){ if(p.kind==='text') return p.el?[p.el.width, p.el.height]:[0,0]; const el=p.el; if(p.kind==='camera') return p.real ? [el.videoWidth||0, el.videoHeight||0] : [el.width, el.height]; return [el.naturalWidth||el.videoWidth||0, el.naturalHeight||el.videoHeight||0]; }
+function contentSize(p){ if(p.kind==='text') return p.el?[p.el._lw||p.el.width, p.el._lh||p.el.height]:[0,0]; const el=p.el; if(p.kind==='camera') return p.real ? [el.videoWidth||0, el.videoHeight||0] : [el.width, el.height]; return [el.naturalWidth||el.videoWidth||0, el.naturalHeight||el.videoHeight||0]; }
 function makeCameraLayer(c, isPreview){
   const cam=camOf(c); const L=document.createElement('div'); L.className='layer'; if(!isPreview) L.style.opacity=0;
   if(cam && cam.type!=='sim'){
@@ -1310,7 +1331,11 @@ function renderVisual(p, c, op){
   if(useMesh){ if(!p.gl){ p.gl=makeGL(p); if(p.gl){ L.insertBefore(p.gl.cv, L.firstChild); p.el.style.display='none'; } } if(p.gl) drawMesh(p, M, w, h); }
   else if(p.gl){ p.gl.cv.remove(); p.gl=null; p.el.style.display=''; p.mapKey=''; }
   applyVfx(p, c);
+  const bm=c.blend&&c.blend!=='normal'?c.blend:''; if(L.style.mixBlendMode!==bm) L.style.mixBlendMode=bm;
+  ovMask(p);
 }
+function ovMask(p){ if(p.kind!=='text'||!p.el) return; const els=[p.vgEl,p.grainEl].filter(Boolean); if(!els.length){ p.ovKey=''; return; } const k=p.lastText+'|'+p.typeN+'|'+els.length; if(p.ovKey===k) return; p.ovKey=k;
+  const t=document.createElement('canvas'); t.width=p.el._lw||p.el.width; t.height=p.el._lh||p.el.height; t.getContext('2d').drawImage(p.el,0,0,t.width,t.height); const u=`url(${t.toDataURL()})`; els.forEach(e=>{ e.style.webkitMaskImage=u; e.style.maskImage=u; e.style.webkitMaskSize='100% 100%'; e.style.maskSize='100% 100%'; }); }
 function addLayer(L, c){ (OUTS[outIdx(c)]||OUTS[0]).canvas.appendChild(L); }
 
 /* ---------- テキスト（Final Cut / Motion のテキストインスペクタ風） ---------- */
@@ -1321,7 +1346,7 @@ function tf(c){ // 古い項目からの引き継ぎも含めた実際の値
     tracking: n(c.tracking, (c.letterSpacing||0)*100), kerning: n(c.kerning,0),
     lineSpacing: n(c.lineSpacing, c.lineHeight!=null ? Math.round(((c.lineHeight||1.2)-1.2)*(c.fontSize||120)) : 0),
     baseline: n(c.baseline,0), slant: n(c.slant,0), caps: !!c.allCaps, vertical: !!c.vertical, align: c.align||'center',
-    faceColor: c.textColor||'#ffffff', faceOpacity: n(c.faceOpacity,100), faceBlur: n(c.faceBlur,0),
+    faceOn: c.faceOn!==false, faceColor: c.textColor||'#ffffff', faceOpacity: n(c.faceOpacity,100), faceBlur: n(c.faceBlur,0),
     outlineOn: c.outlineOn!=null ? !!c.outlineOn : (c.strokeW>0), outlineColor: c.outlineColor||c.strokeColor||'#000000', outlineOpacity: n(c.outlineOpacity,100), outlineBlur: n(c.outlineBlur,0), outlineWidth: n(c.outlineWidth, c.strokeW>0?c.strokeW:3),
     glowOn: !!c.glowOn, glowColor: c.glowColor||'#ffffff', glowOpacity: n(c.glowOpacity,75), glowBlur: n(c.glowBlur,10), glowRadius: n(c.glowRadius,4),
     shadowOn: c.shadowOn!=null ? !!c.shadowOn : !!c.shadow, shadowColor: c.shadowColor||'#000000', shadowOpacity: n(c.shadowOpacity,75), shadowBlur: n(c.shadowBlur,8), shadowDistance: n(c.shadowDistance,10), shadowAngle: n(c.shadowAngle,315),
@@ -1363,9 +1388,10 @@ function renderTextCanvas(c, cv, limit){
   const sdx=Math.cos(rad)*T.shadowDistance, sdy=-Math.sin(rad)*T.shadowDistance, shExt=T.shadowOn?T.shadowDistance+T.shadowBlur*2.5:0;
   const bpx=T.bgOn?fs*.5:0, bpy=T.bgOn?fs*.15:0, pad=Math.ceil(Math.max(maxO,glowR,shExt,T.faceBlur*2)+fs*.25+4);
   const cw=clamp(Math.ceil(G.W*sx+bpx*2+pad*2),8,4096), ch=clamp(Math.ceil(G.H+bpy*2+pad*2),8,4096);
-  if(cv.width!==cw) cv.width=cw; if(cv.height!==ch) cv.height=ch;
-  const lay=cv._lay||(cv._lay=document.createElement('canvas')); if(lay.width!==cw) lay.width=cw; if(lay.height!==ch) lay.height=ch;
-  const g=lay.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,cw,ch); g.filter='none';
+  const K=clamp(Math.floor(8192/Math.max(cw,ch)),1,3), pw=cw*K, ph=ch*K;
+  if(cv.width!==pw) cv.width=pw; if(cv.height!==ph) cv.height=ph; cv._k=K; cv._lw=cw; cv._lh=ch; cv.style.width=cw+'px'; cv.style.height=ch+'px';
+  const lay=cv._lay||(cv._lay=document.createElement('canvas')); if(lay.width!==pw) lay.width=pw; if(lay.height!==ph) lay.height=ph;
+  const g=lay.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,pw,ph); g.setTransform(K,0,0,K,0,0); g.imageSmoothingQuality='high'; g.filter='none';
   const lim=limit==null?Infinity:limit;
   const place=()=>{ g.translate(cw/2,ch/2); g.translate(T.vertical?T.baseline:0, T.vertical?0:-T.baseline); if(T.slant) g.transform(1,0,-Math.tan(T.slant*Math.PI/180),1,0,0); if(sx!==1) g.scale(sx,1); g.translate(-G.W/2,-G.H/2); };
   const glyphs=(op)=>{ // op: 'stroke' | 'fill'
@@ -1379,14 +1405,14 @@ function renderTextCanvas(c, cv, limit){
     } };
   const pass=(fn)=>{ g.save(); place(); fn(); g.restore(); };
   if(T.bgOn){ g.save(); g.fillStyle=hexA(T.bgColor,T.bgOpacity/100); const bw=G.W*sx+bpx*2, bh=G.H+bpy*2, bx=(cw-bw)/2, by=(ch-bh)/2, r=fs*.15; g.beginPath(); if(g.roundRect) g.roundRect(bx,by,bw,bh,r); else g.rect(bx,by,bw,bh); g.fill(); g.restore(); }
-  if(T.glowOn){ g.save(); g.filter=`blur(${T.glowBlur}px)`; pass(()=>{ g.lineJoin='round'; g.lineWidth=(T.glowRadius+maxW)*2; g.strokeStyle=hexA(T.glowColor,T.glowOpacity/100); g.fillStyle=hexA(T.glowColor,T.glowOpacity/100); glyphs('stroke'); glyphs('fill'); }); g.restore(); }
-  for(let i=ols.length-1;i>=0;i--){ const o=ols[i]; g.save(); if(o.blur>0) g.filter=`blur(${o.blur}px)`; pass(()=>{ g.lineJoin=o.join||'round'; g.miterLimit=o.join==='miter'?20:10; g.lineWidth=o.width*2; g.strokeStyle=hexA(o.color,o.opacity/100); g.fillStyle=hexA(o.color,o.opacity/100); glyphs('stroke'); glyphs('fill'); }); g.restore(); }
-  g.save(); if(T.faceBlur>0) g.filter=`blur(${T.faceBlur}px)`; pass(()=>{ g.fillStyle=hexA(T.faceColor,T.faceOpacity/100); glyphs('fill');
-    if((T.underline||T.strike)&&!G.vertical){ const th=Math.max(1,fs/16); G.L.forEach(l=>{ const ox=T.align==='center'?(G.W-l.w)/2:T.align==='right'?G.W-l.w:0; if(T.underline) g.fillRect(ox,l.y+fs*.42,l.w,th); if(T.strike) g.fillRect(ox,l.y-th/2,l.w,th); }); } }); g.restore();
-  const g2=cv.getContext('2d'); g2.setTransform(1,0,0,1,0,0); g2.clearRect(0,0,cw,ch); g2.save();
-  if(T.shadowOn){ g2.shadowColor=hexA(T.shadowColor,T.shadowOpacity/100); g2.shadowBlur=T.shadowBlur*2; g2.shadowOffsetX=sdx; g2.shadowOffsetY=sdy; }
+  if(T.glowOn){ g.save(); g.filter=`blur(${T.glowBlur*K}px)`; pass(()=>{ g.lineJoin='round'; g.lineWidth=(T.glowRadius+maxW)*2; g.strokeStyle=hexA(T.glowColor,T.glowOpacity/100); g.fillStyle=hexA(T.glowColor,T.glowOpacity/100); glyphs('stroke'); glyphs('fill'); }); g.restore(); }
+  for(let i=ols.length-1;i>=0;i--){ const o=ols[i]; g.save(); if(o.blur>0) g.filter=`blur(${o.blur*K}px)`; pass(()=>{ g.lineJoin=o.join||'round'; g.miterLimit=o.join==='miter'?20:10; g.lineWidth=o.width*2; g.strokeStyle=hexA(o.color,o.opacity/100); g.fillStyle=hexA(o.color,o.opacity/100); glyphs('stroke'); glyphs('fill'); }); g.restore(); }
+  if(T.faceOn){ g.save(); if(T.faceBlur>0) g.filter=`blur(${T.faceBlur*K}px)`; pass(()=>{ g.fillStyle=hexA(T.faceColor,T.faceOpacity/100); glyphs('fill');
+    if((T.underline||T.strike)&&!G.vertical){ const th=Math.max(1,fs/16); G.L.forEach(l=>{ const ox=T.align==='center'?(G.W-l.w)/2:T.align==='right'?G.W-l.w:0; if(T.underline) g.fillRect(ox,l.y+fs*.42,l.w,th); if(T.strike) g.fillRect(ox,l.y-th/2,l.w,th); }); } }); g.restore(); }
+  const g2=cv.getContext('2d'); g2.setTransform(1,0,0,1,0,0); g2.clearRect(0,0,pw,ph); g2.save();
+  if(T.shadowOn){ g2.shadowColor=hexA(T.shadowColor,T.shadowOpacity/100); g2.shadowBlur=T.shadowBlur*2*K; g2.shadowOffsetX=sdx*K; g2.shadowOffsetY=sdy*K; }
   g2.drawImage(lay,0,0); g2.restore();
-  return {w:cw,h:ch};
+  return {w:cw,h:ch,k:K};
 }
 const TPC={cv:document.createElement('canvas'),k:''};
 function textImg(c){ const k=textStyleKey(c); if(TPC.k!==k){ renderTextCanvas(c,TPC.cv); TPC.k=k; } return TPC.cv; }
@@ -1470,7 +1496,7 @@ function envelope(r, a){
 }
 function applyPlayer(r, a){
   const p=r.player, c=r.cue, m=envelope(r,a);
-  if(p.gain && actx) p.gain.gain.setTargetAtTime(dbToGain(p.level)*m, actx.currentTime, 0.015);
+  if(p.gain && actx) p.gain.gain.setTargetAtTime(dbToGain(p.level+(c.trim||0))*m, actx.currentTime, 0.015);
   if(p.ax) applyFx(p, c);
   if(p.layer) renderVisual(p, c, p.opacity*(c.opacity/100)*m);
   if(p.kind==='text') textAnim(p, c, a, r);
@@ -1574,7 +1600,7 @@ function syncPreview(){
   renderVisual(preview, c, c.opacity/100);
 }
 function updTpv(){ const cv=$('tpvCv'); if(!cv) return; const c=find(selected); if(!c||c.type!=='text') return; const k=textStyleKey(c); if(cv._k===k) return; cv._k=k;
-  const im=textImg(c), box=cv.parentNode.getBoundingClientRect(), sc=Math.min(1, Math.max(.05,(box.width-4)/im.width), Math.max(.05,(box.height-4)/im.height)); cv.width=Math.max(1,Math.round(im.width*sc)); cv.height=Math.max(1,Math.round(im.height*sc)); const g=cv.getContext('2d'); g.clearRect(0,0,cv.width,cv.height); g.drawImage(im,0,0,cv.width,cv.height); }
+  const im=textImg(c), iw=im._lw||im.width, ih=im._lh||im.height, box=cv.parentNode.getBoundingClientRect(), dp=Math.max(1,devicePixelRatio||1), sc=Math.min(1, Math.max(.05,(box.width-4)/iw), Math.max(.05,(box.height-4)/ih)); cv.width=Math.max(1,Math.round(iw*sc*dp)); cv.height=Math.max(1,Math.round(ih*sc*dp)); cv.style.width=Math.round(iw*sc)+'px'; cv.style.height=Math.round(ih*sc)+'px'; const g=cv.getContext('2d'); g.imageSmoothingQuality='high'; g.clearRect(0,0,cv.width,cv.height); g.drawImage(im,0,0,cv.width,cv.height); }
 function updOseBar(){
   const bar=$('oseBar'); if(!bar) return; const c=find(selected);
   const on = mode==='edit' && !$('stagewin').classList.contains('hide') && isVisual(c) && inspTab==='Geometry';
@@ -1766,7 +1792,7 @@ function rowHTML({c,d}){
     <div class="st" data-st>${baseStatus(c)}</div>
     <div class="ty">${ICON[c.type]||''}</div>
     <div class="num" data-edit="number">${esc(c.number)}</div>
-    <div class="nm" data-edit="name">${ind}${disc}<span style="overflow:hidden;text-overflow:ellipsis">${esc(c.name || TYPE_NAME[c.type])}</span>${c.hotkey?`<span class="hk" title="Hotkey">${esc(c.hotkey)}</span>`:''}${c.wallOn?`<span class="hk" title="Wall Clock">⏰ ${esc(c.wallTime)}</span>`:''}${(c.vfx.length||c.afx.length)?`<span class="hk" title="Effects">fx ${c.vfx.length+c.afx.length}</span>`:''}${c.midiTrig?`<span class="hk" title="MIDI Trigger">MIDI</span>`:''}${c.tcOn?`<span class="hk" title="Timecode Trigger">TC ${esc(c.tcTime)}</span>`:''}${c.locked?'<span class="lk" title="ロック中">🔒</span>':''}</div>
+    <div class="nm" data-edit="name">${ind}${disc}<span style="overflow:hidden;text-overflow:ellipsis">${esc(dispName(c))}</span>${c.hotkey?`<span class="hk" title="Hotkey">${esc(c.hotkey)}</span>`:''}${c.wallOn?`<span class="hk" title="Wall Clock">⏰ ${esc(c.wallTime)}</span>`:''}${(c.vfx.length||c.afx.length)?`<span class="hk" title="Effects">fx ${c.vfx.length+c.afx.length}</span>`:''}${c.midiTrig?`<span class="hk" title="MIDI Trigger">MIDI</span>`:''}${c.tcOn?`<span class="hk" title="Timecode Trigger">TC ${esc(c.tcTime)}</span>`:''}${c.locked?'<span class="lk" title="ロック中">🔒</span>':''}</div>
     <div class="tgt${bad?' bad':''}" title="${esc(problem(c)||'')}">${esc(tgtTxt) || (bad?"✕":"")}</div>
     <div class="r t${c.preWait?'':' zero'}" data-pre data-edit="preWait">${fmt(c.preWait)}</div>
     <div class="r t${dur?'':' zero'}" data-act>${fmt(dur)}</div>
@@ -1808,7 +1834,7 @@ function drawGroupFrames(v){
   v.forEach((x,i)=>{ if(x.c.type!=='group') return; let j=i; while(j+1<v.length && v[j+1].d>x.d) j++;
     const a=els[i], b=els[j]; if(!a||!b) return; const nm=a.querySelector('.nm'); if(!nm) return; const nr=nm.getBoundingClientRect();
     const top=a.offsetTop, height=b.offsetTop+b.offsetHeight-a.offsetTop-1;
-    h+=`<div class="gframe" style="top:${top}px;height:${height}px;left:${nr.left-rb.left+1}px;width:${nr.width-2}px"></div>`; });
+    h+=`<div class="gframe" style="${x.c.frameColor?`border-color:${x.c.frameColor};`:''}top:${top}px;height:${height}px;left:${nr.left-rb.left+1}px;width:${nr.width-2}px"></div>`; });
   if(h) rowsBox.insertAdjacentHTML('beforeend', h);
 }
 function updateSelection(){
@@ -1863,10 +1889,11 @@ function renderSide(t){
 }
 
 /* ================= inspector ================= */
+const TAB_LBL={'Audio Levels':'Levels','Audio Effects':'Audio FX','Video Effects':'Video FX'};
 function tabsFor(c){
   const base=['Basics','Triggers'];
   switch(c.type){
-    case 'audio': return [...base,'Time & Loops','Audio Levels','Audio Effects'];
+    case 'audio': return [...base,'I/O','Time & Loops','Audio Levels','Objects','Trim','Audio Effects'];
     case 'phone': return [...base,'Smartphone'];
     case 'mic': return [...base,'Audio Levels','Audio Effects'];
     case 'video': return [...base,'Time & Loops','Geometry','Video Effects','Audio Levels','Audio Effects'];
@@ -1888,7 +1915,7 @@ function renderInspector(){
   if(document.activeElement && body.contains(document.activeElement) && document.activeElement.matches('input.in,textarea.in')) return; // 入力中は書き換えない
   if(!c){ tabs.innerHTML=''; body.className='ibody none'; body.innerHTML=''; return; }
   const list = tabsFor(c); if(!list.includes(inspTab)) inspTab='Basics';
-  tabs.innerHTML = list.map(t=>`<button class="itab${t===inspTab?' on':''}" data-tab="${t}">${t}</button>`).join('') + `<span class="who">${esc(TYPE_NAME[c.type])} Cue · ${esc(cueLabel(c))}</span>`;
+  tabs.innerHTML = list.map(t=>`<button class="itab${t===inspTab?' on':''}" data-tab="${t}">${TAB_LBL[t]||t}</button>`).join('') + `<span class="who">${esc(TYPE_NAME[c.type])} Cue · ${esc(cueLabel(c))}</span>`;
   body.className='ibody'+(c.locked?' locked':''); body.dataset.cue=c.id; body.innerHTML = (c.locked?'<div class="lockbar">🔒<button class="btn" id="unlockBtn">ロックを外す</button></div>':'') + tabBody(c, inspTab);
   if(inspTab==='Time & Loops') drawWave(c);
 }
@@ -1907,7 +1934,7 @@ function tabBody(c, tab){
     const durEditable = ['wait','fade','text','light','phone'].includes(c.type);
     return `<div class="grid2"><div>
       ${field('Number', inp('number', c.number, 'in num'))}
-      ${field('Name', inp('name', c.name, 'in grow', `placeholder="${esc(TYPE_NAME[c.type])}"`))}
+      ${field('Name', inp('name', c.name, 'in grow', `placeholder="${esc(dispName({...c,name:''}))}"`))}
       ${target}
       <div class="f"><label>Pre Wait</label>${inp('preWait', fmt(c.preWait),'in time')}
         <label class="w" style="margin-left:10px;color:#bdbdbd">Duration</label>${inp('duration', fmt(actDur(c)),'in time', durEditable?'':'disabled')}
@@ -1916,6 +1943,7 @@ function tabBody(c, tab){
           ${Object.entries(CONT_LABEL).map(([k,l])=>`<option value="${k}"${c.cont===k?' selected':''}>${l[0]}</option>`).join('')}</select>`)}
       ${c.type==='fade' ? field('', chk('stopWhenDone', c.stopWhenDone, 'Stop target when done')) : ''}
       ${field('Color', `<div class="swatches">${COLORS.map(col=>`<div class="sw${c.color===col?' on':''}" data-color="${col||''}" style="background:${col||'#1a1a1a'}" title="${col?'':'色なし'}"></div>`).join('')}<label class="sw custom${c.color && !COLORS.includes(c.color)?' on':''}" title="好きな色を選ぶ" style="${c.color && !COLORS.includes(c.color)?`--cur:${c.color}`:''}"><input type="color" data-k="color" value="${esc(c.color||'#ff00aa')}"></label></div>`)}
+      ${c.type==='group' ? field('Frame', `<div class="swatches">${COLORS.map(col=>`<div class="sw${(c.frameColor||null)===col?' on':''}" data-fcolor="${col||''}" style="background:${col||'#3fbf4a'}"></div>`).join('')}<label class="sw custom${c.frameColor && !COLORS.includes(c.frameColor)?' on':''}" style="${c.frameColor && !COLORS.includes(c.frameColor)?`--cur:${c.frameColor}`:''}"><input type="color" data-k="frameColor" value="${esc(c.frameColor||'#3fbf4a')}"></label></div>`) : ''}
       ${field('', chk('armed', c.armed, 'Armed') + '<span style="width:14px"></span>' + chk('flagged', c.flagged, 'Flagged') + '<span style="width:14px"></span>' + chk('locked', c.locked, '🔒 ロック'))}
     </div><div>
       <div class="sect">Notes</div>
@@ -1939,7 +1967,7 @@ function tabBody(c, tab){
     if(c.type==='text') return field('Duration', inp('duration', fmt(c.duration), 'in time') + '<span class="small">0 = ∞</span>')  +
       `<div class="f"><label>Fade In</label>${inp('fadeIn', c.fadeIn, 'in num')}<span class="small">秒</span><label class="w" style="margin-left:14px">Fade Out</label>${inp('fadeOut', c.fadeOut, 'in num')}<span class="small">秒</span></div>`;
     const img = isImage(c);
-    return `<div class="wave"><canvas id="wave"></canvas></div>
+    return `${img?'':'<div class="wave"><canvas id="wave"></canvas></div>'}
       ${img ? '' : `
       <div class="f"><label>Start</label>${inp('startOff', fmt(c.startOff),'in time')}<label class="w" style="margin-left:10px">End</label>${inp('endOff', c.endOff?fmt(c.endOff):'','in time','placeholder="最後まで"')}
         <label class="w" style="margin-left:18px">Play</label>${inp('loop', c.loop,'in num')}<span class="small">回（0 = ∞）</span>
@@ -1949,11 +1977,22 @@ function tabBody(c, tab){
   }
   if(tab==='Audio Levels'){
     if(c.type==='fade') return `<div class="faders">${fader('fadeVol','Main',c.fadeVol,!c.fadeVolOn,'fadeVolOn',c.fadeVolOn)}</div>`;
-    const pr=(c.outPair||0)*2;
-    return `<div class="faders">${fader('volume','Main',c.volume)}<div class="fsep"></div>${fader('lvL',String(pr+1),c.lvL||0)}${fader('lvR',String(pr+2),c.lvR||0)}
-      <div class="fside"><div class="f"><label>Output</label><select class="sel2" data-k="outPair">${outPairOptions(c.outPair)}</select></div>
-      <div class="f"><label>Pan</label><input type="range" min="-1" max="1" step="0.01" data-live="pan" value="${c.pan}">${inp('pan', c.pan, 'in num')}</div></div></div>`;
+    const pr=(c.outPair||0)*2, nb=(k)=>`<input class="in num lvb" data-k="${k}" value="${c[k]||0}" spellcheck="false">`;
+    return `<div class="lvl"><div class="lvl-l"><button class="btn lvbtn" id="lvDef">Set Default Levels</button><button class="btn lvbtn" id="lvSil">Set All Silent Levels</button>
+      <div class="lvnm"><span>Name:</span><button class="btn" disabled>Inputs</button><button class="btn" disabled>Gangs</button></div>
+      <div class="lvclr"><button class="btn" disabled>Clear Mutes</button><button class="btn" disabled>Clear Solos</button></div>
+      <button class="btn lvbtn" id="lvPatch">Edit Audio Patch</button></div>
+      <div class="lvl-r"><div class="faders">${fader('volume','main',c.volume,false,null,false,true)}<div class="fsep"></div>${fader('lvL',String(pr+1),c.lvL||0,false,null,false,true)}${fader('lvR',String(pr+2),c.lvR||0,false,null,false,true)}</div>
+        <div class="lvmx"><b class="mh1">inputs</b><b class="mh2">crosspoints</b>
+          <span>1</span>${nb('inL')}<span>1</span>${nb('xpL')}<i></i>
+          <span>2</span>${nb('inR')}<span>2</span><i></i>${nb('xpR')}</div></div></div>`;
   }
+  if(tab==='I/O'){
+    return `<div class="grid2"><div><div class="f"><label>Output</label><select class="sel2" data-k="outPair">${outPairOptions(c.outPair)}</select></div>
+      <div class="f"><label>Pan</label><input type="range" min="-1" max="1" step="0.01" data-live="pan" value="${c.pan}">${inp('pan', c.pan, 'in num')}</div></div><div></div></div>`;
+  }
+  if(tab==='Objects') return '';
+  if(tab==='Trim') return field('Trim', inp('trim', c.trim||0, 'in num')+'<span class="small">dB</span>');
   if(tab==='Geometry'){
     if(c.type==='fade') return `<div class="grid2"><div><div class="f"><label></label>${chk('fadeOpOn', c.fadeOpOn, 'Opacity')}</div>${field('Opacity', inp('fadeOp', c.fadeOp, 'in num', c.fadeOpOn?'':'disabled')+'<span class="small">%</span>')}</div>
       <div><div class="f"><label></label>${chk('fadeGeoOn', c.fadeGeoOn, 'Geometry')}</div>
@@ -1997,10 +2036,12 @@ function tabBody(c, tab){
     </div></div>`;
   }
   if(tab==='Text'){
-    const T=tf(c);
+    const T=tf(c), M=getMap(c);
     const row=(label,k,v,min,max,step,u='')=>`<div class="trow"><label>${label}</label><input type="range" min="${min}" max="${max}" step="${step}" data-live="${k}" value="${v}"><input class="in num" data-k="${k}" value="${v}" spellcheck="false"><span class="u">${u}</span></div>`;
     const crow=(label,k,v)=>`<div class="trow"><label>${label}</label><input type="color" data-k="${k}" value="${esc(v)}"><span></span><span></span></div>`;
-    const sec=(title,onK,on,body)=>`<div class="tsec${onK&&!on?' off':''}"><div class="th">${onK?`<input type="checkbox" data-k="${onK}"${on?' checked':''}>`:''}${title}</div>${body}</div>`;
+    const sec=(title,onK,on,body,rst,extra='')=>`<div class="tsec${onK&&!on?' off':''}"><div class="th">${onK?`<input type="checkbox" data-k="${onK}"${on?' checked':''}>`:''}<span>${title}</span>${extra}${rst?`<button class="rst" data-rst="${rst}" title="Reset">↺</button>`:''}</div><div class="tbd">${body}</div></div>`;
+    const cbrow=(label,k,on)=>`<div class="trow"><label>${label}</label><span class="cb"><input type="checkbox" data-k="${k}"${on?' checked':''}></span><span></span><span></span></div>`;
+    const mrow=(label,path,v,u)=>`<div class="trow"><label>${label}</label><span></span><input class="in num" data-mk="${path}" value="${v}" spellcheck="false"><span class="u">${u}</span></div>`;
     const seg=(k,cur,items)=>`<span class="segb">${items.map(([v,ic,t])=>`<button data-setk="${k}" data-v="${v}" class="${String(cur)===String(v)?'on':''}" title="${t}">${ic}</button>`).join('')}</span>`;
     const tog=(k,on,ic,t)=>`<span class="segb"><button data-setk="${k}" data-v="${on?0:1}" class="${on?'on':''}" title="${t}">${ic}</button></span>`;
     const kernRow=(c,T)=>{ const txt=Array.from(String(c.text||'')); const ci=Math.min(textCaret,txt.length); const pair=(ci>0?txt[ci-1]:'｜')+'|'+(ci<txt.length?txt[ci]:'｜'); const kv=+((T.kernMap||{})[ci])||0;
@@ -2009,35 +2050,33 @@ function tabBody(c, tab){
     const fonts=Object.entries(FONT_LABEL).map(([v,l])=>`<option value="${v}"${T.font===v?' selected':''}>${l}</option>`).join('')
       + (sysFonts.length?`<optgroup label="System">${sysFonts.map(f=>`<option value="${esc(f)}"${T.font===f?' selected':''}>${esc(f)}</option>`).join('')}</optgroup>`:'')
       + (!FONT_LABEL[T.font] && !sysFonts.includes(T.font) ? `<option value="${esc(T.font)}" selected>${esc(T.font)}</option>`:'');
-    let body='';
-    if(textSub==='format') body =
-      sec('Basic','',true,
-        `<div class="trow"><label>Font</label><span style="display:flex;gap:4px;grid-column:span 3"><select class="sel2" data-k="fontFamily" style="flex:1;min-width:0">${fonts}</select>${window.queryLocalFonts&&!sysFonts.length?'<button class="btn" id="loadFonts" title="System Fonts">⋯</button>':''}
+    const fmt1 = sec('テキスト','',true,
+        `<div class="trow"><label>フォント</label><span style="display:flex;gap:4px;grid-column:span 3"><select class="sel2" data-k="fontFamily" style="flex:1;min-width:0">${fonts}</select>${window.queryLocalFonts&&!sysFonts.length?'<button class="btn" id="loadFonts" title="System Fonts">⋯</button>':''}
           <select class="sel2" data-k="fontWeight">${[[100,'Thin'],[300,'Light'],[400,'Regular'],[500,'Medium'],[600,'Semibold'],[700,'Bold'],[800,'Heavy'],[900,'Black']].map(([v,l])=>`<option value="${v}"${+T.weight===v?' selected':''}>${l}</option>`).join('')}</select></span></div>`
-        + row('Size','fontSize',T.size,8,600,1,'px')
-        + `<div class="trow"><label>Alignment</label><span style="grid-column:span 3;display:flex;gap:8px">${seg('align',T.align,[['left',AL('<rect x="1" y="2" width="12" height="1.6"/><rect x="1" y="6" width="8" height="1.6"/><rect x="1" y="10" width="10" height="1.6"/>'),'Left'],['center',AL('<rect x="1" y="2" width="12" height="1.6"/><rect x="3" y="6" width="8" height="1.6"/><rect x="2" y="10" width="10" height="1.6"/>'),'Center'],['right',AL('<rect x="1" y="2" width="12" height="1.6"/><rect x="5" y="6" width="8" height="1.6"/><rect x="3" y="10" width="10" height="1.6"/>'),'Right'],['justify',AL('<rect x="1" y="2" width="12" height="1.6"/><rect x="1" y="6" width="12" height="1.6"/><rect x="1" y="10" width="8" height="1.6"/>'),'Justify']])}
-          ${seg('vertical',T.vertical?1:0,[[0,AL('<path d="M2 3h10v1.6H7.8V12H6.2V4.6H2z"/>'),'横書き'],[1,AL('<path d="M3 2h1.6v10H3zM7 2h1.6v6H7zM11 2h1.6v8H11z"/>'),'縦書き']])}
-          ${seg('allCaps',T.caps?1:0,[[0,'<b style="font-size:11px">Aa</b>','Aa'],[1,'<b style="font-size:11px">AA</b>','All Caps']])}</span></div>`
-        + `<div class="trow"><label>Style</label><span style="grid-column:span 3;display:flex;gap:8px">${tog('italic',T.italic,'<i style="font-size:12px;font-weight:600">I</i>','Italic')}${tog('underline',T.underline,'<u style="font-size:12px;font-weight:600">U</u>','Underline')}${tog('strike',T.strike,'<s style="font-size:12px;font-weight:600">S</s>','Strikethrough')}</span></div>`
-        + row('Line Spacing','lineSpacing',T.lineSpacing,-100,300,1,'px')
-        + row('Tracking','tracking',T.tracking,-50,200,0.5,'%')
-        + kernRow(c,T)
-        + row('Word Spacing','wordSpacing',T.wordSpacing,-30,200,0.5,'px')
-        + row('Baseline','baseline',T.baseline,-200,200,1,'px')
-        + row('Slant','slant',T.slant,-45,45,1,'°')
-        + row('Scale X','hScale',T.hScale,10,400,1,'%'))
-      + sec('Background','bgOn',T.bgOn, crow('Color','bgColor',T.bgColor) + row('Opacity','bgOpacity',T.bgOpacity,0,100,1,'%'));
-    else if(textSub==='appearance') body =
-      sec('Face','',true, crow('Color','textColor',T.faceColor) + row('Opacity','faceOpacity',T.faceOpacity,0,100,1,'%') + row('Blur','faceBlur',T.faceBlur,0,50,0.5,'px'))
-      + `<div class="tsec"><div class="th">Outlines<button class="btn" data-oladd style="margin-left:auto;padding:0 10px" title="Add">＋</button></div>${T.outlines.map((o,i)=>`<div class="olbox${o.on?'':' off'}"><div class="oh"><input type="checkbox" data-k="ol:${i}:on"${o.on?' checked':''}>${i+1}<button class="x" data-oldel="${i}" title="Delete">✕</button></div>`
-          + crow('Color',`ol:${i}:color`,o.color) + row('Opacity',`ol:${i}:opacity`,o.opacity,0,100,1,'%') + row('Width',`ol:${i}:width`,o.width,0,80,0.5,'px') + row('Blur',`ol:${i}:blur`,o.blur,0,50,0.5,'px')
-          + `<div class="trow"><label>Join</label><span style="grid-column:span 3;display:flex;gap:8px">${seg(`ol:${i}:join`,o.join,[['miter',AL('<path d="M2 12V2h10v1.8H3.8V12z"/>'),'Miter'],['round',AL('<path d="M2 12V6a4 4 0 0 1 4-4h6v1.8H6a2.2 2.2 0 0 0-2.2 2.2v6z"/>'),'Round'],['bevel',AL('<path d="M2 12V5l3-3h7v1.8H5.8L3.8 5.8V12z"/>'),'Bevel']])}</span></div></div>`).join('')}</div>`
-      + sec('Glow','glowOn',T.glowOn, crow('Color','glowColor',T.glowColor) + row('Opacity','glowOpacity',T.glowOpacity,0,100,1,'%') + row('Blur','glowBlur',T.glowBlur,0,80,0.5,'px') + row('Radius','glowRadius',T.glowRadius,0,60,0.5,'px'))
-      + sec('Drop Shadow','shadowOn',T.shadowOn, crow('Color','shadowColor',T.shadowColor) + row('Opacity','shadowOpacity',T.shadowOpacity,0,100,1,'%') + row('Blur','shadowBlur',T.shadowBlur,0,80,0.5,'px') + row('Distance','shadowDistance',T.shadowDistance,0,200,0.5,'px') + row('Angle','shadowAngle',T.shadowAngle,0,360,1,'°'));
-    else body = sec('In','',true, `<div class="trow"><label>Type</label><select class="sel2" data-k="animIn">${Object.entries(ANIM).map(([k,l])=>`<option value="${k}"${c.animIn===k?' selected':''}>${l}</option>`).join('')}</select><span></span><span></span></div>` + row('Duration','animInDur',c.animInDur,0,10,0.1,'s'))
-      + sec('Out','',true, `<div class="trow"><label>Type</label><select class="sel2" data-k="animOut">${Object.entries(ANIM).filter(([k])=>k!=='type').map(([k,l])=>`<option value="${k}"${c.animOut===k?' selected':''}>${l}</option>`).join('')}</select><span></span><span></span></div>` + row('Duration','animOutDur',c.animOutDur,0,10,0.1,'s'));
+        + row('サイズ','fontSize',T.size,8,600,1)
+        + `<div class="trow"><label>配置</label><span style="grid-column:span 3;display:flex;gap:10px">${seg('align',T.align,[['left',AL('<rect x="1" y="2" width="12" height="1.6"/><rect x="1" y="6" width="8" height="1.6"/><rect x="1" y="10" width="10" height="1.6"/>'),'Left'],['center',AL('<rect x="1" y="2" width="12" height="1.6"/><rect x="3" y="6" width="8" height="1.6"/><rect x="2" y="10" width="10" height="1.6"/>'),'Center'],['right',AL('<rect x="1" y="2" width="12" height="1.6"/><rect x="5" y="6" width="8" height="1.6"/><rect x="3" y="10" width="10" height="1.6"/>'),'Right'],['justify',AL('<rect x="1" y="2" width="12" height="1.6"/><rect x="1" y="6" width="12" height="1.6"/><rect x="1" y="10" width="8" height="1.6"/>'),'Justify']])}
+          ${seg('vertical',T.vertical?1:0,[[0,AL('<path d="M2 3h10v1.6H7.8V12H6.2V4.6H2z"/>'),'横書き'],[1,AL('<path d="M3 2h1.6v10H3zM7 2h1.6v6H7zM11 2h1.6v8H11z"/>'),'縦書き']])}</span></div>`
+        + `<div class="trow"><label>スタイル</label><span style="grid-column:span 3;display:flex;gap:8px">${tog('italic',T.italic,'<i style="font-size:12px;font-weight:600">I</i>','Italic')}${tog('underline',T.underline,'<u style="font-size:12px;font-weight:600">U</u>','Underline')}${tog('strike',T.strike,'<s style="font-size:12px;font-weight:600">S</s>','Strikethrough')}</span></div>`
+        + row('行間','lineSpacing',T.lineSpacing,-100,300,1)
+        + row('文字間隔','tracking',T.tracking,-50,200,0.5,'%')
+        + kernRow(c,T).replace('>Kerning <','>カーニング <')
+        + row('単語間隔','wordSpacing',T.wordSpacing,-30,200,0.5)
+        + row('ベースライン','baseline',T.baseline,-200,200,1)
+        + row('傾き','slant',T.slant,-45,45,1,'°')
+        + row('水平スケール','hScale',T.hScale,10,400,1,'%')
+        + cbrow('すべてを大文字に','allCaps',T.caps),'fmt');
+    const xf = sec('位置・回転','',true, mrow('位置 X','x',M.x,'px') + mrow('位置 Y','y',M.y,'px') + mrow('回転','rot',M.rot,'°') + mrow('スケール','scale',M.scale,'%'),'');
+    const face = sec('フェース','faceOn',T.faceOn, crow('カラー','textColor',T.faceColor) + row('不透明度','faceOpacity',T.faceOpacity,0,100,1,'%') + row('ブラー','faceBlur',T.faceBlur,0,50,0.5),'face');
+    const outl = `<div class="tsec"><div class="th"><span>アウトライン</span><button class="btn" data-oladd style="margin-left:auto;padding:0 10px" title="Add">＋</button><button class="rst" data-rst="ol" title="Reset">↺</button></div><div class="tbd">${T.outlines.map((o,i)=>`<div class="olbox${o.on?'':' off'}"><div class="oh"><input type="checkbox" data-k="ol:${i}:on"${o.on?' checked':''}>${i+1}<button class="x" data-oldel="${i}" title="Delete">✕</button></div>`
+          + crow('カラー',`ol:${i}:color`,o.color) + row('不透明度',`ol:${i}:opacity`,o.opacity,0,100,1,'%') + row('幅',`ol:${i}:width`,o.width,0,80,0.5) + row('ブラー',`ol:${i}:blur`,o.blur,0,50,0.5)
+          + `<div class="trow"><label>結合</label><span style="grid-column:span 3;display:flex;gap:8px">${seg(`ol:${i}:join`,o.join,[['miter',AL('<path d="M2 12V2h10v1.8H3.8V12z"/>'),'Miter'],['round',AL('<path d="M2 12V6a4 4 0 0 1 4-4h6v1.8H6a2.2 2.2 0 0 0-2.2 2.2v6z"/>'),'Round'],['bevel',AL('<path d="M2 12V5l3-3h7v1.8H5.8L3.8 5.8V12z"/>'),'Bevel']])}</span></div></div>`).join('')}</div></div>`;
+    const glow = sec('グロー','glowOn',T.glowOn, crow('カラー','glowColor',T.glowColor) + row('不透明度','glowOpacity',T.glowOpacity,0,100,1,'%') + row('ブラー','glowBlur',T.glowBlur,0,80,0.5) + row('半径','glowRadius',T.glowRadius,0,60,0.5),'glow');
+    const shad = sec('ドロップシャドウ','shadowOn',T.shadowOn, crow('カラー','shadowColor',T.shadowColor) + row('不透明度','shadowOpacity',T.shadowOpacity,0,100,1,'%') + row('ブラー','shadowBlur',T.shadowBlur,0,80,0.5) + row('距離','shadowDistance',T.shadowDistance,0,200,0.5) + row('角度','shadowAngle',T.shadowAngle,0,360,1,'°'),'shadow');
+    const bg = sec('背景','bgOn',T.bgOn, crow('カラー','bgColor',T.bgColor) + row('不透明度','bgOpacity',T.bgOpacity,0,100,1,'%'),'bg');
+    const anim = sec('アニメーション','',true, `<div class="trow"><label>イン</label><select class="sel2" data-k="animIn" style="grid-column:span 2">${Object.entries(ANIM).map(([k,l])=>`<option value="${k}"${c.animIn===k?' selected':''}>${l}</option>`).join('')}</select><span></span></div>` + row('イン秒数','animInDur',c.animInDur,0,10,0.1,'s')
+      + `<div class="trow"><label>アウト</label><select class="sel2" data-k="animOut" style="grid-column:span 2">${Object.entries(ANIM).filter(([k])=>k!=='type').map(([k,l])=>`<option value="${k}"${c.animOut===k?' selected':''}>${l}</option>`).join('')}</select><span></span></div>` + row('アウト秒数','animOutDur',c.animOutDur,0,10,0.1,'s'),'');
     return `<div class="tcols"><div><div class="tpv"><canvas id="tpvCv"></canvas></div><textarea class="in" data-k="text" id="liveText" spellcheck="false" placeholder="" style="${T.vertical?'writing-mode:vertical-rl;':''}font-family:${esc(fontCSS(T.font))}">${esc(c.text)}</textarea></div>
-      <div class="tscroll"><div class="tsub">${[['format','Format'],['appearance','Appearance'],['anim','Animation']].map(([k,l])=>`<button data-tsub="${k}" class="${textSub===k?'on':''}">${l}</button>`).join('')}</div>${body}</div></div>`;
+      <div class="tscroll fcp">${fmt1}${xf}${face}${outl}${glow}${shad}${bg}${anim}</div></div>`;
   }
   if(tab==='Settings' && c.type==='midi') return midiTab(c);
   if(tab==='Settings' && c.type==='network') return netTab(c);
@@ -2065,6 +2104,7 @@ function geoTab(c){
       <div class="g2"><label>Scale（全体）</label>${mi('scale',M.scale,'%')}</div>
       <div class="g2"><label>Scale X / Y</label>${mi('sx',M.sx)}${mi('sy',M.sy,'%')}</div>
       <div class="g2"><label>Opacity</label>${inp('opacity', c.opacity, 'in num')}<span class="small">%</span></div>
+      <div class="g2"><label>Blend</label><select class="sel2" data-k="blend">${BLENDS.map(([v,l])=>`<option value="${v}"${(c.blend||'normal')===v?' selected':''}>${l}</option>`).join('')}</select></div>
       <div class="gsec" style="margin-top:10px">トリム（Crop）</div>
       <div class="g2"><label>Left / Right</label>${mi('crop.0',M.crop[0])}${mi('crop.2',M.crop[2],'px')}</div>
       <div class="g2"><label>Top / Bottom</label>${mi('crop.1',M.crop[1])}${mi('crop.3',M.crop[3],'px')}</div>
@@ -2126,11 +2166,12 @@ $('fxtiles').addEventListener('click', e=>{ const t=e.target.closest('[data-addf
   snapshot(); (fxbKind==='v'?c.vfx:c.afx).push(f); fxSel[c.id]=f.id; inspTab = fxbKind==='v'?'Video Effects':'Audio Effects';
   closeModals(); render(); toast(`＋ ${d.name}`); log(`エフェクト追加: ${cueLabel(c)} ← ${d.name}`); });
 function drawWave(c){
-  const cv=$('wave'); if(!cv) return; const w=cv.clientWidth, h=cv.clientHeight; if(!w) return; cv.width=w*devicePixelRatio; cv.height=h*devicePixelRatio;
-  const g=cv.getContext('2d'); g.scale(devicePixelRatio,devicePixelRatio);
-  let seed=[...(c.file||c.id)].reduce((a,ch)=>a+ch.charCodeAt(0),7); const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
-  g.fillStyle = c.type==='video'?'#5c7fae':'#5aa06f';
-  for(let x=0;x<w;x+=2){ const a=(0.25+0.75*Math.abs(Math.sin(x/37)))*rnd()*h*0.45; g.fillRect(x,h/2-a,1.5,a*2); }
+  const cv=$('wave'); if(!cv) return; const w=cv.clientWidth, h=cv.clientHeight; if(!w) return; const dp=Math.max(1,devicePixelRatio||1); cv.width=Math.round(w*dp); cv.height=Math.round(h*dp);
+  const g=cv.getContext('2d'); g.scale(dp,dp);
+  const d=c.file?stripData(c.file):null;
+  if(d&&d.peaks){ const n=d.peaks.length; g.fillStyle=c.type==='video'?'#6f93c4':'#5ec27a';
+    for(let x=0;x<w;x++){ const i0=Math.floor(x/w*n), i1=Math.max(i0+1,Math.floor((x+1)/w*n)); let m=0; for(let i=i0;i<i1&&i<n;i++) if(d.peaks[i]>m) m=d.peaks[i]; const a=Math.max(.5,Math.min(1,m)*h*.48); g.fillRect(x,h/2-a,1,a*2); } }
+  else { g.fillStyle='#4a4a4a'; g.fillRect(0,h/2-.5,w,1); }
   const md=c.mediaDur; if(md>0){ g.fillStyle='rgba(0,0,0,.55)'; const sx=c.startOff/md*w, ex=(c.endOff>0?c.endOff/md:1)*w; g.fillRect(0,0,sx,h); g.fillRect(ex,0,w-ex,h); }
 }
 
@@ -2457,7 +2498,7 @@ function paintPgm(cv, W, H, dpr, ui){
     for(const r of vis){ const p=r.player, c=r.cue, op=parseFloat(p.layer.style.opacity)||0; if(op<=0.01) continue; const [a,b,,d]=p.quad; if(!p.w||!p.h) continue;
       g.save(); g.globalAlpha=clamp(op,0,1);
       g.setTransform(dpr*s*(b[0]-a[0])/p.w, dpr*s*(b[1]-a[1])/p.w, dpr*s*(d[0]-a[0])/p.h, dpr*s*(d[1]-a[1])/p.h, dpr*s*a[0], dpr*s*a[1]);
-      { const src=p.gl?p.gl.cv:p.el; try{ g.drawImage(src,0,0,p.w,p.h); }catch(e){} }
+      { const src=p.gl?p.gl.cv:p.el; g.imageSmoothingQuality='high'; g.globalCompositeOperation=blendOp(c); try{ g.drawImage(src,0,0,p.w,p.h); }catch(e){} }
       g.restore(); drawn++; }
     box.className = drawn ? 'pgm live' : 'pgm'; lbl.textContent = ''; return; }
   box.className='pgm';
@@ -2466,7 +2507,7 @@ function paintPgm(cv, W, H, dpr, ui){
   const fit=(el,w,h)=>{ if(!w||!h) return; const k=Math.min(W/w,H/h); try{ g.drawImage(el,(W-w*k)/2,(H-h*k)/2,w*k,h*k); }catch(e){} };
   if(c.type==='video' && !isBroken(c)){ const m=mediaOf(c); if(m.kind==='image'){ if(!drawPgm.img || drawPgm.img.dataset.u!==m.url){ drawPgm.img=new Image(); drawPgm.img.dataset.u=m.url; drawPgm.img.src=m.url; } fit(drawPgm.img, drawPgm.img.naturalWidth, drawPgm.img.naturalHeight); }
     else { const el=preloaded.get(c.id); if(el && el.readyState>=2) fit(el, el.videoWidth, el.videoHeight); } }
-  else if(c.type==='text'){ g.save(); g.translate(0,-(c.map?c.map.y:0)*s); const im=textImg(c); g.drawImage(im, W/2-im.width*s/2, H/2-im.height*s/2, im.width*s, im.height*s); g.restore(); }
+  else if(c.type==='text'){ g.save(); g.translate(0,-(c.map?c.map.y:0)*s); const im=textImg(c), iw=im._lw||im.width, ih=im._lh||im.height; g.imageSmoothingQuality='high'; g.drawImage(im, W/2-iw*s/2, H/2-ih*s/2, iw*s, ih*s); g.restore(); }
   else if(c.type==='camera'){ g.fillStyle='#ff6b63'; g.font='600 11px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('● LIVE  '+(camOf(c)?.name||''), W/2, H/2); }
   g.globalAlpha=1;
 }
@@ -2488,9 +2529,9 @@ function buildThumbs(m,d){
 }
 function buildPeaks(m,d){
   fetch(m.url).then(r=>r.arrayBuffer()).then(buf=>{ const C=window.OfflineAudioContext||window.webkitOfflineAudioContext; return new C(1,1,44100).decodeAudioData(buf); })
-   .then(ab=>{ const N=1600, peaks=new Float32Array(N), len=ab.length, step=Math.max(1,Math.floor(len/N)); const chs=[...Array(ab.numberOfChannels).keys()].map(i=>ab.getChannelData(i));
+   .then(ab=>{ const N=3200, peaks=new Float32Array(N), len=ab.length, step=Math.max(1,Math.floor(len/N)); const chs=[...Array(ab.numberOfChannels).keys()].map(i=>ab.getChannelData(i));
      for(let i=0;i<N;i++){ let mx=0; const s0=Math.floor(i*len/N); for(let j=0;j<step;j+=Math.max(1,step>>6)){ for(const ch of chs){ const v=Math.abs(ch[s0+j]||0); if(v>mx) mx=v; } } peaks[i]=mx; }
-     d.peaks=peaks; stripKey=''; }).catch(()=>{});
+     d.peaks=peaks; stripKey=''; if(inspTab==='Time & Loops'){ const cc=find(selected); if(cc&&cc.file) drawWave(cc); } }).catch(()=>{ d.noAudio=true; stripKey=''; });
 }
 function stripTarget(){
   let best=null; const rank=(c)=>(c.type==='audio'||c.type==='video')&&!isImage(c)?2:1;
@@ -2695,9 +2736,9 @@ rowsEl.addEventListener('dblclick', e=>{
   const ccell=e.target.closest('.cell[data-id]'); if(ccell && !e.target.closest('[data-cgo]')){ fireCart(find(ccell.dataset.id)); return; }
   if(mode!=='edit') return; const cell=e.target.closest('[data-edit]'); if(!cell) return;
   const row=cell.closest('.row'); row.draggable=false; const c=find(row.dataset.id); const k=cell.dataset.edit;
-  const TK=(k==='preWait'||k==='postWait'); cell.innerHTML = `<input class="inl${TK?' r':''}" value="${esc(TK?fmt(c[k]):c[k])}" spellcheck="false">`;
+  const TK=(k==='preWait'||k==='postWait'); cell.innerHTML = `<input class="inl${TK?' r':''}" value="${esc(TK?fmt(c[k]):k==='name'?dispName(c):c[k])}" spellcheck="false">`;
   const i=cell.querySelector('input'); i.focus(); i.select(); let done=false;
-  const commit=(ok)=>{ if(done) return; done=true; if(ok){ const v = k==='number'? toHalf(i.value).trim() : TK ? parseTime(i.value) : i.value; if(v!==c[k]){ snapshot(); c[k]=v; } } render(); };
+  const commit=(ok)=>{ if(done) return; done=true; if(ok){ const v = k==='number'? toHalf(i.value).trim() : TK ? parseTime(i.value) : i.value; if(k==='name'){ if(v!==dispName(c)){ snapshot(); c.name=v; } } else if(v!==c[k]){ snapshot(); c[k]=v; } } render(); };
   i.addEventListener('keydown', ev=>{ if(ev.isComposing) return; if(ev.key==='Enter'){ev.preventDefault();commit(true);} if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();commit(false);} });
   i.addEventListener('blur', ()=>commit(true));
 });
@@ -2774,7 +2815,7 @@ function commitField(el){
   if(el.type==='checkbox') v=el.checked;
   else if(el.type==='radio') v=el.value;
   else if(TIMES.has(k)) v=parseTime(el.value);
-  else if(NUMERIC.has(k)||k==='lvL'||k==='lvR'){ const raw=toHalf(el.value).trim(); v=/^-?(∞|inf)/i.test(raw)?-60:parseFloat(raw); if(k==='lvL'||k==='lvR') v=isNaN(v)?c[k]:clamp(v,-60,12); if(isNaN(v)) v=c[k]; if(k==='loop') v=Math.max(0,Math.round(v)); if(k==='rate') v=clamp(v,0.1,4); if(k==='opacity'||k==='fadeOp') v=clamp(v,0,100); if(k==='volume'||k==='fadeVol') v=clamp(v,-60,12); }
+  else if(NUMERIC.has(k)||DBK.has(k)){ const raw=toHalf(el.value).trim(); v=/^-?(∞|inf)/i.test(raw)?-60:parseFloat(raw); if(DBK.has(k)) v=isNaN(v)?c[k]:clamp(v,-60,12); if(isNaN(v)) v=c[k]; if(k==='loop') v=Math.max(0,Math.round(v)); if(k==='rate') v=clamp(v,0.1,4); if(k==='opacity'||k==='fadeOp') v=clamp(v,0,100); if(k==='volume'||k==='fadeVol') v=clamp(v,-60,12); }
   else if(k==='number' || k==='targetCue'){ v=toHalf(el.value).trim(); if(k==='targetCue') delete c.targetId; }
   else if(k==='tcTime'||k==='tcStart') v=normTC(el.value);
   else if(k==='hotkey') v=toHalf(el.value).trim().toUpperCase();
@@ -2791,7 +2832,7 @@ ibody.addEventListener('keydown', e=>{ if(e.isComposing) return;
   if(e.key==='Escape'){ e.stopPropagation(); e.preventDefault(); const el=e.target; el.blur(); } });
 ibody.addEventListener('pointerdown', e=>{ if(e.target.matches('input[type=range]')) snapshot(); });
 ibody.addEventListener('focusin', e=>{ if(e.target.id==='liveText') snapshot(); });
-ibody.addEventListener('input', e=>{ if(e.target.id!=='liveText') return; const c=find(ibody.dataset.cue); if(c){ c.text=e.target.value; save(); } });
+ibody.addEventListener('input', e=>{ if(e.target.id!=='liveText') return; const c=find(ibody.dataset.cue); if(c){ c.text=e.target.value; save(); renderList(); } });
 function codeKey(e){ const c=e.code||''; if(/^Key[A-Z]$/.test(c)) return c.slice(3); if(/^Digit\d$/.test(c)) return c.slice(5); if(/^Numpad\d$/.test(c)) return c.slice(6); if(/^F\d{1,2}$/.test(c)) return c; return null; }
 let hkCapture=null;
 const normHK = (v) => toHalf(String(v||'')).trim().toUpperCase();
@@ -2806,12 +2847,13 @@ ibody.addEventListener('input', e=>{ const el=e.target; if(!el.matches('input[ty
 /* ---------- 縦フェーダー（QLab の Audio Levels 風） ---------- */
 const F_MIN=-60, F_MAX=12;
 const fPos = d => clamp((Math.max(F_MIN,d)-F_MIN)/(F_MAX-F_MIN),0,1);
-function fader(k, label, v, dis, onK, on){
+function fader(k, label, v, dis, onK, on, below){
   const ticks=[12,6,0,-6,-12,-20,-30,-40,-60].map(d=>`<i style="bottom:${fPos(d)*100}%"><b>${d===-60?'-∞':d>0?'+'+d:d}</b></i>`).join('');
+  const lab=`<div class="fl">${onK?`<input type="checkbox" data-k="${onK}"${on?' checked':''}> `:''}${esc(label)}</div>`;
   return `<div class="fstrip${dis?' off':''}" data-fk="${k}">
-    <div class="fl">${onK?`<input type="checkbox" data-k="${onK}"${on?' checked':''}> `:''}${esc(label)}</div>
+    ${below?'':lab}
     <div class="ftrack" data-fk="${k}"><div class="fticks">${ticks}</div><div class="frail"></div><div class="fmeter"><s data-m="0"></s><s data-m="1"></s></div><div class="fthumb" style="bottom:${fPos(v)*100}%"></div></div>
-    <input class="in num fdb" data-k="${k}" value="${v<=F_MIN?'-∞':Math.round(v*10)/10}" spellcheck="false"${dis?' disabled':''}></div>`;
+    <input class="in num fdb" data-k="${k}" value="${v<=F_MIN?'-∞':Math.round(v*10)/10}" spellcheck="false"${dis?' disabled':''}>${below?lab:''}</div>`;
 }
 let fDrag=null;
 let textSub='format', sysFonts=[], textCaret=0, fontsBusy=false, fontsTry=0;
@@ -2833,6 +2875,8 @@ ibody.addEventListener('dragover', e=>{ const b=e.target.closest&&e.target.close
 ibody.addEventListener('dragleave', e=>{ const b=e.target.closest&&e.target.closest('[data-srcdrop]'); if(b && !b.contains(e.relatedTarget)) b.classList.remove('dropto'); });
 ibody.addEventListener('drop', e=>{ const b=e.target.closest&&e.target.closest('[data-srcdrop]'); if(!b) return; e.preventDefault(); e.stopPropagation(); b.classList.remove('dropto'); const c=find(ibody.dataset.cue); if(c && !c.locked && e.dataTransfer.files.length) importFiles(e.dataTransfer.files, {replace:c}); }, true);
 ibody.addEventListener('click', async e=>{
+  const rs=e.target.closest('[data-rst]'); if(rs){ rs.blur(); const c=find(ibody.dataset.cue); if(!c||c.locked) return; const R={fmt:['fontFamily','fontWeight','fontSize','tracking','kerning','lineSpacing','baseline','slant','allCaps','italic','underline','strike','hScale','wordSpacing','kern','align','vertical'],face:['textColor','faceOpacity','faceBlur','faceOn'],glow:['glowOn','glowColor','glowOpacity','glowBlur','glowRadius'],shadow:['shadowOn','shadowColor','shadowOpacity','shadowBlur','shadowDistance','shadowAngle','shadow'],bg:['bgOn','bgColor','bgOpacity']}[rs.dataset.rst];
+    snapshot(); if(rs.dataset.rst==='ol'){ c.outlines=[]; c.outlineOn=false; c.strokeW=0; } else R.forEach(k=>delete c[k]); save(); render(); return; }
   const ts=e.target.closest('[data-tsub]'); if(ts){ ts.blur(); textSub=ts.dataset.tsub; renderInspector(); return; }
   const sk=e.target.closest('[data-setk]'); if(sk){ sk.blur(); const c=find(ibody.dataset.cue); if(!c||c.locked) return; const k=sk.dataset.setk; let v=sk.dataset.v; if(k.startsWith('ol:')){ snapshot(); olSet(c,k,v); save(); renderInspector(); return; } if(['vertical','allCaps','italic','underline','strike'].includes(k)) v=v==='1'; if(c[k]!==v){ snapshot(); c[k]=v; save(); } renderInspector(); return; }
   if(e.target.id==='loadFonts'){ e.target.blur(); try{ const fs=await window.queryLocalFonts(); sysFonts=[...new Set(fs.map(f=>f.family))].sort((a,b)=>a.localeCompare(b,'ja')); renderInspector(); }catch(err){ toast('✕', true); } }
@@ -2897,6 +2941,9 @@ ibody.addEventListener('click', e=>{
   if(t.id==='netTest'){ t.blur(); const c=find(ibody.dataset.cue); sendNetCue(c); return; }
   if(t.id==='btnCamScanTab'){ t.blur(); scanCameras(); return; }
   if(t.id==='btnCamSettings'){ t.blur(); renderCams(); $('setGuard').value=settings.goGuard??300; $('setName').value=settings.projectName; $('setStart').value=settings.showStart; $('setPhones').value=settings.phoneCount; openModal('mSettings'); return; }
+  if(t.id==='lvDef'){ t.blur(); const c=find(ibody.dataset.cue); if(!c||c.locked) return; snapshot(); ['volume','lvL','lvR','inL','inR','xpL','xpR'].forEach(k=>c[k]=0); runsOf(c).forEach(r=>{ if(r.player) r.player.level=0; }); save(); renderInspector(); return; }
+  if(t.id==='lvSil'){ t.blur(); const c=find(ibody.dataset.cue); if(!c||c.locked) return; snapshot(); c.lvL=-60; c.lvR=-60; save(); renderInspector(); return; }
+  if(t.id==='lvPatch'){ t.blur(); $('btnSettings').click(); return; }
   if(t.id==='hkTest'){ t.blur(); const c=find(ibody.dataset.cue); ac(); log(`Hotkey テスト: ${cueLabel(c)}`); fire(c,false); toast(c.hotkey?`${c.hotkey}`:'✕', !c.hotkey); return; }
   if(t.id==='meshReset'){ t.blur(); const c=find(ibody.dataset.cue); snapshot(); getMap(c).mesh.pts=[]; ovlKey='x'; save(); renderInspector(); return; }
   if(t.closest('[data-eqopen]')){ t.blur(); const c=find(ibody.dataset.cue); openEQ(c.id, t.closest('[data-eqopen]').dataset.eqopen); return; }
@@ -2904,6 +2951,7 @@ ibody.addEventListener('click', e=>{
     mapResetArmed=0; const c=find(ibody.dataset.cue); snapshot(); Object.assign(getMap(c), defMap()); save(); render(); toast('↺'); return; }
 });
 ibody.addEventListener('click', e=>{
+  const fsw=e.target.closest('.sw[data-fcolor]'); if(fsw){ const c=find(selected); snapshot(); c.frameColor=fsw.dataset.fcolor||''; save(); render(); return; }
   const sw=e.target.closest('.sw:not(.custom)'); if(sw){ const c=find(selected); snapshot(); c.color = sw.dataset.color || null; render(); return; }
   if(e.target.id==='btnPick'){ e.target.blur(); $('filePick').value=''; $('filePick').click(); }
 });
@@ -3089,7 +3137,7 @@ function rmList(){
   const out={v:VERSION, urls:remoteURLs(), lists:lists.map(l=>({id:l.id, name:l.name, type:l.type, cols:l.cols||0, rows:l.rows||0})), go:goListId, icons:{}, rows:[], cells:{}};
   const used=new Set();
   const gl=lists.find(l=>l.id===goListId);
-  const row=(c,d)=>{ used.add(c.type); const dur=actDur(c); return {id:c.id, n:c.number||'', name:c.name||TYPE_NAME[c.type]||c.type, t:c.type, col:c.color||'', d, cont:c.cont, dur:isFinite(dur)&&dur>0?Math.round(dur*100)/100:0, pre:c.preWait||0, bad:!!problem(c), grp:!!c.children}; };
+  const row=(c,d)=>{ used.add(c.type); const dur=actDur(c); return {id:c.id, n:c.number||'', name:dispName(c)||c.type, t:c.type, col:c.color||'', d, cont:c.cont, dur:isFinite(dur)&&dur>0?Math.round(dur*100)/100:0, pre:c.preWait||0, bad:!!problem(c), grp:!!c.children}; };
   if(gl) (function f(arr,d){ for(const c of arr){ out.rows.push(row(c,d)); if(c.children) f(c.children,d+1); } })(gl.cues,0);
   lists.filter(l=>l.type==='cart').forEach(l=>{ out.cells[l.id]=l.cues.filter(c=>c.slot!=null).map(c=>({...row(c,0), slot:c.slot})); });
   used.forEach(t=>{ if(ICON[t]) out.icons[t]=ICON[t]; });
@@ -3202,7 +3250,7 @@ function wheelTarget(el){
   const k=el.dataset.k||'';
   if(WHEEL_SKIP.has(k) || el.id==='setStart' || el.id==='setName') return null;
   if(el.dataset.mk || el.dataset.fxn || el.dataset.eqk || el.dataset.mapk) return el;
-  if(k && (NUMERIC.has(k) || TIMES.has(k) || k==='lvL' || k==='lvR')) return el;
+  if(k && (NUMERIC.has(k) || TIMES.has(k) || DBK.has(k))) return el;
   if(el.matches('input.num, input[type=number]') && /^\s*-?[\d.,]*\s*(k|ms|s|%|dB)?\s*$|∞/i.test(toHalf(el.value))) return el;
   return null;
 }
@@ -3210,7 +3258,7 @@ function wheelStep(el, k, cur){
   if(el.type==='range') return parseFloat(el.step)||1;
   if(el.dataset.step) return +el.dataset.step;
   if(TIMES.has(k)) return 0.1;
-  if(/^(volume|fadeVol|lvL|lvR|gain)$/.test(k)) return 0.5;
+  if(/^(volume|fadeVol|lvL|lvR|inL|inR|xpL|xpR|trim|gain)$/.test(k)) return 0.5;
   if(k==='freq') return cur<200?1:cur<2000?10:100;
   if(k==='q'||k==='rate'||k==='pan') return 0.01;
   const dec=(String(toHalf(el.value)).split('.')[1]||'').replace(/\D/g,'').length;
