@@ -140,7 +140,7 @@ button{font:inherit;color:inherit}
 .row.ph{box-shadow:inset 0 0 0 1px #6b9be0}
 .row.droponto{box-shadow:inset 0 0 0 2px #e8c53a!important}
 .row .phm{color:#fff;justify-content:center;padding:0}
-.row .phm svg{width:11px;height:11px}
+.row .phm{align-items:stretch}.row .phm svg{width:11px;height:100%;display:block}
 .row .st{justify-content:center;padding:0}
 .row .st svg{width:12px;height:12px}
 .row .st svg.bad{width:18px;height:18px;animation:badblink 1s ease-in-out infinite}
@@ -171,10 +171,11 @@ button{font:inherit;color:inherit}
 
 /* inspector */
 .insp{flex:none;height:250px;display:flex;flex-direction:column;background:var(--panel2);min-height:120px}
-.itabs{height:28px;flex:none;display:flex;align-items:center;gap:2px;padding:0 8px;border-bottom:1px solid var(--line);background:#242424;overflow:hidden}
-.itab{height:22px;padding:0 12px;border-radius:5px;border:0;background:transparent;color:#bdbdbd;cursor:pointer;font-size:13.1px;white-space:nowrap}
+.itabs{height:28px;flex:none;display:flex;align-items:stretch;gap:0;padding:0;border-bottom:1px solid var(--line);background:#242424;overflow:hidden}
+.itab{position:relative;height:100%;padding:0 14px;border-radius:0;border:0;border-right:1px solid #171717;background:transparent;color:#cfcfcf;cursor:pointer;font-size:13.1px;white-space:nowrap}
+.itab.mk:after{content:"";position:absolute;right:0;top:0;border-style:solid;border-width:0 8px 8px 0;border-color:transparent #eee transparent transparent}
 .itab:hover{background:#333}
-.itab.on{background:#4a4a4a;color:#fff}
+.itab.on{background:#333;color:#fff}
 .itabs .who{margin-left:auto;color:var(--dim);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:10px}
 .ibody{flex:1;overflow:auto;padding:12px 14px}
 .ibody.none{display:flex;align-items:center;justify-content:center;color:var(--dimmer);font-size:14.8px}
@@ -255,7 +256,7 @@ input[type=color]{width:34px;height:22px;border:1px solid #3c3c3c;background:#1a
 .spacer{flex:1}
 
 /* stage window (video output) */
-.stagewin{position:absolute;right:16px;bottom:44px;width:448px;height:282px;background:#111;border:1px solid #444;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.6);display:flex;flex-direction:column;z-index:30;resize:both;overflow:hidden;min-width:240px;min-height:160px}
+.stagewin{z-index:30;position:absolute;right:16px;bottom:44px;width:448px;height:282px;background:#111;border:1px solid #444;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.6);display:flex;flex-direction:column;z-index:30;resize:both;overflow:hidden;min-width:240px;min-height:160px}
 .stagewin.hide{display:none}
 .oseBar{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:none;gap:2px;padding:3px;background:rgba(24,24,24,.92);border:1px solid #4a4a4a;border-radius:8px;z-index:8;white-space:nowrap}
 .oseBar.on{display:flex}
@@ -403,16 +404,17 @@ input[type=color]{width:34px;height:22px;border:1px solid #3c3c3c;background:#1a
 .fthumb{position:absolute;left:50%;width:34px;height:18px;margin:0 0 -9px -17px;background:transparent;cursor:grab}
 .fthumb:after{content:"";position:absolute;left:0;right:0;top:8px;height:2px;background:#e8c53a;border-radius:1px}
 .fdb{width:56px!important;text-align:center}
-.lvl{display:flex;gap:34px;padding:8px 6px}.lvl-l{display:flex;flex-direction:column;gap:14px;width:300px}.lvbtn{height:32px;font-size:14.5px;background:#3d3d3d}
-.lvnm,.lvclr{display:flex;align-items:center;gap:8px}.lvnm span{color:#aaa;font-size:13px;margin-right:2px}.lvl-l .btn[disabled]{opacity:.4}.lvclr{margin-top:auto}
-.lvl-r{display:flex;gap:26px;align-items:flex-start}.lvl .fticks{display:none}.lvl .fl{color:#bbb;justify-content:center}
-.lvl .frail{width:18px;margin-left:-9px;background:#5e5e5e;border-radius:9px;box-shadow:none}
-.lvl .fthumb{width:32px;height:14px;margin:0 0 -7px -16px}.lvl .fthumb:after{top:0;height:14px;border-radius:7px;background:#dce04a}
-.lvl .fstrip{width:80px}.lvl .ftrack{height:96px}.lvl .fmeter{display:none}
-.lvl .fdb{width:76px!important;height:38px;font-size:19px;background:#161616;border-radius:5px}
-.lvmx{display:grid;grid-template-columns:18px 76px 18px 76px 76px;gap:8px 8px;align-items:center;justify-items:center;color:#aaa;font-size:15px;margin-top:6px}
+.lvl{display:flex;gap:26px;padding:10px 12px;font-size:12px}.lvl-l{display:flex;flex-direction:column;gap:10px;width:132px;padding-right:16px;border-right:1px solid #1d1d1d}
+.lvbtn{height:18px;font-size:11.5px;padding:0;background:#444;border-radius:3px}.lvl-l .btn{height:17px;font-size:11px;padding:0 7px;border-radius:3px}
+.lvnm,.lvclr{display:flex;align-items:center;gap:6px}.lvnm span{color:#aaa;font-size:11.5px}.lvl-l .btn[disabled]{opacity:.35}.lvclr{margin-top:auto}
+.lvl-r{display:flex;flex-direction:column;gap:12px;align-items:flex-start}.lvl .faders{padding:0;gap:6px}.lvl .fticks{display:none}.lvl .fl{color:#bbb;font-size:11px;order:3}
+.lvl .frail{width:12px;margin-left:-6px;background:#5e5e5e;border-radius:6px;box-shadow:none}
+.lvl .fthumb{width:20px;height:7px;margin:0 0 -3px -10px}.lvl .fthumb:after{top:0;height:7px;border-radius:3.5px;background:#dce04a}
+.lvl .fstrip{width:36px;gap:4px}.lvl .ftrack{width:36px;height:78px}.lvl .fmeter{display:none}.lvl .fsep{margin:0 6px}
+.lvl .fdb{width:33px!important;height:18px;font-size:11.5px;background:#161616;border-radius:3px;padding:0}
+.lvmx{display:grid;grid-template-columns:12px 33px 12px 33px 33px;gap:5px 5px;align-items:center;justify-items:center;color:#aaa;font-size:11px;margin-left:2px}
 .lvmx b{font-weight:500;color:#bbb}.lvmx .mh1{grid-column:1/3}.lvmx .mh2{grid-column:3/6}
-.lvmx .lvb{width:76px!important;height:38px;font-size:19px;text-align:center;background:#161616;border-radius:5px}
+.lvmx .lvb{width:33px!important;height:18px;font-size:11.5px;text-align:center;background:#161616;border-radius:3px;padding:0}
 .fsw{}
 .fsep{width:1px;background:#333;margin:18px 2px 30px}
 .fside{display:flex;flex-direction:column;gap:6px;justify-content:center;margin-left:10px}
@@ -429,7 +431,7 @@ input[type=color]{width:34px;height:22px;border:1px solid #3c3c3c;background:#1a
 button,input,select,textarea{font-family:inherit}
 .tsub{display:flex;gap:2px;margin-bottom:8px}.tsub button{padding:3px 12px;border:1px solid #3a3a3a;background:#262626;color:#aaa;font-size:12.5px;border-radius:4px}.tsub button.on{background:#3a5a8a;color:#fff;border-color:#4a6a9a}
 .tsec{border-top:1px solid #333;padding:6px 0 4px}.tsec>.th{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#ddd;margin-bottom:4px}
-.trow{display:grid;grid-template-columns:118px 1fr 66px 26px;align-items:center;gap:8px;min-height:30px;padding:0 8px}
+.trow{display:grid;grid-template-columns:92px 1fr 52px 16px;align-items:center;gap:8px;min-height:30px;padding:0 8px}
 .fcp .tsec{border:0;padding:0;margin:0 0 4px;background:#222;border-radius:5px;overflow:hidden}
 .fcp .tsec>.th{background:#333;padding:0 10px;height:28px;margin:0;font-size:13.5px;color:#eee}
 .fcp .tsec>.th .rst{margin-left:auto;border:0;background:transparent;color:#aaa;font-size:15px;cursor:pointer;padding:0 4px}.fcp .tsec>.th .btn+.rst{margin-left:6px}
@@ -442,7 +444,7 @@ button,input,select,textarea{font-family:inherit}
 .trow .in.num{width:60px!important}
 .trow .u{font-size:11.4px;color:#777}
 .segb{display:inline-flex;border:1px solid #3a3a3a;border-radius:4px;overflow:hidden}.segb button{width:28px;height:20px;border:0;background:#262626;color:#aaa;display:flex;align-items:center;justify-content:center}.segb button+button{border-left:1px solid #3a3a3a}.segb button.on{background:#3a5a8a;color:#fff}.segb svg{width:14px;height:14px}
-.tcols{display:grid;grid-template-columns:minmax(220px,1fr) minmax(360px,1.6fr);gap:14px}
+.tcols{display:grid;grid-template-columns:minmax(200px,300px) minmax(300px,420px);gap:16px;justify-content:start}
 .tcols textarea{width:100%;height:100%;min-height:120px;resize:none}
 .tscroll{max-height:100%;overflow-y:auto;padding-right:4px}
 .row.istgt{box-shadow:inset 0 0 0 2px #e8a33a!important}.row.istgt:after{content:'◎';position:absolute;left:4px;color:#e8a33a;font-size:12.5px;top:50%;transform:translateY(-50%)}
@@ -537,7 +539,7 @@ button,input,select,textarea{font-family:inherit}
     <span class="mon" id="mon" title="動作状況"></span>
     <span class="warn" id="warn"></span>
     <span class="spacer"></span>
-    <span class="ver">v0.22.0</span>
+    <span class="ver">v0.22.1</span>
     <button class="fbtn rmbtn" id="btnRemote" title="スマホ"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="2.5" width="6" height="11" rx="1.4"/><path d="M2.6 5.5a6 6 0 0 0 0 5M13.4 5.5a6 6 0 0 1 0 5"/></svg><span id="rmCount"></span></button>
     <button class="fbtn" id="btnPhones" title="スマホ"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="4.5" y="1.5" width="7" height="13" rx="1.6"/><path d="M7 12.5h2"/></svg></button>
     <button class="fbtn" id="btnStage" title="映像出力ウィンドウ"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="9" rx="1.2"/><path d="M5.5 14h5M8 11.5V14"/></svg></button>
@@ -624,9 +626,9 @@ button,input,select,textarea{font-family:inherit}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.22.0';
+const VERSION = '0.22.1';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
-const BLENDS=[['normal','Normal'],['multiply','Multiply'],['screen','Screen'],['overlay','Overlay'],['darken','Darken'],['lighten','Lighten'],['color-dodge','Color Dodge'],['color-burn','Color Burn'],['hard-light','Hard Light'],['soft-light','Soft Light'],['difference','Difference'],['exclusion','Exclusion'],['hue','Hue'],['saturation','Saturation'],['color','Color'],['luminosity','Luminosity'],['plus-lighter','Add']];
+const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
 const PANIC_SEC = 1.5;
 /* ================= icons ================= */
@@ -720,9 +722,9 @@ const HAS_TARGET_CUE = new Set(['fade','start','stop','pause','load','reset','de
 function tgt(c){ return (c.targetId && find(c.targetId)) || (c.targetCue ? findByNumber(c.targetCue) : null); }
 const DEFAULT_DUR = {fade:5,wait:5};
 const COLORS = [null,'#e5484d','#f08c2e','#e8c53a','#3ec36b','#2fb8b0','#3b8ee8','#9a62e0','#e05a9c','#8a8a8a'];
-const CONT_LABEL = {'none':['Do not continue'], 'auto-continue':['Auto-continue'], 'auto-follow':['Auto-follow']};
+const CONT_LABEL = {'none':['継続しない'], 'auto-continue':['自動継続'], 'auto-follow':['自動追従']};
 const CART_ICON = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1"/><rect x="9" y="9" width="5.5" height="5.5" rx="1"/></svg>`;
-const ARROW = `<svg viewBox="0 0 11 11"><path d="M2 1.5L9.5 5.5 2 9.5z" fill="currentColor"/></svg>`;
+const ARROW = `<svg viewBox="0 0 11 20" preserveAspectRatio="none"><path d="M0 0H6.2L11 10 6.2 20H0z" fill="#fff"/></svg>`;
 const ST_RUN = `<svg viewBox="0 0 12 12"><path d="M2.5 1.5L10.5 6 2.5 10.5z" fill="#3ec36b"/></svg>`;
 const ST_PRE = `<svg viewBox="0 0 12 12"><path d="M2.5 1.5L10.5 6 2.5 10.5z" fill="none" stroke="#3ec36b" stroke-width="1.3"/></svg>`;
 const ST_HOLD = `<svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" rx="1" fill="#3ec36b" opacity=".75"/></svg>`;
@@ -993,7 +995,8 @@ function closeOutputWindow(i){
 setInterval(()=>{ OUTS.forEach((o,i)=>{ if(o.win && o.win.closed){ closeOutputWindow(i); return; }
   if(o.win){ try{ const w=o.win, p={x:w.screenX, y:w.screenY, w:w.outerWidth, h:w.outerHeight}, cfg=settings.outputs[i]; if(cfg && JSON.stringify(cfg.win)!==JSON.stringify(p) && !w.document.fullscreenElement){ cfg.win=p; save(); } }catch(e){} } }); }, 1000);
 function openAllOutputs(){ let blocked=0; OUTS.forEach((o,i)=>{ if(!outOpen(i)){ openOutputWindow(i); if(!outOpen(i)) blocked++; } }); if(blocked) toast('✕ ポップアップ', true); }
-function showStage(i=0){ if(outOpen(i)) return; const w=$('stagewin'); if(w.classList.contains('hide')){ w.classList.remove('hide'); $('btnStage').classList.add('on'); if(shownOut!==i) setShown(i); fitStage(); } }
+let stageUserHidden=false;
+function showStage(i=0,force){ if(outOpen(i)) return; if(!force && stageUserHidden) return; const w=$('stagewin'); if(w.classList.contains('hide')){ w.classList.remove('hide'); $('btnStage').classList.add('on'); if(shownOut!==i) setShown(i); fitStage(); } }
 let blackout=false;
 function setBlackout(on){ blackout=on; if(on) phonesAllOff(0.5); OUTS.forEach(o=>o.bo.classList.toggle('on',on)); $('btnBO').classList.toggle('on',on); log(on?'BLACKOUT ON（映像を黒・スマホを黒＆ライトOFF）':'BLACKOUT OFF'); }
 function pauseAll(){ const rs=[...running.values()].filter(r=>r.phase!=='hold'); if(!rs.length) return; const anyRun=rs.some(r=>r.phase!=='paused');
@@ -1314,7 +1317,7 @@ function drawCam(p, c){
   g.font=`${Math.round(fs*0.9)}px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif`; g.fillStyle='rgba(0,0,0,.45)'; g.fillRect(W-fs*8.6,H-fs*2,fs*8,fs*1.4); g.fillStyle='#fff'; g.fillText(tc, W-fs*8.2, H-fs*1.8);
   g.font=`${Math.round(fs*0.7)}px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif`; g.fillStyle='rgba(255,255,255,.5)'; g.fillText('SIM', fs*0.7, H-fs*1.6);
 }
-const ASPECTS=[['','Native'],['16:9','16:9'],['16:10','16:10'],['4:3','4:3'],['3:2','3:2'],['1:1','1:1'],['9:16','9:16'],['21:9','21:9'],['2.39:1','2.39:1'],['custom','W : H']];
+const ASPECTS=[['','元のまま'],['16:9','16:9'],['16:10','16:10'],['4:3','4:3'],['3:2','3:2'],['1:1','1:1'],['9:16','9:16'],['21:9','21:9'],['2.39:1','2.39:1'],['custom','自由']];
 function aspectOf(c){ const a=c.aspect; if(!a) return 0; if(a==='custom'){ const r=(+c.aspectW||0)/(+c.aspectH||0); return isFinite(r)&&r>0?r:0; } const [x,y]=a.split(':').map(Number); const r=x/(y||1); return isFinite(r)&&r>0?r:0; }
 function renderVisual(p, c, op){
   const L=p.layer; L.style.opacity=clamp(op,0,1);
@@ -1387,7 +1390,7 @@ function renderTextCanvas(c, cv, limit){
   const glowR=T.glowOn?T.glowRadius+T.glowBlur*2+maxW:0, rad=T.shadowAngle*Math.PI/180;
   const sdx=Math.cos(rad)*T.shadowDistance, sdy=-Math.sin(rad)*T.shadowDistance, shExt=T.shadowOn?T.shadowDistance+T.shadowBlur*2.5:0;
   const bpx=T.bgOn?fs*.5:0, bpy=T.bgOn?fs*.15:0, pad=Math.ceil(Math.max(maxO,glowR,shExt,T.faceBlur*2)+fs*.25+4);
-  const cw=clamp(Math.ceil(G.W*sx+bpx*2+pad*2),8,4096), ch=clamp(Math.ceil(G.H+bpy*2+pad*2),8,4096);
+  const shr=Math.abs(Math.tan((T.slant||0)*Math.PI/180))*G.H/2, bsh=Math.abs(T.baseline||0), cw=clamp(Math.ceil(G.W*sx+bpx*2+pad*2+(shr+(T.vertical?bsh:0))*2),8,4096), ch=clamp(Math.ceil(G.H+bpy*2+pad*2+(T.vertical?0:bsh)*2),8,4096);
   const K=clamp(Math.floor(8192/Math.max(cw,ch)),1,3), pw=cw*K, ph=ch*K;
   if(cv.width!==pw) cv.width=pw; if(cv.height!==ph) cv.height=ph; cv._k=K; cv._lw=cw; cv._lh=ch; cv.style.width=cw+'px'; cv.style.height=ch+'px';
   const lay=cv._lay||(cv._lay=document.createElement('canvas')); if(lay.width!==pw) lay.width=pw; if(lay.height!==ph) lay.height=ph;
@@ -1607,7 +1610,7 @@ function updOseBar(){
   const k=on?(ose||'-'):'x'; if(bar._k===k) return; bar._k=k; bar.classList.toggle('on', on);
   bar.querySelectorAll('[data-oseb]').forEach(b=>b.classList.toggle('on', b.dataset.oseb===ose));
 }
-function setOse(m){ const c=find(selected); if(!c) return; ose = (m==='done'||ose===m) ? null : m; if(ose) showStage(); if(ose==='mesh'){ const M=getMap(c); if(!M.mesh.on){ snapshot(); M.mesh.on=true; save(); } } ovlKey='x'; $('oseBar')._k=''; renderInspector(); }
+function setOse(m){ const c=find(selected); if(!c) return; ose = (m==='done'||ose===m) ? null : m; if(ose) showStage(0,true); if(ose==='mesh'){ const M=getMap(c); if(!M.mesh.on){ snapshot(); M.mesh.on=true; save(); } } ovlKey='x'; $('oseBar')._k=''; renderInspector(); }
 function drawOverlay(){
   { const sc=find(selected); const o=OUTS[outIdx(sc)]; if(o && ovl.parentNode!==o.view){ o.view.appendChild(ovl); fitOut(o); } }
   const p = ose ? editPlayer() : null;
@@ -1889,7 +1892,8 @@ function renderSide(t){
 }
 
 /* ================= inspector ================= */
-const TAB_LBL={'Audio Levels':'Levels','Audio Effects':'Audio FX','Video Effects':'Video FX'};
+const JPL={Amount:'量',Attack:'アタック',Blur:'ぼかし',Color:'色',Contrast:'コントラスト',Cutoff:'カットオフ',Decay:'減衰',Depth:'深さ',Distance:'距離',Drive:'ドライブ',Exposure:'露出',Falloff:'ぼかし幅',Feedback:'フィードバック',Gain:'ゲイン',Hue:'色相',Invert:'反転','Key Color':'抜く色','Make Up':'補正',Mix:'ミックス',Opacity:'不透明度','Output Ceiling':'上限','Pre-Delay':'プリディレイ',Radius:'半径',Rate:'速さ',Ratio:'比率',Release:'リリース',Resonance:'レゾナンス',Saturation:'彩度',Scale:'拡大',Size:'大きさ',Softness:'柔らかさ',Strength:'強さ',Threshold:'しきい値',Time:'時間',Tone:'音色',Type:'種類','Low Pass':'ローパス','High Pass':'ハイパス','Band Pass':'バンドパス'};
+const TAB_LBL={Basics:'基本',Triggers:'トリガー','I/O':'入出力','Time & Loops':'時間','Audio Levels':'レベル',Objects:'オブジェクト',Trim:'トリム','Audio Effects':'音FX','Video Effects':'映像FX',Geometry:'配置',Text:'テキスト',Camera:'カメラ',Smartphone:'スマホ',Levels:'レベル',Curves:'カーブ',Settings:'設定',Mode:'モード',Script:'スクリプト'};
 function tabsFor(c){
   const base=['Basics','Triggers'];
   switch(c.type){
@@ -1910,12 +1914,17 @@ function tabsFor(c){
 const field = (label, html) => `<div class="f"><label>${label}</label>${html}</div>`;
 const inp = (key, val, cls='in grow', attrs='') => `<input class="${cls}" data-k="${key}" value="${esc(val)}" ${attrs} spellcheck="false">`;
 const chk = (key, on, label) => `<label class="chk"><input type="checkbox" data-k="${key}"${on?' checked':''}> ${label}</label>`;
+let inspFell='';
+function tabMarked(c,t){ const z=k=>+c[k]||0; switch(t){ case 'Audio Levels': return ['volume','lvL','lvR','inL','inR','xpL','xpR'].some(z); case 'Time & Loops': return z('startOff')||z('endOff')||z('fadeIn')||z('fadeOut')||(c.type!=='text'&&((c.loop??1)!==1||(c.rate??1)!==1)); case 'Trim': return !!z('trim'); case 'Audio Effects': return !!(c.afx&&c.afx.length); case 'Video Effects': return !!(c.vfx&&c.vfx.length); default: return false; } }
 function renderInspector(){
   const c = find(selected); const tabs=$('itabs'), body=$('ibody');
   if(document.activeElement && body.contains(document.activeElement) && document.activeElement.matches('input.in,textarea.in')) return; // 入力中は書き換えない
   if(!c){ tabs.innerHTML=''; body.className='ibody none'; body.innerHTML=''; return; }
-  const list = tabsFor(c); if(!list.includes(inspTab)) inspTab='Basics';
-  tabs.innerHTML = list.map(t=>`<button class="itab${t===inspTab?' on':''}" data-tab="${t}">${TAB_LBL[t]||t}</button>`).join('') + `<span class="who">${esc(TYPE_NAME[c.type])} Cue · ${esc(cueLabel(c))}</span>`;
+  const list = tabsFor(c);
+  if(!list.includes(inspTab)){ const EQ={'Audio Levels':['Audio Levels'],'Audio Effects':['Audio Effects','Video Effects'],'Video Effects':['Video Effects','Audio Effects'],'Geometry':['Geometry'],'Time & Loops':['Time & Loops'],'Text':['Text'],'Levels':['Audio Levels','Levels'],'Trim':['Trim']}; inspFell=inspTab; inspTab=(EQ[inspTab]||[]).find(t=>list.includes(t))||'Basics'; }
+  else if(inspFell && list.includes(inspFell)){ inspTab=inspFell; inspFell=''; }
+  else if(inspTab===inspFell) inspFell='';
+  tabs.innerHTML = list.map(t=>`<button class="itab${t===inspTab?' on':''}${tabMarked(c,t)?' mk':''}" data-tab="${t}">${TAB_LBL[t]||t}</button>`).join('') + `<span class="who">${esc(TYPE_NAME[c.type])} Cue · ${esc(cueLabel(c))}</span>`;
   body.className='ibody'+(c.locked?' locked':''); body.dataset.cue=c.id; body.innerHTML = (c.locked?'<div class="lockbar">🔒<button class="btn" id="unlockBtn">ロックを外す</button></div>':'') + tabBody(c, inspTab);
   if(inspTab==='Time & Loops') drawWave(c);
 }
@@ -1924,82 +1933,82 @@ function tabBody(c, tab){
     let target='';
     if(c.type==='audio'||c.type==='video'){
       const prob=problem(c), m=mediaOf(c);
-      const pth=(m&&m.path)||'', dir=pth?pth.replace(/\/[^/]*$/,''):'', KL={video:'Video',audio:'Audio',image:'Image'};
+      const pth=(m&&m.path)||'', dir=pth?pth.replace(/\/[^/]*$/,''):'', KL={video:'映像',audio:'音声',image:'画像'};
       target = `<div class="srcbox${prob?' bad':''}" data-srcdrop>
-        <div class="sr"><span class="sk">Source</span><span class="sn">${ICON[c.type]||''}<b>${esc(c.file)||'—'}</b></span><span class="ss">${prob?ST_BAD:'<i style="color:#3ec36b;font-style:normal">✓</i>'}</span><button class="btn" id="btnPick" title="…">…</button></div>
-        <div class="sr"><span class="sk">Path</span><span class="sp" title="${esc(pth)}">${esc(dir)||(m?'—':'')}</span></div>
-        <div class="sr"><span class="sk">Info</span><span class="si">${m?`${KL[m.kind]||''}${m.w?'　'+m.w+'×'+m.h:''}${m.dur?'　'+fmt(m.dur):''}`:''}</span></div>
+        <div class="sr"><span class="sk">素材</span><span class="sn">${ICON[c.type]||''}<b>${esc(c.file)||'—'}</b></span><span class="ss">${prob?ST_BAD:'<i style="color:#3ec36b;font-style:normal">✓</i>'}</span><button class="btn" id="btnPick" title="…">…</button></div>
+        <div class="sr"><span class="sk">場所</span><span class="sp" title="${esc(pth)}">${esc(dir)||(m?'—':'')}</span></div>
+        <div class="sr"><span class="sk">情報</span><span class="si">${m?`${KL[m.kind]||''}${m.w?'　'+m.w+'×'+m.h:''}${m.dur?'　'+fmt(m.dur):''}`:''}</span></div>
       </div>`;
-    } else if(HAS_TARGET_CUE.has(c.type)) target = field('Target', inp('targetCue', c.targetCue, 'in num') + `<span class="small">${c.targetCue ? (tgt(c) ? '→ '+esc(cueLabel(tgt(c))) : '<span style="color:var(--err)">✕ 見つかりません</span>') : 'Cue Number'}</span>`);
+    } else if(HAS_TARGET_CUE.has(c.type)) target = field('対象', inp('targetCue', c.targetCue, 'in num') + `<span class="small">${c.targetCue ? (tgt(c) ? '→ '+esc(cueLabel(tgt(c))) : '<span style="color:var(--err)">✕ 見つかりません</span>') : 'Cue番号'}</span>`);
     const durEditable = ['wait','fade','text','light','phone'].includes(c.type);
     return `<div class="grid2"><div>
-      ${field('Number', inp('number', c.number, 'in num'))}
-      ${field('Name', inp('name', c.name, 'in grow', `placeholder="${esc(dispName({...c,name:''}))}"`))}
+      ${field('番号', inp('number', c.number, 'in num'))}
+      ${field('名前', inp('name', c.name, 'in grow', `placeholder="${esc(dispName({...c,name:''}))}"`))}
       ${target}
-      <div class="f"><label>Pre Wait</label>${inp('preWait', fmt(c.preWait),'in time')}
-        <label class="w" style="margin-left:10px;color:#bdbdbd">Duration</label>${inp('duration', fmt(actDur(c)),'in time', durEditable?'':'disabled')}
-        <label class="w" style="margin-left:10px;color:#bdbdbd">Post Wait</label>${inp('postWait', fmt(c.postWait),'in time')}</div>
+      <div class="f"><label>前待ち</label>${inp('preWait', fmt(c.preWait),'in time')}
+        <label class="w" style="margin-left:10px;color:#bdbdbd">長さ</label>${inp('duration', fmt(actDur(c)),'in time', durEditable?'':'disabled')}
+        <label class="w" style="margin-left:10px;color:#bdbdbd">後待ち</label>${inp('postWait', fmt(c.postWait),'in time')}</div>
       ${field('', `<select class="sel2" data-k="cont">
           ${Object.entries(CONT_LABEL).map(([k,l])=>`<option value="${k}"${c.cont===k?' selected':''}>${l[0]}</option>`).join('')}</select>`)}
-      ${c.type==='fade' ? field('', chk('stopWhenDone', c.stopWhenDone, 'Stop target when done')) : ''}
-      ${field('Color', `<div class="swatches">${COLORS.map(col=>`<div class="sw${c.color===col?' on':''}" data-color="${col||''}" style="background:${col||'#1a1a1a'}" title="${col?'':'色なし'}"></div>`).join('')}<label class="sw custom${c.color && !COLORS.includes(c.color)?' on':''}" title="好きな色を選ぶ" style="${c.color && !COLORS.includes(c.color)?`--cur:${c.color}`:''}"><input type="color" data-k="color" value="${esc(c.color||'#ff00aa')}"></label></div>`)}
-      ${c.type==='group' ? field('Frame', `<div class="swatches">${COLORS.map(col=>`<div class="sw${(c.frameColor||null)===col?' on':''}" data-fcolor="${col||''}" style="background:${col||'#3fbf4a'}"></div>`).join('')}<label class="sw custom${c.frameColor && !COLORS.includes(c.frameColor)?' on':''}" style="${c.frameColor && !COLORS.includes(c.frameColor)?`--cur:${c.frameColor}`:''}"><input type="color" data-k="frameColor" value="${esc(c.frameColor||'#3fbf4a')}"></label></div>`) : ''}
-      ${field('', chk('armed', c.armed, 'Armed') + '<span style="width:14px"></span>' + chk('flagged', c.flagged, 'Flagged') + '<span style="width:14px"></span>' + chk('locked', c.locked, '🔒 ロック'))}
+      ${c.type==='fade' ? field('', chk('stopWhenDone', c.stopWhenDone, '終了で対象を止める')) : ''}
+      ${field('色', `<div class="swatches">${COLORS.map(col=>`<div class="sw${c.color===col?' on':''}" data-color="${col||''}" style="background:${col||'#1a1a1a'}" title="${col?'':'色なし'}"></div>`).join('')}<label class="sw custom${c.color && !COLORS.includes(c.color)?' on':''}" title="好きな色を選ぶ" style="${c.color && !COLORS.includes(c.color)?`--cur:${c.color}`:''}"><input type="color" data-k="color" value="${esc(c.color||'#ff00aa')}"></label></div>`)}
+      ${c.type==='group' ? field('枠', `<div class="swatches">${COLORS.map(col=>`<div class="sw${(c.frameColor||null)===col?' on':''}" data-fcolor="${col||''}" style="background:${col||'#3fbf4a'}"></div>`).join('')}<label class="sw custom${c.frameColor && !COLORS.includes(c.frameColor)?' on':''}" style="${c.frameColor && !COLORS.includes(c.frameColor)?`--cur:${c.frameColor}`:''}"><input type="color" data-k="frameColor" value="${esc(c.frameColor||'#3fbf4a')}"></label></div>`) : ''}
+      ${field('', chk('armed', c.armed, '有効') + '<span style="width:14px"></span>' + chk('flagged', c.flagged, '旗') + '<span style="width:14px"></span>' + chk('locked', c.locked, '🔒 ロック'))}
     </div><div>
-      <div class="sect">Notes</div>
+      <div class="sect">メモ</div>
       <textarea class="in" data-k="notes" rows="7" spellcheck="false">${esc(c.notes)}</textarea>
     </div></div>`;
   }
   if(tab==='Triggers'){
     return `<div class="grid2"><div>
-      ${field('Hotkey', `<button class="in hkcap${hkCapture===c.id?' wait':''}" id="hkCap">${hkCapture===c.id?'⌨ …':(esc(c.hotkey)||'—')}</button><button class="btn" id="hkTest">テスト</button>`)}
-      ${field('', chk('wallOn', c.wallOn, 'Wall Clock') + inp('wallTime', c.wallTime, 'in time') + '')}
-      ${field('MIDI', `<button class="btn${learnFor==='cue:'+c.id?' learn':''}" id="midiLearnTrig">${learnFor==='cue:'+c.id?'MIDI …':'MIDI Learn'}</button><span class="small">${c.midiTrig?esc(midiTrigLabel(c.midiTrig)):'未設定'}</span>${c.midiTrig?'<button class="btn" id="midiTrigClear">解除</button>':''}`)}
-      ${field('Timecode', chk('tcOn', c.tcOn, '') + inp('tcTime', c.tcTime, 'in time') + '')}
+      ${field('キー', `<button class="in hkcap${hkCapture===c.id?' wait':''}" id="hkCap">${hkCapture===c.id?'⌨ …':(esc(c.hotkey)||'—')}</button><button class="btn" id="hkTest">テスト</button>`)}
+      ${field('', chk('wallOn', c.wallOn, '時刻') + inp('wallTime', c.wallTime, 'in time') + '')}
+      ${field('MIDI', `<button class="btn${learnFor==='cue:'+c.id?' learn':''}" id="midiLearnTrig">${learnFor==='cue:'+c.id?'MIDI …':'MIDI学習'}</button><span class="small">${c.midiTrig?esc(midiTrigLabel(c.midiTrig)):'未設定'}</span>${c.midiTrig?'<button class="btn" id="midiTrigClear">解除</button>':''}`)}
+      ${field('TC', chk('tcOn', c.tcOn, '') + inp('tcTime', c.tcTime, 'in time') + '')}
       ${field('', `<label class="chk"><input type="checkbox" disabled> OSC</label> <input class="in grow" disabled placeholder="/cue/1/start">`)}
     </div><div></div></div>`;
   }
   if(tab==='Mode' && c.type==='group'){
     const m=(v,t,d)=>`<label class="chk" style="margin-bottom:10px;align-items:flex-start"><input type="radio" name="gm" data-k="groupMode" value="${v}"${c.groupMode===v?' checked':''}> <span><b style="font-weight:600">${t}</b><br><span class="small">${d}</span></span></label>`;
-    return m('all','Start all children simultaneously','中のCueをすべて同時に開始') + m('first','Start first child and go to next cue','最初のCueを開始し、その先は各CueのContinue設定に従う');
+    return m('all','同時に開始','中のCueをすべて同時に動かす') + m('first','順に開始','最初のCueだけ開始。以降は各Cueの継続設定');
   }
   if(tab==='Time & Loops'){
-    if(c.type==='text') return field('Duration', inp('duration', fmt(c.duration), 'in time') + '<span class="small">0 = ∞</span>')  +
-      `<div class="f"><label>Fade In</label>${inp('fadeIn', c.fadeIn, 'in num')}<span class="small">秒</span><label class="w" style="margin-left:14px">Fade Out</label>${inp('fadeOut', c.fadeOut, 'in num')}<span class="small">秒</span></div>`;
+    if(c.type==='text') return field('長さ', inp('duration', fmt(c.duration), 'in time') + '<span class="small">0 = ∞</span>')  +
+      `<div class="f"><label>フェードイン</label>${inp('fadeIn', c.fadeIn, 'in num')}<span class="small">秒</span><label class="w" style="margin-left:14px">フェードアウト</label>${inp('fadeOut', c.fadeOut, 'in num')}<span class="small">秒</span></div>`;
     const img = isImage(c);
     return `${img?'':'<div class="wave"><canvas id="wave"></canvas></div>'}
       ${img ? '' : `
-      <div class="f"><label>Start</label>${inp('startOff', fmt(c.startOff),'in time')}<label class="w" style="margin-left:10px">End</label>${inp('endOff', c.endOff?fmt(c.endOff):'','in time','placeholder="最後まで"')}
-        <label class="w" style="margin-left:18px">Play</label>${inp('loop', c.loop,'in num')}<span class="small">回（0 = ∞）</span>
-        <label class="w" style="margin-left:18px">Rate</label>${inp('rate', c.rate,'in num')}</div>
-      <div class="f"><label>Fade In</label>${inp('fadeIn', c.fadeIn, 'in num')}<span class="small">秒</span><label class="w" style="margin-left:14px">Fade Out</label>${inp('fadeOut', c.fadeOut, 'in num')}<span class="small">秒</span>
-        ${c.type==='video' ? '<span style="width:24px"></span>'+chk('holdLast', c.holdLast, '最後のフレームを保持') : ''}</div>`}`;
+      <div class="f"><label>開始</label>${inp('startOff', fmt(c.startOff),'in time')}<label class="w" style="margin-left:10px">終了</label>${inp('endOff', c.endOff?fmt(c.endOff):'','in time','placeholder="最後まで"')}
+        <label class="w" style="margin-left:18px">回数</label>${inp('loop', c.loop,'in num')}<span class="small">回（0=∞）</span>
+        <label class="w" style="margin-left:18px">速度</label>${inp('rate', c.rate,'in num')}</div>
+      <div class="f"><label>フェードイン</label>${inp('fadeIn', c.fadeIn, 'in num')}<span class="small">秒</span><label class="w" style="margin-left:14px">フェードアウト</label>${inp('fadeOut', c.fadeOut, 'in num')}<span class="small">秒</span>
+        ${c.type==='video' ? '<span style="width:24px"></span>'+chk('holdLast', c.holdLast, '最後で止める') : ''}</div>`}`;
   }
   if(tab==='Audio Levels'){
-    if(c.type==='fade') return `<div class="faders">${fader('fadeVol','Main',c.fadeVol,!c.fadeVolOn,'fadeVolOn',c.fadeVolOn)}</div>`;
+    if(c.type==='fade') return `<div class="faders">${fader('fadeVol','メイン',c.fadeVol,!c.fadeVolOn,'fadeVolOn',c.fadeVolOn)}</div>`;
     const pr=(c.outPair||0)*2, nb=(k)=>`<input class="in num lvb" data-k="${k}" value="${c[k]||0}" spellcheck="false">`;
-    return `<div class="lvl"><div class="lvl-l"><button class="btn lvbtn" id="lvDef">Set Default Levels</button><button class="btn lvbtn" id="lvSil">Set All Silent Levels</button>
-      <div class="lvnm"><span>Name:</span><button class="btn" disabled>Inputs</button><button class="btn" disabled>Gangs</button></div>
-      <div class="lvclr"><button class="btn" disabled>Clear Mutes</button><button class="btn" disabled>Clear Solos</button></div>
-      <button class="btn lvbtn" id="lvPatch">Edit Audio Patch</button></div>
-      <div class="lvl-r"><div class="faders">${fader('volume','main',c.volume,false,null,false,true)}<div class="fsep"></div>${fader('lvL',String(pr+1),c.lvL||0,false,null,false,true)}${fader('lvR',String(pr+2),c.lvR||0,false,null,false,true)}</div>
-        <div class="lvmx"><b class="mh1">inputs</b><b class="mh2">crosspoints</b>
+    return `<div class="lvl"><div class="lvl-l"><button class="btn lvbtn" id="lvDef">初期値</button><button class="btn lvbtn" id="lvSil">全部無音</button>
+      <div class="lvnm"><span>名前</span><button class="btn" disabled>入力</button><button class="btn" disabled>連動</button></div>
+      <div class="lvclr"><button class="btn" disabled>ミュート解除</button><button class="btn" disabled>ソロ解除</button></div>
+      <button class="btn lvbtn" id="lvPatch">出力設定</button></div>
+      <div class="lvl-r"><div class="faders">${fader('volume','メイン',c.volume,false,null,false,true)}<div class="fsep"></div>${fader('lvL',String(pr+1),c.lvL||0,false,null,false,true)}${fader('lvR',String(pr+2),c.lvR||0,false,null,false,true)}</div>
+        <div class="lvmx"><b class="mh1">入力</b><b class="mh2">出力へ</b>
           <span>1</span>${nb('inL')}<span>1</span>${nb('xpL')}<i></i>
           <span>2</span>${nb('inR')}<span>2</span><i></i>${nb('xpR')}</div></div></div>`;
   }
   if(tab==='I/O'){
-    return `<div class="grid2"><div><div class="f"><label>Output</label><select class="sel2" data-k="outPair">${outPairOptions(c.outPair)}</select></div>
-      <div class="f"><label>Pan</label><input type="range" min="-1" max="1" step="0.01" data-live="pan" value="${c.pan}">${inp('pan', c.pan, 'in num')}</div></div><div></div></div>`;
+    return `<div class="grid2"><div><div class="f"><label>出力</label><select class="sel2" data-k="outPair">${outPairOptions(c.outPair)}</select></div>
+      <div class="f"><label>パン</label><input type="range" min="-1" max="1" step="0.01" data-live="pan" value="${c.pan}">${inp('pan', c.pan, 'in num')}</div></div><div></div></div>`;
   }
   if(tab==='Objects') return '';
-  if(tab==='Trim') return field('Trim', inp('trim', c.trim||0, 'in num')+'<span class="small">dB</span>');
+  if(tab==='Trim') return field('トリム', inp('trim', c.trim||0, 'in num')+'<span class="small">dB</span>');
   if(tab==='Geometry'){
-    if(c.type==='fade') return `<div class="grid2"><div><div class="f"><label></label>${chk('fadeOpOn', c.fadeOpOn, 'Opacity')}</div>${field('Opacity', inp('fadeOp', c.fadeOp, 'in num', c.fadeOpOn?'':'disabled')+'<span class="small">%</span>')}</div>
-      <div><div class="f"><label></label>${chk('fadeGeoOn', c.fadeGeoOn, 'Geometry')}</div>
-      ${field('Position', 'X '+inp('fadeX', c.fadeX, 'in num', c.fadeGeoOn?'':'disabled')+' Y '+inp('fadeY', c.fadeY, 'in num', c.fadeGeoOn?'':'disabled'))}
-      ${field('Scale', inp('fadeScale', c.fadeScale, 'in num', c.fadeGeoOn?'':'disabled')+'<span class="small">%</span>')}
-      ${field('Rotation', inp('fadeRot', c.fadeRot, 'in num', c.fadeGeoOn?'':'disabled')+'<span class="small">°</span>')}
-      ${field('', '<button class="btn" id="fadeGeoCopy">対象Cueの今の位置を入れる</button>')}</div></div>
+    if(c.type==='fade') return `<div class="grid2"><div><div class="f"><label></label>${chk('fadeOpOn', c.fadeOpOn, '不透明度')}</div>${field('不透明度', inp('fadeOp', c.fadeOp, 'in num', c.fadeOpOn?'':'disabled')+'<span class="small">%</span>')}</div>
+      <div><div class="f"><label></label>${chk('fadeGeoOn', c.fadeGeoOn, '配置')}</div>
+      ${field('位置', 'X '+inp('fadeX', c.fadeX, 'in num', c.fadeGeoOn?'':'disabled')+' Y '+inp('fadeY', c.fadeY, 'in num', c.fadeGeoOn?'':'disabled'))}
+      ${field('拡大', inp('fadeScale', c.fadeScale, 'in num', c.fadeGeoOn?'':'disabled')+'<span class="small">%</span>')}
+      ${field('回転', inp('fadeRot', c.fadeRot, 'in num', c.fadeGeoOn?'':'disabled')+'<span class="small">°</span>')}
+      ${field('', '<button class="btn" id="fadeGeoCopy">対象の今の位置</button>')}</div></div>
       `;
     return geoTab(c);
   }
@@ -2010,27 +2019,27 @@ function tabBody(c, tab){
     const imgs=[...media.entries()].filter(([n,m])=>m.kind==='image').map(([n])=>n);
     const a=c.phoneAction, screen=['color','text','image'].includes(a);
     return `<div class="grid2"><div>
-      ${field('Device', `<select class="sel2" data-k="phoneTarget">${devs.map(d=>`<option value="${esc(d)}"${d===c.phoneTarget?' selected':''}>${d==='all'?'全台':esc(d)}</option>`).join('')}</select>`)}
-      ${field('Action', `<select class="sel2" data-k="phoneAction">${Object.entries(PHONE_ACT).map(([k,v])=>`<option value="${k}"${k===a?' selected':''}>${v}</option>`).join('')}</select>`)}
-      ${a==='color'||a==='text' ? field('Color', `<input type="color" data-k="phoneColor" value="${esc(c.phoneColor)}">`) : ''}
-      ${a==='text' ? field('Text', inp('phoneText', c.phoneText)) : ''}
-      ${a==='image' ? field('Image', `<select class="sel2" data-k="phoneFile"><option value="">（画像を選択）</option>${imgs.map(n=>`<option${n===c.phoneFile?' selected':''}>${esc(n)}</option>`).join('')}</select>`) : ''}
+      ${field('機器', `<select class="sel2" data-k="phoneTarget">${devs.map(d=>`<option value="${esc(d)}"${d===c.phoneTarget?' selected':''}>${d==='all'?'全台':esc(d)}</option>`).join('')}</select>`)}
+      ${field('動作', `<select class="sel2" data-k="phoneAction">${Object.entries(PHONE_ACT).map(([k,v])=>`<option value="${k}"${k===a?' selected':''}>${v}</option>`).join('')}</select>`)}
+      ${a==='color'||a==='text' ? field('色', `<input type="color" data-k="phoneColor" value="${esc(c.phoneColor)}">`) : ''}
+      ${a==='text' ? field('文字', inp('phoneText', c.phoneText)) : ''}
+      ${a==='image' ? field('画像', `<select class="sel2" data-k="phoneFile"><option value="">（選択）</option>${imgs.map(n=>`<option${n===c.phoneFile?' selected':''}>${esc(n)}</option>`).join('')}</select>`) : ''}
     </div><div>
-      ${screen ? field('Brightness', inp('phoneBright', c.phoneBright, 'in num')+'<span class="small">%</span>') : ''}
+      ${screen ? field('明るさ', inp('phoneBright', c.phoneBright, 'in num')+'<span class="small">%</span>') : ''}
       ${a==='blink' ? field('点滅', inp('blinkHz', c.blinkHz, 'in num')+'<span class="small">回／秒</span>') : ''}
-      ${a!=='blink'&&a!=='light-on'&&a!=='light-off' ? field('Fade', inp('duration', fmt(c.duration), 'in time')) : ''}
+      ${a!=='blink'&&a!=='light-on'&&a!=='light-off' ? field('フェード', inp('duration', fmt(c.duration), 'in time')) : ''}
       
     </div></div>`;
   }
   if(tab==='Camera'){
     const cams=settings.cameras||[], cam=camOf(c);
     return `<div class="grid2"><div>
-      ${field('Camera', `<select class="sel2" data-k="camDevice"><option value="">（選択）</option>${cams.map(x=>`<option value="${x.id}"${x.id===c.camDevice?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`
+      ${field('カメラ', `<select class="sel2" data-k="camDevice"><option value="">（選択）</option>${cams.map(x=>`<option value="${x.id}"${x.id===c.camDevice?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`
         + (cam ? `<span class="small" style="color:${cam.online?'#3ec36b':'var(--err)'}">${cam.online?'● 接続中':'✕ 未接続'}</span>` : ''))}
       ${cam ? field('', `<span class="small">${esc(CAM_TYPES[cam.type]||cam.type)} ・ ${esc(cam.res)}</span>`) : ''}
       ${field('', chk('camMirror', c.camMirror, '⇋') + '<span style="width:12px"></span>' + chk('camFlipV', c.camFlipV, '⇵'))}
-      ${field('遅延補正', inp('camDelay', c.camDelay, 'in num') + '<span class="small">fr</span>')}
-      <div class="g2" style="margin-top:6px"><label></label><button class="btn" id="btnCamScanTab">つながっているカメラを探す</button><button class="btn" id="btnCamSettings">カメラ入力の設定…</button></div>
+      ${field('遅延', inp('camDelay', c.camDelay, 'in num') + '<span class="small">fr</span>')}
+      <div class="g2" style="margin-top:6px"><label></label><button class="btn" id="btnCamScanTab">カメラ検索</button><button class="btn" id="btnCamSettings">カメラ設定</button></div>
     </div><div>
       
     </div></div>`;
@@ -2064,7 +2073,7 @@ function tabBody(c, tab){
         + row('ベースライン','baseline',T.baseline,-200,200,1)
         + row('傾き','slant',T.slant,-45,45,1,'°')
         + row('水平スケール','hScale',T.hScale,10,400,1,'%')
-        + cbrow('すべてを大文字に','allCaps',T.caps),'fmt');
+        + cbrow('全て大文字','allCaps',T.caps),'fmt');
     const xf = sec('位置・回転','',true, mrow('位置 X','x',M.x,'px') + mrow('位置 Y','y',M.y,'px') + mrow('回転','rot',M.rot,'°') + mrow('スケール','scale',M.scale,'%'),'');
     const face = sec('フェース','faceOn',T.faceOn, crow('カラー','textColor',T.faceColor) + row('不透明度','faceOpacity',T.faceOpacity,0,100,1,'%') + row('ブラー','faceBlur',T.faceBlur,0,50,0.5),'face');
     const outl = `<div class="tsec"><div class="th"><span>アウトライン</span><button class="btn" data-oladd style="margin-left:auto;padding:0 10px" title="Add">＋</button><button class="rst" data-rst="ol" title="Reset">↺</button></div><div class="tbd">${T.outlines.map((o,i)=>`<div class="olbox${o.on?'':' off'}"><div class="oh"><input type="checkbox" data-k="ol:${i}:on"${o.on?' checked':''}>${i+1}<button class="x" data-oldel="${i}" title="Delete">✕</button></div>`
@@ -2089,38 +2098,38 @@ function geoTab(c){
   const ob=(m,l)=>`<button class="osebtn${ose===m?' on':''}" data-ose="${m}">${l}</button>`;
   return `<div class="gh">
       <span style="color:#bdbdbd">出力先</span><select class="sel2" data-k="output">${OUTS.map((o,i)=>`<option value="${i}"${outIdx(c)===i?' selected':''}>${esc(outName(i))}</option>`).join('')}</select>
-      <span style="width:8px"></span><span style="color:#bdbdbd">Mapping</span>
+      <span style="width:8px"></span><span style="color:#bdbdbd">マッピング</span>
       <select class="sel2" id="surfSel"><option value="">このCueだけ</option>${surf.map(n=>`<option value="${esc(n)}"${n===c.surface?' selected':''}>${esc(n)}</option>`).join('')}<option value="__new">＋ 新しいマッピングを作る</option></select>
       ${c.surface?`<input class="in" id="surfName" value="${esc(c.surface)}" style="width:110px" spellcheck="false" title="名前を変える">`:''}
             <button class="btn" id="mapReset" style="margin-left:auto">リセット</button>
     </div>
     <div class="grid2"><div>
-      <div class="gsec">Aspect</div>
-      <div class="g2"><label>Ratio</label><select class="sel2" data-k="aspect">${ASPECTS.map(([v,l])=>`<option value="${v}"${(c.aspect||'')===v?' selected':''}>${l}</option>`).join('')}</select>${c.aspect==='custom'?`${inp('aspectW', c.aspectW||16, 'in num')}<span class="small">:</span>${inp('aspectH', c.aspectH||9, 'in num')}`:''}
+      <div class="gsec">縦横比</div>
+      <div class="g2"><label>比率</label><select class="sel2" data-k="aspect">${ASPECTS.map(([v,l])=>`<option value="${v}"${(c.aspect||'')===v?' selected':''}>${l}</option>`).join('')}</select>${c.aspect==='custom'?`${inp('aspectW', c.aspectW||16, 'in num')}<span class="small">:</span>${inp('aspectH', c.aspectH||9, 'in num')}`:''}
         <button class="btn" data-fit="fit" title="Fit">▣</button><button class="btn" data-fit="fill" title="Fill">▤</button></div>
-      <div class="gsec" style="margin-top:10px">変形（Transform）</div>
-      <div class="g2"><label>Position</label>X ${mi('x',M.x,'px')} Y ${mi('y',M.y,'px')}</div>
-      <div class="g2"><label>Rotation</label>${mi('rot',M.rot,'°')}</div>
-      <div class="g2"><label>Scale（全体）</label>${mi('scale',M.scale,'%')}</div>
-      <div class="g2"><label>Scale X / Y</label>${mi('sx',M.sx)}${mi('sy',M.sy,'%')}</div>
-      <div class="g2"><label>Opacity</label>${inp('opacity', c.opacity, 'in num')}<span class="small">%</span></div>
-      <div class="g2"><label>Blend</label><select class="sel2" data-k="blend">${BLENDS.map(([v,l])=>`<option value="${v}"${(c.blend||'normal')===v?' selected':''}>${l}</option>`).join('')}</select></div>
-      <div class="gsec" style="margin-top:10px">トリム（Crop）</div>
-      <div class="g2"><label>Left / Right</label>${mi('crop.0',M.crop[0])}${mi('crop.2',M.crop[2],'px')}</div>
-      <div class="g2"><label>Top / Bottom</label>${mi('crop.1',M.crop[1])}${mi('crop.3',M.crop[3],'px')}</div>
+      <div class="gsec" style="margin-top:10px">変形</div>
+      <div class="g2"><label>位置</label>X ${mi('x',M.x,'px')} Y ${mi('y',M.y,'px')}</div>
+      <div class="g2"><label>回転</label>${mi('rot',M.rot,'°')}</div>
+      <div class="g2"><label>拡大</label>${mi('scale',M.scale,'%')}</div>
+      <div class="g2"><label>拡大 X / Y</label>${mi('sx',M.sx)}${mi('sy',M.sy,'%')}</div>
+      <div class="g2"><label>不透明度</label>${inp('opacity', c.opacity, 'in num')}<span class="small">%</span></div>
+      <div class="g2"><label>ブレンド</label><select class="sel2" data-k="blend">${BLENDS.map(([v,l])=>`<option value="${v}"${(c.blend||'normal')===v?' selected':''}>${l}</option>`).join('')}</select></div>
+      <div class="gsec" style="margin-top:10px">切り抜き</div>
+      <div class="g2"><label>左 / 右</label>${mi('crop.0',M.crop[0])}${mi('crop.2',M.crop[2],'px')}</div>
+      <div class="g2"><label>上 / 下</label>${mi('crop.1',M.crop[1])}${mi('crop.3',M.crop[3],'px')}</div>
     </div><div>
-      <div class="gsec">歪み（Distort）</div>
-      <div class="g2"><label>Bottom Left</label>X ${mi('dist.3.0',M.dist[3][0])} Y ${mi('dist.3.1',M.dist[3][1])}</div>
-      <div class="g2"><label>Bottom Right</label>X ${mi('dist.2.0',M.dist[2][0])} Y ${mi('dist.2.1',M.dist[2][1])}</div>
-      <div class="g2"><label>Top Right</label>X ${mi('dist.1.0',M.dist[1][0])} Y ${mi('dist.1.1',M.dist[1][1])}</div>
-      <div class="g2"><label>Top Left</label>X ${mi('dist.0.0',M.dist[0][0])} Y ${mi('dist.0.1',M.dist[0][1])}</div>
-      <div class="gsec" style="margin-top:10px">メッシュ（Mesh Warp）</div>
+      <div class="gsec">歪み</div>
+      <div class="g2"><label>左下</label>X ${mi('dist.3.0',M.dist[3][0])} Y ${mi('dist.3.1',M.dist[3][1])}</div>
+      <div class="g2"><label>右下</label>X ${mi('dist.2.0',M.dist[2][0])} Y ${mi('dist.2.1',M.dist[2][1])}</div>
+      <div class="g2"><label>右上</label>X ${mi('dist.1.0',M.dist[1][0])} Y ${mi('dist.1.1',M.dist[1][1])}</div>
+      <div class="g2"><label>左上</label>X ${mi('dist.0.0',M.dist[0][0])} Y ${mi('dist.0.1',M.dist[0][1])}</div>
+      <div class="gsec" style="margin-top:10px">メッシュ</div>
       <div class="g2"><label></label><label class="chk"><input type="checkbox" id="meshOn"${M.mesh.on?' checked':''}> ON</label>
-        <select class="sel2" id="meshGrid">${[2,3,4,5,6,8].map(n=>`<option value="${n}"${M.mesh.cols===n?' selected':''}>${n}×${n}</option>`).join('')}</select><button class="btn" id="meshReset">格子を戻す</button></div>
-      <div class="gsec" style="margin-top:10px">ソフトエッジ（Soft Edge）</div>
-      <div class="g2"><label>Left / Right</label>${mi('soft.l',M.soft.l)}${mi('soft.r',M.soft.r,'px')}</div>
-      <div class="g2"><label>Top / Bottom</label>${mi('soft.t',M.soft.t)}${mi('soft.b',M.soft.b,'px')}</div>
-      <div class="g2"><label>Gamma</label>${mi('soft.gamma',M.soft.gamma)}</div>
+        <select class="sel2" id="meshGrid">${[2,3,4,5,6,8].map(n=>`<option value="${n}"${M.mesh.cols===n?' selected':''}>${n}×${n}</option>`).join('')}</select><button class="btn" id="meshReset">戻す</button></div>
+      <div class="gsec" style="margin-top:10px">ソフトエッジ</div>
+      <div class="g2"><label>左 / 右</label>${mi('soft.l',M.soft.l)}${mi('soft.r',M.soft.r,'px')}</div>
+      <div class="g2"><label>上 / 下</label>${mi('soft.t',M.soft.t)}${mi('soft.b',M.soft.b,'px')}</div>
+      <div class="g2"><label>ガンマ</label>${mi('soft.gamma',M.soft.gamma)}</div>
       
     </div></div>`;
 }
@@ -2131,21 +2140,21 @@ function fxTab(c, kind){
   const list = kind==='v'?c.vfx:c.afx, DEF = kind==='v'?VFX:AFX;
   let sel = list.find(f=>f.id===fxSel[c.id]) || list[0];
   const items = list.map(f=>{ const d=DEF[f.type]; if(!d) return ''; return `<div class="fxitem${sel&&f.id===sel.id?' on':''}${f.on?'':' off'}" data-fxsel="${f.id}" draggable="true">
-      <input type="checkbox" data-fxon="${f.id}"${f.on?' checked':''} title="ON / OFF"><span class="n">${esc(d.name)}<small>${esc(d.ja)}</small></span><button class="x" data-fxdel="${f.id}" title="削除">×</button></div>`; }).join('');
+      <input type="checkbox" data-fxon="${f.id}"${f.on?' checked':''} title="ON / OFF"><span class="n">${esc(d.ja)}</span><button class="x" data-fxdel="${f.id}" title="削除">×</button></div>`; }).join('');
   let params='';
   if(sel && kind==='a' && sel.type==='eq'){ normalizeEq(sel.p);
-    params = `<div class="sect" style="display:flex;align-items:center;gap:10px">Channel EQ<span class="small">イコライザー</span><button class="btn" data-eqopen="${sel.id}" style="margin-left:auto">EQ 画面を開く</button><button class="btn" data-fxreset>初期値に戻す</button></div>
+    params = `<div class="sect" style="display:flex;align-items:center;gap:10px">EQ<button class="btn" data-eqopen="${sel.id}" style="margin-left:auto">EQ画面</button><button class="btn" data-fxreset>初期値に戻す</button></div>
       <canvas class="eqmini" id="eqmini" data-eqopen="${sel.id}" title="EQ"></canvas>`;
   } else if(sel && DEF[sel.type]){ const d=DEF[sel.type];
-    params = `<div class="sect" style="display:flex;align-items:center;gap:10px">${esc(d.name)}<span class="small">${esc(d.ja)}</span><button class="btn" data-fxreset style="margin-left:auto">初期値に戻す</button></div>` +
+    params = `<div class="sect" style="display:flex;align-items:center;gap:10px">${esc(d.ja)}<button class="btn" data-fxreset style="margin-left:auto">初期値に戻す</button></div>` +
       d.ps.map(pd=>{ const v=sel.p[pd.k] ?? pd.def;
-        if(pd.t==='color') return `<div class="fxp"><label>${pd.l}</label><input type="color" data-fxc="${pd.k}" value="${esc(v)}"></div>`;
-        if(pd.t==='select') return `<div class="fxp"><label>${pd.l}</label><select class="sel2" data-fxs="${pd.k}">${Object.entries(pd.o).map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${l}</option>`).join('')}</select></div>`;
-        if(pd.t==='check') return `<div class="fxp"><label>${pd.l}</label><input type="checkbox" data-fxk="${pd.k}"${v?' checked':''}></div>`;
-        return `<div class="fxp"><label>${pd.l}</label><input type="range" min="${pd.log?0:pd.min}" max="${pd.log?1000:pd.max}" step="${pd.log?1:(pd.step||1)}" data-fxp="${pd.k}" value="${fxSliderPos(pd,v)}"><input class="in num" data-fxn="${pd.k}" value="${v}" spellcheck="false"><span class="small">${pd.u||''}</span></div>`; }).join('');
+        if(pd.t==='color') return `<div class="fxp"><label>${JPL[pd.l]||pd.l}</label><input type="color" data-fxc="${pd.k}" value="${esc(v)}"></div>`;
+        if(pd.t==='select') return `<div class="fxp"><label>${JPL[pd.l]||pd.l}</label><select class="sel2" data-fxs="${pd.k}">${Object.entries(pd.o).map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${JPL[l]||l}</option>`).join('')}</select></div>`;
+        if(pd.t==='check') return `<div class="fxp"><label>${JPL[pd.l]||pd.l}</label><input type="checkbox" data-fxk="${pd.k}"${v?' checked':''}></div>`;
+        return `<div class="fxp"><label>${JPL[pd.l]||pd.l}</label><input type="range" min="${pd.log?0:pd.min}" max="${pd.log?1000:pd.max}" step="${pd.log?1:(pd.step||1)}" data-fxp="${pd.k}" value="${fxSliderPos(pd,v)}"><input class="in num" data-fxn="${pd.k}" value="${v}" spellcheck="false"><span class="small">${pd.u||''}</span></div>`; }).join('');
   } else params = ``;
   return `<div class="fxwrap" data-fxkind="${kind}"><div class="fxlist">
-      <div class="fxhead">${kind==='v'?'Video':'Audio'} Effects<button class="btn" data-fxadd="${kind}">＋ 追加</button></div>
+      <div class="fxhead">${kind==='v'?'映像FX':'音FX'}<button class="btn" data-fxadd="${kind}">＋ 追加</button></div>
       ${items || ''}
       
     </div><div class="fxparams">${params}</div></div>`;
@@ -2363,12 +2372,12 @@ function midiTab(c){
   const sel=(k,o)=>`<select class="sel2" data-k="${k}">${Object.entries(o).map(([v,l])=>`<option value="${v}"${String(c[k])===String(v)?' selected':''}>${l}</option>`).join('')}</select>`;
   const m=c.midiMsg, isNote=m==='note_on'||m==='note_off', isMsc=m.startsWith('msc');
   return `<div class="grid2"><div>
-    ${field('Port', `<select class="sel2" data-k="midiPort"><option value="">既定の出力${midiAcc?'':'（MIDI 未接続）'}</option>${outs.map(o=>`<option value="${o.id}"${o.id===c.midiPort?' selected':''}>${esc(o.name)}</option>`).join('')}</select>`)}
-    ${field('Message', sel('midiMsg', MIDI_MSG))}
-    ${!isMsc && m!=='sysex' ? field('Channel', inp('midiCh', c.midiCh, 'in num')) : ''}
-    ${isNote ? field('Note', inp('midiNum', c.midiNum, 'in num') + inp('midiVal', c.midiVal, 'in num') + '<span class="small">ノート番号 / ベロシティ</span>') : ''}
-    ${m==='cc' ? field('Control', inp('midiNum', c.midiNum, 'in num') + inp('midiVal', c.midiVal, 'in num') + '<span class="small">CC番号 / 値</span>') : ''}
-    ${m==='pc' ? field('Program', inp('midiNum', c.midiNum, 'in num')) : ''}
+    ${field('ポート', `<select class="sel2" data-k="midiPort"><option value="">既定の出力${midiAcc?'':'（MIDI 未接続）'}</option>${outs.map(o=>`<option value="${o.id}"${o.id===c.midiPort?' selected':''}>${esc(o.name)}</option>`).join('')}</select>`)}
+    ${field('種類', sel('midiMsg', MIDI_MSG))}
+    ${!isMsc && m!=='sysex' ? field('CH', inp('midiCh', c.midiCh, 'in num')) : ''}
+    ${isNote ? field('ノート', inp('midiNum', c.midiNum, 'in num') + inp('midiVal', c.midiVal, 'in num') + '<span class="small">ノート番号 / ベロシティ</span>') : ''}
+    ${m==='cc' ? field('CC', inp('midiNum', c.midiNum, 'in num') + inp('midiVal', c.midiVal, 'in num') + '<span class="small">CC番号 / 値</span>') : ''}
+    ${m==='pc' ? field('PC', inp('midiNum', c.midiNum, 'in num')) : ''}
     ${m==='sysex' ? field('SysEx', inp('midiSysex', c.midiSysex) ) : ''}
     ${isMsc ? field('MSC', 'Device ' + inp('mscDev', c.mscDev, 'in num') + ' Cue ' + inp('mscCue', c.mscCue, 'in num') + '') : ''}
     ${field('', '<button class="btn" id="midiTest">テスト送信</button>')}
@@ -2380,7 +2389,7 @@ function renderMidiSettings(){ const box=document.getElementById('midiBox'); if(
   box.innerHTML=`<span class="midiled" id="midiLed"></span>
     入力 <select class="sel2" id="midiInSel"><option value="all">すべて</option>${ins.map(i=>`<option value="${i.id}"${i.id===settings.midiIn?' selected':''}>${esc(i.name)}</option>`).join('')}</select>
     出力 <select class="sel2" id="midiOutSel"><option value="">${outs.length?'最初の機器':'（なし）'}</option>${outs.map(o=>`<option value="${o.id}"${o.id===settings.midiOut?' selected':''}>${esc(o.name)}</option>`).join('')}</select>
-    <br><span style="display:inline-block;margin-top:6px"></span>GO <button class="btn${learnFor==='go'?' learn':''}" id="midiGoLearn">${learnFor==='go'?'MIDI …':'MIDI Learn'}</button>
+    <br><span style="display:inline-block;margin-top:6px"></span>GO <button class="btn${learnFor==='go'?' learn':''}" id="midiGoLearn">${learnFor==='go'?'MIDI …':'MIDI学習'}</button>
     <span class="small">${settings.midiGo?esc(midiTrigLabel(settings.midiGo)):'未設定'}</span>
     <label class="chk" style="display:inline-flex;margin-left:12px"><input type="checkbox" id="mscIn"${settings.mscIn?' checked':''}> MSC を受ける（Device ${settings.mscDev}）</label>
     <label class="chk" style="display:inline-flex;margin-left:12px"><input type="checkbox" id="tcInChk"${settings.tcIn?' checked':''}> タイムコード（MTC）を受ける</label>`; }
@@ -2420,11 +2429,11 @@ function pumpMTC(){
 function tcTab(c){
   const outs = midiAcc ? [...midiAcc.outputs.values()] : [];
   return `<div class="grid2"><div>
-    ${field('Port', `<select class="sel2" data-k="tcPort"><option value="">既定の出力${midiAcc?'':'（MIDI 未接続）'}</option>${outs.map(o=>`<option value="${o.id}"${o.id===c.tcPort?' selected':''}>${esc(o.name)}</option>`).join('')}</select>`)}
-    ${field('Format', '<select class="sel2" disabled><option>MTC（MIDI タイムコード）</option></select>')}
-    ${field('Rate', `<select class="sel2" data-k="tcRate">${Object.entries(TC_RATES).map(([v,l])=>`<option value="${v}"${+v===+c.tcRate?' selected':''}>${l}</option>`).join('')}</select>`)}
-    ${field('Start', inp('tcStart', c.tcStart, 'in time') + '')}
-    ${field('Duration', inp('duration', fmt(c.duration), 'in time') + '<span class="small">0 = ∞</span>')}
+    ${field('ポート', `<select class="sel2" data-k="tcPort"><option value="">既定の出力${midiAcc?'':'（MIDI 未接続）'}</option>${outs.map(o=>`<option value="${o.id}"${o.id===c.tcPort?' selected':''}>${esc(o.name)}</option>`).join('')}</select>`)}
+    ${field('形式', '<select class="sel2" disabled><option>MTC（MIDI タイムコード）</option></select>')}
+    ${field('レート', `<select class="sel2" data-k="tcRate">${Object.entries(TC_RATES).map(([v,l])=>`<option value="${v}"${+v===+c.tcRate?' selected':''}>${l}</option>`).join('')}</select>`)}
+    ${field('開始', inp('tcStart', c.tcStart, 'in time') + '')}
+    ${field('長さ', inp('duration', fmt(c.duration), 'in time') + '<span class="small">0 = ∞</span>')}
   </div><div></div></div>`;
 }
 
@@ -2450,9 +2459,9 @@ function netTab(c){
   const sel=`<select class="sel2" data-k="netProto">${Object.entries(NET_PROTO).map(([v,l])=>`<option value="${v}"${v===c.netProto?' selected':''}>${l}</option>`).join('')}</select>`;
   const body=c.netProto!=='http_get';
   return `<div class="grid2"><div>
-    ${field('Type', sel)}
+    ${field('種類', sel)}
     ${field('URL', inp('netUrl', c.netUrl, 'in grow', 'placeholder="http://192.168.0.10/api/scene/3"'))}
-    ${body ? field('Body', inp('netBody', c.netBody, 'in grow', 'placeholder=\'{"scene":3}\'')) : ''}
+    ${body ? field('本文', inp('netBody', c.netBody, 'in grow', 'placeholder=\'{"scene":3}\'')) : ''}
     ${c.netProto.startsWith('http_') && body ? field('Content-Type', inp('netType', c.netType)) : ''}
     ${field('', '<button class="btn" id="netTest">テスト送信</button>')}
   </div><div></div></div>`;
@@ -2798,7 +2807,7 @@ window.addEventListener('dragover', e=>{ if([...(e.dataTransfer?.types||[])].inc
 window.addEventListener('drop', e=>{ if(e.dataTransfer?.files?.length){ e.preventDefault(); const list=findParentList(selected)||cues; const i=list.findIndex(x=>x.id===selected); importFiles(e.dataTransfer.files, {list, index:i<0?list.length:i+1}); } });
 
 /* ---- inspector ---- */
-$('itabs').addEventListener('click', e=>{ const b=e.target.closest('[data-tab]'); if(!b) return; b.blur(); inspTab=b.dataset.tab; if(inspTab!=='Geometry') ose=null; renderInspector(); });
+$('itabs').addEventListener('click', e=>{ const b=e.target.closest('[data-tab]'); if(!b) return; b.blur(); inspFell=''; inspTab=b.dataset.tab; if(inspTab!=='Geometry') ose=null; renderInspector(); });
 const NUMERIC = new Set(['aspectW','aspectH','hScale','wordSpacing','tracking','kerning','lineSpacing','baseline','slant','faceOpacity','faceBlur','outlineOpacity','outlineBlur','outlineWidth','glowOpacity','glowBlur','glowRadius','shadowOpacity','shadowBlur','shadowDistance','shadowAngle','bgOpacity','output','fadeX','fadeY','fadeScale','fadeRot','animInDur','animOutDur','tcRate','outPair','midiCh','midiNum','midiVal','mscDev','camDelay','loop','rate','fadeIn','fadeOut','volume','posX','posY','scale','rotation','opacity','fontSize','fadeVol','fadeOp',
   'pan','eqLow','eqMid','eqHigh','compThresh','compRatio','delayMix','delayTime','delayFb','revMix','revSize','fxBlur','fxBright','fxContrast','fxSat','fxHue','fxGray','fxInvert',
   'fontWeight','letterSpacing','lineHeight','strokeW','bgOpacity','phoneBright','blinkHz']);
@@ -2905,7 +2914,7 @@ ibody.addEventListener('input', e=>{ const el=e.target; if(!el.matches('input[da
 ibody.addEventListener('change', e=>{ const el=e.target;
   if(el.dataset.fxon){ const {list}=curFx(); const f=list&&list.find(x=>x.id===el.dataset.fxon); if(f){ snapshot(); f.on=el.checked; save(); renderInspector(); } return; }
   if(el.dataset.fxc||el.dataset.fxs||el.dataset.fxk){ const {f}=curFx(); if(!f) return; snapshot(); const k=el.dataset.fxc||el.dataset.fxs||el.dataset.fxk; f.p[k] = el.dataset.fxk ? el.checked : el.value; save(); return; }
-  if(el.id==='meshOn'){ const c=find(ibody.dataset.cue); snapshot(); getMap(c).mesh.on=el.checked; if(el.checked){ ose='mesh'; showStage(); } else if(ose==='mesh') ose=null; ovlKey='x'; save(); renderInspector(); return; }
+  if(el.id==='meshOn'){ const c=find(ibody.dataset.cue); snapshot(); getMap(c).mesh.on=el.checked; if(el.checked){ ose='mesh'; showStage(0,true); } else if(ose==='mesh') ose=null; ovlKey='x'; save(); renderInspector(); return; }
   if(el.id==='meshGrid'){ const c=find(ibody.dataset.cue); snapshot(); const m=getMap(c).mesh, n=+el.value; m.cols=n; m.rows=n; m.pts=[]; ovlKey='x'; save(); renderInspector(); return; }
   if(el.id==='surfSel'){ const c=find(ibody.dataset.cue); snapshot();
     if(el.value==='__new'){ const used=new Set(Object.keys(settings.surfaces)); const name=['Wall','Floor','Window','Scrim'].find(n=>!used.has(n)) || ('Mapping '+(used.size+1));
@@ -2931,7 +2940,7 @@ ibody.addEventListener('click', e=>{
   const od=t.closest('[data-oldel]'); if(od){ od.blur(); const c=find(ibody.dataset.cue); if(!c||c.locked) return; snapshot(); olEnsure(c).splice(+od.dataset.oldel,1); save(); renderInspector(); return; }
   const fb=t.closest('[data-fit]'); if(fb){ fb.blur(); const c=find(ibody.dataset.cue); if(!c||c.locked) return; const pl=editPlayer(); const m=mediaOf(c); let w=pl&&pl.w||m&&m.w, h=pl&&pl.h||m&&m.h; if(!w||!h){ toast('✕', true); return; }
     const ar=aspectOf(c); if(ar) w=Math.round(h*ar); const M=getMap(c); snapshot(); const kx=(M.sx??100)/100, ky=(M.sy??100)/100; const sc=(fb.dataset.fit==='fit'?Math.min:Math.max)(1920/(w*kx), 1080/(h*ky)); M.scale=Math.round(sc*1000)/10; M.x=0; M.y=0; M.rot=0; save(); ovlKey='x'; render(); return; }
-  const ob=t.closest('[data-ose]'); if(ob){ ob.blur(); ose = ose===ob.dataset.ose ? null : ob.dataset.ose; if(ose) showStage(); if(ose==='mesh'){ const c=find(ibody.dataset.cue); const M=getMap(c); if(!M.mesh.on){ snapshot(); M.mesh.on=true; save(); } } ovlKey='x'; renderInspector(); return; }
+  const ob=t.closest('[data-ose]'); if(ob){ ob.blur(); ose = ose===ob.dataset.ose ? null : ob.dataset.ose; if(ose) showStage(0,true); if(ose==='mesh'){ const c=find(ibody.dataset.cue); const M=getMap(c); if(!M.mesh.on){ snapshot(); M.mesh.on=true; save(); } } ovlKey='x'; renderInspector(); return; }
   if(t.id==='hkCap'){ t.blur(); const c=find(ibody.dataset.cue); hkCapture = hkCapture===c.id ? null : c.id; renderInspector(); return; }
   if(t.id==='fadeGeoCopy'){ t.blur(); const c=find(ibody.dataset.cue), tc=tgt(c); if(!tc){ toast('✕ Target', true); return; } const M=getMap(tc); snapshot(); Object.assign(c,{fadeGeoOn:true, fadeX:M.x, fadeY:M.y, fadeScale:M.scale, fadeRot:M.rot}); render(); toast('✓'); return; }
   if(t.id==='unlockBtn'){ t.blur(); const c=find(ibody.dataset.cue); snapshot(); c.locked=false; render(); return; }
@@ -2963,11 +2972,11 @@ notes.addEventListener('blur', ()=>{ const c=find(playhead); if(c && c.notes!==n
 $('mode').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; b.blur(); mode=b.dataset.m; if(mode==='show'){ ose=null; ovlKey='x'; }
   [...$('mode').children].forEach(x=>x.classList.toggle('on', x===b)); $('win').classList.toggle('show', mode==='show'); renderList(); });
 $('btnSide').addEventListener('click', e=>{ e.currentTarget.blur(); $('side').classList.toggle('hide'); e.currentTarget.classList.toggle('on'); renderSide(); });
-$('btnStage').addEventListener('click', e=>{ e.currentTarget.blur(); const w=$('stagewin'); w.classList.toggle('hide'); e.currentTarget.classList.toggle('on', !w.classList.contains('hide')); fitStage(); });
+$('btnStage').addEventListener('click', e=>{ e.currentTarget.blur(); const w=$('stagewin'); w.classList.toggle('hide'); stageUserHidden=w.classList.contains('hide'); e.currentTarget.classList.toggle('on', !w.classList.contains('hide')); fitStage(); });
 $('uiFont').addEventListener('change', e=>{ try{ if(e.target.value) localStorage.setItem('alienlab.uifont',e.target.value); else localStorage.removeItem('alienlab.uifont'); }catch(err){} applyUIFont(); });
 $('uiFontReset').addEventListener('click', e=>{ e.currentTarget.blur(); try{ localStorage.removeItem('alienlab.uifont'); }catch(err){} applyUIFont(); fillUIFont(); });
 $('oseBar').addEventListener('click', e=>{ const b=e.target.closest('[data-oseb]'); if(!b) return; b.blur(); setOse(b.dataset.oseb); });
-$('btnStageClose').addEventListener('click', e=>{ e.currentTarget.blur(); $('stagewin').classList.add('hide'); $('btnStage').classList.remove('on'); });
+$('stagewin').addEventListener('click', e=>{ if(!e.target.closest('#btnStageClose')) return; e.stopPropagation(); stageUserHidden=true; $('stagewin').classList.add('hide'); $('btnStage').classList.remove('on'); ose=null; if(document.activeElement) document.activeElement.blur(); });
 $('btnPhones').addEventListener('click', e=>{ e.currentTarget.blur(); const w=$('phonewin'); w.classList.toggle('hide'); e.currentTarget.classList.toggle('on', !w.classList.contains('hide')); });
 $('btnPhoneClose').addEventListener('click', e=>{ e.currentTarget.blur(); $('phonewin').classList.add('hide'); $('btnPhones').classList.remove('on'); });
 $('btnPop').addEventListener('click', e=>{ e.currentTarget.blur(); openOutputWindow(shownOut); });
