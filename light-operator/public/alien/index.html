@@ -428,6 +428,7 @@ input[type=color]{width:34px;height:22px;border:1px solid #3c3c3c;background:#1a
 .layer.text .tx{position:absolute;left:0;top:0;display:block}
 .layer.text canvas{display:block}
 .tpv{height:100%;margin-bottom:0;border:1px solid #3a3a3a;border-radius:4px;background:repeating-conic-gradient(#2c2c2c 0 25%,#232323 0 50%) 0 0/16px 16px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.dial{display:inline-block;width:26px;height:26px;cursor:grab;touch-action:none;flex:none;margin-right:2px}.dial svg{width:100%;height:100%;display:block}.dial circle:first-child{fill:#2b2b2b;stroke:#6a6a6a;stroke-width:1.2}.dial line{stroke:#e8c53a;stroke-width:2;stroke-linecap:round}.dial circle:last-child{fill:#e8c53a}
 .tpv canvas{max-width:100%;max-height:100%}
 .olbox{border:1px solid #3a3a3a;border-radius:5px;margin:0 0 8px;padding:2px 8px 6px;background:#212121}
 .olbox.off{opacity:.55}
@@ -650,7 +651,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.29.0';
+const VERSION = '0.30.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -861,10 +862,11 @@ function problem(c){
 }
 let dirty=false;
 function setDirty(v){ dirty=v; const m=document.getElementById('dirtyMark'); if(m) m.textContent = v ? '● 未保存' : ''; }
+let snapMute=false;
 let _ubase=null, _ucov=false, _utm=null;
 function uSettle(){ try{ const cur=JSON.stringify(lists); if(_ubase===null){ _ubase=cur; _ucov=false; return; } if(cur!==_ubase){ if(!_ucov){ undoStack.push(_ubase); if(undoStack.length>200) undoStack.shift(); redoStack.length=0; setDirty(true); } _ubase=cur; } _ucov=false; }catch(e){} }
 function uSched(){ clearTimeout(_utm); _utm=setTimeout(uSettle,250); }
-function snapshot(){ if(_ubase===null) _ubase=JSON.stringify(lists); _ucov=true; setDirty(true); undoStack.push(JSON.stringify(lists)); if(undoStack.length>200) undoStack.shift(); redoStack.length=0; }
+function snapshot(){ if(snapMute) return; if(_ubase===null) _ubase=JSON.stringify(lists); _ucov=true; setDirty(true); undoStack.push(JSON.stringify(lists)); if(undoStack.length>200) undoStack.shift(); redoStack.length=0; }
 let toastT;
 function toast(msg, danger){ const t=$('toast'); t.textContent=msg; t.className='toast on'+(danger?' danger':''); clearTimeout(toastT); toastT=setTimeout(()=>t.className='toast',1800); }
 function nextNumber(){ let max=0; walkAll(c=>{ if(/^\d+$/.test(c.number)) max=Math.max(max,+c.number); }); return String(max+1); }
@@ -984,10 +986,19 @@ function ensureOutputs(){ const n=outCount();
   while(OUTS.length>n){ const o=OUTS.pop(); if(o.win && !o.win.closed) try{ o.win.close(); }catch(e){} [...o.canvas.children].forEach(L=>OUTS[0].canvas.appendChild(L)); o.view.remove(); }
   if(shownOut>=OUTS.length) setShown(0); renderOutSel(); }
 let stageView=$('stageview'), stageCanvas=$('stagecanvas');
-function fitOut(o){ const w=o.view.clientWidth, h=o.view.clientHeight; if(!w||!h) return; const sc=Math.min(w/1920,h/1080); o.scale=sc; o.off=[(w-1920*sc)/2,(h-1080*sc)/2];
+function fitOut(o){ const w=o.view.clientWidth, h=o.view.clientHeight; if(!w||!h) return; const f=Math.min(w/1920,h/1080), zm=(o.view.id==='stageview'&&o.zoom)||1, sc=f*zm; o.scale=sc; o.off=[(w-1920*sc)/2+(zm!==1?(o.panX||0):0),(h-1080*sc)/2+(zm!==1?(o.panY||0):0)];
   o.canvas.style.transform=`translate(${o.off[0]}px,${o.off[1]}px) scale(${sc})`;
   if(typeof ovl!=='undefined' && ovl.parentNode===o.view){ ovl.style.transform=o.canvas.style.transform; stageScale=sc; stageOff=o.off; ovlKey=''; } }
 function fitStage(){ OUTS.forEach(fitOut); }
+(function(){ const v=document.getElementById('stageview'); if(!v) return;
+  v.addEventListener('wheel', e=>{ const o=OUTS.find(x=>x.view===v); if(!o) return; e.preventDefault();
+    const r=v.getBoundingClientRect(), cx=e.clientX-r.left, cy=e.clientY-r.top, w=v.clientWidth, h=v.clientHeight, f=Math.min(w/1920,h/1080);
+    if(e.ctrlKey){ const z0=o.zoom||1, z1=clamp(z0*Math.exp(-e.deltaY*0.006),1,12); if(z1===z0) return; const sc0=f*z0, sc1=f*z1;
+      const ox0=(w-1920*sc0)/2+(z0!==1?(o.panX||0):0), oy0=(h-1080*sc0)/2+(z0!==1?(o.panY||0):0); const px=(cx-ox0)/sc0, py=(cy-oy0)/sc0;
+      o.zoom=z1; o.panX=cx-px*sc1-(w-1920*sc1)/2; o.panY=cy-py*sc1-(h-1080*sc1)/2; if(z1<=1.001){ o.zoom=1; o.panX=o.panY=0; } }
+    else if((o.zoom||1)>1){ o.panX=(o.panX||0)-e.deltaX; o.panY=(o.panY||0)-e.deltaY; }
+    else return;
+    fitOut(o); }, {passive:false}); })();
 function renderOutSel(){ const sel=$('outSel'); if(!sel) return; sel.innerHTML=OUTS.map((o,i)=>`<option value="${i}"${i===shownOut?' selected':''}>${esc(outName(i))}${outOpen(i)?'（別ウィンドウ）':''}</option>`).join(''); sel.style.display = OUTS.length>1 ? '' : 'none';
   $('outPopNote').textContent = OUTS.length>1 ? '' : '— '+outName(0); }
 function setShown(i){ const win=$('stagewin'); const cur=OUTS[shownOut]; if(cur && cur.view.parentNode===win) cur.view.remove();
@@ -1419,8 +1430,8 @@ function layoutText(c, T){
 function renderTextCanvas(c, cv, limit){
   const T=tf(c), G=layoutText(c,T), fs=T.size, sx=T.hScale/100;
   const _sk=c.text+'|'+JSON.stringify(T); if(cv._xk!==_sk){ cv._xk=_sk; cv._xp=0; cv._xn=0; } const XP=cv._xp||0;
-  const ols=T.outlines.filter(o=>o.on&&o.width>0);
-  const maxO=Math.max(0,...ols.map(o=>o.width+o.blur*2)), maxW=Math.max(0,...ols.map(o=>o.width));
+  const ols=T.outlines.filter(o=>o.on&&o.width>0); { let acc=0; ols.forEach(o=>{ acc+=o.width; o.cw=acc; }); }
+  const maxO=Math.max(0,...ols.map(o=>o.cw+o.blur*2)), maxW=Math.max(0,...ols.map(o=>o.cw));
   const glowR=T.glowOn?T.glowRadius+T.glowBlur*2+maxW:0, rad=T.shadowAngle*Math.PI/180;
   const sdx=Math.cos(rad)*T.shadowDistance, sdy=-Math.sin(rad)*T.shadowDistance, shExt=T.shadowOn?T.shadowDistance+T.shadowBlur*2.5:0;
   const bpx=T.bgOn?fs*.5:0, bpy=T.bgOn?fs*.15:0, pad=Math.ceil(Math.max(maxO,glowR,shExt,T.faceBlur*2,T.d3On?T.d3Depth:0)+fs*.25+4+XP), BH=Math.max(G.H,T.boxH||0), dyA=T.vertical?0:(T.valign==='top'?-(BH-G.H)/2:T.valign==='bottom'?(BH-G.H)/2:0);
@@ -1429,7 +1440,7 @@ function renderTextCanvas(c, cv, limit){
   try{ const gm=_tmc; gm.font=textFontStr(T); gm.textBaseline='middle';
     if(!G.vertical){ try{ gm.letterSpacing=G.trk+'px'; gm.wordSpacing=T.wordSpacing+'px'; }catch(e){}
       G.L.forEach(l=>{ const ox=T.align==='center'?(G.W-l.w)/2:T.align==='right'?G.W-l.w:0;
-        l.items.forEach(it=>{ let x=0; for(const q of Array.from(it.s)){ const m=gm.measureText(q); const a0=ox+it.x+x; extX=Math.max(extX, -(a0-m.actualBoundingBoxLeft), (a0+m.actualBoundingBoxRight)-G.W); x+=m.width; } }); });
+        l.items.forEach(it=>{ let x=0; for(const q of Array.from(it.s)){ const m=gm.measureText(q); const a0=ox+it.x+x; extX=Math.max(extX, -(a0-m.actualBoundingBoxLeft), (a0+m.actualBoundingBoxRight)-G.W); if(q.trim()){ l.i0=Math.min(l.i0==null?1e9:l.i0,a0-m.actualBoundingBoxLeft); l.i1=Math.max(l.i1==null?-1e9:l.i1,a0+m.actualBoundingBoxRight); l.t=Math.min(l.t==null?1e9:l.t,l.y-m.actualBoundingBoxAscent); l.b=Math.max(l.b==null?-1e9:l.b,l.y+m.actualBoundingBoxDescent); } x+=m.width; } }); });
     } else { G.L.forEach(l=>{ const oy=T.align==='center'?(G.H-l.h)/2:T.align==='right'?G.H-l.h:0; l.items.forEach(it=>{ const y=oy+it.y; extY=Math.max(extY, -(y-fs*.7), (y+fs*.7)-G.H); }); }); }
   }catch(e){}
   extX=Math.max(0,Math.ceil(extX)); extY=Math.max(0,Math.ceil(extY));
@@ -1453,19 +1464,19 @@ function renderTextCanvas(c, cv, limit){
   const withCtx=(ctx,fn)=>{ const o=g; g=ctx; try{ fn(); }finally{ g=o; } };
   const mkc=()=>{ const t=document.createElement('canvas'); t.width=pw; t.height=ph; const x=t.getContext('2d'); x.setTransform(K,0,0,K,0,0); return t; };
   let baseOff=fs*.3, xh=fs*.5; try{ const gm=_tmc; gm.font=textFontStr(T); gm.textBaseline='alphabetic'; const mm=gm.measureText('Hxg'); if(mm.emHeightAscent!=null) baseOff=(mm.emHeightAscent-mm.emHeightDescent)/2; xh=gm.measureText('x').actualBoundingBoxAscent||fs*.5; gm.textBaseline='middle'; }catch(e){}
-  let inkMin=0, inkMax=G.W; if(!G.vertical){ inkMin=Infinity; inkMax=-Infinity; G.L.forEach(l=>{ const ox=T.align==='center'?(G.W-l.w)/2:T.align==='right'?G.W-l.w:0; inkMin=Math.min(inkMin,ox); inkMax=Math.max(inkMax,ox+Math.max(0,l.w-G.trk)); }); if(!isFinite(inkMin)){ inkMin=0; inkMax=G.W; } }
-  if(T.bgOn){ g.save(); g.fillStyle=hexA(T.bgColor,T.bgOpacity/100); const bw=(inkMax-inkMin)*sx+bpx*2, bh=BH+bpy*2, bx=cw/2+(inkMin-G.W/2)*sx-bpx, by=(ch-bh)/2, r=fs*.15; g.beginPath(); if(g.roundRect) g.roundRect(bx,by,bw,bh,r); else g.rect(bx,by,bw,bh); g.fill(); g.restore(); }
+  let inkMin=0, inkMax=G.W, inkT=0, inkB=G.H; if(!G.vertical){ inkMin=1e9; inkMax=-1e9; inkT=1e9; inkB=-1e9; G.L.forEach(l=>{ const ox=T.align==='center'?(G.W-l.w)/2:T.align==='right'?G.W-l.w:0; if(l.i0==null||l.i0>l.i1){ l.i0=ox; l.i1=ox+Math.max(0,l.w-G.trk); l.t=l.y-fs*.4; l.b=l.y+fs*.4; } inkMin=Math.min(inkMin,l.i0); inkMax=Math.max(inkMax,l.i1); inkT=Math.min(inkT,l.t); inkB=Math.max(inkB,l.b); }); if(inkMin>inkMax){ inkMin=0; inkMax=G.W; inkT=0; inkB=G.H; } }
+  if(T.bgOn){ g.save(); g.fillStyle=hexA(T.bgColor,T.bgOpacity/100); let bw=(inkMax-inkMin)*sx+bpx*2, bh=(inkB-inkT)+bpy*2, bx=cw/2+(inkMin-G.W/2)*sx-bpx, by=ch/2+dyA-(T.vertical?0:T.baseline)+((inkT+inkB)/2-G.H/2)-bh/2; if(T.vertical){ bw=G.W*sx+bpx*2; bh=BH+bpy*2; bx=(cw-bw)/2+T.baseline; by=(ch-bh)/2; } else if(T.boxH>G.H){ bh=BH+bpy*2; by=(ch-bh)/2; } const r=fs*.15; if(!T.vertical&&T.slant){ const shx=Math.abs(Math.tan(T.slant*Math.PI/180))*(inkB-inkT)/2*sx; bw+=shx*2; bx-=shx; } g.beginPath(); if(g.roundRect) g.roundRect(bx,by,bw,bh,r); else g.rect(bx,by,bw,bh); g.fill(); g.restore(); }
   if(T.glowOn){ g.save(); g.filter=`blur(${T.glowBlur*K}px)`; pass(()=>{ g.lineJoin='round'; g.lineWidth=(T.glowRadius+maxW)*2; g.strokeStyle=hexA(T.glowColor,T.glowOpacity/100); g.fillStyle=hexA(T.glowColor,T.glowOpacity/100); glyphs('stroke'); glyphs('fill'); }); g.restore(); }
   const mixHex=(h,t,k)=>{ const n=parseInt(String(h||'#000').slice(1),16), r=n>>16&255, gg=n>>8&255, bb=n&255, m=parseInt(String(t).slice(1),16); return `rgb(${Math.round(r+((m>>16&255)-r)*k)},${Math.round(gg+((m>>8&255)-gg)*k)},${Math.round(bb+((m&255)-bb)*k)})`; };
   if(T.d3On&&T.d3Depth>0){ const a=T.d3Angle*Math.PI/180, D=T.d3Depth, st=Math.max(1,D/80);
-    const wr=ols.filter(o=>o.wrap3d).sort((x,y)=>y.width-x.width), wrapO=wr.length>0;
-    for(const o0 of wr){ for(let d=D; d>=0; d-=st){ g.save(); g.translate(Math.cos(a)*d, -Math.sin(a)*d); g.fillStyle=hexA(o0.color,o0.opacity/100); g.strokeStyle=g.fillStyle; pass(()=>{ g.lineJoin=o0.join||'round'; g.lineWidth=o0.width*2; glyphs('fill'); glyphs('stroke'); }); g.restore(); } }
+    const wr=ols.filter(o=>o.wrap3d).sort((x,y)=>y.cw-x.cw), wrapO=wr.length>0;
+    for(const o0 of wr){ for(let d=D; d>=0; d-=st){ g.save(); g.translate(Math.cos(a)*d, -Math.sin(a)*d); g.fillStyle=hexA(o0.color,o0.opacity/100); g.strokeStyle=g.fillStyle; pass(()=>{ g.lineJoin=o0.join||'round'; g.lineWidth=o0.cw*2; glyphs('fill'); glyphs('stroke'); }); g.restore(); } }
     for(let d=D; d>=st; d-=st){ const t=d/D; let col=mixHex(T.d3Color,'#000000',T.d3Shade/100*t*.85); if(T.d3Shine>0) col=mixHex(col.startsWith('rgb')?('#'+[...col.matchAll(/\d+/g)].map(m=>(+m[0]).toString(16).padStart(2,'0')).join('')):col,'#ffffff',T.d3Shine/100*.6*Math.pow(1-t,3)); g.save(); g.translate(Math.cos(a)*d, -Math.sin(a)*d); g.fillStyle=col; g.strokeStyle=col; pass(()=>{ g.lineJoin='round'; g.lineWidth=wrapO?0:maxW*2; glyphs('fill'); if(!wrapO&&maxW>0) glyphs('stroke'); }); g.restore(); } }
   const needSil=ols.length>1 && ols.some((o,i)=>i>0 && (o.join||'round')!==(ols[i-1].join||'round'));
   if(needSil){ const sil=[];
     for(let i=0;i<ols.length;i++){ const o=ols[i], t=mkc(), tc=t.getContext('2d');
-      if(i===0){ withCtx(tc,()=>{ pass(()=>{ g.lineJoin=o.join||'round'; g.miterLimit=o.join==='miter'?20:10; g.lineWidth=o.width*2; g.strokeStyle='#000'; g.fillStyle='#000'; glyphs('stroke'); glyphs('fill'); }); }); }
-      else { const prev=sil[i-1], d=Math.max(0,o.width-ols[i-1].width)*K, j=o.join||'round'; tc.setTransform(1,0,0,1,0,0); tc.drawImage(prev,0,0);
+      if(i===0){ withCtx(tc,()=>{ pass(()=>{ g.lineJoin=o.join||'round'; g.miterLimit=o.join==='miter'?20:10; g.lineWidth=o.cw*2; g.strokeStyle='#000'; g.fillStyle='#000'; glyphs('stroke'); glyphs('fill'); }); }); }
+      else { const prev=sil[i-1], d=Math.max(0,o.width)*K, j=o.join||'round'; tc.setTransform(1,0,0,1,0,0); tc.drawImage(prev,0,0);
         if(d>0){ const pts=[]; if(j==='round'){ for(const [r,n] of [[d,clamp(Math.ceil(d/1.5),24,72)],[d*.66,16],[d*.33,10]]) for(let q=0;q<n;q++){ const an=q/n*Math.PI*2; pts.push([Math.cos(an)*r,Math.sin(an)*r]); } }
           else if(j==='bevel'){ for(const r of [d,d*.5]) for(let q=0;q<8;q++){ const an=(q+.5)/8*Math.PI*2, rr=r/Math.cos(Math.PI/8); pts.push([Math.cos(an)*rr*Math.cos(Math.PI/8),Math.sin(an)*rr*Math.cos(Math.PI/8)]); } }
           else { for(const r of [d,d*.5]) for(const [ux,uy] of [[1,1],[1,-1],[-1,1],[-1,-1],[1,0],[-1,0],[0,1],[0,-1]]) pts.push([ux*r,uy*r]); }
@@ -1473,9 +1484,9 @@ function renderTextCanvas(c, cv, limit){
       sil.push(t); }
     for(let i=ols.length-1;i>=0;i--){ const o=ols[i], t2=document.createElement('canvas'); t2.width=pw; t2.height=ph; const x2=t2.getContext('2d'); x2.drawImage(sil[i],0,0); x2.globalCompositeOperation='source-in'; x2.fillStyle=hexA(o.color,o.opacity/100); x2.fillRect(0,0,pw,ph);
       g.save(); g.setTransform(1,0,0,1,0,0); if(o.blur>0) g.filter=`blur(${o.blur*K}px)`; g.drawImage(t2,0,0); g.restore(); } }
-  else for(let i=ols.length-1;i>=0;i--){ const o=ols[i]; g.save(); if(o.blur>0) g.filter=`blur(${o.blur*K}px)`; pass(()=>{ g.lineJoin=o.join||'round'; g.miterLimit=o.join==='miter'?20:10; g.lineWidth=o.width*2; g.strokeStyle=hexA(o.color,o.opacity/100); g.fillStyle=hexA(o.color,o.opacity/100); glyphs('stroke'); glyphs('fill'); }); g.restore(); }
+  else for(let i=ols.length-1;i>=0;i--){ const o=ols[i]; g.save(); if(o.blur>0) g.filter=`blur(${o.blur*K}px)`; pass(()=>{ g.lineJoin=o.join||'round'; g.miterLimit=o.join==='miter'?20:10; g.lineWidth=o.cw*2; g.strokeStyle=hexA(o.color,o.opacity/100); g.fillStyle=hexA(o.color,o.opacity/100); glyphs('stroke'); glyphs('fill'); }); g.restore(); }
   if(T.faceOn){ g.save(); if(T.faceBlur>0) g.filter=`blur(${T.faceBlur*K}px)`; pass(()=>{ g.fillStyle=hexA(T.faceColor,T.faceOpacity/100); glyphs('fill');
-    if((T.underline||T.strike)&&!G.vertical){ const th=Math.max(1,fs/16); G.L.forEach(l=>{ const ox=T.align==='center'?(G.W-l.w)/2:T.align==='right'?G.W-l.w:0; const lw=Math.max(0,l.w-G.trk); const by0=l.y+baseOff; if(T.underline) g.fillRect(ox,by0+fs*.08,lw,th); if(T.strike) g.fillRect(ox,by0-xh*.5-th/2,lw,th); }); } }); g.restore(); }
+    if((T.underline||T.strike)&&!G.vertical){ const th=Math.max(1,fs/16); G.L.forEach(l=>{ const ox=T.align==='center'?(G.W-l.w)/2:T.align==='right'?G.W-l.w:0; const lw=Math.max(0,(l.i1!=null?l.i1:ox+l.w-G.trk)-(l.i0!=null?l.i0:ox)), lx=l.i0!=null?l.i0:ox; const by0=l.y+baseOff; if(T.underline) g.fillRect(lx,by0+fs*.08,lw,th); if(T.strike) g.fillRect(lx,by0-xh*.5-th/2,lw,th); }); } }); g.restore(); }
   if(T.d3On&&T.d3Bevel>0&&T.faceOn){ const bs=T.d3Bevel, lr=T.d3Light*Math.PI/180, lx=Math.cos(lr), ly=-Math.sin(lr), amt=T.d3BevelAmt/100;
     const rim=(sg,color,al)=>{ const t=mkc(), tc=t.getContext('2d'); withCtx(tc,()=>{ g.fillStyle=color; pass(()=>glyphs('fill')); g.globalCompositeOperation='destination-out'; g.save(); g.translate(sg*lx*bs, sg*ly*bs); pass(()=>glyphs('fill')); g.restore(); g.globalCompositeOperation='source-over'; });
       let src=t; if(T.d3Round){ const t3=document.createElement('canvas'); t3.width=pw; t3.height=ph; const x3=t3.getContext('2d'); x3.filter=`blur(${bs*K*.45}px)`; x3.drawImage(t,0,0); x3.filter='none'; const m=mkc(), mc=m.getContext('2d'); withCtx(mc,()=>{ g.fillStyle='#000'; pass(()=>glyphs('fill')); }); x3.globalCompositeOperation='destination-in'; x3.setTransform(1,0,0,1,0,0); x3.drawImage(m,0,0); src=t3; }
@@ -2052,7 +2063,7 @@ function installHalf(doc){ if(!doc||doc._halfOn) return; doc._halfOn=true;
   doc.addEventListener('keydown', e=>{ if(e.key==='Enter'&&!e.isComposing) fixHalf(e.target); }, true); }
 installHalf(document);
 function fwdKey(e){ if(!(e.metaKey||e.ctrlKey)) return; const t=e.target; if(t&&t.matches&&t.matches('textarea,input[type=text],input:not([type])')&&!t.readOnly&&e.code==='KeyZ') return; if(!['KeyZ','KeyS','KeyN','KeyO'].includes(e.code)) return; e.preventDefault(); document.dispatchEvent(new KeyboardEvent('keydown',{key:e.key,code:e.code,metaKey:e.metaKey,ctrlKey:e.ctrlKey,shiftKey:e.shiftKey,bubbles:true,cancelable:true})); }
-function openTpWin(){ if(tpWin&&!tpWin.closed){ tpWin.focus(); return; }
+function openTpWin(){ if(tpWin&&!tpWin.closed){ try{ window.open('', 'alienlab-textstyle'); }catch(_){} try{ tpWin.focus(); }catch(_){} return; }
   let w=null; try{ w=window.open('', 'alienlab-textstyle', 'width=380,height=760'); }catch(e){}
   if(!w){ toast('✕', true); return; }
   const d=w.document; d.open(); d.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Alien Lab — テキストスタイル</title>${[...document.querySelectorAll('style')].map(x=>x.outerHTML).join('')}<style>html,body{margin:0;height:100%;background:#262626;overflow:hidden}#tpscroll{height:100%;overflow-y:auto;padding:6px;box-sizing:border-box}</style></head><body><div id="tpscroll" class="fcp"></div></body></html>`); d.close();
@@ -2069,6 +2080,7 @@ function popInsp(){ if(inspWin&&!inspWin.closed){ inspWin.close(); return; }
   const el=$('insp'); inspHome=document.createComment('insp'); el.parentNode.insertBefore(inspHome, el); const n=d.adoptNode(el); d.body.appendChild(n); document.body.classList.add('inspOut'); inspWin=w;
   installHalf(w.document); w.addEventListener('pagehide', popBackInsp); w.addEventListener('keydown', e=>{ if(e.key==='Escape'){ w.close(); return; } fwdKey(e); }); renderInspector(); }
 function popBackInsp(){ const w=inspWin; if(!w||!inspHome) return; inspWin=null; try{ const el=w.document.getElementById('insp'); const n=document.adoptNode(el); inspHome.parentNode.insertBefore(n, inspHome); inspHome.remove(); }catch(e){} inspHome=null; document.body.classList.remove('inspOut'); renderInspector(); }
+function dialH(attr,val,min,max,mode){ const r=mode==='ccw'?90-(+val||0):(+val||0); return `<span class="dial" data-dial="${attr}" data-dm="${mode}" data-dmin="${min==null?'':min}" data-dmax="${max==null?'':max}"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="12.5"/><line x1="14" y1="14" x2="14" y2="3.5" style="transform:rotate(${r}deg);transform-origin:14px 14px"/><circle cx="14" cy="14" r="2"/></svg></span>`; }
 function tabBody(c, tab){
   if(tab==='Basics'){
     let target='';
@@ -2151,7 +2163,7 @@ function tabBody(c, tab){
       <div><div class="f"><label></label>${chk('fadeGeoOn', c.fadeGeoOn, '配置')}</div>
       ${field('位置', 'X '+inp('fadeX', c.fadeX, 'in num', c.fadeGeoOn?'':'disabled')+' Y '+inp('fadeY', c.fadeY, 'in num', c.fadeGeoOn?'':'disabled'))}
       ${field('拡大', inp('fadeScale', c.fadeScale, 'in num', c.fadeGeoOn?'':'disabled')+'<span class="small">%</span>')}
-      ${field('回転', inp('fadeRot', c.fadeRot, 'in num', c.fadeGeoOn?'':'disabled')+'<span class="small">°</span>')}
+      ${field('回転', dialH('k:fadeRot',c.fadeRot,null,null,'cw')+inp('fadeRot', c.fadeRot, 'in num', c.fadeGeoOn?'':'disabled')+'<span class="small">°</span>')}
       ${field('', '<button class="btn" id="fadeGeoCopy">対象の今の位置</button>')}</div></div>
       `;
     return geoTab(c);
@@ -2192,11 +2204,12 @@ function tabBody(c, tab){
   }
   if(tab==='Text' || tab==='__TextPanel'){
     const T=tf(c), M=getMap(c);
+    const drow=(label,k,v,min,max,mode,u='°')=>`<div class="trow"><label>${label}</label>${dialH('k:'+k,v,min,max,mode)}<input class="in num" data-k="${k}" value="${v}" spellcheck="false"><span class="u">${u}</span></div>`;
     const row=(label,k,v,min,max,step,u='')=>`<div class="trow"><label>${label}</label><input type="range" min="${min}" max="${max}" step="${step}" data-live="${k}" value="${v}"><input class="in num" data-k="${k}" value="${v}" spellcheck="false"><span class="u">${u}</span></div>`;
     const crow=(label,k,v)=>`<div class="trow"><label>${label}</label><input type="color" data-k="${k}" value="${esc(v)}"><span></span><span></span></div>`;
     const sec=(title,onK,on,body,rst,extra='')=>`<div class="tsec${onK&&!on?' off':''}"><div class="th">${onK?`<input type="checkbox" data-k="${onK}"${on?' checked':''}>`:''}<span>${title}</span>${extra}${rst?`<button class="rst" data-rst="${rst}" title="Reset">↺</button>`:''}</div><div class="tbd">${body}</div></div>`;
     const cbrow=(label,k,on)=>`<div class="trow"><label>${label}</label><span class="cb"><input type="checkbox" data-k="${k}"${on?' checked':''}></span><span></span><span></span></div>`;
-    const mrow=(label,path,v,u)=>`<div class="trow"><label>${label}</label><span></span><input class="in num" data-mk="${path}" value="${v}" spellcheck="false"><span class="u">${u}</span></div>`;
+    const mrow=(label,path,v,u,dl)=>`<div class="trow"><label>${label}</label>${dl?dialH('mk:'+path,v,null,null,'cw'):'<span></span>'}<input class="in num" data-mk="${path}" value="${v}" spellcheck="false"><span class="u">${u}</span></div>`;
     const seg=(k,cur,items)=>`<span class="segb">${items.map(([v,ic,t])=>`<button data-setk="${k}" data-v="${v}" class="${String(cur)===String(v)?'on':''}" title="${t}">${ic}</button>`).join('')}</span>`;
     const tog=(k,on,ic,t)=>`<span class="segb"><button data-setk="${k}" data-v="${on?0:1}" class="${on?'on':''}" title="${t}">${ic}</button></span>`;
     const kernRow=(c,T)=>{ const txt=Array.from(String(c.text||'')); const ci=Math.min(textCaret,txt.length); const pair=(ci>0?txt[ci-1]:'｜')+'|'+(ci<txt.length?txt[ci]:'｜'); const kv=+((T.kernMap||{})[ci])||0;
@@ -2217,21 +2230,21 @@ function tabBody(c, tab){
         + kernRow(c,T).replace('>Kerning <','>カーニング <')
         + row('単語間隔','wordSpacing',T.wordSpacing,-30,200,0.5)
         + row('ベースライン','baseline',T.baseline,-200,200,1)
-        + row('傾き','slant',T.slant,-45,45,1,'°')
+        + drow('傾き','slant',T.slant,-45,45,'lean')
         + row('水平スケール','hScale',T.hScale,10,400,1,'%')
         + row('ボックス高さ','boxH',T.boxH,0,2000,1)
         + `<div class="trow"><label>縦位置</label><span style="grid-column:span 3;display:flex;gap:8px">${seg('valign',T.valign,[['top',AL('<rect x="1" y="1.5" width="12" height="1.6"/><rect x="3" y="5" width="8" height="5"/>'),'上'],['middle',AL('<rect x="1" y="6.2" width="12" height="1.6"/><rect x="3" y="3" width="8" height="8" opacity=".55"/>'),'中央'],['bottom',AL('<rect x="1" y="10.9" width="12" height="1.6"/><rect x="3" y="4" width="8" height="5"/>'),'下']])}</span></div>`
         ,'fmt');
     const d3m=(k,l)=>`<button class="btn" data-d3mat="${k}" style="padding:0 8px;margin:0 4px 4px 0">${l}</button>`;
-    const d3 = sec('3D','d3On',T.d3On, `<div class="trow"><label>質感</label><span style="grid-column:span 3;display:flex;flex-wrap:wrap">${d3m('matte','マット')}${d3m('plastic','プラスチック')}${d3m('metal','メタル')}${d3m('gold','ゴールド')}${d3m('glass','ガラス')}</span></div>` + row('奥行き','d3Depth',T.d3Depth,0,200,1) + row('角度','d3Angle',T.d3Angle,-180,180,1,'°') + crow('側面カラー','d3Color',T.d3Color) + row('側面の陰影','d3Shade',T.d3Shade,0,100,1,'%') + row('光沢','d3Shine',T.d3Shine,0,100,1,'%') + row('ライト角度','d3Light',T.d3Light,0,360,1,'°') + row('面取り','d3Bevel',T.d3Bevel,0,40,0.5) + row('面取りの強さ','d3BevelAmt',T.d3BevelAmt,0,100,1,'%') + `<div class="trow"><label>面取りの形</label><span style="grid-column:span 3;display:flex;gap:8px">${seg('d3Round',T.d3Round?1:0,[[0,AL('<path d="M2 12V5l3-3h7v1.8H5.8L3.8 5.8V12z"/>'),'斜め'],[1,AL('<path d="M2 12V6a4 4 0 0 1 4-4h6v1.8H6a2.2 2.2 0 0 0-2.2 2.2v6z"/>'),'丸め']])}</span></div>`,'d3');
-    const xf = sec('位置・回転','',true, mrow('位置 X','x',M.x,'px') + mrow('位置 Y','y',M.y,'px') + mrow('回転','rot',M.rot,'°') + mrow('スケール','scale',M.scale,'%'),'');
+    const d3 = sec('3D','d3On',T.d3On, `<div class="trow"><label>質感</label><span style="grid-column:span 3;display:flex;flex-wrap:wrap">${d3m('matte','マット')}${d3m('plastic','プラスチック')}${d3m('metal','メタル')}${d3m('gold','ゴールド')}${d3m('glass','ガラス')}</span></div>` + row('奥行き','d3Depth',T.d3Depth,0,200,1) + drow('角度','d3Angle',T.d3Angle,-180,180,'ccw') + crow('側面カラー','d3Color',T.d3Color) + row('側面の陰影','d3Shade',T.d3Shade,0,100,1,'%') + row('光沢','d3Shine',T.d3Shine,0,100,1,'%') + drow('ライト角度','d3Light',T.d3Light,0,360,'ccw') + row('面取り','d3Bevel',T.d3Bevel,0,40,0.5) + row('面取りの強さ','d3BevelAmt',T.d3BevelAmt,0,100,1,'%') + `<div class="trow"><label>面取りの形</label><span style="grid-column:span 3;display:flex;gap:8px">${seg('d3Round',T.d3Round?1:0,[[0,AL('<path d="M2 12V5l3-3h7v1.8H5.8L3.8 5.8V12z"/>'),'斜め'],[1,AL('<path d="M2 12V6a4 4 0 0 1 4-4h6v1.8H6a2.2 2.2 0 0 0-2.2 2.2v6z"/>'),'丸め']])}</span></div>`,'d3');
+    const xf = sec('位置・回転','',true, mrow('位置 X','x',M.x,'px') + mrow('位置 Y','y',M.y,'px') + mrow('回転','rot',M.rot,'°',1) + mrow('スケール','scale',M.scale,'%'),'');
     const face = sec('フェース','faceOn',T.faceOn, crow('カラー','textColor',T.faceColor) + row('不透明度','faceOpacity',T.faceOpacity,0,100,1,'%') + row('ブラー','faceBlur',T.faceBlur,0,50,0.5),'face');
     const outl = `<div class="tsec"><div class="th"><span>アウトライン</span><button class="btn" data-oladd style="margin-left:auto;padding:0 10px" title="Add">＋</button><button class="rst" data-rst="ol" title="Reset">↺</button></div><div class="tbd">${T.outlines.map((o,i)=>`<div class="olbox${o.on?'':' off'}"><div class="oh"><input type="checkbox" data-k="ol:${i}:on"${o.on?' checked':''}>${i+1}<button class="x" data-oldel="${i}" title="Delete">✕</button></div>`
           + crow('カラー',`ol:${i}:color`,o.color) + row('不透明度',`ol:${i}:opacity`,o.opacity,0,100,1,'%') + row('幅',`ol:${i}:width`,o.width,0,80,0.5) + row('ブラー',`ol:${i}:blur`,o.blur,0,50,0.5)
           + `<div class="trow"><label>3D奥行きに巻く</label><input type="checkbox" data-k="ol:${i}:wrap3d"${o.wrap3d?' checked':''}></div>`
           + `<div class="trow"><label>結合</label><span style="grid-column:span 3;display:flex;gap:8px">${seg(`ol:${i}:join`,o.join,[['miter',AL('<path d="M2 12V2h10v1.8H3.8V12z"/>'),'Miter'],['round',AL('<path d="M2 12V6a4 4 0 0 1 4-4h6v1.8H6a2.2 2.2 0 0 0-2.2 2.2v6z"/>'),'Round'],['bevel',AL('<path d="M2 12V5l3-3h7v1.8H5.8L3.8 5.8V12z"/>'),'Bevel']])}</span></div></div>`).join('')}</div></div>`;
     const glow = sec('グロー','glowOn',T.glowOn, crow('カラー','glowColor',T.glowColor) + row('不透明度','glowOpacity',T.glowOpacity,0,100,1,'%') + row('ブラー','glowBlur',T.glowBlur,0,80,0.5) + row('半径','glowRadius',T.glowRadius,0,60,0.5),'glow');
-    const shad = sec('ドロップシャドウ','shadowOn',T.shadowOn, crow('カラー','shadowColor',T.shadowColor) + row('不透明度','shadowOpacity',T.shadowOpacity,0,100,1,'%') + row('ブラー','shadowBlur',T.shadowBlur,0,80,0.5) + row('距離','shadowDistance',T.shadowDistance,0,200,0.5) + row('角度','shadowAngle',T.shadowAngle,0,360,1,'°'),'shadow');
+    const shad = sec('ドロップシャドウ','shadowOn',T.shadowOn, crow('カラー','shadowColor',T.shadowColor) + row('不透明度','shadowOpacity',T.shadowOpacity,0,100,1,'%') + row('ブラー','shadowBlur',T.shadowBlur,0,80,0.5) + row('距離','shadowDistance',T.shadowDistance,0,200,0.5) + drow('角度','shadowAngle',T.shadowAngle,0,360,'ccw'),'shadow');
     const bg = sec('背景','bgOn',T.bgOn, crow('カラー','bgColor',T.bgColor) + row('不透明度','bgOpacity',T.bgOpacity,0,100,1,'%'),'bg');
     const anim = sec('アニメーション','',true, `<div class="trow"><label>イン</label><select class="sel2" data-k="animIn" style="grid-column:span 2">${Object.entries(ANIM).map(([k,l])=>`<option value="${k}"${c.animIn===k?' selected':''}>${l}</option>`).join('')}</select><span></span></div>` + row('イン秒数','animInDur',c.animInDur,0,10,0.1,'s')
       + `<div class="trow"><label>アウト</label><select class="sel2" data-k="animOut" style="grid-column:span 2">${Object.entries(ANIM).filter(([k])=>k!=='type').map(([k,l])=>`<option value="${k}"${c.animOut===k?' selected':''}>${l}</option>`).join('')}</select><span></span></div>` + row('アウト秒数','animOutDur',c.animOutDur,0,10,0.1,'s'),'');
@@ -2260,8 +2273,8 @@ function geoTab(c){
         <button class="btn" data-fit="fit" title="収める">▣</button><button class="btn" data-fit="fill" title="全面">▤</button></div>
       <div class="gsec" style="margin-top:10px">変形</div>
       <div class="g2"><label>位置</label>X ${mi('x',M.x,'px')} Y ${mi('y',M.y,'px')}</div>
-      <div class="g2"><label>回転</label>${mi('rot',M.rot,'°')}</div>
-      <div class="g2"><label>回転 X / Y</label>${mi('rotX',M.rotX||0)}${mi('rotY',M.rotY||0,'°')}</div>
+      <div class="g2"><label>回転</label>${dialH('mk:rot',M.rot,null,null,'cw')}${mi('rot',M.rot,'°')}</div>
+      <div class="g2"><label>回転 X / Y</label>${dialH('mk:rotX',M.rotX||0,null,null,'cw')}${mi('rotX',M.rotX||0)}${dialH('mk:rotY',M.rotY||0,null,null,'cw')}${mi('rotY',M.rotY||0,'°')}</div>
       <div class="g2"><label>レイヤー</label>${inp('layer', c.layer||0, 'in num')}</div>
       <div class="g2"><label>位置 Z</label>${mi('z',M.z||0,'px')}</div>
       <div class="g2"><label>拡大</label>${mi('scale',M.scale,'%')}</div>
@@ -3043,6 +3056,17 @@ onIb('keydown', e=>{ if(e.isComposing) return;
   if(e.key==='Escape'){ e.stopPropagation(); e.preventDefault(); const el=e.target; el.blur(); } });
 onIb('pointerdown', e=>{ if(e.target.matches('input[type=range]')) snapshot(); });
 onIb('keydown', e=>{ if(e.target.matches('input[type=range]') && /^(Arrow|Page|Home|End)/.test(e.key)) snapshot(); });
+onIb('pointerdown', e=>{ const d0=e.target.closest&&e.target.closest('.dial'); if(!d0) return; const c=find(ibody.dataset.cue); if(!c||c.locked) return; e.preventDefault();
+  const doc=d0.ownerDocument, id=d0.dataset.dial, mode=d0.dataset.dm, mn=d0.dataset.dmin===''?null:+d0.dataset.dmin, mx=d0.dataset.dmax===''?null:+d0.dataset.dmax;
+  const sel=id.startsWith('k:')?`input[data-k="${id.slice(2)}"]`:`input[data-mk="${id.slice(3)}"]`;
+  const inp0=doc.querySelector(sel); let val=parseFloat(inp0&&inp0.value)||0;
+  const ang=(ev)=>{ const el=doc.querySelector(`.dial[data-dial="${id}"]`)||d0, r=el.getBoundingClientRect(); return Math.atan2(ev.clientX-(r.left+r.width/2), -(ev.clientY-(r.top+r.height/2)))*180/Math.PI; };
+  let prev=ang(e); snapshot(); snapMute=true;
+  const mv=(ev)=>{ const a=ang(ev); let dl=a-prev; while(dl>180) dl-=360; while(dl<-180) dl+=360; prev=a;
+    if(mode==='lean') val=clamp(Math.round(a), mn!=null?mn:-180, mx!=null?mx:180); else { val+= mode==='ccw'?-dl:dl; if(mn!=null&&mx!=null&&mx-mn<=360){ const sp=mx-mn===360?360:(mx-mn); val=((val-mn)%sp+sp)%sp+mn; } }
+    let v=ev.shiftKey?Math.round(val/15)*15:Math.round(val*10)/10; const el=doc.querySelector(sel); if(!el) return; el.value=v; commitField(el); };
+  const up=()=>{ doc.removeEventListener('pointermove',mv); doc.removeEventListener('pointerup',up); snapMute=false; uSched(); };
+  doc.addEventListener('pointermove',mv); doc.addEventListener('pointerup',up); });
 onIb('focusin', e=>{ if(e.target.id==='liveText') snapshot(); });
 onIb('click', e=>{ const t=e.target.closest('button'); if(!t) return; const c=find(ibody.dataset.cue); if(!c) return;
   if(t.dataset.ms){ t.blur(); if(c.locked) return; snapshot(); c[t.dataset.ms]=!c[t.dataset.ms]; save(); renderInspector(); return; }
