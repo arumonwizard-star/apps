@@ -140,7 +140,7 @@ button{font:inherit;color:inherit}
 .row.ph{box-shadow:inset 0 0 0 1px #6b9be0}
 .row.droponto{box-shadow:inset 0 0 0 2px #e8c53a!important}
 .row .phm{color:#fff;justify-content:center;padding:0}
-.row .phm{align-items:stretch}.row .phm svg{width:11px;height:100%;display:block}
+.row .phm svg{width:11px;height:11px}
 .row .st{justify-content:center;padding:0}
 .row .st svg{width:12px;height:12px}
 .row .st svg.bad{width:18px;height:18px;animation:badblink 1s ease-in-out infinite}
@@ -220,6 +220,7 @@ textarea.in{height:auto;padding:6px;resize:none;width:100%}
 .show .standby .nm{font-size:29.6px}
 .small{color:var(--dim);font-size:12.5px}
 .sect{color:#cfcfcf;font-weight:600;margin:2px 0 8px}
+.wave canvas{position:absolute;inset:0;width:100%;height:100%}.wave #waveCur{cursor:crosshair}
 .wave{height:84px;background:#141414;border:1px solid #333;border-radius:4px;position:relative;margin-bottom:10px}
 .wave canvas{width:100%;height:100%;display:block}
 input[type=range]{-webkit-appearance:none;appearance:none;width:260px;height:18px;background:transparent;margin:0}
@@ -626,7 +627,7 @@ button,input,select,textarea{font-family:inherit}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.22.1';
+const VERSION = '0.22.2';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -724,7 +725,7 @@ const DEFAULT_DUR = {fade:5,wait:5};
 const COLORS = [null,'#e5484d','#f08c2e','#e8c53a','#3ec36b','#2fb8b0','#3b8ee8','#9a62e0','#e05a9c','#8a8a8a'];
 const CONT_LABEL = {'none':['継続しない'], 'auto-continue':['自動継続'], 'auto-follow':['自動追従']};
 const CART_ICON = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1"/><rect x="9" y="9" width="5.5" height="5.5" rx="1"/></svg>`;
-const ARROW = `<svg viewBox="0 0 11 20" preserveAspectRatio="none"><path d="M0 0H6.2L11 10 6.2 20H0z" fill="#fff"/></svg>`;
+const ARROW = `<svg viewBox="0 0 11 11"><path d="M2 1.5L9.5 5.5 2 9.5z" fill="currentColor"/></svg>`;
 const ST_RUN = `<svg viewBox="0 0 12 12"><path d="M2.5 1.5L10.5 6 2.5 10.5z" fill="#3ec36b"/></svg>`;
 const ST_PRE = `<svg viewBox="0 0 12 12"><path d="M2.5 1.5L10.5 6 2.5 10.5z" fill="none" stroke="#3ec36b" stroke-width="1.3"/></svg>`;
 const ST_HOLD = `<svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" rx="1" fill="#3ec36b" opacity=".75"/></svg>`;
@@ -741,7 +742,7 @@ const CONT_AF = `<svg viewBox="0 0 12 14"><path d="M6 1v9M2.5 6.5L6 10l3.5-3.5M2
 let uid = 1;
 const DEFAULTS = {slot:null,type:'memo',number:'',name:'',file:'',mediaDur:0,targetCue:'',preWait:0,duration:0,postWait:0,cont:'none',color:null,notes:'',armed:true,flagged:false,
   children:null,collapsed:false,groupMode:'all',
-  loop:1,rate:1,startOff:0,endOff:0,fadeIn:0,fadeOut:0,holdLast:true,volume:0,lvL:0,lvR:0,inL:0,inR:0,xpL:0,xpR:0,trim:0,blend:'normal',frameColor:'',
+  loop:1,rate:1,startOff:0,endOff:0,fadeIn:0,fadeOut:0,holdLast:true,volume:0,lvL:0,lvR:0,inL:0,inR:0,xpL:0,xpR:0,trim:0,env:[],blend:'normal',frameColor:'',
   posX:0,posY:0,scale:1,rotation:0,opacity:100,
   text:'',fontSize:120,textColor:'#ffffff',
   fadeVolOn:true,fadeVol:-60,fadeOpOn:true,fadeOp:0,stopWhenDone:true,fadeGeoOn:false,fadeX:0,fadeY:0,fadeScale:100,fadeRot:0,
@@ -1348,7 +1349,7 @@ function tf(c){ // 古い項目からの引き継ぎも含めた実際の値
     font: c.fontFamily||'sans', weight: n(c.fontWeight,700), size: n(c.fontSize,120),
     tracking: n(c.tracking, (c.letterSpacing||0)*100), kerning: n(c.kerning,0),
     lineSpacing: n(c.lineSpacing, c.lineHeight!=null ? Math.round(((c.lineHeight||1.2)-1.2)*(c.fontSize||120)) : 0),
-    baseline: n(c.baseline,0), slant: n(c.slant,0), caps: !!c.allCaps, vertical: !!c.vertical, align: c.align||'center',
+    baseline: n(c.baseline,0), slant: n(c.slant,0), caps: false, vertical: !!c.vertical, align: c.align||'center',
     faceOn: c.faceOn!==false, faceColor: c.textColor||'#ffffff', faceOpacity: n(c.faceOpacity,100), faceBlur: n(c.faceBlur,0),
     outlineOn: c.outlineOn!=null ? !!c.outlineOn : (c.strokeW>0), outlineColor: c.outlineColor||c.strokeColor||'#000000', outlineOpacity: n(c.outlineOpacity,100), outlineBlur: n(c.outlineBlur,0), outlineWidth: n(c.outlineWidth, c.strokeW>0?c.strokeW:3),
     glowOn: !!c.glowOn, glowColor: c.glowColor||'#ffffff', glowOpacity: n(c.glowOpacity,75), glowBlur: n(c.glowBlur,10), glowRadius: n(c.glowRadius,4),
@@ -1497,9 +1498,11 @@ function envelope(r, a){
   if(c.fadeOut>0 && isFinite(dur) && dur>0 && r.phase==='act') m *= clamp((dur-a)/c.fadeOut,0,1);
   return m*panicMult;
 }
+function envAt(env, t){ const n=env.length; if(!n) return 0; if(t<=env[0].t) return env[0].db; if(t>=env[n-1].t) return env[n-1].db; for(let i=1;i<n;i++){ if(t<=env[i].t){ const a=env[i-1], b=env[i], k=(t-a.t)/Math.max(1e-6,b.t-a.t); return a.db+(b.db-a.db)*k; } } return 0; }
 function applyPlayer(r, a){
   const p=r.player, c=r.cue, m=envelope(r,a);
-  if(p.gain && actx) p.gain.gain.setTargetAtTime(dbToGain(p.level+(c.trim||0))*m, actx.currentTime, 0.015);
+  const ea = (c.env&&c.env.length) ? dbToGain(envAt(c.env, p.el&&p.el.currentTime!=null ? p.el.currentTime : a)) : 1;
+  if(p.gain && actx) p.gain.gain.setTargetAtTime(dbToGain(p.level+(c.trim||0))*m*ea, actx.currentTime, 0.015);
   if(p.ax) applyFx(p, c);
   if(p.layer) renderVisual(p, c, p.opacity*(c.opacity/100)*m);
   if(p.kind==='text') textAnim(p, c, a, r);
@@ -1570,7 +1573,7 @@ function step(r, t){
   }
 }
 function tick(){
-  const t=now(); try{ drawFaderMeters(); }catch(e){}
+  const t=now(); try{ drawFaderMeters(); drawWaveCursor(); }catch(e){}
   if(panicT0!=null){ panicMult = 1 - (t-panicT0)/PANIC_SEC; if(panicMult<=0) hardStop(); } else panicMult=1;
   for(let i=pending.length-1;i>=0;i--){ if(t>=pending[i].at){ const p=pending.splice(i,1)[0]; const c=find(p.id); const n=c&&sequenceAfter(c.id); if(n) fire(n,true); } }
   for(const r of [...running.values()]) step(r, t);
@@ -1863,7 +1866,7 @@ function updateRunning(t, force){
     if(r){
       if(r.phase==='pre'){ stHTML=ST_PRE; preT=Math.max(0,c.preWait-(t-r.t0)); }
       else if(r.phase==='paused'){ stHTML=ST_PAUSE; }
-      else if(r.phase==='hold'){ stHTML=ST_HOLD; }
+      else if(r.phase==='hold'){ stHTML=ST_HOLD; if(!(isFinite(dur)&&dur>0)) actT=Math.max(0,t-r.actStart); }
       else { stHTML=ST_RUN; const a=t-r.actStart; if(isFinite(dur) && dur>0){ actT=Math.max(0,dur-a); prog=clamp(a/dur,0,1)*100; } else actT=a; }
     }
     if(st.dataset.v!==stHTML){ st.innerHTML=stHTML; st.dataset.v=stHTML; }
@@ -1886,14 +1889,14 @@ function renderSide(t){
   if(!running.size) h += `<div class="small" style="padding:4px 8px;color:#666">なし</div>`;
   const tt=now();
   for(const r of running.values()){ const c=r.cue, dur=actDur(c), a=r.phase==='pre'?0:Math.max(0,tt-r.actStart);
-    const label = r.phase==='hold'?'HOLD':r.phase==='paused'?'PAUSE':r.phase==='pre'?'WAIT':fmt(isFinite(dur)&&dur>0?Math.max(0,dur-a):a);
+    const label = r.phase==='hold'?('HOLD '+fmt(Math.max(0,tt-r.actStart))):r.phase==='paused'?'PAUSE':r.phase==='pre'?'WAIT':fmt(isFinite(dur)&&dur>0?Math.max(0,dur-a):a);
     h += `<div class="acue"><div class="a1"><span>${esc(cueLabel(c))}</span><span class="small">${label}</span></div><div class="bar"><i style="width:${r.phase==='hold'?100:isFinite(dur)&&dur>0?clamp(a/dur,0,1)*100:0}%"></i></div></div>`; }
   $('sbody').innerHTML = h;
 }
 
 /* ================= inspector ================= */
 const JPL={Amount:'量',Attack:'アタック',Blur:'ぼかし',Color:'色',Contrast:'コントラスト',Cutoff:'カットオフ',Decay:'減衰',Depth:'深さ',Distance:'距離',Drive:'ドライブ',Exposure:'露出',Falloff:'ぼかし幅',Feedback:'フィードバック',Gain:'ゲイン',Hue:'色相',Invert:'反転','Key Color':'抜く色','Make Up':'補正',Mix:'ミックス',Opacity:'不透明度','Output Ceiling':'上限','Pre-Delay':'プリディレイ',Radius:'半径',Rate:'速さ',Ratio:'比率',Release:'リリース',Resonance:'レゾナンス',Saturation:'彩度',Scale:'拡大',Size:'大きさ',Softness:'柔らかさ',Strength:'強さ',Threshold:'しきい値',Time:'時間',Tone:'音色',Type:'種類','Low Pass':'ローパス','High Pass':'ハイパス','Band Pass':'バンドパス'};
-const TAB_LBL={Basics:'基本',Triggers:'トリガー','I/O':'入出力','Time & Loops':'時間','Audio Levels':'レベル',Objects:'オブジェクト',Trim:'トリム','Audio Effects':'音FX','Video Effects':'映像FX',Geometry:'配置',Text:'テキスト',Camera:'カメラ',Smartphone:'スマホ',Levels:'レベル',Curves:'カーブ',Settings:'設定',Mode:'モード',Script:'スクリプト'};
+const TAB_LBL={Basics:'基本',Triggers:'トリガー','I/O':'I/O','Time & Loops':'時間','Audio Levels':'レベル',Objects:'オブジェクト',Trim:'トリム','Audio Effects':'音FX','Video Effects':'映像FX',Geometry:'配置',Text:'テキスト',Camera:'カメラ',Smartphone:'スマホ',Levels:'レベル',Curves:'カーブ',Settings:'設定',Mode:'モード',Script:'スクリプト'};
 function tabsFor(c){
   const base=['Basics','Triggers'];
   switch(c.type){
@@ -1915,7 +1918,7 @@ const field = (label, html) => `<div class="f"><label>${label}</label>${html}</d
 const inp = (key, val, cls='in grow', attrs='') => `<input class="${cls}" data-k="${key}" value="${esc(val)}" ${attrs} spellcheck="false">`;
 const chk = (key, on, label) => `<label class="chk"><input type="checkbox" data-k="${key}"${on?' checked':''}> ${label}</label>`;
 let inspFell='';
-function tabMarked(c,t){ const z=k=>+c[k]||0; switch(t){ case 'Audio Levels': return ['volume','lvL','lvR','inL','inR','xpL','xpR'].some(z); case 'Time & Loops': return z('startOff')||z('endOff')||z('fadeIn')||z('fadeOut')||(c.type!=='text'&&((c.loop??1)!==1||(c.rate??1)!==1)); case 'Trim': return !!z('trim'); case 'Audio Effects': return !!(c.afx&&c.afx.length); case 'Video Effects': return !!(c.vfx&&c.vfx.length); default: return false; } }
+function tabMarked(c,t){ const z=k=>+c[k]||0; switch(t){ case 'Audio Levels': return ['volume','lvL','lvR','inL','inR','xpL','xpR'].some(z); case 'Time & Loops': return (c.env&&c.env.length)||z('startOff')||z('endOff')||z('fadeIn')||z('fadeOut')||(c.type!=='text'&&((c.loop??1)!==1||(c.rate??1)!==1)); case 'Trim': return !!z('trim'); case 'Audio Effects': return !!(c.afx&&c.afx.length); case 'Video Effects': return !!(c.vfx&&c.vfx.length); default: return false; } }
 function renderInspector(){
   const c = find(selected); const tabs=$('itabs'), body=$('ibody');
   if(document.activeElement && body.contains(document.activeElement) && document.activeElement.matches('input.in,textarea.in')) return; // 入力中は書き換えない
@@ -1976,7 +1979,7 @@ function tabBody(c, tab){
     if(c.type==='text') return field('長さ', inp('duration', fmt(c.duration), 'in time') + '<span class="small">0 = ∞</span>')  +
       `<div class="f"><label>フェードイン</label>${inp('fadeIn', c.fadeIn, 'in num')}<span class="small">秒</span><label class="w" style="margin-left:14px">フェードアウト</label>${inp('fadeOut', c.fadeOut, 'in num')}<span class="small">秒</span></div>`;
     const img = isImage(c);
-    return `${img?'':'<div class="wave"><canvas id="wave"></canvas></div>'}
+    return `${img?'':'<div class="wave"><canvas id="wave"></canvas><canvas id="waveCur" data-wavecur></canvas></div>'}
       ${img ? '' : `
       <div class="f"><label>開始</label>${inp('startOff', fmt(c.startOff),'in time')}<label class="w" style="margin-left:10px">終了</label>${inp('endOff', c.endOff?fmt(c.endOff):'','in time','placeholder="最後まで"')}
         <label class="w" style="margin-left:18px">回数</label>${inp('loop', c.loop,'in num')}<span class="small">回（0=∞）</span>
@@ -2073,7 +2076,7 @@ function tabBody(c, tab){
         + row('ベースライン','baseline',T.baseline,-200,200,1)
         + row('傾き','slant',T.slant,-45,45,1,'°')
         + row('水平スケール','hScale',T.hScale,10,400,1,'%')
-        + cbrow('全て大文字','allCaps',T.caps),'fmt');
+        ,'fmt');
     const xf = sec('位置・回転','',true, mrow('位置 X','x',M.x,'px') + mrow('位置 Y','y',M.y,'px') + mrow('回転','rot',M.rot,'°') + mrow('スケール','scale',M.scale,'%'),'');
     const face = sec('フェース','faceOn',T.faceOn, crow('カラー','textColor',T.faceColor) + row('不透明度','faceOpacity',T.faceOpacity,0,100,1,'%') + row('ブラー','faceBlur',T.faceBlur,0,50,0.5),'face');
     const outl = `<div class="tsec"><div class="th"><span>アウトライン</span><button class="btn" data-oladd style="margin-left:auto;padding:0 10px" title="Add">＋</button><button class="rst" data-rst="ol" title="Reset">↺</button></div><div class="tbd">${T.outlines.map((o,i)=>`<div class="olbox${o.on?'':' off'}"><div class="oh"><input type="checkbox" data-k="ol:${i}:on"${o.on?' checked':''}>${i+1}<button class="x" data-oldel="${i}" title="Delete">✕</button></div>`
@@ -2182,7 +2185,18 @@ function drawWave(c){
     for(let x=0;x<w;x++){ const i0=Math.floor(x/w*n), i1=Math.max(i0+1,Math.floor((x+1)/w*n)); let m=0; for(let i=i0;i<i1&&i<n;i++) if(d.peaks[i]>m) m=d.peaks[i]; const a=Math.max(.5,Math.min(1,m)*h*.48); g.fillRect(x,h/2-a,1,a*2); } }
   else { g.fillStyle='#4a4a4a'; g.fillRect(0,h/2-.5,w,1); }
   const md=c.mediaDur; if(md>0){ g.fillStyle='rgba(0,0,0,.55)'; const sx=c.startOff/md*w, ex=(c.endOff>0?c.endOff/md:1)*w; g.fillRect(0,0,sx,h); g.fillRect(ex,0,w-ex,h); }
+  if(md>0){ const E=c.env||[], X=t=>t/md*w, Y=db=>(ENV_MAX-db)/(ENV_MAX-ENV_MIN)*h;
+    g.strokeStyle='rgba(232,197,58,.9)'; g.lineWidth=1.2;
+    if(!E.length){ g.setLineDash([4,4]); g.beginPath(); g.moveTo(0,Y(0)); g.lineTo(w,Y(0)); g.stroke(); g.setLineDash([]); }
+    else { g.beginPath(); g.moveTo(0,Y(E[0].db)); E.forEach(p=>g.lineTo(X(p.t),Y(p.db))); g.lineTo(w,Y(E[E.length-1].db)); g.stroke(); g.fillStyle='#e8c53a'; E.forEach(p=>{ g.beginPath(); g.arc(X(p.t),Y(p.db),3.5,0,7); g.fill(); }); }
+  }
 }
+const ENV_MAX=6, ENV_MIN=-60;
+function drawWaveCursor(){ const cv=$('waveCur'); if(!cv) return; const c=find(ibody.dataset.cue); if(!c) return; const w=cv.clientWidth, h=cv.clientHeight; if(!w) return; const dp=Math.max(1,devicePixelRatio||1);
+  if(cv.width!==Math.round(w*dp)||cv.height!==Math.round(h*dp)){ cv.width=Math.round(w*dp); cv.height=Math.round(h*dp); }
+  const g=cv.getContext('2d'); g.setTransform(dp,0,0,dp,0,0); g.clearRect(0,0,w,h);
+  const r=runsOf(c)[0]; const md=c.mediaDur; if(!r||!r.player||!r.player.el||!(md>0)) return;
+  const x=clamp(r.player.el.currentTime/md,0,1)*w; g.fillStyle='#fff'; g.fillRect(Math.round(x)-.5,0,1.5,h); g.beginPath(); g.moveTo(x-5,0); g.lineTo(x+5,0); g.lineTo(x,6); g.fill(); }
 
 /* ================= lists & carts ================= */
 function renderTabs(){
@@ -2898,6 +2912,18 @@ ibody.addEventListener('pointerdown', e=>{ const tr=e.target.closest('.ftrack');
 ibody.addEventListener('pointermove', e=>{ if(!fDrag) return; const {st,c,k,y0,v0,fine,y2v}=fDrag; const r=st.querySelector('.ftrack').getBoundingClientRect();
   fSet(st,c,k, fine ? v0 + (y0-e.clientY)/r.height*(F_MAX-F_MIN)*(e.shiftKey?0.2:1) : y2v(e.clientY)); });
 ibody.addEventListener('pointerup', ()=>{ if(fDrag){ fDrag=null; save(); } });
+let wDrag=null;
+function waveXY(e,cv){ const r=cv.getBoundingClientRect(); return [e.clientX-r.left, e.clientY-r.top, r.width, r.height]; }
+ibody.addEventListener('pointerdown', e=>{ const cv=e.target.closest('[data-wavecur]'); if(!cv) return; const c=find(ibody.dataset.cue); if(!c||c.locked||!(c.mediaDur>0)) return; e.preventDefault();
+  const [x,y,w,h]=waveXY(e,cv), md=c.mediaDur; const X=t=>t/md*w, Y=db=>(ENV_MAX-db)/(ENV_MAX-ENV_MIN)*h; c.env=c.env||[];
+  let i=c.env.findIndex(p=>Math.hypot(X(p.t)-x,Y(p.db)-y)<9);
+  if(e.detail>=2 && i>=0){ snapshot(); c.env.splice(i,1); save(); drawWave(c); return; }
+  snapshot();
+  if(i<0){ const p={t:clamp(x/w*md,0,md), db:clamp(ENV_MAX-(y/h)*(ENV_MAX-ENV_MIN),ENV_MIN,ENV_MAX)}; if(!c.env.length && p.t>0){ /* keep flat 0 dB start */ c.env.push({t:0,db:0}); } c.env.push(p); c.env.sort((a,b)=>a.t-b.t); i=c.env.indexOf(p); }
+  wDrag={c,i,cv}; cv.setPointerCapture(e.pointerId); drawWave(c); });
+ibody.addEventListener('pointermove', e=>{ if(!wDrag) return; const {c,i,cv}=wDrag; const [x,y,w,h]=waveXY(e,cv), md=c.mediaDur; const p=c.env[i]; if(!p) return;
+  const lo=i>0?c.env[i-1].t:0, hi=i<c.env.length-1?c.env[i+1].t:md; p.t=clamp(x/w*md,lo,hi); let db=clamp(ENV_MAX-(y/h)*(ENV_MAX-ENV_MIN),ENV_MIN,ENV_MAX); if(Math.abs(db)<1.2) db=0; p.db=Math.round(db*10)/10; drawWave(c); });
+ibody.addEventListener('pointerup', ()=>{ if(wDrag){ wDrag=null; save(); } });
 ibody.addEventListener('dblclick', e=>{ const tr=e.target.closest('.ftrack'); if(!tr) return; const st=tr.closest('.fstrip'); const c=find(ibody.dataset.cue); if(!c||st.classList.contains('off')) return; snapshot(); fSet(st,c,tr.dataset.fk,0); save(); });
 function drawFaderMeters(){ const fs=ibody.querySelector('.faders'); if(!fs) return; const c=find(ibody.dataset.cue); if(!c) return;
   const r=runsOf(c).find(x=>x.player&&x.player.ax); const lv=[0,0];
