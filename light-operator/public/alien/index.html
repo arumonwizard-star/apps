@@ -417,7 +417,7 @@ input[type=color]{width:34px;height:22px;border:1px solid #3c3c3c;background:#1a
 .lvl-r{display:flex;flex-direction:column;gap:12px;align-items:flex-start}.lvl .faders{padding:0;gap:6px}.lvl .fticks{display:none}.lvl .fl{color:#bbb;font-size:11px;order:3}
 .lvl .frail{width:12px;margin-left:-6px;background:#5e5e5e;border-radius:6px;box-shadow:none}
 .lvl .fthumb{width:20px;height:7px;margin:0 0 -3px -10px}.lvl .fthumb:after{top:0;height:7px;border-radius:3.5px;background:#dce04a}
-.lvl .fstrip{width:36px;gap:4px}.lvl .ftrack{width:36px;height:78px}.lvl .fmeter{display:none}.lvl .fsep{margin:0 6px}
+.lvl .fstrip{width:36px;gap:4px}.lvl .ftrack{width:36px;height:max(50px,calc(var(--ih,222px) - 144px))}.lvl .fmeter{display:none}.lvl .fsep{margin:0 6px}
 .lvl .fdb{width:33px!important;height:18px;font-size:11.5px;background:#161616;border-radius:3px;padding:0}
 .lvmx{display:grid;grid-template-columns:12px 33px 12px 33px 33px;gap:5px 5px;align-items:center;justify-items:center;color:#aaa;font-size:11px;margin-left:2px}
 .lvmx b{font-weight:500;color:#bbb}.lvmx .mh1{grid-column:1/3}.lvmx .mh2{grid-column:3/6}
@@ -427,7 +427,7 @@ input[type=color]{width:34px;height:22px;border:1px solid #3c3c3c;background:#1a
 .fside{display:flex;flex-direction:column;gap:6px;justify-content:center;margin-left:10px}
 .layer.text .tx{position:absolute;left:0;top:0;display:block}
 .layer.text canvas{display:block}
-.tpv{height:64px;margin-bottom:6px;border:1px solid #3a3a3a;border-radius:4px;background:repeating-conic-gradient(#2c2c2c 0 25%,#232323 0 50%) 0 0/16px 16px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.tpv{height:100%;margin-bottom:0;border:1px solid #3a3a3a;border-radius:4px;background:repeating-conic-gradient(#2c2c2c 0 25%,#232323 0 50%) 0 0/16px 16px;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .tpv canvas{max-width:100%;max-height:100%}
 .olbox{border:1px solid #3a3a3a;border-radius:5px;margin:0 0 8px;padding:2px 8px 6px;background:#212121}
 .olbox.off{opacity:.55}
@@ -451,9 +451,10 @@ button,input,select,textarea{font-family:inherit}
 .trow .in.num{width:60px!important}
 .trow .u{font-size:11.4px;color:#777}
 .segb{display:inline-flex;border:1px solid #3a3a3a;border-radius:4px;overflow:hidden}.segb button{width:28px;height:20px;border:0;background:#262626;color:#aaa;display:flex;align-items:center;justify-content:center}.segb button+button{border-left:1px solid #3a3a3a}.segb button.on{background:#3a5a8a;color:#fff}.segb svg{width:14px;height:14px}
-.tpopen{position:absolute;right:16px;top:12px;display:flex;align-items:center;height:26px;padding:0 10px;background:#3a3a3a;border-color:#666}.tpopen:hover{background:#4a4a4a}
-.tpvwrap{position:sticky;top:0;z-index:5;background:var(--panel2);margin:-12px -14px 8px;padding:10px 14px 6px}
-.tpvwrap .tpv{margin-bottom:0}
+.tpopen{position:absolute;right:6px;top:6px;display:flex;align-items:center;height:26px;padding:0 10px;background:#3a3a3a;border-color:#666}.tpopen:hover{background:#4a4a4a}
+.txrow{display:flex;gap:10px;height:max(90px,calc(var(--ih,222px) - 26px))}
+.tpvwrap{position:relative;flex:0 0 46%;min-width:0}
+.txrow textarea.in{flex:1;min-width:0;width:auto!important;height:100%!important;resize:none}
 #liveText{display:block;box-sizing:border-box;min-height:34px;max-width:100%;resize:none;overflow:hidden}
 .tpbar{margin:8px 0 6px}
 .tpanel{position:fixed;z-index:60;width:340px;max-height:min(78vh,640px);display:flex;flex-direction:column;background:#262626;border:1px solid #4a4a4a;border-radius:8px;box-shadow:0 10px 34px rgba(0,0,0,.6)}
@@ -465,7 +466,7 @@ button,input,select,textarea{font-family:inherit}
 body.inspOut #split{display:none}
 body.inspOut #insp{display:none}
 .trow input[type=range]::-webkit-slider-runnable-track{height:3px;background:#575757}
-.trow input[type=range]::-webkit-slider-thumb{width:12px;height:15px;margin-top:-6px;border-radius:0;background:#e9e9e9;clip-path:polygon(0 0,100% 0,100% 55%,50% 100%,0 55%)}
+.trow input[type=range]::-webkit-slider-thumb{width:10px;height:12px;margin-top:-5px;border-radius:0;background:#e9e9e9;clip-path:polygon(0 0,100% 0,100% 55%,50% 100%,0 55%)}
 .trow input[type=range]:disabled::-webkit-slider-thumb{background:#777}
 .tcols{display:grid;grid-template-columns:minmax(200px,300px) minmax(300px,420px);gap:16px;justify-content:start}
 .tcols textarea{width:100%;height:100%;min-height:120px;resize:none}
@@ -649,9 +650,9 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.27.0';
+const VERSION = '0.28.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
-const BLENDS=[['normal','Normal'],['multiply','Multiply'],['screen','Screen'],['overlay','Overlay'],['darken','Darken'],['lighten','Lighten'],['color-dodge','Color Dodge'],['color-burn','Color Burn'],['hard-light','Hard Light'],['soft-light','Soft Light'],['difference','Difference'],['exclusion','Exclusion'],['hue','Hue'],['saturation','Saturation'],['color','Color'],['luminosity','Luminosity'],['plus-lighter','Add']];
+const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
 const PANIC_SEC = 1;
 /* ================= icons ================= */
@@ -737,7 +738,7 @@ function eqDefaults(){ return {gain:0, bands:[
   {type:'lp',on:false,freq:18000,slope:12,q:0.71}]}; }
 function normalizeEq(p){ if(!p.bands){ for(const k of Object.keys(p)) delete p[k]; Object.assign(p, eqDefaults()); } return p; }
 const newFxId = () => 'fx'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const PHONE_ACT = {color:'Screen: Color',text:'Screen: Text',image:'Screen: Image',black:'Screen: Black','light-on':'Light ON','light-off':'Light OFF',blink:'Light Blink'};
+const PHONE_ACT = {color:'画面：色',text:'画面：文字',image:'画面：画像',black:'画面：黒','light-on':'ライト ON','light-off':'ライト OFF',blink:'ライト 点滅'};
 const FONTS = {sans:'"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif', serif:'"Hiragino Mincho ProN","Yu Mincho","YuMincho",serif', maru:'"Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif', helvetica:'"Helvetica Neue",Arial,sans-serif', mono:'Menlo,Consolas,monospace'};
 const FONT_LABEL = {sans:'ゴシック',serif:'明朝',maru:'丸ゴシック',helvetica:'Helvetica',mono:'等幅'};
 const HAS_FILE = new Set(['audio','video','midifile']);
@@ -765,7 +766,7 @@ let uid = 1;
 const DEFAULTS = {slot:null,type:'memo',number:'',name:'',file:'',mediaDur:0,targetCue:'',preWait:0,duration:0,postWait:0,cont:'none',color:null,notes:'',armed:true,flagged:false,
   children:null,collapsed:false,groupMode:'all',
   loop:1,rate:1,startOff:0,endOff:0,fadeIn:0,fadeOut:0,holdLast:true,volume:0,lvL:0,lvR:0,inL:0,inR:0,xpL:0,xpR:0,trim:0,env:[],muM:false,muL:false,muR:false,soL:false,soR:false,gang:false,blend:'normal',frameColor:'',
-  posX:0,posY:0,scale:1,rotation:0,opacity:100,
+  posX:0,posY:0,scale:1,rotation:0,opacity:100,layer:0,
   text:'',fontSize:120,textColor:'#ffffff',
   fadeVolOn:true,fadeVol:-60,fadeOpOn:true,fadeOp:0,stopWhenDone:true,fadeGeoOn:false,fadeX:0,fadeY:0,fadeScale:100,fadeRot:0,
   pan:0,eqLow:0,eqMid:0,eqHigh:0,compOn:false,compThresh:-24,compRatio:4,delayMix:0,delayTime:0.35,delayFb:0.35,revMix:0,revSize:2,
@@ -831,7 +832,7 @@ let inspWin=null, inspHome=null, tpanelOpen=false, tpPos={x:null,y:80}; const IB
 let tpWin=null;
 const $ = (id) => document.getElementById(id) || (inspWin&&!inspWin.closed ? inspWin.document.getElementById(id) : null) || (tpWin&&!tpWin.closed ? tpWin.document.getElementById(id) : null);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const toHalf = (s) => String(s).replace(/[０-９Ａ-Ｚａ-ｚ．：，－＋]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/。/g,'.');
+const toHalf = (s) => String(s).replace(/[０-９Ａ-Ｚａ-ｚ．：，－＋％／　]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[。｡]/g,'.').replace(/[−‐‑–—ー―]/g,'-').replace(/、/g,',');
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 function fmt(sec){ if(!isFinite(sec)) return '∞'; sec = Math.max(0, sec||0); const m = Math.floor(sec/60); const s = sec - m*60; return String(m).padStart(2,'0')+':'+s.toFixed(2).padStart(5,'0'); }
 function hms(sec){ const neg = sec<0; sec=Math.floor(Math.abs(sec)); const h=Math.floor(sec/3600), m=Math.floor(sec/60)%60, s=sec%60; return (neg?'-':'')+[h,m,s].map(x=>String(x).padStart(2,'0')).join(':'); }
@@ -850,7 +851,7 @@ function allCount(){ let n=0; walkAll(()=>n++); return n; }
 function mediaOf(c){ return HAS_FILE.has(c.type) && c.file ? media.get(c.file) : null; }
 function isImage(c){ const m=mediaOf(c); return c.type==='video' && (m ? m.kind==='image' : /\.(png|jpe?g|gif|tiff?|svg|webp)$/i.test(c.file)); }
 function isBroken(c){ return (c.type==='audio'||c.type==='video') && !mediaOf(c); }
-const CAM_TYPES = {sim:'Simulation', usb:'USB Camera', capture:'HDMI / SDI Capture', ndi:'NDI (Network)', iphone:'iPhone (Continuity Camera)'};
+const CAM_TYPES = {sim:'シミュレーション', usb:'USB カメラ', capture:'HDMI / SDI キャプチャー', ndi:'NDI（ネットワーク）', iphone:'iPhone（連係カメラ）'};
 function camOf(c){ return (settings.cameras||[]).find(x=>x.id===c.camDevice) || null; }
 function problem(c){
   if(c.type==='audio'||c.type==='video'){ if(!c.file) return 'ファイルが未設定'; if(!mediaOf(c)) return `素材が見つかりません：${c.file}`; }
@@ -1005,8 +1006,8 @@ function openOutputWindow(i=shownOut){
   if(shownOut===i) setShown(i);
   let idleT; const act=()=>{ d.body.classList.remove('idle'); clearTimeout(idleT); idleT=setTimeout(()=>d.body.classList.add('idle'),2500); }; act();
   d.addEventListener('mousemove', act);
-  d.addEventListener('dblclick', ()=>{ try{ if(d.fullscreenElement) d.exitFullscreen(); else d.documentElement.requestFullscreen(); }catch(e){} });
-  d.addEventListener('keydown', ev=>{ if(ev.code==='Space'){ ev.preventDefault(); go(); } else if(ev.key==='Escape' && !d.fullscreenElement){ escKey(); } });
+  d.addEventListener('dblclick', ()=>{ try{ if(d.fullscreenElement) d.exitFullscreen(); else d.documentElement.requestFullscreen().then(()=>{ try{ d.defaultView.navigator.keyboard.lock(['Escape']); }catch(_){} }).catch(()=>{}); }catch(e){} });
+  d.addEventListener('keydown', ev=>{ if(ev.code==='Space'){ ev.preventDefault(); go(); } else if(ev.key==='Escape'){ ev.preventDefault(); escKey(); } });
   w.addEventListener('resize', fitStage); setTimeout(fitStage,50);
   w.addEventListener('pagehide', ()=>closeOutputWindow(i));
   renderOutSel(); log(`出力ウィンドウを開きました: ${outName(i)}`); toast(`▭ ${outName(i)}`);
@@ -1344,10 +1345,10 @@ function drawCam(p, c){
   g.font=`${Math.round(fs*0.9)}px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif`; g.fillStyle='rgba(0,0,0,.45)'; g.fillRect(W-fs*8.6,H-fs*2,fs*8,fs*1.4); g.fillStyle='#fff'; g.fillText(tc, W-fs*8.2, H-fs*1.8);
   g.font=`${Math.round(fs*0.7)}px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif`; g.fillStyle='rgba(255,255,255,.5)'; g.fillText('SIM', fs*0.7, H-fs*1.6);
 }
-const ASPECTS=[['','Native'],['16:9','16:9'],['16:10','16:10'],['4:3','4:3'],['3:2','3:2'],['1:1','1:1'],['9:16','9:16'],['21:9','21:9'],['2.39:1','2.39:1'],['custom','W : H']];
+const ASPECTS=[['','元のまま'],['16:9','16:9'],['16:10','16:10'],['4:3','4:3'],['3:2','3:2'],['1:1','1:1'],['9:16','9:16'],['21:9','21:9'],['2.39:1','2.39:1'],['custom','自由']];
 function aspectOf(c){ const a=c.aspect; if(!a) return 0; if(a==='custom'){ const r=(+c.aspectW||0)/(+c.aspectH||0); return isFinite(r)&&r>0?r:0; } const [x,y]=a.split(':').map(Number); const r=x/(y||1); return isFinite(r)&&r>0?r:0; }
 function renderVisual(p, c, op){
-  const L=p.layer; L.style.opacity=clamp(op,0,1);
+  const L=p.layer; L.style.opacity=clamp(op,0,1); const zl=String(c.layer||0); if(L.style.zIndex!==zl) L.style.zIndex=zl;
   if(p.kind==='camera'){ if(p.real){ const tf=(c.camMirror?'scaleX(-1) ':'')+(c.camFlipV?'scaleY(-1)':''); p.baseTf=tf.trim(); if(!c.animOn && p.el.style.transform!==tf) p.el.style.transform=tf; } else drawCam(p, c); }
   if(p.kind==='text'){ const k=textStyleKey(c); if(p.lastText!==k){ p.el=styleText(L,c); p.lastText=k; p.typeN=null; p.mapKey=''; } }
   let [w,h]=contentSize(p); if(!w||!h){ L.style.visibility='hidden'; return; } L.style.visibility='';
@@ -1414,11 +1415,12 @@ function layoutText(c, T){
 }
 function renderTextCanvas(c, cv, limit){
   const T=tf(c), G=layoutText(c,T), fs=T.size, sx=T.hScale/100;
+  const _sk=c.text+'|'+JSON.stringify(T); if(cv._xk!==_sk){ cv._xk=_sk; cv._xp=0; cv._xn=0; } const XP=cv._xp||0;
   const ols=T.outlines.filter(o=>o.on&&o.width>0);
   const maxO=Math.max(0,...ols.map(o=>o.width+o.blur*2)), maxW=Math.max(0,...ols.map(o=>o.width));
   const glowR=T.glowOn?T.glowRadius+T.glowBlur*2+maxW:0, rad=T.shadowAngle*Math.PI/180;
   const sdx=Math.cos(rad)*T.shadowDistance, sdy=-Math.sin(rad)*T.shadowDistance, shExt=T.shadowOn?T.shadowDistance+T.shadowBlur*2.5:0;
-  const bpx=T.bgOn?fs*.5:0, bpy=T.bgOn?fs*.15:0, pad=Math.ceil(Math.max(maxO,glowR,shExt,T.faceBlur*2,T.d3On?T.d3Depth:0)+fs*.25+4), BH=Math.max(G.H,T.boxH||0), dyA=T.vertical?0:(T.valign==='top'?-(BH-G.H)/2:T.valign==='bottom'?(BH-G.H)/2:0);
+  const bpx=T.bgOn?fs*.5:0, bpy=T.bgOn?fs*.15:0, pad=Math.ceil(Math.max(maxO,glowR,shExt,T.faceBlur*2,T.d3On?T.d3Depth:0)+fs*.25+4+XP), BH=Math.max(G.H,T.boxH||0), dyA=T.vertical?0:(T.valign==='top'?-(BH-G.H)/2:T.valign==='bottom'?(BH-G.H)/2:0);
   // 文字間をつめても・広げても、文字の実際の幅（インク）が枠からはみ出さないように広げる
   let extX=0, extY=0;
   try{ const gm=_tmc; gm.font=textFontStr(T); gm.textBaseline='middle';
@@ -1447,13 +1449,16 @@ function renderTextCanvas(c, cv, limit){
   const pass=(fn)=>{ g.save(); place(); fn(); g.restore(); };
   if(T.bgOn){ g.save(); g.fillStyle=hexA(T.bgColor,T.bgOpacity/100); const bw=G.W*sx+bpx*2, bh=BH+bpy*2, bx=(cw-bw)/2, by=(ch-bh)/2, r=fs*.15; g.beginPath(); if(g.roundRect) g.roundRect(bx,by,bw,bh,r); else g.rect(bx,by,bw,bh); g.fill(); g.restore(); }
   if(T.glowOn){ g.save(); g.filter=`blur(${T.glowBlur*K}px)`; pass(()=>{ g.lineJoin='round'; g.lineWidth=(T.glowRadius+maxW)*2; g.strokeStyle=hexA(T.glowColor,T.glowOpacity/100); g.fillStyle=hexA(T.glowColor,T.glowOpacity/100); glyphs('stroke'); glyphs('fill'); }); g.restore(); }
-  if(T.d3On&&T.d3Depth>0){ const a=T.d3Angle*Math.PI/180, st=Math.max(1,T.d3Depth/80); for(let d=T.d3Depth; d>=st; d-=st){ g.save(); g.translate(Math.cos(a)*d, -Math.sin(a)*d); g.fillStyle=T.d3Color; g.strokeStyle=T.d3Color; pass(()=>{ g.lineJoin='round'; g.lineWidth=maxW*2; glyphs('fill'); if(maxW>0) glyphs('stroke'); }); g.restore(); } }
+  if(T.d3On&&T.d3Depth>0){ const a=T.d3Angle*Math.PI/180, st=Math.max(1,T.d3Depth/80); if(ols.length&&maxW>0){ const o0=ols[0]; for(let d=T.d3Depth; d>=0; d-=st){ g.save(); g.translate(Math.cos(a)*d, -Math.sin(a)*d); g.fillStyle=hexA(o0.color,o0.opacity/100); g.strokeStyle=hexA(o0.color,o0.opacity/100); pass(()=>{ g.lineJoin='round'; g.lineWidth=maxW*2; glyphs('fill'); glyphs('stroke'); }); g.restore(); } }
+    const wrapO=ols.length&&maxW>0; for(let d=T.d3Depth; d>=st; d-=st){ g.save(); g.translate(Math.cos(a)*d, -Math.sin(a)*d); g.fillStyle=T.d3Color; g.strokeStyle=T.d3Color; pass(()=>{ g.lineJoin='round'; g.lineWidth=wrapO?0:maxW*2; glyphs('fill'); if(!wrapO&&maxW>0) glyphs('stroke'); }); g.restore(); } }
   for(let i=ols.length-1;i>=0;i--){ const o=ols[i]; g.save(); if(o.blur>0) g.filter=`blur(${o.blur*K}px)`; pass(()=>{ g.lineJoin=o.join||'round'; g.miterLimit=o.join==='miter'?20:10; g.lineWidth=o.width*2; g.strokeStyle=hexA(o.color,o.opacity/100); g.fillStyle=hexA(o.color,o.opacity/100); glyphs('stroke'); glyphs('fill'); }); g.restore(); }
   if(T.faceOn){ g.save(); if(T.faceBlur>0) g.filter=`blur(${T.faceBlur*K}px)`; pass(()=>{ g.fillStyle=hexA(T.faceColor,T.faceOpacity/100); glyphs('fill');
     if((T.underline||T.strike)&&!G.vertical){ const th=Math.max(1,fs/16); G.L.forEach(l=>{ const ox=T.align==='center'?(G.W-l.w)/2:T.align==='right'?G.W-l.w:0; if(T.underline) g.fillRect(ox,l.y+fs*.42,l.w,th); if(T.strike) g.fillRect(ox,l.y-th/2,l.w,th); }); } }); g.restore(); }
   const g2=cv.getContext('2d'); g2.setTransform(1,0,0,1,0,0); g2.clearRect(0,0,pw,ph); g2.save();
   if(T.shadowOn){ g2.shadowColor=hexA(T.shadowColor,T.shadowOpacity/100); g2.shadowBlur=T.shadowBlur*2*K; g2.shadowOffsetX=sdx*K; g2.shadowOffsetY=sdy*K; }
   g2.drawImage(lay,0,0); g2.restore();
+  if(cv._xn<4 && cw<4096 && ch<4096){ try{ const th=12, ed=[g2.getImageData(0,0,pw,1).data,g2.getImageData(0,ph-1,pw,1).data,g2.getImageData(0,0,1,ph).data,g2.getImageData(pw-1,0,1,ph).data]; let hit=false; for(const d of ed){ for(let i=3;i<d.length;i+=4) if(d[i]>th){ hit=true; break; } if(hit) break; }
+    if(hit){ cv._xn++; cv._xp=(cv._xp||0)+Math.ceil(fs*.2)+10; return renderTextCanvas(c,cv,limit); } }catch(e){} }
   return {w:cw,h:ch,k:K};
 }
 const TPC={cv:document.createElement('canvas'),k:''};
@@ -1616,7 +1621,7 @@ function togglePause(r){
   else { r.prevPhase=r.phase; r.phase='paused'; r.pausedAt=t; if(r.player&&r.player.el&&r.player.el.pause) r.player.el.pause(); log(`一時停止: ${cueLabel(r.cue)}`); }
 }
 function hardStop(){ for(const r of [...running.values()]) stopRun(r); pending=[]; if(panicT0!=null) phonesAllOff(0); panicT0=null; panicMult=1; $('btnPanic').classList.remove('on'); log('すべて停止'); render(); }
-function escKey(){ panic(); if(!blackout) setBlackout(true); }
+function escKey(){ panic(); }
 function panic(){
   if(panicT0!=null){ hardStop(); toast('■'); return; }
   pending=[];
@@ -1678,8 +1683,8 @@ function syncPreview(){
   if(!preview){ preview=makePreview(c); preview.out=outIdx(c); $('pvLabel').classList.add('on'); }
   renderVisual(preview, c, c.opacity/100);
 }
-function updTpv(){ const cv=$('tpvCv'); if(!cv) return; const c=find(selected); if(!c||c.type!=='text') return; const k=textStyleKey(c); if(cv._k===k) return; cv._k=k;
-  const im=textImg(c), iw=im._lw||im.width, ih=im._lh||im.height, box=cv.parentNode.getBoundingClientRect(), dp=Math.max(1,devicePixelRatio||1), sc=Math.min(1, Math.max(.05,(box.width-4)/iw), Math.max(.05,(box.height-4)/ih)); cv.width=Math.max(1,Math.round(iw*sc*dp)); cv.height=Math.max(1,Math.round(ih*sc*dp)); cv.style.width=Math.round(iw*sc)+'px'; cv.style.height=Math.round(ih*sc)+'px'; const g=cv.getContext('2d'); g.imageSmoothingQuality='high'; g.clearRect(0,0,cv.width,cv.height); g.drawImage(im,0,0,cv.width,cv.height); }
+function updTpv(){ const cv=$('tpvCv'); if(!cv) return; const c=find(selected); if(!c||c.type!=='text') return; const bx0=cv.parentNode.getBoundingClientRect(); const k=textStyleKey(c)+'|'+Math.round(bx0.width)+'x'+Math.round(bx0.height); if(cv._k===k) return; cv._k=k;
+  const im=textImg(c), iw=im._lw||im.width, ih=im._lh||im.height, box=bx0, dp=Math.max(1,devicePixelRatio||1), sc=Math.min(1, Math.max(.05,(box.width-4)/iw), Math.max(.05,(box.height-4)/ih)); cv.width=Math.max(1,Math.round(iw*sc*dp)); cv.height=Math.max(1,Math.round(ih*sc*dp)); cv.style.width=Math.round(iw*sc)+'px'; cv.style.height=Math.round(ih*sc)+'px'; const g=cv.getContext('2d'); g.imageSmoothingQuality='high'; g.clearRect(0,0,cv.width,cv.height); g.drawImage(im,0,0,cv.width,cv.height); }
 function updOseBar(){
   const bar=$('oseBar'); if(!bar) return; const c=find(selected);
   const on = mode==='edit' && !$('stagewin').classList.contains('hide') && isVisual(c) && inspTab==='Geometry';
@@ -1981,7 +1986,7 @@ function tabsFor(c){
     case 'camera': return [...base,'I/O','Camera','Geometry','Effects','Animation'];
     case 'text': return [...base,'I/O','Text','Geometry','Effects','Animation','Time & Loops'];
     case 'light': return [...base,'Levels','Curves'];
-    case 'fade': return [...base,'Audio Levels','Geometry','Effects','Fade Curve'];
+    case 'fade': { const t=tgt(c), ty=t&&t.type; const au=(ty==='audio'||ty==='mic'), vi=(ty==='image'||ty==='text'||ty==='camera'||ty==='video'); return [...base, ...(au||ty==='video'||!ty||(!au&&!vi)?['Audio Levels']:[]), ...(vi||!ty||(!au&&!vi)?['Geometry','Effects']:[]), 'Fade Curve']; }
     case 'network': case 'midi': case 'midifile': case 'timecode': return ['Settings','Basics','Triggers'];
     case 'group': return [...base,'Mode'];
     case 'script': return [...base,'Script'];
@@ -2011,22 +2016,29 @@ function renderTpWin(){ if(!tpWin) return; if(tpWin.closed){ tpWin=null; return;
   const root=tpWin.document.getElementById('tpscroll'); if(!root) return; const c=find(selected);
   const ae=tpWin.document.activeElement; if(ae && root.contains(ae) && ae.matches('input.in,textarea.in')) return;
   const sc=root.scrollTop; root.innerHTML = (c&&c.type==='text') ? tabBody(c,'__TextPanel') : ''; root.scrollTop=sc; }
+const FW_RE=/^[０-９Ａ-Ｚａ-ｚ．：，－＋％／　−‐ー。｡、\d.:,+\-%\/\s]+$/, FW_ANY=/[０-９Ａ-Ｚａ-ｚ．：，－＋％／　−ー。｡、]/;
+function fixHalf(el){ try{ if(!el||el.tagName!=='INPUT') return; const t=el.type; if(t&&!['text','search','tel','number',''].includes(t)) return; const v=el.value; if(!v||!FW_ANY.test(v)||!FW_RE.test(v)) return; el.value=toHalf(v).replace(/\s+/g,m=>m); }catch(_){} }
+function installHalf(doc){ if(!doc||doc._halfOn) return; doc._halfOn=true;
+  doc.addEventListener('change', e=>fixHalf(e.target), true); doc.addEventListener('focusout', e=>fixHalf(e.target), true);
+  doc.addEventListener('keydown', e=>{ if(e.key==='Enter'&&!e.isComposing) fixHalf(e.target); }, true); }
+installHalf(document);
+function fwdKey(e){ if(!(e.metaKey||e.ctrlKey)) return; const t=e.target; if(t&&t.matches&&t.matches('textarea,input[type=text],input:not([type])')&&!t.readOnly&&e.code==='KeyZ') return; if(!['KeyZ','KeyS','KeyN','KeyO'].includes(e.code)) return; e.preventDefault(); document.dispatchEvent(new KeyboardEvent('keydown',{key:e.key,code:e.code,metaKey:e.metaKey,ctrlKey:e.ctrlKey,shiftKey:e.shiftKey,bubbles:true,cancelable:true})); }
 function openTpWin(){ if(tpWin&&!tpWin.closed){ tpWin.focus(); return; }
   let w=null; try{ w=window.open('', 'alienlab-textstyle', 'width=380,height=760'); }catch(e){}
   if(!w){ toast('✕', true); return; }
   const d=w.document; d.open(); d.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Alien Lab — テキストスタイル</title>${[...document.querySelectorAll('style')].map(x=>x.outerHTML).join('')}<style>html,body{margin:0;height:100%;background:#262626;overflow:hidden}#tpscroll{height:100%;overflow-y:auto;padding:6px;box-sizing:border-box}</style></head><body><div id="tpscroll" class="fcp"></div></body></html>`); d.close();
-  tpWin=w; const root=d.getElementById('tpscroll');
+  tpWin=w; installHalf(d); const root=d.getElementById('tpscroll');
   for(const [t,fn,o] of IBH) root.addEventListener(t,fn,o);
-  w.addEventListener('pagehide', ()=>{ if(tpWin===w) tpWin=null; }); w.addEventListener('keydown', e=>{ if(e.key==='Escape') w.close(); });
+  w.addEventListener('pagehide', ()=>{ if(tpWin===w) tpWin=null; }); w.addEventListener('keydown', e=>{ if(e.key==='Escape'){ w.close(); return; } fwdKey(e); });
   renderTpWin(); }
-function fitLiveText(){ const t=$('liveText'); if(!t) return; const lines=String(t.value).split('\n'); const mx=Math.max(1,...lines.map(l=>[...l].reduce((a,ch)=>a+(ch.charCodeAt(0)>0x7f?2:1),0)));
+function fitLiveText(){ return; const t=$('liveText'); if(!t) return; const lines=String(t.value).split('\n'); const mx=Math.max(1,...lines.map(l=>[...l].reduce((a,ch)=>a+(ch.charCodeAt(0)>0x7f?2:1),0)));
   t.style.width=Math.min(Math.max(mx+3,12),48)+'ch'; t.style.height='auto'; t.style.height=Math.min(t.scrollHeight+2,260)+'px'; }
 function popInsp(){ if(inspWin&&!inspWin.closed){ inspWin.close(); return; }
   let w=null; try{ w=window.open('', 'alienlab-inspector', 'width=760,height=680'); }catch(e){}
   if(!w){ toast('✕', true); return; }
   const d=w.document; d.open(); d.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Alien Lab — インスペクタ</title>${[...document.querySelectorAll('style')].map(x=>x.outerHTML).join('')}<style>html,body{margin:0;height:100%;background:#1c1c1c;overflow:hidden}.insp{height:100%!important;flex:1}</style></head><body style="display:flex;flex-direction:column"></body></html>`); d.close();
   const el=$('insp'); inspHome=document.createComment('insp'); el.parentNode.insertBefore(inspHome, el); const n=d.adoptNode(el); d.body.appendChild(n); document.body.classList.add('inspOut'); inspWin=w;
-  w.addEventListener('pagehide', popBackInsp); w.addEventListener('keydown', e=>{ if(e.key==='Escape') w.close(); }); renderInspector(); }
+  installHalf(w.document); w.addEventListener('pagehide', popBackInsp); w.addEventListener('keydown', e=>{ if(e.key==='Escape'){ w.close(); return; } fwdKey(e); }); renderInspector(); }
 function popBackInsp(){ const w=inspWin; if(!w||!inspHome) return; inspWin=null; try{ const el=w.document.getElementById('insp'); const n=document.adoptNode(el); inspHome.parentNode.insertBefore(n, inspHome); inspHome.remove(); }catch(e){} inspHome=null; document.body.classList.remove('inspOut'); renderInspector(); }
 function tabBody(c, tab){
   if(tab==='Basics'){
@@ -2035,15 +2047,15 @@ function tabBody(c, tab){
       const prob=problem(c), m=mediaOf(c);
       const pth=(m&&m.path)||'', dir=pth?pth.replace(/\/[^/]*$/,''):'', KL={video:'Video',audio:'Sound',image:'Image'};
       target = `<div class="srcbox${prob?' bad':''}" data-srcdrop>
-        <div class="sr"><span class="sk">Source</span><span class="sn">${ICON[c.type]||''}<b>${esc(c.file)||'—'}</b></span><span class="ss">${prob?ST_BAD:'<i style="color:#3ec36b;font-style:normal">✓</i>'}</span><button class="btn" id="btnPick" title="…">…</button></div>
-        <div class="sr"><span class="sk">Path</span><span class="sp" title="${esc(pth)}">${esc(dir)||(m?'—':'')}</span></div>
-        <div class="sr"><span class="sk">Info</span><span class="si">${m?`${KL[m.kind]||''}${m.w?'　'+m.w+'×'+m.h:''}${m.dur?'　'+fmt(m.dur):''}`:''}</span></div>
+        <div class="sr"><span class="sk">素材</span><span class="sn">${ICON[c.type]||''}<b>${esc(c.file)||'—'}</b></span><span class="ss">${prob?ST_BAD:'<i style="color:#3ec36b;font-style:normal">✓</i>'}</span><button class="btn" id="btnPick" title="…">…</button></div>
+        <div class="sr"><span class="sk">場所</span><span class="sp" title="${esc(pth)}">${esc(dir)||(m?'—':'')}</span></div>
+        <div class="sr"><span class="sk">情報</span><span class="si">${m?`${KL[m.kind]||''}${m.w?'　'+m.w+'×'+m.h:''}${m.dur?'　'+fmt(m.dur):''}`:''}</span></div>
       </div>`;
-    } else if(HAS_TARGET_CUE.has(c.type)) target = field('Target', inp('targetCue', c.targetCue, 'in num') + `<span class="small">${c.targetCue ? (tgt(c) ? '→ '+esc(cueLabel(tgt(c))) : '<span style="color:var(--err)">✕ Not found</span>') : 'Cue number'}</span>`);
+    } else if(HAS_TARGET_CUE.has(c.type)) target = field('対象', inp('targetCue', c.targetCue, 'in num') + `<span class="small">${c.targetCue ? (tgt(c) ? '→ '+esc(cueLabel(tgt(c))) : '<span style="color:var(--err)">✕ Not found</span>') : 'Cue number'}</span>`);
     const durEditable = ['wait','fade','text','light','phone'].includes(c.type);
     return `<div class="grid2"><div>
-      ${field('Number', inp('number', c.number, 'in num'))}
-      ${field('Name', inp('name', c.name, 'in grow', `placeholder="${esc(dispName({...c,name:''}))}"`))}
+      ${field('番号', inp('number', c.number, 'in num'))}
+      ${field('名前', inp('name', c.name, 'in grow', `placeholder="${esc(dispName({...c,name:''}))}"`))}
       ${target}
       <div class="f"><label>Pre-Wait</label>${inp('preWait', fmt(c.preWait),'in time')}
         <label class="w" style="margin-left:10px;color:#bdbdbd">Duration</label>${inp('duration', fmt(actDur(c)),'in time', durEditable?'':'disabled')}
@@ -2055,63 +2067,63 @@ function tabBody(c, tab){
       ${c.type==='group' ? field('Frame', `<div class="swatches">${COLORS.map(col=>`<div class="sw${(c.frameColor||null)===col?' on':''}" data-fcolor="${col||''}" style="background:${col||'#3fbf4a'}"></div>`).join('')}<label class="sw custom${c.frameColor && !COLORS.includes(c.frameColor)?' on':''}" style="${c.frameColor && !COLORS.includes(c.frameColor)?`--cur:${c.frameColor}`:''}"><input type="color" data-k="frameColor" value="${esc(c.frameColor||'#3fbf4a')}"></label></div>`) : ''}
       ${field('', chk('armed', c.armed, 'Armed') + '<span style="width:14px"></span>' + chk('flagged', c.flagged, 'Flagged') + '<span style="width:14px"></span>' + chk('locked', c.locked, '🔒 Locked'))}
     </div><div>
-      <div class="sect">Notes</div>
+      <div class="sect">メモ</div>
       <textarea class="in" data-k="notes" rows="7" spellcheck="false">${esc(c.notes)}</textarea>
     </div></div>`;
   }
   if(tab==='Triggers'){
     return `<div class="grid2"><div>
-      ${field('Hotkey', `<button class="in hkcap${hkCapture===c.id?' wait':''}" id="hkCap">${hkCapture===c.id?'⌨ …':(esc(c.hotkey)||'—')}</button><button class="btn" id="hkTest">Test</button>`)}
-      ${field('', chk('wallOn', c.wallOn, 'Wall Clock') + inp('wallTime', c.wallTime, 'in time') + '')}
-      ${field('MIDI', `<button class="btn${learnFor==='cue:'+c.id?' learn':''}" id="midiLearnTrig">${learnFor==='cue:'+c.id?'MIDI …':'MIDI Learn'}</button><span class="small">${c.midiTrig?esc(midiTrigLabel(c.midiTrig)):'Not set'}</span>${c.midiTrig?'<button class="btn" id="midiTrigClear">Clear</button>':''}`)}
-      ${field('Timecode', chk('tcOn', c.tcOn, '') + inp('tcTime', c.tcTime, 'in time') + '')}
+      ${field('キー', `<button class="in hkcap${hkCapture===c.id?' wait':''}" id="hkCap">${hkCapture===c.id?'⌨ …':(esc(c.hotkey)||'—')}</button><button class="btn" id="hkTest">テスト</button>`)}
+      ${field('', chk('wallOn', c.wallOn, '時刻') + inp('wallTime', c.wallTime, 'in time') + '')}
+      ${field('MIDI', `<button class="btn${learnFor==='cue:'+c.id?' learn':''}" id="midiLearnTrig">${learnFor==='cue:'+c.id?'MIDI …':'MIDI学習'}</button><span class="small">${c.midiTrig?esc(midiTrigLabel(c.midiTrig)):'未設定'}</span>${c.midiTrig?'<button class="btn" id="midiTrigClear">解除</button>':''}`)}
+      ${field('TC', chk('tcOn', c.tcOn, '') + inp('tcTime', c.tcTime, 'in time') + '')}
       ${field('', `<label class="chk"><input type="checkbox" disabled> OSC</label> <input class="in grow" disabled placeholder="/cue/1/start">`)}
     </div><div></div></div>`;
   }
   if(tab==='Mode' && c.type==='group'){
     const m=(v,t,d)=>`<label class="chk" style="margin-bottom:10px;align-items:flex-start"><input type="radio" name="gm" data-k="groupMode" value="${v}"${c.groupMode===v?' checked':''}> <span><b style="font-weight:600">${t}</b><br><span class="small">${d}</span></span></label>`;
-    return m('all','Start all children simultaneously','') + m('first','Start first child and go to next cue','');
+    return m('all','同時に開始','中のCueをすべて同時に動かす') + m('first','順に開始','最初のCueだけ開始。以降は各Cueの継続設定');
   }
   if(tab==='Time & Loops'){
-    if(c.type==='text') return field('Duration', inp('duration', fmt(c.duration), 'in time') + '<span class="small">0 = ∞</span>')  +
-      `<div class="f"><label>Fade In</label>${inp('fadeIn', c.fadeIn, 'in num')}<span class="small">s</span><label class="w" style="margin-left:14px">Fade Out</label>${inp('fadeOut', c.fadeOut, 'in num')}<span class="small">s</span></div>`;
+    if(c.type==='text') return field('長さ', inp('duration', fmt(c.duration), 'in time') + '<span class="small">0 = ∞</span>')  +
+      `<div class="f"><label>フェードイン</label>${inp('fadeIn', c.fadeIn, 'in num')}<span class="small">s</span><label class="w" style="margin-left:14px">フェードアウト</label>${inp('fadeOut', c.fadeOut, 'in num')}<span class="small">s</span></div>`;
     const img = isImage(c);
     return `${img?'':'<div class="wave"><canvas id="wave"></canvas><canvas id="waveCur" data-wavecur></canvas></div>'}
       ${img ? '' : `
-      <div class="f"><label>Start</label>${inp('startOff', fmt(c.startOff),'in time')}<label class="w" style="margin-left:10px">End</label>${inp('endOff', c.endOff?fmt(c.endOff):'','in time','placeholder="end"')}
-        <label class="w" style="margin-left:18px">Play</label>${inp('loop', c.loop,'in num')}<span class="small">x (0 = ∞)</span>
-        <label class="w" style="margin-left:18px">Rate</label>${inp('rate', c.rate,'in num')}</div>
-      <div class="f"><label>Fade In</label>${inp('fadeIn', c.fadeIn, 'in num')}<span class="small">s</span><label class="w" style="margin-left:14px">Fade Out</label>${inp('fadeOut', c.fadeOut, 'in num')}<span class="small">s</span>
-        ${c.type==='video' ? '<span style="width:24px"></span>'+chk('holdLast', c.holdLast, 'Hold last frame') : ''}</div>`}`;
+      <div class="f"><label>開始</label>${inp('startOff', fmt(c.startOff),'in time')}<label class="w" style="margin-left:10px">終了</label>${inp('endOff', c.endOff?fmt(c.endOff):'','in time','placeholder="最後まで"')}
+        <label class="w" style="margin-left:18px">回数</label>${inp('loop', c.loop,'in num')}<span class="small">回（0=∞）</span>
+        <label class="w" style="margin-left:18px">速度</label>${inp('rate', c.rate,'in num')}</div>
+      <div class="f"><label>フェードイン</label>${inp('fadeIn', c.fadeIn, 'in num')}<span class="small">s</span><label class="w" style="margin-left:14px">フェードアウト</label>${inp('fadeOut', c.fadeOut, 'in num')}<span class="small">s</span>
+        ${c.type==='video' ? '<span style="width:24px"></span>'+chk('holdLast', c.holdLast, '最後で止める') : ''}</div>`}`;
   }
   if(tab==='Audio Levels'){
-    if(c.type==='fade') return `<div class="faders">${fader('fadeVol','Main',c.fadeVol,!c.fadeVolOn,'fadeVolOn',c.fadeVolOn)}</div>`;
+    if(c.type==='fade') return `<div class="faders">${fader('fadeVol','メイン',c.fadeVol,!c.fadeVolOn,'fadeVolOn',c.fadeVolOn)}</div>`;
     const pr=(c.outPair||0)*2, nb=(k)=>`<input class="in num lvb" data-k="${k}" value="${c[k]||0}" spellcheck="false">`;
     const msb=(k,t)=>`<button data-ms="${k}" class="${c[k]?'on':''}">${t}</button>`, anyM=c.muM||c.muL||c.muR, anyS=c.soL||c.soR;
-    return `<div class="lvl"><div class="lvl-l"><div class="lvrow"><button class="btn lvbtn" id="lvDef">Set Default Levels</button><button class="btn lvbtn" id="lvSil">Set All Silent Levels</button></div>
-      <div class="lvrow"><button class="btn${lvShowIn?' on':''}" data-lvin="1">Inputs</button><button class="btn${c.gang?' on':''}" data-gang="1">Gangs</button></div>
-      <div class="lvclr"><button class="btn" id="lvClrM"${anyM?'':' disabled'}>Clear Mutes</button><button class="btn" id="lvClrS"${anyS?'':' disabled'}>Clear Solos</button></div>
-      <button class="btn lvbtn" id="lvPatch">Edit Audio Patch</button></div>
-      <div class="lvl-r"><div class="faders">${fader('volume','Main',c.volume,false,null,false,true,`<span class="ms">${msb('muM','M')}</span>`)}<div class="fsep"></div>${fader('lvL',String(pr+1),c.lvL||0,false,null,false,true,`<span class="ms">${msb('muL','M')}${msb('soL','S')}</span>`)}${fader('lvR',String(pr+2),c.lvR||0,false,null,false,true,`<span class="ms">${msb('muR','M')}${msb('soR','S')}</span>`)}</div>
-        ${lvShowIn?`<div class="lvmx"><b class="mh1">inputs</b><b class="mh2">crosspoints</b>
+    return `<div class="lvl"><div class="lvl-l"><div class="lvrow"><button class="btn lvbtn" id="lvDef">初期値</button><button class="btn lvbtn" id="lvSil">全部無音</button></div>
+      <div class="lvrow"><button class="btn${lvShowIn?' on':''}" data-lvin="1">入力</button><button class="btn${c.gang?' on':''}" data-gang="1">連動</button></div>
+      <div class="lvclr"><button class="btn" id="lvClrM"${anyM?'':' disabled'}>ミュート解除</button><button class="btn" id="lvClrS"${anyS?'':' disabled'}>ソロ解除</button></div>
+      <button class="btn lvbtn" id="lvPatch">出力設定</button></div>
+      <div class="lvl-r"><div class="faders">${fader('volume','メイン',c.volume,false,null,false,true,`<span class="ms">${msb('muM','M')}</span>`)}<div class="fsep"></div>${fader('lvL',String(pr+1),c.lvL||0,false,null,false,true,`<span class="ms">${msb('muL','M')}${msb('soL','S')}</span>`)}${fader('lvR',String(pr+2),c.lvR||0,false,null,false,true,`<span class="ms">${msb('muR','M')}${msb('soR','S')}</span>`)}</div>
+        ${lvShowIn?`<div class="lvmx"><b class="mh1">入力</b><b class="mh2">出力へ</b>
           <span>1</span>${nb('inL')}<span>1</span>${nb('xpL')}<i></i>
           <span>2</span>${nb('inR')}<span>2</span><i></i>${nb('xpR')}</div>`:''}</div></div>`;
   }
   if(tab==='I/O'){
-    const vo=['video','text','camera'].includes(c.type) ? `<div class="f"><label>Video Output</label><select class="sel2" data-k="output">${OUTS.map((o,i)=>`<option value="${i}"${outIdx(c)===i?' selected':''}>${esc(outName(i))}</option>`).join('')}</select></div>` : '';
+    const vo=['video','text','camera'].includes(c.type) ? `<div class="f"><label>映像出力</label><select class="sel2" data-k="output">${OUTS.map((o,i)=>`<option value="${i}"${outIdx(c)===i?' selected':''}>${esc(outName(i))}</option>`).join('')}</select></div>` : '';
     if(c.type==='text'||c.type==='camera') return `<div class="grid2"><div>${vo}</div><div></div></div>`;
-    return `<div class="grid2"><div>${vo}<div class="f"><label>${vo?'Audio Output':'Output'}</label><select class="sel2" data-k="outPair">${outPairOptions(c.outPair)}</select></div>
-      <div class="f"><label>Pan</label><input type="range" min="-1" max="1" step="0.01" data-live="pan" value="${c.pan}">${inp('pan', c.pan, 'in num')}</div></div><div></div></div>`;
+    return `<div class="grid2"><div>${vo}<div class="f"><label>${vo?'音声出力':'出力'}</label><select class="sel2" data-k="outPair">${outPairOptions(c.outPair)}</select></div>
+      <div class="f"><label>パン</label><input type="range" min="-1" max="1" step="0.01" data-live="pan" value="${c.pan}">${inp('pan', c.pan, 'in num')}</div></div><div></div></div>`;
   }
   if(tab==='Objects') return '';
-  if(tab==='Trim') return field('Trim', inp('trim', c.trim||0, 'in num')+'<span class="small">dB</span>');
+  if(tab==='Trim') return field('トリム', inp('trim', c.trim||0, 'in num')+'<span class="small">dB</span>');
   if(tab==='Geometry'){
-    if(c.type==='fade') return `<div class="grid2"><div><div class="f"><label></label>${chk('fadeOpOn', c.fadeOpOn, 'Opacity')}</div>${field('Opacity', inp('fadeOp', c.fadeOp, 'in num', c.fadeOpOn?'':'disabled')+'<span class="small">%</span>')}</div>
-      <div><div class="f"><label></label>${chk('fadeGeoOn', c.fadeGeoOn, 'Geometry')}</div>
-      ${field('Position', 'X '+inp('fadeX', c.fadeX, 'in num', c.fadeGeoOn?'':'disabled')+' Y '+inp('fadeY', c.fadeY, 'in num', c.fadeGeoOn?'':'disabled'))}
-      ${field('Scale', inp('fadeScale', c.fadeScale, 'in num', c.fadeGeoOn?'':'disabled')+'<span class="small">%</span>')}
-      ${field('Rotation', inp('fadeRot', c.fadeRot, 'in num', c.fadeGeoOn?'':'disabled')+'<span class="small">°</span>')}
-      ${field('', '<button class="btn" id="fadeGeoCopy">Copy target position</button>')}</div></div>
+    if(c.type==='fade') return `<div class="grid2"><div><div class="f"><label></label>${chk('fadeOpOn', c.fadeOpOn, '不透明度')}</div>${field('不透明度', inp('fadeOp', c.fadeOp, 'in num', c.fadeOpOn?'':'disabled')+'<span class="small">%</span>')}</div>
+      <div><div class="f"><label></label>${chk('fadeGeoOn', c.fadeGeoOn, '配置')}</div>
+      ${field('位置', 'X '+inp('fadeX', c.fadeX, 'in num', c.fadeGeoOn?'':'disabled')+' Y '+inp('fadeY', c.fadeY, 'in num', c.fadeGeoOn?'':'disabled'))}
+      ${field('拡大', inp('fadeScale', c.fadeScale, 'in num', c.fadeGeoOn?'':'disabled')+'<span class="small">%</span>')}
+      ${field('回転', inp('fadeRot', c.fadeRot, 'in num', c.fadeGeoOn?'':'disabled')+'<span class="small">°</span>')}
+      ${field('', '<button class="btn" id="fadeGeoCopy">対象の今の位置</button>')}</div></div>
       `;
     return geoTab(c);
   }
@@ -2124,27 +2136,27 @@ function tabBody(c, tab){
     const imgs=[...media.entries()].filter(([n,m])=>m.kind==='image').map(([n])=>n);
     const a=c.phoneAction, screen=['color','text','image'].includes(a);
     return `<div class="grid2"><div>
-      ${field('Device', `<select class="sel2" data-k="phoneTarget">${devs.map(d=>`<option value="${esc(d)}"${d===c.phoneTarget?' selected':''}>${d==='all'?'All':esc(d)}</option>`).join('')}</select>`)}
-      ${field('Action', `<select class="sel2" data-k="phoneAction">${Object.entries(PHONE_ACT).map(([k,v])=>`<option value="${k}"${k===a?' selected':''}>${v}</option>`).join('')}</select>`)}
-      ${a==='color'||a==='text' ? field('Color', `<input type="color" data-k="phoneColor" value="${esc(c.phoneColor)}">`) : ''}
-      ${a==='text' ? field('Text', inp('phoneText', c.phoneText)) : ''}
-      ${a==='image' ? field('Image', `<select class="sel2" data-k="phoneFile"><option value="">Select</option>${imgs.map(n=>`<option${n===c.phoneFile?' selected':''}>${esc(n)}</option>`).join('')}</select>`) : ''}
+      ${field('機器', `<select class="sel2" data-k="phoneTarget">${devs.map(d=>`<option value="${esc(d)}"${d===c.phoneTarget?' selected':''}>${d==='all'?'全台':esc(d)}</option>`).join('')}</select>`)}
+      ${field('動作', `<select class="sel2" data-k="phoneAction">${Object.entries(PHONE_ACT).map(([k,v])=>`<option value="${k}"${k===a?' selected':''}>${v}</option>`).join('')}</select>`)}
+      ${a==='color'||a==='text' ? field('色', `<input type="color" data-k="phoneColor" value="${esc(c.phoneColor)}">`) : ''}
+      ${a==='text' ? field('文字', inp('phoneText', c.phoneText)) : ''}
+      ${a==='image' ? field('画像', `<select class="sel2" data-k="phoneFile"><option value="">（選択）</option>${imgs.map(n=>`<option${n===c.phoneFile?' selected':''}>${esc(n)}</option>`).join('')}</select>`) : ''}
     </div><div>
-      ${screen ? field('Brightness', inp('phoneBright', c.phoneBright, 'in num')+'<span class="small">%</span>') : ''}
-      ${a==='blink' ? field('Blink', inp('blinkHz', c.blinkHz, 'in num')+'<span class="small">Hz</span>') : ''}
-      ${a!=='blink'&&a!=='light-on'&&a!=='light-off' ? field('Fade', inp('duration', fmt(c.duration), 'in time')) : ''}
+      ${screen ? field('明るさ', inp('phoneBright', c.phoneBright, 'in num')+'<span class="small">%</span>') : ''}
+      ${a==='blink' ? field('点滅', inp('blinkHz', c.blinkHz, 'in num')+'<span class="small">回／秒</span>') : ''}
+      ${a!=='blink'&&a!=='light-on'&&a!=='light-off' ? field('フェード', inp('duration', fmt(c.duration), 'in time')) : ''}
       
     </div></div>`;
   }
   if(tab==='Camera'){
     const cams=settings.cameras||[], cam=camOf(c);
     return `<div class="grid2"><div>
-      ${field('Camera', `<select class="sel2" data-k="camDevice"><option value="">Select</option>${cams.map(x=>`<option value="${x.id}"${x.id===c.camDevice?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`
-        + (cam ? `<span class="small" style="color:${cam.online?'#3ec36b':'var(--err)'}">${cam.online?'● Online':'✕ Offline'}</span>` : ''))}
+      ${field('カメラ', `<select class="sel2" data-k="camDevice"><option value="">（選択）</option>${cams.map(x=>`<option value="${x.id}"${x.id===c.camDevice?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`
+        + (cam ? `<span class="small" style="color:${cam.online?'#3ec36b':'var(--err)'}">${cam.online?'● 接続中':'✕ 未接続'}</span>` : ''))}
       ${cam ? field('', `<span class="small">${esc(CAM_TYPES[cam.type]||cam.type)} ・ ${esc(cam.res)}</span>`) : ''}
       ${field('', chk('camMirror', c.camMirror, '⇋') + '<span style="width:12px"></span>' + chk('camFlipV', c.camFlipV, '⇵'))}
-      ${field('Delay', inp('camDelay', c.camDelay, 'in num') + '<span class="small">fr</span>')}
-      <div class="g2" style="margin-top:6px"><label></label><button class="btn" id="btnCamScanTab">Scan Cameras</button><button class="btn" id="btnCamSettings">Camera Settings</button></div>
+      ${field('遅延', inp('camDelay', c.camDelay, 'in num') + '<span class="small">fr</span>')}
+      <div class="g2" style="margin-top:6px"><label></label><button class="btn" id="btnCamScanTab">カメラ検索</button><button class="btn" id="btnCamSettings">カメラ設定</button></div>
     </div><div>
       
     </div></div>`;
@@ -2193,7 +2205,7 @@ function tabBody(c, tab){
     const anim = sec('アニメーション','',true, `<div class="trow"><label>イン</label><select class="sel2" data-k="animIn" style="grid-column:span 2">${Object.entries(ANIM).map(([k,l])=>`<option value="${k}"${c.animIn===k?' selected':''}>${l}</option>`).join('')}</select><span></span></div>` + row('イン秒数','animInDur',c.animInDur,0,10,0.1,'s')
       + `<div class="trow"><label>アウト</label><select class="sel2" data-k="animOut" style="grid-column:span 2">${Object.entries(ANIM).filter(([k])=>k!=='type').map(([k,l])=>`<option value="${k}"${c.animOut===k?' selected':''}>${l}</option>`).join('')}</select><span></span></div>` + row('アウト秒数','animOutDur',c.animOutDur,0,10,0.1,'s'),'');
     if(tab==='__TextPanel') return `${fmt1}${face}${outl}${glow}${shad}${d3}${bg}`;
-    return `<div class="tpvwrap"><div class="tpv"><canvas id="tpvCv"></canvas></div><button class="btn tpopen" data-tpanel="1" title="テキストスタイル"><svg viewBox="0 0 14 14" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="3.5" width="8" height="8" rx="1"/><path d="M6 8l6-6M8 2h4v4"/></svg><b style="margin-left:6px;font-size:12.5px">Aa</b></button></div><textarea class="in" data-k="text" id="liveText" spellcheck="false" placeholder="" style="${T.vertical?'writing-mode:vertical-rl;':''}font-family:${esc(fontCSS(T.font))}">${esc(c.text)}</textarea>`;
+    return `<div class="txrow"><div class="tpvwrap"><div class="tpv"><canvas id="tpvCv"></canvas></div><button class="btn tpopen" data-tpanel="1" title="テキストスタイル"><svg viewBox="0 0 14 14" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="3.5" width="8" height="8" rx="1"/><path d="M6 8l6-6M8 2h4v4"/></svg><b style="margin-left:6px;font-size:12.5px">Aa</b></button></div><textarea class="in" data-k="text" id="liveText" spellcheck="false" placeholder="" style="${T.vertical?'writing-mode:vertical-rl;':''}font-family:${esc(fontCSS(T.font))}">${esc(c.text)}</textarea></div>`;
   }
   if(tab==='Settings' && c.type==='midi') return midiTab(c);
   if(tab==='Settings' && c.type==='network') return netTab(c);
@@ -2205,41 +2217,42 @@ function geoTab(c){
   const mi=(path,val,unit='')=>`<input class="in num" data-mk="${path}" value="${val}" spellcheck="false">${unit?`<span class="small">${unit}</span>`:''}`;
   const ob=(m,l)=>`<button class="osebtn${ose===m?' on':''}" data-ose="${m}">${l}</button>`;
   return `<div class="gh">
-      <span style="color:#bdbdbd">Output</span><select class="sel2" data-k="output">${OUTS.map((o,i)=>`<option value="${i}"${outIdx(c)===i?' selected':''}>${esc(outName(i))}</option>`).join('')}</select>
-      <span style="width:8px"></span><span style="color:#bdbdbd">Mapping</span>
-      <select class="sel2" id="surfSel"><option value="">This cue only</option>${surf.map(n=>`<option value="${esc(n)}"${n===c.surface?' selected':''}>${esc(n)}</option>`).join('')}<option value="__new">+ New mapping</option></select>
-      ${c.surface?`<input class="in" id="surfName" value="${esc(c.surface)}" style="width:110px" spellcheck="false" title="Rename">`:''}
-            <button class="btn" id="mapReset" style="margin-left:auto">Reset</button>
+      <span style="color:#bdbdbd">出力先</span><select class="sel2" data-k="output">${OUTS.map((o,i)=>`<option value="${i}"${outIdx(c)===i?' selected':''}>${esc(outName(i))}</option>`).join('')}</select>
+      <span style="width:8px"></span><span style="color:#bdbdbd">マッピング</span>
+      <select class="sel2" id="surfSel"><option value="">このCueだけ</option>${surf.map(n=>`<option value="${esc(n)}"${n===c.surface?' selected':''}>${esc(n)}</option>`).join('')}<option value="__new">＋ 新しいマッピングを作る</option></select>
+      ${c.surface?`<input class="in" id="surfName" value="${esc(c.surface)}" style="width:110px" spellcheck="false" title="名前を変える">`:''}
+            <button class="btn" id="mapReset" style="margin-left:auto">リセット</button>
     </div>
     <div class="grid2"><div>
-      <div class="gsec">Aspect</div>
-      <div class="g2"><label>Ratio</label><select class="sel2" data-k="aspect">${ASPECTS.map(([v,l])=>`<option value="${v}"${(c.aspect||'')===v?' selected':''}>${l}</option>`).join('')}</select>${c.aspect==='custom'?`${inp('aspectW', c.aspectW||16, 'in num')}<span class="small">:</span>${inp('aspectH', c.aspectH||9, 'in num')}`:''}
-        <button class="btn" data-fit="fit" title="Fit">▣</button><button class="btn" data-fit="fill" title="Fill">▤</button></div>
-      <div class="gsec" style="margin-top:10px">Transform</div>
-      <div class="g2"><label>Position</label>X ${mi('x',M.x,'px')} Y ${mi('y',M.y,'px')}</div>
-      <div class="g2"><label>Rotation</label>${mi('rot',M.rot,'°')}</div>
-      <div class="g2"><label>Rotation X / Y</label>${mi('rotX',M.rotX||0)}${mi('rotY',M.rotY||0,'°')}</div>
-      <div class="g2"><label>Position Z</label>${mi('z',M.z||0,'px')}</div>
-      <div class="g2"><label>Scale</label>${mi('scale',M.scale,'%')}</div>
-      <div class="g2"><label>Scale X / Y</label>${mi('sx',M.sx)}${mi('sy',M.sy,'%')}</div>
-      <div class="g2"><label>Opacity</label>${inp('opacity', c.opacity, 'in num')}<span class="small">%</span></div>
-      <div class="g2"><label>Blend</label><select class="sel2" data-k="blend">${BLENDS.map(([v,l])=>`<option value="${v}"${(c.blend||'normal')===v?' selected':''}>${l}</option>`).join('')}</select></div>
-      <div class="gsec" style="margin-top:10px">Crop</div>
-      <div class="g2"><label>Left / Right</label>${mi('crop.0',M.crop[0])}${mi('crop.2',M.crop[2],'px')}</div>
-      <div class="g2"><label>Top / Bottom</label>${mi('crop.1',M.crop[1])}${mi('crop.3',M.crop[3],'px')}</div>
+      <div class="gsec">縦横比</div>
+      <div class="g2"><label>比率</label><select class="sel2" data-k="aspect">${ASPECTS.map(([v,l])=>`<option value="${v}"${(c.aspect||'')===v?' selected':''}>${l}</option>`).join('')}</select>${c.aspect==='custom'?`${inp('aspectW', c.aspectW||16, 'in num')}<span class="small">:</span>${inp('aspectH', c.aspectH||9, 'in num')}`:''}
+        <button class="btn" data-fit="fit" title="収める">▣</button><button class="btn" data-fit="fill" title="全面">▤</button></div>
+      <div class="gsec" style="margin-top:10px">変形</div>
+      <div class="g2"><label>位置</label>X ${mi('x',M.x,'px')} Y ${mi('y',M.y,'px')}</div>
+      <div class="g2"><label>回転</label>${mi('rot',M.rot,'°')}</div>
+      <div class="g2"><label>回転 X / Y</label>${mi('rotX',M.rotX||0)}${mi('rotY',M.rotY||0,'°')}</div>
+      <div class="g2"><label>レイヤー</label>${inp('layer', c.layer||0, 'in num')}</div>
+      <div class="g2"><label>位置 Z</label>${mi('z',M.z||0,'px')}</div>
+      <div class="g2"><label>拡大</label>${mi('scale',M.scale,'%')}</div>
+      <div class="g2"><label>拡大 X / Y</label>${mi('sx',M.sx)}${mi('sy',M.sy,'%')}</div>
+      <div class="g2"><label>不透明度</label>${inp('opacity', c.opacity, 'in num')}<span class="small">%</span></div>
+      <div class="g2"><label>ブレンド</label><select class="sel2" data-k="blend">${BLENDS.map(([v,l])=>`<option value="${v}"${(c.blend||'normal')===v?' selected':''}>${l}</option>`).join('')}</select></div>
+      <div class="gsec" style="margin-top:10px">切り抜き</div>
+      <div class="g2"><label>左 / 右</label>${mi('crop.0',M.crop[0])}${mi('crop.2',M.crop[2],'px')}</div>
+      <div class="g2"><label>上 / 下</label>${mi('crop.1',M.crop[1])}${mi('crop.3',M.crop[3],'px')}</div>
     </div><div>
-      <div class="gsec">Distort</div>
-      <div class="g2"><label>Bottom Left</label>X ${mi('dist.3.0',M.dist[3][0])} Y ${mi('dist.3.1',M.dist[3][1])}</div>
-      <div class="g2"><label>Bottom Right</label>X ${mi('dist.2.0',M.dist[2][0])} Y ${mi('dist.2.1',M.dist[2][1])}</div>
-      <div class="g2"><label>Top Right</label>X ${mi('dist.1.0',M.dist[1][0])} Y ${mi('dist.1.1',M.dist[1][1])}</div>
-      <div class="g2"><label>Top Left</label>X ${mi('dist.0.0',M.dist[0][0])} Y ${mi('dist.0.1',M.dist[0][1])}</div>
-      <div class="gsec" style="margin-top:10px">Mesh Warp</div>
+      <div class="gsec">歪み</div>
+      <div class="g2"><label>左下</label>X ${mi('dist.3.0',M.dist[3][0])} Y ${mi('dist.3.1',M.dist[3][1])}</div>
+      <div class="g2"><label>右下</label>X ${mi('dist.2.0',M.dist[2][0])} Y ${mi('dist.2.1',M.dist[2][1])}</div>
+      <div class="g2"><label>右上</label>X ${mi('dist.1.0',M.dist[1][0])} Y ${mi('dist.1.1',M.dist[1][1])}</div>
+      <div class="g2"><label>左上</label>X ${mi('dist.0.0',M.dist[0][0])} Y ${mi('dist.0.1',M.dist[0][1])}</div>
+      <div class="gsec" style="margin-top:10px">メッシュ</div>
       <div class="g2"><label></label><label class="chk"><input type="checkbox" id="meshOn"${M.mesh.on?' checked':''}> ON</label>
-        <select class="sel2" id="meshGrid">${[2,3,4,5,6,8].map(n=>`<option value="${n}"${M.mesh.cols===n?' selected':''}>${n}×${n}</option>`).join('')}</select><button class="btn" id="meshReset">Reset</button></div>
-      <div class="gsec" style="margin-top:10px">Soft Edge</div>
-      <div class="g2"><label>Left / Right</label>${mi('soft.l',M.soft.l)}${mi('soft.r',M.soft.r,'px')}</div>
-      <div class="g2"><label>Top / Bottom</label>${mi('soft.t',M.soft.t)}${mi('soft.b',M.soft.b,'px')}</div>
-      <div class="g2"><label>Gamma</label>${mi('soft.gamma',M.soft.gamma)}</div>
+        <select class="sel2" id="meshGrid">${[2,3,4,5,6,8].map(n=>`<option value="${n}"${M.mesh.cols===n?' selected':''}>${n}×${n}</option>`).join('')}</select><button class="btn" id="meshReset">戻す</button></div>
+      <div class="gsec" style="margin-top:10px">ソフトエッジ</div>
+      <div class="g2"><label>左 / 右</label>${mi('soft.l',M.soft.l)}${mi('soft.r',M.soft.r,'px')}</div>
+      <div class="g2"><label>上 / 下</label>${mi('soft.t',M.soft.t)}${mi('soft.b',M.soft.b,'px')}</div>
+      <div class="g2"><label>ガンマ</label>${mi('soft.gamma',M.soft.gamma)}</div>
       
     </div></div>`;
 }
@@ -2255,21 +2268,21 @@ function fxTab(c){
   const sel=selR&&selR.f, kind=selR&&selR.kind, DEF=selR&&selR.DEF;
   const both=ls.length>1;
   const items = all.map(([k,f])=>{ const d=(k==='v'?VFX:AFX)[f.type]; if(!d) return ''; return `<div class="fxitem${sel&&f.id===sel.id?' on':''}${f.on?'':' off'}" data-fxsel="${f.id}" draggable="true">
-      <input type="checkbox" data-fxon="${f.id}"${f.on?' checked':''}><span class="n">${esc(d.name)}</span>${both?`<span class="fxk">${k==='v'?'Video':'Sound'}</span>`:''}<button class="x" data-fxdel="${f.id}">×</button></div>`; }).join('');
+      <input type="checkbox" data-fxon="${f.id}"${f.on?' checked':''}><span class="n">${esc(d.ja)}</span>${both?`<span class="fxk">${k==='v'?'映像':'音'}</span>`:''}<button class="x" data-fxdel="${f.id}">×</button></div>`; }).join('');
   let params='';
   if(sel && kind==='a' && sel.type==='eq'){ normalizeEq(sel.p);
-    params = `<div class="sect" style="display:flex;align-items:center;gap:10px">EQ<button class="btn" data-eqopen="${sel.id}" style="margin-left:auto">EQ</button><button class="btn" data-fxreset>Reset</button></div>
+    params = `<div class="sect" style="display:flex;align-items:center;gap:10px">EQ<button class="btn" data-eqopen="${sel.id}" style="margin-left:auto">EQ</button><button class="btn" data-fxreset>初期値</button></div>
       <canvas class="eqmini" id="eqmini" data-eqopen="${sel.id}"></canvas>`;
   } else if(sel && DEF[sel.type]){ const d=DEF[sel.type];
-    params = `<div class="sect" style="display:flex;align-items:center;gap:10px">${esc(d.name)}<button class="btn" data-fxreset style="margin-left:auto">Reset</button></div>` +
+    params = `<div class="sect" style="display:flex;align-items:center;gap:10px">${esc(d.ja)}<button class="btn" data-fxreset style="margin-left:auto">初期値</button></div>` +
       d.ps.map(pd=>{ const v=sel.p[pd.k] ?? pd.def;
-        if(pd.t==='color') return `<div class="fxp"><label>${pd.l}</label><input type="color" data-fxc="${pd.k}" value="${esc(v)}"></div>`;
-        if(pd.t==='select') return `<div class="fxp"><label>${pd.l}</label><select class="sel2" data-fxs="${pd.k}">${Object.entries(pd.o).map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${l}</option>`).join('')}</select></div>`;
-        if(pd.t==='check') return `<div class="fxp"><label>${pd.l}</label><input type="checkbox" data-fxk="${pd.k}"${v?' checked':''}></div>`;
-        return `<div class="fxp"><label>${pd.l}</label><input type="range" min="${pd.log?0:pd.min}" max="${pd.log?1000:pd.max}" step="${pd.log?1:(pd.step||1)}" data-fxp="${pd.k}" value="${fxSliderPos(pd,v)}"><input class="in num" data-fxn="${pd.k}" value="${v}" spellcheck="false"><span class="small">${pd.u||''}</span></div>`; }).join('');
+        if(pd.t==='color') return `<div class="fxp"><label>${JPL[pd.l]||pd.l}</label><input type="color" data-fxc="${pd.k}" value="${esc(v)}"></div>`;
+        if(pd.t==='select') return `<div class="fxp"><label>${JPL[pd.l]||pd.l}</label><select class="sel2" data-fxs="${pd.k}">${Object.entries(pd.o).map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${l}</option>`).join('')}</select></div>`;
+        if(pd.t==='check') return `<div class="fxp"><label>${JPL[pd.l]||pd.l}</label><input type="checkbox" data-fxk="${pd.k}"${v?' checked':''}></div>`;
+        return `<div class="fxp"><label>${JPL[pd.l]||pd.l}</label><input type="range" min="${pd.log?0:pd.min}" max="${pd.log?1000:pd.max}" step="${pd.log?1:(pd.step||1)}" data-fxp="${pd.k}" value="${fxSliderPos(pd,v)}"><input class="in num" data-fxn="${pd.k}" value="${v}" spellcheck="false"><span class="small">${pd.u||''}</span></div>`; }).join('');
   } else params = ``;
   return `<div class="fxwrap"><div class="fxlist">
-      <div class="fxhead">Effects<button class="btn" data-fxadd="1">＋</button></div>
+      <div class="fxhead">エフェクト<button class="btn" data-fxadd="1">＋</button></div>
       ${items}
     </div><div class="fxparams">${params}</div></div>`;
 }
@@ -2688,7 +2701,7 @@ function drawWaveShape(g,d,t0,span,md,w,midY,halfH,col){
   const sm=(A)=>{ const B=new Float32Array(A.length), K=[1,2,3,2,1]; for(let x=0;x<A.length;x++){ let a=0,wt=0; for(let k=-2;k<=2;k++){ const xx=x+k; if(xx<0||xx>=A.length) continue; a+=A[xx]*K[k+2]; wt+=K[k+2]; } B[x]=a/wt; } return B; };
   const Ps=sm(sm(P)), Rs=sm(R);
   const shape=(A,sc,col2)=>{ g.beginPath(); for(let x=0;x<=w;x++){ const y=midY-Math.max(.6/halfH,Math.min(1,A[x]*sc))*halfH; x?g.lineTo(x,y):g.moveTo(x,y); } for(let x=w;x>=0;x--){ const y=midY+Math.max(.6/halfH,Math.min(1,A[x]*sc))*halfH; g.lineTo(x,y); } g.closePath(); g.fillStyle=col2; g.fill(); };
-  shape(Ps,1,col.peak); shape(Rs,1.35,col.rms);
+  shape(Ps,1,col.peak);
 }
 function buildPeaks(m,d){
   fetch(m.url).then(r=>r.arrayBuffer()).then(buf=>{ const C=window.OfflineAudioContext||window.webkitOfflineAudioContext; return new C(1,1,44100).decodeAudioData(buf); })
@@ -2962,7 +2975,7 @@ window.addEventListener('drop', e=>{ if(e.dataTransfer?.files?.length){ e.preven
 
 /* ---- inspector ---- */
 $('itabs').addEventListener('click', e=>{ if(e.target.closest('#inspPop')){ popInsp(); return; } const b=e.target.closest('[data-tab]'); if(!b) return; b.blur(); inspFell=''; inspTab=b.dataset.tab; if(inspTab!=='Geometry') ose=null; renderInspector(); });
-const NUMERIC = new Set(['boxH','d3Depth','d3Angle','aspectW','aspectH','hScale','wordSpacing','tracking','kerning','lineSpacing','baseline','slant','faceOpacity','faceBlur','outlineOpacity','outlineBlur','outlineWidth','glowOpacity','glowBlur','glowRadius','shadowOpacity','shadowBlur','shadowDistance','shadowAngle','bgOpacity','output','fadeX','fadeY','fadeScale','fadeRot','animInDur','animOutDur','tcRate','outPair','midiCh','midiNum','midiVal','mscDev','camDelay','loop','rate','fadeIn','fadeOut','volume','posX','posY','scale','rotation','opacity','fontSize','fadeVol','fadeOp',
+const NUMERIC = new Set(['layer','boxH','d3Depth','d3Angle','aspectW','aspectH','hScale','wordSpacing','tracking','kerning','lineSpacing','baseline','slant','faceOpacity','faceBlur','outlineOpacity','outlineBlur','outlineWidth','glowOpacity','glowBlur','glowRadius','shadowOpacity','shadowBlur','shadowDistance','shadowAngle','bgOpacity','output','fadeX','fadeY','fadeScale','fadeRot','animInDur','animOutDur','tcRate','outPair','midiCh','midiNum','midiVal','mscDev','camDelay','loop','rate','fadeIn','fadeOut','volume','posX','posY','scale','rotation','opacity','fontSize','fadeVol','fadeOp',
   'pan','eqLow','eqMid','eqHigh','compThresh','compRatio','delayMix','delayTime','delayFb','revMix','revSize','fxBlur','fxBright','fxContrast','fxSat','fxHue','fxGray','fxInvert',
   'fontWeight','letterSpacing','lineHeight','strokeW','bgOpacity','phoneBright','blinkHz']);
 const TIMES = new Set(['preWait','duration','postWait','startOff','endOff']);
@@ -2988,6 +3001,7 @@ function commitField(el){
   setTimeout(render,0);
 }
 const ibody=$('ibody');
+try{ const _ihs=()=>{ const h=Math.round(ibody.clientHeight); if(h>0) ibody.style.setProperty('--ih',h+'px'); requestAnimationFrame(()=>{ try{ updTpv(); }catch(_){} }); }; new ResizeObserver(_ihs).observe(ibody); _ihs(); }catch(_){}
 function onIb(type,fn,opt){ ibody.addEventListener(type,fn,opt); IBH.push([type,fn,opt]); }
 const animAct=e=>{ const k=e.target.dataset&&(e.target.dataset.k||e.target.dataset.live); if(!k||!/^anim(In|Out)(Dur)?$/.test(k)) return; const c=find(ibody.dataset.cue); if(c&&c.type!=='text'&&!c.animOn){ c.animOn=true; c.animIn='none'; c.animOut='none'; } };
 onIb('input',animAct); onIb('change',animAct);
@@ -2997,6 +3011,7 @@ onIb('keydown', e=>{ if(e.isComposing) return;
   if(e.key==='Enter' && e.target.matches('input.in')){ e.preventDefault(); e.target.blur(); }
   if(e.key==='Escape'){ e.stopPropagation(); e.preventDefault(); const el=e.target; el.blur(); } });
 onIb('pointerdown', e=>{ if(e.target.matches('input[type=range]')) snapshot(); });
+onIb('keydown', e=>{ if(e.target.matches('input[type=range]') && /^(Arrow|Page|Home|End)/.test(e.key)) snapshot(); });
 onIb('focusin', e=>{ if(e.target.id==='liveText') snapshot(); });
 onIb('click', e=>{ const t=e.target.closest('button'); if(!t) return; const c=find(ibody.dataset.cue); if(!c) return;
   if(t.dataset.ms){ t.blur(); if(c.locked) return; snapshot(); c[t.dataset.ms]=!c[t.dataset.ms]; save(); renderInspector(); return; }
@@ -3009,7 +3024,7 @@ let tpDrag=null;
 onIb('pointerdown', e=>{ const h=e.target.closest('[data-tpdrag]'); if(!h||e.target.closest('button')) return; const pn=h.parentNode, r=pn.getBoundingClientRect(); tpDrag={pn,dx:e.clientX-r.left,dy:e.clientY-r.top}; h.setPointerCapture(e.pointerId); e.preventDefault(); });
 onIb('pointermove', e=>{ if(!tpDrag) return; const w=e.target.ownerDocument.defaultView; const x=clamp(e.clientX-tpDrag.dx,0,w.innerWidth-120), y=clamp(e.clientY-tpDrag.dy,0,w.innerHeight-40); tpDrag.pn.style.left=x+'px'; tpDrag.pn.style.top=y+'px'; tpPos={x,y}; });
 onIb('pointerup', ()=>{ tpDrag=null; });
-onIb('input', e=>{ if(e.target.id!=='liveText') return; fitLiveText(); const c=find(ibody.dataset.cue); if(c){ c.text=e.target.value; save(); renderList(); } });
+onIb('input', e=>{ if(e.target.id!=='liveText') return; fitLiveText(); const c=find(ibody.dataset.cue); if(c){ if(!c.locked){ const t=Date.now(); if(t-(window._typSnap||0)>1500) snapshot(); window._typSnap=t; c.text=e.target.value; save(); renderList(); try{ updTpv(); syncPreview(); }catch(_){} } } });
 function codeKey(e){ const c=e.code||''; if(/^Key[A-Z]$/.test(c)) return c.slice(3); if(/^Digit\d$/.test(c)) return c.slice(5); if(/^Numpad\d$/.test(c)) return c.slice(6); if(/^F\d{1,2}$/.test(c)) return c; return null; }
 let hkCapture=null;
 const normHK = (v) => toHalf(String(v||'')).trim().toUpperCase();
@@ -3042,7 +3057,7 @@ const uiFontGet=()=>{ try{ return localStorage.getItem('alienlab.uifont')||''; }
 function applyUIFont(){ const f=uiFontGet().replace(/"/g,''); document.documentElement.style.setProperty('--uif', f?`"${f}", ${UIF_DEF}`:UIF_DEF); }
 function fillUIFont(){ const sel=$('uiFont'); if(!sel) return; const cur=uiFontGet(); const base=['Hiragino Sans','Hiragino Maru Gothic ProN','Hiragino Mincho ProN','Helvetica Neue','Arial','Menlo','Osaka'];
   const list=[...new Set([...(sysFonts.length?sysFonts:base), ...(cur?[cur]:[])])];
-  sel.innerHTML=`<option value="">Hiragino Sans</option>`+list.map(f=>`<option value="${esc(f)}"${f===cur?' selected':''}>${esc(f)}</option>`).join(''); }
+  sel.innerHTML=`<option value="">Hiragino Sans</option>`+list.map(f=>`<option value="${esc(f)}" style="font-family:'${esc(f).replace(/'/g,'')}',sans-serif;font-size:15px"${f===cur?' selected':''}>${esc(f)}　あいうえお ABC 123</option>`).join(''); }
 applyUIFont();
 function caretSync(){ const t=$('liveText'); if(!t) return; textCaret=Array.from(t.value.slice(0,t.selectionStart||0)).length; const c=find(ibody.dataset.cue); if(!c) return;
   const txt=Array.from(c.text||''), ci=Math.min(textCaret,txt.length), kv=+((c.kern||{})[ci])||0; const p=$('kernPair'); if(p) p.textContent=((ci>0?txt[ci-1]:'｜')+'|'+(ci<txt.length?txt[ci]:'｜')).replace(/\n/g,'↵');
@@ -3187,7 +3202,7 @@ $('btnPhoneClose').addEventListener('click', e=>{ e.currentTarget.blur(); $('pho
 $('btnPop').addEventListener('click', e=>{ e.currentTarget.blur(); openOutputWindow(shownOut); });
 $('btnPopAll').addEventListener('click', e=>{ e.currentTarget.blur(); openAllOutputs(); });
 $('outSel').addEventListener('change', e=>{ setShown(+e.target.value); e.target.blur(); });
-$('btnFull').addEventListener('click', e=>{ e.currentTarget.blur(); try{ const p=OUTS[shownOut].view.requestFullscreen(); if(p&&p.catch) p.catch(()=>toast('✕')); }catch(_){ toast('✕'); } });
+$('btnFull').addEventListener('click', e=>{ e.currentTarget.blur(); try{ const v=OUTS[shownOut].view, p=v.requestFullscreen(); if(p&&p.then) p.then(()=>{ try{ navigator.keyboard.lock(['Escape']); }catch(_){} }); if(p&&p.catch) p.catch(()=>toast('✕')); }catch(_){ toast('✕'); } });
 [['stagehd','stagewin'],['phonehd','phonewin']].forEach(([h,ww])=>{ const hd=$(h), w=$(ww); hd.addEventListener('mousedown', e=>{ if(e.target.closest('button')) return; const r=w.getBoundingClientRect(), x0=e.clientX-r.left, y0=e.clientY-r.top;
   const mv=ev=>{ w.style.left=clamp(ev.clientX-x0,0,innerWidth-80)+'px'; w.style.top=clamp(ev.clientY-y0,0,innerHeight-40)+'px'; w.style.right='auto'; w.style.bottom='auto'; };
   const up=()=>{ removeEventListener('mousemove',mv); removeEventListener('mouseup',up); }; addEventListener('mousemove',mv); addEventListener('mouseup',up); }); });
@@ -3280,14 +3295,12 @@ document.addEventListener('keydown', e=>{
     else if(undoStack.length){ redoStack.push(JSON.stringify(lists)); restore(undoStack.pop()); }
     for(const r of [...running.values()]) stopRun(r);
     if(!find(selected)) selected = cues[0]?.id || null; if(!find(playhead)){ const gl=lists.find(l=>l.id===goListId); playhead = gl ? gl.cues[0]?.id||null : null; } render(); return; }
-  if((e.key==='Delete'||e.key==='Backspace') && mode==='edit' && multi.size>1){ e.preventDefault();
+  if((e.key==='Delete'||e.key==='Backspace') && e.metaKey && mode==='edit' && multi.size>1){ e.preventDefault();
     const ids=[...multi].filter(id=>{ const c=find(id); return c && !c.locked; }); if(!ids.length){ toast('🔒', true); return; }
-    if(!e.metaKey && Date.now()-delArmed > 1500){ delArmed=Date.now(); armRows(ids); return; }
     delArmed=0; snapshot(); for(const id of ids){ const c=find(id); if(!c) continue; runsOf(c).forEach(stopRun); const l=findParentList(id); if(l) l.splice(l.indexOf(c),1); }
     multi.clear(); if(!find(selected)) selected=cues[0]?.id||null; if(!find(playhead)) playhead=selected; log(`${ids.length}個削除`); render(); toast(`🗑 ${ids.length}`); return; }
-  if((e.key==='Delete'||e.key==='Backspace') && mode==='edit' && selected){ e.preventDefault();
+  if((e.key==='Delete'||e.key==='Backspace') && e.metaKey && mode==='edit' && selected){ e.preventDefault();
     if(find(selected)?.locked){ toast('🔒', true); return; }
-    if(!e.metaKey && Date.now()-delArmed > 1500){ delArmed=Date.now(); armRows([selected]); return; }
     delArmed=0; snapshot(); const c=find(selected); runsOf(c).forEach(stopRun);
     const v=visible(); const i=v.findIndex(x=>x.c.id===selected); const list=findParentList(selected); list.splice(list.findIndex(x=>x.id===selected),1);
     const nv=visible(); const nx=nv[Math.min(i,nv.length-1)]; selected=nx?nx.c.id:null; if(!find(playhead)) playhead=selected;

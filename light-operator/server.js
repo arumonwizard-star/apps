@@ -192,6 +192,7 @@ async function alien(req, res, url, p, okKey) {
     let file = 'remote.html';
     if (alLoop(req)) file = p.includes('remote') ? 'remote.html' : 'index.html';
     else if (alSelf(req) && !p.includes('remote')) { res.writeHead(302, { Location: `http://localhost:${PORT}/alien`, 'Cache-Control': 'no-store' }).end(); return; }
+    else if (!p.includes('remote') && !/iPhone|iPod|Android.*Mobile|Mobile.*Android/i.test(String(req.headers['user-agent'] || ''))) file = 'index.html';
     try { const html = alPage(file, req); res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(html); }
     catch { res.writeHead(404).end('not found'); }
     return;
