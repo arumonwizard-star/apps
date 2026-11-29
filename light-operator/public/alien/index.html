@@ -123,7 +123,7 @@ button{font:inherit;color:inherit}
 .cell .bad svg{width:16px;height:16px;animation:badblink 1s ease-in-out infinite}
 .show .cell .cgo{display:none}
 .show .cell:not(.empty){cursor:pointer}
-.cols,.row{display:grid;grid-template-columns:20px 22px 26px 64px minmax(120px,1fr) 170px 78px 78px 78px 28px;align-items:center}
+.cols,.row{display:grid;grid-template-columns:20px 22px 26px 64px minmax(120px,1fr) 170px 96px 84px 96px 28px;align-items:center}
 .cols{height:22px;flex:none;background:#1d1d1d;border-bottom:1px solid var(--line);color:var(--dim);font-size:12.5px}
 .cols>div{padding:0 6px;border-right:1px solid #2e2e2e;height:100%;display:flex;align-items:center;overflow:hidden;white-space:nowrap}
 .cols>div.r{justify-content:flex-end}
@@ -407,6 +407,10 @@ input[type=color]{width:34px;height:22px;border:1px solid #3c3c3c;background:#1a
 .fthumb{position:absolute;left:50%;width:34px;height:18px;margin:0 0 -9px -17px;background:transparent;cursor:grab}
 .fthumb:after{content:"";position:absolute;left:0;right:0;top:8px;height:2px;background:#e8c53a;border-radius:1px}
 .fdb{width:56px!important;text-align:center}
+.lvl-l .lvrow{display:flex;gap:4px}.lvl-l .lvrow .btn{flex:1;min-width:0;padding:0 2px;white-space:nowrap}.lvl-l .btn.on{background:#e8c53a;color:#222}
+.lvl-l .lvclr{display:flex;flex-direction:column;gap:5px;margin-top:auto}.lvl-l .lvclr .btn,.lvl-l>.btn{width:100%;white-space:nowrap}
+.ms{display:flex;gap:3px;justify-content:center;margin-top:2px}.ms button{width:16px;height:15px;font-size:9.5px;font-weight:700;padding:0;border:0;border-radius:3px;background:#444;color:#ccc;cursor:pointer}
+.ms button.on[data-ms^=mu]{background:#d8503a;color:#fff}.ms button.on[data-ms^=so]{background:#d8c43a;color:#222}
 .lvl{display:flex;gap:26px;padding:10px 12px;font-size:12px}.lvl-l{display:flex;flex-direction:column;gap:10px;width:132px;padding-right:16px;border-right:1px solid #1d1d1d}
 .lvbtn{height:18px;font-size:11.5px;padding:0;background:#444;border-radius:3px}.lvl-l .btn{height:17px;font-size:11px;padding:0 7px;border-radius:3px}
 .lvnm,.lvclr{display:flex;align-items:center;gap:6px}.lvnm span{color:#aaa;font-size:11.5px}.lvl-l .btn[disabled]{opacity:.35}.lvclr{margin-top:auto}
@@ -497,7 +501,7 @@ body.inspOut #insp{display:none}
 </head>
 <body>
 <div class="win" id="win">
-  <div class="titlebar"><div class="lights"><i></i><i></i><i></i></div><span id="wsTitle">暗転骸骨.alienlab — Alien Lab</span><span class="dirty" id="dirtyMark" title="未保存"></span><div class="tbfile"><button id="btnNew" title="新規（⌘N）">新規</button><button id="btnOpen" title="開く（⌘O）">開く</button><button id="btnBackup" title="Backup">Backup</button><button id="btnSave" title="保存（⌘S）">保存</button></div></div>
+  <div class="titlebar"><div class="lights"><i></i><i></i><i></i></div><span id="wsTitle">暗転骸骨.alienlab — Alien Lab</span><span class="dirty" id="dirtyMark" title="未保存"></span><div class="tbfile"><button id="btnNew" title="新規（⌘N）">新規</button><button id="btnOpen" title="開く（⌘O）">開く</button><button id="btnBackup" title="バックアップ">Backup</button><button id="btnSave" title="保存（⌘S）">保存</button></div></div>
 
   <div class="masthead">
     <div class="pgm" id="pgmBox" title="プレビュー"><canvas id="pgm"></canvas><span class="pgmlbl" id="pgmLbl"></span></div>
@@ -510,20 +514,20 @@ body.inspOut #insp{display:none}
     <div class="rt">
       <div class="rtbox" id="rtbox" title="開演時刻">
         <div class="clock" id="clock">--:--:--</div>
-        <div class="run" id="runtime"><small>RUNTIME</small>00:00:00</div>
+        <div class="run" id="runtime"><small>経過</small>00:00:00</div>
       </div>
       <div class="rtbtns">
-        <button class="panic" id="btnPanic" title="RESET（Esc）">RESET</button>
-        <button class="bo" id="btnBO" title="BLACKOUT（B）">BLACKOUT</button>
+        <button class="panic" id="btnPanic" title="リセット（Esc）">リセット</button>
+        <button class="bo" id="btnBO" title="暗転（B）">暗転</button>
       </div>
     </div>
   </div>
 
   <div class="perfbar" id="perfbar">
-    <button class="prev" id="pfPrev" title="前（↑）">◀ PREV</button>
-    <button class="next" id="pfNext" title="次（↓）">NEXT ▶</button>
-    <button class="pause" id="pfPause" title="PAUSE（P）">❚❚ PAUSE</button>
-    <button class="stop" id="pfStop" title="STOP">■ STOP</button>
+    <button class="prev" id="pfPrev" title="前（↑）">◀ 前へ</button>
+    <button class="next" id="pfNext" title="次（↓）">次へ ▶</button>
+    <button class="pause" id="pfPause" title="一時停止（P）">❚❚ 一時停止</button>
+    <button class="stop" id="pfStop" title="停止">■ 停止</button>
     <button class="info" id="pfInfo"></button>
   </div>
   <div class="toolbar" id="toolbar"></div>
@@ -531,10 +535,10 @@ body.inspOut #insp{display:none}
   <div class="main">
     <div class="center">
       <div class="listwrap">
-        <div class="listtabs"><div id="tabs" style="display:flex;align-items:flex-end"></div><button class="tabadd" id="tabAdd" title="Cue List / Cart を追加">＋</button><input class="search" id="search" placeholder="🔍" spellcheck="false"></div>
+        <div class="listtabs"><div id="tabs" style="display:flex;align-items:flex-end"></div><button class="tabadd" id="tabAdd" title="Cueリスト／カートを追加">＋</button><input class="search" id="search" placeholder="🔍" spellcheck="false"></div>
         <div class="cols" id="colsHead">
-          <div></div><div></div><div></div><div>Number</div><div>Q</div><div>Target</div>
-          <div class="r">Pre-Wait</div><div class="r">Action</div><div class="r">Post-Wait</div><div style="justify-content:center;padding:0" title="Continue">続</div>
+          <div></div><div></div><div></div><div>番号</div><div>名前</div><div>対象</div>
+          <div class="r">プリウェイト</div><div class="r">アクション</div><div class="r">ポストウェイト</div><div style="justify-content:center;padding:0" title="続行">続</div>
         </div>
         <div class="rows" id="rows"></div>
       </div>
@@ -545,13 +549,13 @@ body.inspOut #insp{display:none}
       </div>
     </div>
     <div class="side hide" id="side">
-      <div class="stabs"><button class="itab on">Lists</button><button class="itab">Carts</button><button class="itab">Active Cues</button></div>
+      <div class="stabs"><button class="itab on">リスト</button><button class="itab">カート</button><button class="itab">実行中</button></div>
       <div class="sbody" id="sbody"></div>
     </div>
   </div>
 
   <div class="footer">
-    <div class="seg" id="mode"><button data-m="edit" class="on">Edit</button><button data-m="show" title="Show">Show</button></div>
+    <div class="seg" id="mode"><button data-m="edit" class="on">編集</button><button data-m="show" title="本番">本番</button></div>
     <span class="spacer"></span>
     <span id="count"></span>
     <span class="mon" id="mon" title="動作状況"></span>
@@ -561,48 +565,48 @@ body.inspOut #insp{display:none}
     <button class="fbtn rmbtn" id="btnRemote" title="スマホ"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="2.5" width="6" height="11" rx="1.4"/><path d="M2.6 5.5a6 6 0 0 0 0 5M13.4 5.5a6 6 0 0 1 0 5"/></svg><span id="rmCount"></span></button>
     <button class="fbtn" id="btnPhones" title="スマホ"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="4.5" y="1.5" width="7" height="13" rx="1.6"/><path d="M7 12.5h2"/></svg></button>
     <button class="fbtn" id="btnStage" title="映像出力ウィンドウ"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="9" rx="1.2"/><path d="M5.5 14h5M8 11.5V14"/></svg></button>
-    <button class="fbtn" id="btnSide" title="Lists, Carts & Active Cues"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
-    <button class="fbtn" id="btnStatus" title="Workspace Status"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><polyline points="1.5,9 4.5,9 6.5,4 9.5,12 11.5,7 14.5,7"/></svg></button>
-    <button class="fbtn" id="btnSettings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+    <button class="fbtn" id="btnSide" title="リスト・カート・実行中"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
+    <button class="fbtn" id="btnStatus" title="状態"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><polyline points="1.5,9 4.5,9 6.5,4 9.5,12 11.5,7 14.5,7"/></svg></button>
+    <button class="fbtn" id="btnSettings" title="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   </div>
 
   <div class="stagewin hide" id="stagewin">
-    <div class="stagehd" id="stagehd"><span>Video Output</span><select class="sel2" id="outSel" style="height:19px;font-size:11px"></select><span class="small" id="outPopNote"></span><span class="pv" id="pvLabel">PREVIEW</span><span class="spacer"></span>
+    <div class="stagehd" id="stagehd"><span>映像出力</span><select class="sel2" id="outSel" style="height:19px;font-size:11px"></select><span class="small" id="outPopNote"></span><span class="pv" id="pvLabel">プレビュー</span><span class="spacer"></span>
       <button class="fbtn" id="btnPopAll" title="全出力"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="5.5" width="7" height="6" rx="1"/><rect x="7.5" y="2.5" width="7" height="6" rx="1"/></svg></button>
       <button class="fbtn" id="btnPop" title="出力ウィンドウ"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="4.5" width="10" height="9" rx="1"/><path d="M8 1.5h6.5V8M14.5 1.5L8 8"/></svg></button>
       <button class="fbtn" id="btnFull" title="全画面"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
       <button class="fbtn" id="btnStageClose" title="閉じる"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
     <div class="stageview" id="stageview"><div class="stagecanvas" id="stagecanvas"></div><div class="blackout" id="blackout"></div></div>
-    <div class="oseBar" id="oseBar"><button data-oseb="transform">Transform</button><button data-oseb="crop">Crop</button><button data-oseb="distort">Distort</button><button data-oseb="mesh">Mesh</button><button data-oseb="done" class="done" title="Done">✓</button></div>
+    <div class="oseBar" id="oseBar"><button data-oseb="transform">変形</button><button data-oseb="crop">切り抜き</button><button data-oseb="distort">歪み</button><button data-oseb="mesh">メッシュ</button><button data-oseb="done" class="done" title="完了">✓</button></div>
   </div>
 
   <div class="stagewin hide" id="phonewin">
-    <div class="stagehd" id="phonehd"><span>Smartphones</span><span class="spacer"></span>
+    <div class="stagehd" id="phonehd"><span>スマホ</span><span class="spacer"></span>
       <button class="fbtn" id="btnPhoneClose" title="閉じる"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
     <div class="phones" id="phones"></div>
   </div>
 
   <div class="modal hide" id="mSettings"><div class="mbox qset">
-    <div class="mhd">Settings</div>
-    <div class="qsetb"><div class="qside"><button class="sside on" data-spage="general"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg><span>General</span></button><button class="sside" data-spage="audio"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 6h2.5l3-2.5v9L5 10H2.5z"/><path d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.3 6.3 0 0 1 0 9"/></svg><span>Audio</span></button><button class="sside" data-spage="video"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="3" width="13" height="8.5" rx="1"/><path d="M5.5 14h5"/></svg><span>Video</span></button><button class="sside" data-spage="media"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1.5 4.5h4l1.5 1.5h7.5v7h-13z"/></svg><span>Media</span></button><button class="sside" data-spage="camera"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="4.5" width="9" height="7" rx="1"/><path d="M10.5 7l4-2v6l-4-2"/></svg><span>Cameras</span></button><button class="sside" data-spage="midi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6.3"/><circle cx="5" cy="7" r=".7" fill="currentColor"/><circle cx="11" cy="7" r=".7" fill="currentColor"/><circle cx="8" cy="5" r=".7" fill="currentColor"/><circle cx="6" cy="10" r=".7" fill="currentColor"/><circle cx="10" cy="10" r=".7" fill="currentColor"/></svg><span>MIDI</span></button><button class="sside" data-spage="devices"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="1.5" width="6" height="13" rx="1.3"/><path d="M7 12.5h2"/></svg><span>Devices</span></button></div><div class="qmain"><div class="spage" data-page="general"><div class="sptitle">General</div>      <div class="f"><label>プロジェクト名</label><input class="in" id="setName" style="width:220px" spellcheck="false"><span class="small">.alienlab</span></div>
-      <div class="f"><label>Font</label><select class="sel2" id="uiFont" style="flex:1;min-width:0;max-width:260px"></select><button class="btn" id="uiFontReset" title="Default">↺</button></div>
+    <div class="mhd">設定</div>
+    <div class="qsetb"><div class="qside"><button class="sside on" data-spage="general"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg><span>一般</span></button><button class="sside" data-spage="audio"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 6h2.5l3-2.5v9L5 10H2.5z"/><path d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.3 6.3 0 0 1 0 9"/></svg><span>音声</span></button><button class="sside" data-spage="video"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="3" width="13" height="8.5" rx="1"/><path d="M5.5 14h5"/></svg><span>映像</span></button><button class="sside" data-spage="media"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1.5 4.5h4l1.5 1.5h7.5v7h-13z"/></svg><span>素材</span></button><button class="sside" data-spage="camera"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="4.5" width="9" height="7" rx="1"/><path d="M10.5 7l4-2v6l-4-2"/></svg><span>カメラ</span></button><button class="sside" data-spage="midi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6.3"/><circle cx="5" cy="7" r=".7" fill="currentColor"/><circle cx="11" cy="7" r=".7" fill="currentColor"/><circle cx="8" cy="5" r=".7" fill="currentColor"/><circle cx="6" cy="10" r=".7" fill="currentColor"/><circle cx="10" cy="10" r=".7" fill="currentColor"/></svg><span>MIDI</span></button><button class="sside" data-spage="devices"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="1.5" width="6" height="13" rx="1.3"/><path d="M7 12.5h2"/></svg><span>デバイス</span></button></div><div class="qmain"><div class="spage" data-page="general"><div class="sptitle">一般</div>      <div class="f"><label>プロジェクト名</label><input class="in" id="setName" style="width:220px" spellcheck="false"><span class="small">.alienlab</span></div>
+      <div class="f"><label>フォント</label><select class="sel2" id="uiFont" style="flex:1;min-width:0;max-width:260px"></select><button class="btn" id="uiFontReset" title="標準">↺</button></div>
       <div class="f"><label>開演時刻</label><input class="in time" id="setStart" spellcheck="false"></div>
       <div class="f"><label>GO 連打防止</label><input class="in num" id="setGuard" spellcheck="false"><span class="small">ms</span></div>
-      <div class="f"><label>RESET</label><span class="small">Esc　1.5s FO ／ Esc×2　■</span></div>
-      <div class="f" style="margin-top:16px"><label></label><button class="btn danger" id="btnReset">サンプルの状態に戻す</button></div></div><div class="spage hide" data-page="audio"><div class="sptitle">Audio</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">音声出力</label><div style="flex:1"><select class="sel2" id="sinkSel" style="max-width:300px"><option value="">既定の出力</option></select> <span class="small" id="sinkInfo"></span>
-        <div class="small" style="margin-top:4px"><span id="outNames"></span></div></div></div></div><div class="spage hide" data-page="video"><div class="sptitle">Video</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">映像出力</label><div style="flex:1"><select class="sel2" id="outCnt"><option value="1">1系統</option><option value="2">2系統</option><option value="3">3系統</option><option value="4">4系統</option></select> <span id="outNamesV"></span>
-        </div></div></div><div class="spage hide" data-page="media"><div class="sptitle">Media</div>      <div class="f"><label>素材フォルダ</label><button class="btn" id="btnDirReg">素材フォルダを登録</button><span class="small" id="dirInfo"></span></div>
-      <div class="f"><label>素材</label><button class="btn" id="btnFolder">素材フォルダを選んでつなぎ直す</button></div></div><div class="spage hide" data-page="camera"><div class="sptitle">Cameras</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">カメラ入力</label><div style="flex:1"><div id="camList"></div><button class="btn" id="btnCamScan" style="margin-top:4px">つながっているカメラを探す</button> <button class="btn" id="btnCamAdd" style="margin-top:4px">＋ シミュレーションを追加</button></div></div></div><div class="spage hide" data-page="midi"><div class="sptitle">MIDI</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">MIDI</label><div id="midiBox" style="flex:1;line-height:2"></div></div></div><div class="spage hide" data-page="devices"><div class="sptitle">Devices</div>      <div class="f"><label>スマホ台数</label><input class="in num" id="setPhones" spellcheck="false"></div></div></div></div>
+      <div class="f"><label>リセット</label><span class="small">Esc　1.5秒フェードアウト ／ Esc×2　■</span></div>
+      <div class="f" style="margin-top:16px"><label></label><button class="btn danger" id="btnReset">サンプルの状態に戻す</button></div></div><div class="spage hide" data-page="audio"><div class="sptitle">音声</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">音声出力</label><div style="flex:1"><select class="sel2" id="sinkSel" style="max-width:300px"><option value="">既定の出力</option></select> <span class="small" id="sinkInfo"></span>
+        <div class="small" style="margin-top:4px"><span id="outNames"></span></div></div></div></div><div class="spage hide" data-page="video"><div class="sptitle">映像</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">映像出力</label><div style="flex:1"><select class="sel2" id="outCnt"><option value="1">1系統</option><option value="2">2系統</option><option value="3">3系統</option><option value="4">4系統</option></select> <span id="outNamesV"></span>
+        </div></div></div><div class="spage hide" data-page="media"><div class="sptitle">素材</div>      <div class="f"><label>素材フォルダ</label><button class="btn" id="btnDirReg">素材フォルダを登録</button><span class="small" id="dirInfo"></span></div>
+      <div class="f"><label>素材</label><button class="btn" id="btnFolder">素材フォルダを選んでつなぎ直す</button></div></div><div class="spage hide" data-page="camera"><div class="sptitle">カメラ</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">カメラ入力</label><div style="flex:1"><div id="camList"></div><button class="btn" id="btnCamScan" style="margin-top:4px">つながっているカメラを探す</button> <button class="btn" id="btnCamAdd" style="margin-top:4px">＋ シミュレーションを追加</button></div></div></div><div class="spage hide" data-page="midi"><div class="sptitle">MIDI</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">MIDI</label><div id="midiBox" style="flex:1;line-height:2"></div></div></div><div class="spage hide" data-page="devices"><div class="sptitle">デバイス</div>      <div class="f"><label>スマホ台数</label><input class="in num" id="setPhones" spellcheck="false"></div></div></div></div>
     <div class="mft"><button class="btn" data-close>閉じる</button></div>
   </div></div>
 
   <div class="modal hide" id="mStatus"><div class="mbox">
-    <div class="mhd">Workspace Status</div>
+    <div class="mhd">状態</div>
     <div class="mbd">
-      <div class="sect">Warnings</div><div class="wlist" id="wlist"></div>
-      <div class="sect" style="margin-top:14px">Log</div><div class="log" id="logview"></div>
+      <div class="sect">警告</div><div class="wlist" id="wlist"></div>
+      <div class="sect" style="margin-top:14px">記録</div><div class="log" id="logview"></div>
     </div>
     <div class="mft"><button class="btn" id="btnCopyLog">ログをコピー</button><button class="btn" data-close>閉じる</button></div>
   </div></div>
@@ -623,14 +627,14 @@ body.inspOut #insp{display:none}
   </div></div>
   <input type="file" id="filePick" accept="audio/*,video/*,image/*,.mov,.mp4,.m4v,.wav,.aif,.aiff,.mp3,.m4a,.flac,.aac,.png,.jpg,.jpeg,.gif,.tif,.tiff,.svg,.webp" style="display:none">
   <div class="plugwin hide" id="eqwin">
-    <div class="plughd" id="eqhd"><button class="dot" id="eqClose" title="閉じる"></button><span id="eqTitle">Channel EQ</span></div>
+    <div class="plughd" id="eqhd"><button class="dot" id="eqClose" title="閉じる"></button><span id="eqTitle">チャンネルEQ</span></div>
     <div class="plugbar"><label class="chk"><input type="checkbox" id="eqOn"> ON</label><span class="small" id="eqCue"></span><span class="spacer" style="flex:1"></span>
-      <label class="chk" style="margin-left:12px"><input type="checkbox" id="eqAna" checked> Analyzer</label></div>
+      <label class="chk" style="margin-left:12px"><input type="checkbox" id="eqAna" checked> アナライザー</label></div>
     <div class="eqbody"><div class="eqrow" id="eqicons"></div><canvas id="eqcv"></canvas><div class="eqrow" id="eqvals"></div></div>
-    <div class="plugft">Channel EQ</div>
+    <div class="plugft">チャンネルEQ</div>
   </div>
   <div class="modal hide" id="mFx"><div class="mbox fxbrowser">
-    <div class="mhd" id="fxbTitle">Effects</div>
+    <div class="mhd" id="fxbTitle">エフェクト</div>
     <div class="fxb"><div class="fxcats" id="fxcats"></div><div class="fxtiles" id="fxtiles"></div></div>
     <div class="mft"><span style="margin-right:auto"></span><button class="btn" data-close>閉じる</button></div>
   </div></div>
@@ -644,7 +648,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.24.0';
+const VERSION = '0.25.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -680,12 +684,12 @@ const ICON = {
   script:  S('<path d="M6 2.5c-2 0-2 .8-2 2.3s-.6 2.4-2 3.2c1.4.8 2 1.7 2 3.2s0 2.3 2 2.3M10 2.5c2 0 2 .8 2 2.3s.6 2.4 2 3.2c-1.4.8-2 1.7-2 3.2s0 2.3-2 2.3"/>'),
 };
 const TOOLBAR = [
-  ['group','Group'],null,
-  ['audio','Audio'],['mic','Mic'],['video','Video'],['camera','Camera'],['text','Text'],['phone','Smartphone'],null,
-  ['fade','Fade'],null,
-  ['network','Network'],['midi','MIDI'],['midifile','MIDI File'],['timecode','Timecode'],null,
-  ['start','Start'],['stop','Stop'],['pause','Pause'],['load','Load'],['reset','Reset'],['devamp','Devamp'],['goto','GoTo'],['target','Target'],['arm','Arm'],['disarm','Disarm'],null,
-  ['wait','Wait'],['memo','Memo'],['script','Script'],
+  ['group','グループ'],null,
+  ['audio','音声'],['mic','マイク'],['video','映像'],['camera','カメラ'],['text','テキスト'],['phone','スマホ'],null,
+  ['fade','フェード'],null,
+  ['network','ネットワーク'],['midi','MIDI'],['midifile','MIDIファイル'],['timecode','タイムコード'],null,
+  ['start','開始'],['stop','停止'],['pause','一時停止'],['load','ロード'],['reset','リセット'],['devamp','ループ解除'],['goto','移動'],['target','ターゲット'],['arm','有効'],['disarm','無効'],null,
+  ['wait','待機'],['memo','メモ'],['script','スクリプト'],
 ];
 const TYPE_NAME = Object.fromEntries(TOOLBAR.filter(Boolean));
 const TYPE_JA = {group:'グループ',audio:'音声',mic:'マイク',video:'映像・画像',camera:'カメラ',text:'テキスト',light:'照明',fade:'フェード',network:'ネットワーク',midi:'MIDI送信',midifile:'MIDIファイル',timecode:'タイムコード',start:'他のCueを開始',stop:'他のCueを停止',pause:'他のCueを一時停止',load:'ロード',reset:'リセット',devamp:'ループを抜ける',goto:'再生位置を移動',target:'ターゲット変更',arm:'有効にする',disarm:'無効にする',wait:'待機',memo:'メモ',script:'スクリプト',phone:'スマホの画面・ライト'};
@@ -759,7 +763,7 @@ const CONT_AF = `<svg viewBox="0 0 12 14"><path d="M6 1v9M2.5 6.5L6 10l3.5-3.5M2
 let uid = 1;
 const DEFAULTS = {slot:null,type:'memo',number:'',name:'',file:'',mediaDur:0,targetCue:'',preWait:0,duration:0,postWait:0,cont:'none',color:null,notes:'',armed:true,flagged:false,
   children:null,collapsed:false,groupMode:'all',
-  loop:1,rate:1,startOff:0,endOff:0,fadeIn:0,fadeOut:0,holdLast:true,volume:0,lvL:0,lvR:0,inL:0,inR:0,xpL:0,xpR:0,trim:0,env:[],blend:'normal',frameColor:'',
+  loop:1,rate:1,startOff:0,endOff:0,fadeIn:0,fadeOut:0,holdLast:true,volume:0,lvL:0,lvR:0,inL:0,inR:0,xpL:0,xpR:0,trim:0,env:[],muM:false,muL:false,muR:false,soL:false,soR:false,gang:false,blend:'normal',frameColor:'',
   posX:0,posY:0,scale:1,rotation:0,opacity:100,
   text:'',fontSize:120,textColor:'#ffffff',
   fadeVolOn:true,fadeVol:-60,fadeOpOn:true,fadeOp:0,stopWhenDone:true,fadeGeoOn:false,fadeX:0,fadeY:0,fadeScale:100,fadeRot:0,
@@ -775,7 +779,7 @@ const DEFAULTS = {slot:null,type:'memo',number:'',name:'',file:'',mediaDur:0,tar
   output:0,
   hotkey:'',wallOn:false,wallTime:'19:00:00',surface:'',
   phoneTarget:'all',phoneAction:'color',phoneColor:'#ffffff',phoneText:'',phoneFile:'',phoneBright:100,blinkHz:4};
-function defMap(){ return {x:0,y:0,rot:0,scale:100,sx:100,sy:100,crop:[0,0,0,0],dist:[[0,0],[0,0],[0,0],[0,0]],mesh:{on:false,cols:3,rows:3,pts:[]},soft:{l:0,r:0,t:0,b:0,gamma:2.2}}; }
+function defMap(){ return {x:0,y:0,rot:0,rotX:0,rotY:0,z:0,scale:100,sx:100,sy:100,crop:[0,0,0,0],dist:[[0,0],[0,0],[0,0],[0,0]],mesh:{on:false,cols:3,rows:3,pts:[]},soft:{l:0,r:0,t:0,b:0,gamma:2.2}}; }
 const cloneMap = (m) => JSON.parse(JSON.stringify(m));
 function mk(o){ const c = Object.assign({}, DEFAULTS, o); if(!o.id) c.id='c'+(uid++);
   c.vfx = (o.vfx||[]).map(f=>({...f,p:{...f.p}})); c.afx = (o.afx||[]).map(f=>({...f,p:{...f.p}}));
@@ -798,7 +802,7 @@ function sampleCues(){ return [
   mk({type:'phone',number:'7',name:'スマホ全台 ライト点滅',phoneAction:'blink',blinkHz:4}),
   mk({type:'memo',number:'',name:'— 休憩 —',color:'#e8c53a'}),
 ]; }
-let cues, settings = {outputs:[{name:'Output 1'}], tcIn:true, midiEnabled:false, midiOut:'', midiIn:'all', midiGo:null, mscIn:true, mscDev:127, audioSink:'', outNames:['Main','Monitor','Performer','Sub','Out 9-10','Out 11-12','Out 13-14','Out 15-16'], cameras:[{id:'cam1',name:'Camera 1（客席センター）',type:'sim',online:true,res:'1920x1080'},{id:'cam2',name:'Camera 2（下手袖）',type:'sim',online:true,res:'1280x720'}], projectName:'暗転骸骨', goGuard:300, showStart:'19:00:00', phoneCount:8, surfaces:{}};
+let cues, settings = {outputs:[{name:'出力 1'}], tcIn:true, midiEnabled:false, midiOut:'', midiIn:'all', midiGo:null, mscIn:true, mscDev:127, audioSink:'', outNames:['メイン','モニター','演者','サブ','出力 9-10','出力 11-12','出力 13-14','出力 15-16'], cameras:[{id:'cam1',name:'Camera 1（客席センター）',type:'sim',online:true,res:'1920x1080'},{id:'cam2',name:'Camera 2（下手袖）',type:'sim',online:true,res:'1280x720'}], projectName:'暗転骸骨', goGuard:300, showStart:'19:00:00', phoneCount:8, surfaces:{}};
 let lists=[], activeId=null, goListId=null;
 const curList = () => lists.find(l=>l.id===activeId) || lists[0];
 const isCart = () => curList() && curList().type==='cart';
@@ -807,13 +811,13 @@ function fixIds(){ walkAll(c=>{ const n=parseInt(String(c.id).slice(1)); if(n>=u
   walkAll(c=>{ if(seen.has(c.id)){ c.id='c'+(uid++); fixed++; } seen.add(c.id); }); if(fixed) log(`重複していた内部IDを ${fixed}件 修正`); return fixed; }
 const newListId = () => 'L'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 function firstEmptySlot(list){ const used=new Set(list.cues.map(c=>c.slot)); for(let i=0;i<list.cols*list.rows;i++) if(!used.has(i)) return i; return null; }
-function sampleCart(){ return {id:newListId(), name:'Cart 1', type:'cart', cols:4, rows:3, cues:[
+function sampleCart(){ return {id:newListId(), name:'カート 1', type:'cart', cols:4, rows:3, cues:[
   mk({type:'audio',number:'C1',name:'テスト音',file:'test-tone.wav',slot:0,color:'#3ec36b'}),
   mk({type:'phone',number:'C2',name:'スマホ 赤',phoneAction:'color',phoneColor:'#ff0000',slot:1,color:'#e5484d'}),
   mk({type:'phone',number:'C3',name:'スマホ 黒',phoneAction:'black',slot:2}),
   mk({type:'text',number:'C4',name:'拍手お願いします',text:'拍手お願いします！',fontSize:120,slot:4,color:'#e8c53a'}),
 ]}; }
-function sampleLists(){ return [{id:newListId(), name:'Main Cue List', type:'list', cues:sampleCues()}, sampleCart()]; }
+function sampleLists(){ return [{id:newListId(), name:'メインCueリスト', type:'list', cues:sampleCues()}, sampleCart()]; }
 let selected, playhead;
 let inspTab = 'Basics', mode = 'edit';
 const undoStack = [], redoStack = [];
@@ -853,7 +857,7 @@ function problem(c){
   return null;
 }
 let dirty=false;
-function setDirty(v){ dirty=v; const m=document.getElementById('dirtyMark'); if(m) m.textContent = v ? '● Edited' : ''; }
+function setDirty(v){ dirty=v; const m=document.getElementById('dirtyMark'); if(m) m.textContent = v ? '● 未保存' : ''; }
 function snapshot(){ setDirty(true); undoStack.push(JSON.stringify(lists)); if(undoStack.length>200) undoStack.shift(); redoStack.length=0; }
 let toastT;
 function toast(msg, danger){ const t=$('toast'); t.textContent=msg; t.className='toast on'+(danger?' danger':''); clearTimeout(toastT); toastT=setTimeout(()=>t.className='toast',1800); }
@@ -875,10 +879,10 @@ function save(){ clearTimeout(saveT); saveT=setTimeout(()=>{ try{ const l=curLis
 function load(){
   try{ const s = APP ? null : JSON.parse(localStorage.getItem(KEY)||'null');
     if(s && Array.isArray(s.lists)){ lists = s.lists.map(l=>({...l, cues:l.cues.map(mk)})); activeId=s.activeId; goListId=s.goListId; Object.assign(settings, s.settings||{}); }
-    else if(s && Array.isArray(s.cues)){ lists=[{id:newListId(), name:'Main Cue List', type:'list', cues:s.cues.map(mk)}]; Object.assign(settings, s.settings||{}); fixIds(); lists.push(sampleCart()); } }catch(e){}
+    else if(s && Array.isArray(s.cues)){ lists=[{id:newListId(), name:'メインCueリスト', type:'list', cues:s.cues.map(mk)}]; Object.assign(settings, s.settings||{}); fixIds(); lists.push(sampleCart()); } }catch(e){}
   if(!lists.length) lists = sampleLists();
   if(!settings.surfaces) settings.surfaces={};
-  if(!Array.isArray(settings.outputs)||!settings.outputs.length) settings.outputs=[{name:'Output 1'}];
+  if(!Array.isArray(settings.outputs)||!settings.outputs.length) settings.outputs=[{name:'出力 1'}];
   if(!Array.isArray(settings.cameras)) settings.cameras=[{id:'cam1',name:'Camera 1（客席センター）',type:'sim',online:true,res:'1920x1080'},{id:'cam2',name:'Camera 2（下手袖）',type:'sim',online:true,res:'1280x720'}];
   fixIds();
   if(!lists.some(l=>l.id===activeId)) activeId=lists[0].id; cues=curList().cues;
@@ -946,7 +950,7 @@ function importFiles(files, place){ // place: {list, index} or {replace: cue}
     { const [u,pp]=fileURL(f); registerMedia(f.name, u, kind, pp); }
     if(wasMissing.length){ relinked+=wasMissing.length; continue; } // 見つからなかった素材が戻ってきた → 新しいCueは作らない
     const c = mk({type: kind==='audio'?'audio':'video', number: nextNumber(), name: f.name.replace(/\.[^.]+$/,''), file: f.name});
-    if(isCart() && place.list===cues){ const sl = place.slot!=null && !cues.some(x=>x.slot===place.slot) ? place.slot : firstEmptySlot(curList()); if(sl==null){ toast('✕ Cart', true); break; } c.slot=sl; place.slot=null; cues.push(c); }
+    if(isCart() && place.list===cues){ const sl = place.slot!=null && !cues.some(x=>x.slot===place.slot) ? place.slot : firstEmptySlot(curList()); if(sl==null){ toast('✕ カート', true); break; } c.slot=sl; place.slot=null; cues.push(c); }
     else place.list.splice(idx++, 0, c);
     last=c; log(`Cue追加: ${cueLabel(c)}（${f.name}）`);
   }
@@ -962,7 +966,7 @@ function ac(){ if(!actx){ try{ actx=new (window.AudioContext||window.webkitAudio
 /* ================= stage / outputs ================= */
 let OUTS=[], shownOut=0, stageScale=1, stageOff=[0,0];
 const outCount = () => clamp((settings.outputs||[]).length||1,1,4);
-const outName = (i) => (settings.outputs&&settings.outputs[i]&&settings.outputs[i].name) || `Output ${i+1}`;
+const outName = (i) => (settings.outputs&&settings.outputs[i]&&settings.outputs[i].name) || `出力 ${i+1}`;
 const outIdx = (c) => clamp((c&&c.output)|0, 0, Math.max(0,OUTS.length-1));
 const outOpen = (i) => !!(OUTS[i] && OUTS[i].win && !OUTS[i].win.closed);
 const anyOutWin = () => OUTS.some((o,i)=>outOpen(i));
@@ -1141,7 +1145,7 @@ function rebuildChain(p, c){
   let prev=ax.chainIn; for(const b of ax.blocks){ prev.connect(b.in); prev=b.out; } prev.connect(ax.chainOut); ax.key=afxKey(c);
 }
 function applyFx(p, c){ const ax=p.ax; if(!ax||!actx) return; if((c.outPair||0)!==p.pair) routeOut(p, p.gain, c.outPair||0); if(ax.key!==afxKey(c)) rebuildChain(p, c);
-  for(const b of ax.blocks) b.update(b.fx.p); setP(ax.pan.pan, clamp(c.pan,-1,1)); setP(ax.gL.gain, dbToGain((c.lvL||0)+(c.inL||0)+(c.xpL||0))); setP(ax.gR.gain, dbToGain((c.lvR||0)+(c.inR||0)+(c.xpR||0))); }
+  for(const b of ax.blocks) b.update(b.fx.p); setP(ax.pan.pan, clamp(c.pan,-1,1)); setP(ax.gL.gain, dbToGain((c.lvL||0)+(c.inL||0)+(c.xpL||0))*chOn(c,'L')); setP(ax.gR.gain, dbToGain((c.lvR||0)+(c.inR||0)+(c.xpR||0))*chOn(c,'R')); }
 const disc = (...ns) => ns.forEach(n=>{ try{ n.disconnect(); }catch(e){} });
 function dryWet(ctx){ const i=ctx.createGain(), o=ctx.createGain(), dry=ctx.createGain(), w=ctx.createGain(); i.connect(dry); dry.connect(o); w.connect(o); return {i,o,dry,w}; }
 function setNow(param, v, first){ if(first) param.value=v; else setP(param, v); }
@@ -1234,7 +1238,9 @@ function applyH(H,[x,y]){ const w=H[6]*x+H[7]*y+H[8]; return [(H[0]*x+H[1]*y+H[2
 function invH(m){ const [a,b,c,d,e,f,g,h,i]=m; const A=e*i-f*h, B=-(d*i-f*g), C=d*h-e*g, det=a*A+b*B+c*C;
   return [A/det,-(b*i-c*h)/det,(b*f-c*e)/det,B/det,(a*i-c*g)/det,-(a*f-c*d)/det,C/det,-(a*h-b*g)/det,(a*e-b*d)/det]; }
 function quadOf(M,w,h){ const s=M.scale/100, kx=(M.sx??100)/100, ky=(M.sy??100)/100, a=-M.rot*Math.PI/180, cx=960+M.x, cy=540-M.y, co=Math.cos(a), si=Math.sin(a);
-  return [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([x,y],i)=>{ x*=kx; y*=ky; return [cx+(x*co-y*si)*s+M.dist[i][0], cy+(x*si+y*co)*s-M.dist[i][1]]; }); }
+  return [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([x,y],i)=>{ x*=kx; y*=ky; let X=(x*co-y*si)*s, Y=(x*si+y*co)*s;
+    if(M.rotX||M.rotY||M.z){ const rx=(M.rotX||0)*Math.PI/180, ry=(M.rotY||0)*Math.PI/180, y1=Y*Math.cos(rx), z1=Y*Math.sin(rx), x2=X*Math.cos(ry)+z1*Math.sin(ry), z2=-X*Math.sin(ry)+z1*Math.cos(ry), k=1800/Math.max(80,1800-(M.z||0)-z2); X=x2*k; Y=y1*k; }
+    return [cx+X+M.dist[i][0], cy+Y-M.dist[i][1]]; }); }
 function meshPts(M,w,h){ const m=M.mesh, n=(m.cols+1)*(m.rows+1); if(!m.pts || m.pts.length!==n) m.pts=Array.from({length:n},()=>[0,0]);
   const out=[]; for(let j=0;j<=m.rows;j++) for(let i=0;i<=m.cols;i++){ const o=m.pts[j*(m.cols+1)+i]; out.push([i/m.cols*w+o[0], j/m.rows*h+o[1]]); } return out; }
 function softMask(S,w,h){ if(!(S.l||S.r||S.t||S.b)) return 'none'; const g=Math.max(0.3,S.gamma||2.2), A=t=>Math.pow(clamp(t,0,1),1/g).toFixed(3), N=8;
@@ -1302,9 +1308,9 @@ async function getCamStream(cam){
 }
 function releaseCam(cam){ const st=camStreams.get(cam.id); if(st){ st.getTracks().forEach(t=>t.stop()); camStreams.delete(cam.id); } }
 async function scanCameras(){
-  if(!camAPI()){ toast('✕ Camera', true); log('カメラ検出: mediaDevices が使えない環境'); return; }
+  if(!camAPI()){ toast('✕ カメラ', true); log('カメラ検出: mediaDevices が使えない環境'); return; }
   try{ const tmp=await navigator.mediaDevices.getUserMedia({video:true}); tmp.getTracks().forEach(t=>t.stop()); }
-  catch(e){ log(`カメラ検出: 許可されませんでした（${e.name}）`); toast('✕ Camera', true); return; }
+  catch(e){ log(`カメラ検出: 許可されませんでした（${e.name}）`); toast('✕ カメラ', true); return; }
   const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
   const cams=settings.cameras||(settings.cameras=[]); let added=0;
   for(const d of devs){ let cam=cams.find(x=>x.type!=='sim' && (x.deviceId===d.deviceId || (x.label && x.label===d.label)));
@@ -1374,6 +1380,7 @@ function tf(c){ // 古い項目からの引き継ぎも含めた実際の値
     shadowOn: c.shadowOn!=null ? !!c.shadowOn : !!c.shadow, shadowColor: c.shadowColor||'#000000', shadowOpacity: n(c.shadowOpacity,75), shadowBlur: n(c.shadowBlur,8), shadowDistance: n(c.shadowDistance,10), shadowAngle: n(c.shadowAngle,315),
     bgOn: !!c.bgOn, bgColor: c.bgColor||'#000000', bgOpacity: n(c.bgOpacity,60),
     outlines: Array.isArray(c.outlines) ? c.outlines.map(o=>({on:o.on!==false,color:o.color||'#000000',opacity:n(o.opacity,100),width:n(o.width,3),blur:n(o.blur,0),join:o.join||'round'})) : ((c.outlineOn!=null?!!c.outlineOn:(c.strokeW>0)) ? [{on:true,color:c.outlineColor||c.strokeColor||'#000000',opacity:n(c.outlineOpacity,100),width:n(c.outlineWidth,c.strokeW>0?c.strokeW:3),blur:n(c.outlineBlur,0),join:'miter'}] : []),
+    boxH: n(c.boxH,0), valign: c.valign||'middle', d3On: !!c.d3On, d3Depth: n(c.d3Depth,20), d3Angle: n(c.d3Angle,-45), d3Color: c.d3Color||'#444444',
     italic: !!c.italic, underline: !!c.underline, strike: !!c.strike, hScale: n(c.hScale,100), wordSpacing: n(c.wordSpacing,0), kernMap: c.kern||{},
   };
 }
@@ -1408,14 +1415,14 @@ function renderTextCanvas(c, cv, limit){
   const maxO=Math.max(0,...ols.map(o=>o.width+o.blur*2)), maxW=Math.max(0,...ols.map(o=>o.width));
   const glowR=T.glowOn?T.glowRadius+T.glowBlur*2+maxW:0, rad=T.shadowAngle*Math.PI/180;
   const sdx=Math.cos(rad)*T.shadowDistance, sdy=-Math.sin(rad)*T.shadowDistance, shExt=T.shadowOn?T.shadowDistance+T.shadowBlur*2.5:0;
-  const bpx=T.bgOn?fs*.5:0, bpy=T.bgOn?fs*.15:0, pad=Math.ceil(Math.max(maxO,glowR,shExt,T.faceBlur*2)+fs*.25+4);
-  const shr=Math.abs(Math.tan((T.slant||0)*Math.PI/180))*G.H/2, bsh=Math.abs(T.baseline||0), cw=clamp(Math.ceil(G.W*sx+bpx*2+pad*2+(shr+(T.vertical?bsh:0))*2),8,4096), ch=clamp(Math.ceil(G.H+bpy*2+pad*2+(T.vertical?0:bsh)*2),8,4096);
+  const bpx=T.bgOn?fs*.5:0, bpy=T.bgOn?fs*.15:0, pad=Math.ceil(Math.max(maxO,glowR,shExt,T.faceBlur*2,T.d3On?T.d3Depth:0)+fs*.25+4), BH=Math.max(G.H,T.boxH||0), dyA=T.vertical?0:(T.valign==='top'?-(BH-G.H)/2:T.valign==='bottom'?(BH-G.H)/2:0);
+  const shr=Math.abs(Math.tan((T.slant||0)*Math.PI/180))*G.H/2, bsh=Math.abs(T.baseline||0), cw=clamp(Math.ceil(G.W*sx+bpx*2+pad*2+(shr+(T.vertical?bsh:0))*2),8,4096), ch=clamp(Math.ceil(BH+bpy*2+pad*2+(T.vertical?0:bsh)*2),8,4096);
   const K=clamp(Math.floor(8192/Math.max(cw,ch)),1,3), pw=cw*K, ph=ch*K;
   if(cv.width!==pw) cv.width=pw; if(cv.height!==ph) cv.height=ph; cv._k=K; cv._lw=cw; cv._lh=ch; cv.style.width=cw+'px'; cv.style.height=ch+'px';
   const lay=cv._lay||(cv._lay=document.createElement('canvas')); if(lay.width!==pw) lay.width=pw; if(lay.height!==ph) lay.height=ph;
   const g=lay.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,pw,ph); g.setTransform(K,0,0,K,0,0); g.imageSmoothingQuality='high'; g.filter='none';
   const lim=limit==null?Infinity:limit;
-  const place=()=>{ g.translate(cw/2,ch/2); g.translate(T.vertical?T.baseline:0, T.vertical?0:-T.baseline); if(T.slant) g.transform(1,0,-Math.tan(T.slant*Math.PI/180),1,0,0); if(sx!==1) g.scale(sx,1); g.translate(-G.W/2,-G.H/2); };
+  const place=()=>{ g.translate(cw/2,ch/2+dyA); g.translate(T.vertical?T.baseline:0, T.vertical?0:-T.baseline); if(T.slant) g.transform(1,0,-Math.tan(T.slant*Math.PI/180),1,0,0); if(sx!==1) g.scale(sx,1); g.translate(-G.W/2,-G.H/2); };
   const glyphs=(op)=>{ // op: 'stroke' | 'fill'
     g.font=textFontStr(T); g.textBaseline='middle';
     if(!G.vertical){ g.textAlign='left'; try{ g.letterSpacing=G.trk+'px'; g.wordSpacing=T.wordSpacing+'px'; }catch(e){}
@@ -1426,8 +1433,9 @@ function renderTextCanvas(c, cv, limit){
         l.items.forEach(it=>{ if(it.idx>=lim||it.s===' '||it.s==='　') return; g.save(); let dx=0,dy=0; if(VSHIFT.has(it.s)){ dx=fs*.55; dy=-fs*.5; } g.translate(l.x+dx, oy+it.y+dy); if(VROT.has(it.s)) g.rotate(Math.PI/2); if(op==='stroke') g.strokeText(it.s,0,0); else g.fillText(it.s,0,0); g.restore(); }); });
     } };
   const pass=(fn)=>{ g.save(); place(); fn(); g.restore(); };
-  if(T.bgOn){ g.save(); g.fillStyle=hexA(T.bgColor,T.bgOpacity/100); const bw=G.W*sx+bpx*2, bh=G.H+bpy*2, bx=(cw-bw)/2, by=(ch-bh)/2, r=fs*.15; g.beginPath(); if(g.roundRect) g.roundRect(bx,by,bw,bh,r); else g.rect(bx,by,bw,bh); g.fill(); g.restore(); }
+  if(T.bgOn){ g.save(); g.fillStyle=hexA(T.bgColor,T.bgOpacity/100); const bw=G.W*sx+bpx*2, bh=BH+bpy*2, bx=(cw-bw)/2, by=(ch-bh)/2, r=fs*.15; g.beginPath(); if(g.roundRect) g.roundRect(bx,by,bw,bh,r); else g.rect(bx,by,bw,bh); g.fill(); g.restore(); }
   if(T.glowOn){ g.save(); g.filter=`blur(${T.glowBlur*K}px)`; pass(()=>{ g.lineJoin='round'; g.lineWidth=(T.glowRadius+maxW)*2; g.strokeStyle=hexA(T.glowColor,T.glowOpacity/100); g.fillStyle=hexA(T.glowColor,T.glowOpacity/100); glyphs('stroke'); glyphs('fill'); }); g.restore(); }
+  if(T.d3On&&T.d3Depth>0){ const a=T.d3Angle*Math.PI/180, st=Math.max(1,T.d3Depth/80); for(let d=T.d3Depth; d>=st; d-=st){ g.save(); g.translate(Math.cos(a)*d, -Math.sin(a)*d); g.fillStyle=T.d3Color; g.strokeStyle=T.d3Color; pass(()=>{ g.lineJoin='round'; g.lineWidth=maxW*2; glyphs('fill'); if(maxW>0) glyphs('stroke'); }); g.restore(); } }
   for(let i=ols.length-1;i>=0;i--){ const o=ols[i]; g.save(); if(o.blur>0) g.filter=`blur(${o.blur*K}px)`; pass(()=>{ g.lineJoin=o.join||'round'; g.miterLimit=o.join==='miter'?20:10; g.lineWidth=o.width*2; g.strokeStyle=hexA(o.color,o.opacity/100); g.fillStyle=hexA(o.color,o.opacity/100); glyphs('stroke'); glyphs('fill'); }); g.restore(); }
   if(T.faceOn){ g.save(); if(T.faceBlur>0) g.filter=`blur(${T.faceBlur*K}px)`; pass(()=>{ g.fillStyle=hexA(T.faceColor,T.faceOpacity/100); glyphs('fill');
     if((T.underline||T.strike)&&!G.vertical){ const th=Math.max(1,fs/16); G.L.forEach(l=>{ const ox=T.align==='center'?(G.W-l.w)/2:T.align==='right'?G.W-l.w:0; if(T.underline) g.fillRect(ox,l.y+fs*.42,l.w,th); if(T.strike) g.fillRect(ox,l.y-th/2,l.w,th); }); } }); g.restore(); }
@@ -1517,10 +1525,12 @@ function envelope(r, a){
   return m*panicMult;
 }
 function envAt(env, t){ const n=env.length; if(!n) return 0; if(t<=env[0].t) return env[0].db; if(t>=env[n-1].t) return env[n-1].db; for(let i=1;i<n;i++){ if(t<=env[i].t){ const a=env[i-1], b=env[i], k=(t-a.t)/Math.max(1e-6,b.t-a.t); return a.db+(b.db-a.db)*k; } } return 0; }
+const chOn=(c,s)=> c['mu'+s] ? 0 : ((c.soL||c.soR) && !c['so'+s]) ? 0 : 1;
+let lvShowIn=true;
 function applyPlayer(r, a){
   const p=r.player, c=r.cue, m=envelope(r,a);
   const ea = (c.env&&c.env.length) ? dbToGain(envAt(c.env, p.el&&p.el.currentTime!=null ? p.el.currentTime : a)) : 1;
-  if(p.gain && actx) p.gain.gain.setTargetAtTime(dbToGain(p.level+(c.trim||0))*m*ea, actx.currentTime, 0.015);
+  if(p.gain && actx) p.gain.gain.setTargetAtTime(dbToGain(p.level+(c.trim||0))*m*ea*(c.muM?0:1), actx.currentTime, 0.015);
   if(p.ax) applyFx(p, c);
   if(p.layer) renderVisual(p, c, p.opacity*(c.opacity/100)*m);
   if(p.kind==='text') textAnim(p, c, a, r);
@@ -1567,10 +1577,10 @@ function panic(){
   if(panicT0!=null){ hardStop(); toast('■'); return; }
   pending=[];
   for(const r of [...running.values()]) if(r.phase==='pre' || !r.player) stopRun(r);
-  if(!running.size){ hardStop(); phonesAllOff(0.5); toast('RESET'); return; }
+  if(!running.size){ hardStop(); phonesAllOff(0.5); toast('リセット'); return; }
   phonesAllOff(PANIC_SEC);
   panicT0=now(); $('btnPanic').classList.add('on'); log(`RESET: ${PANIC_SEC}秒でフェードアウト`);
-  toast('RESET', true);
+  toast('リセット', true);
 }
 function stepFade(r, a){
   const c=r.cue, k = c.duration>0 ? clamp(a/c.duration,0,1) : 1, s=k*k*(3-2*k);
@@ -1896,7 +1906,7 @@ function updateRunning(t, force){
 }
 function renderFooter(){
   let bad=0; walkAll(c=>{ if(problem(c)) bad++; });
-  $('count').textContent = `${allCount()} cues in ${lists.length} list${lists.length>1?'s':''}`;
+  $('count').textContent = `Cue ${allCount()}個・リスト ${lists.length}`;
   const w=$('warn'); w.className='warn'+(bad?' bad':'');
   w.innerHTML = bad ? `<svg viewBox="0 0 16 16" width="13" height="13"><path d="M8 1.5L15 14H1z" fill="currentColor"/><path d="M8 6v4M8 11.6v.4" stroke="#1b1b1b" stroke-width="1.6"/></svg> ${bad}` : '';
   w.title = bad ? `${bad}個のCueに問題があります（クリックで詳細）` : '';
@@ -1904,7 +1914,7 @@ function renderFooter(){
 let sideT=0;
 function renderSide(t){
   if($('side').classList.contains('hide')) return; if(t && t-sideT<0.1) return; sideT=t||now();
-  let h = `<div class="small" style="padding:4px 8px">Lists & Carts</div>` + lists.map(l=>`<div class="sitem${l.id===activeId?' on':''}" data-golist="${l.id}" style="cursor:pointer">${(l.type==='cart'?CART_ICON:ICON.group).replace('<svg','<svg width="14" height="14"')} ${esc(l.name)}<span class="small" style="margin-left:auto">${l.cues.length}</span></div>`).join('') + `<div class="small" style="padding:10px 8px 4px">Active Cues</div>`;
+  let h = `<div class="small" style="padding:4px 8px">リストとカート</div>` + lists.map(l=>`<div class="sitem${l.id===activeId?' on':''}" data-golist="${l.id}" style="cursor:pointer">${(l.type==='cart'?CART_ICON:ICON.group).replace('<svg','<svg width="14" height="14"')} ${esc(l.name)}<span class="small" style="margin-left:auto">${l.cues.length}</span></div>`).join('') + `<div class="small" style="padding:10px 8px 4px">Active Cues</div>`;
   if(!running.size) h += `<div class="small" style="padding:4px 8px;color:#666">なし</div>`;
   const tt=now();
   for(const r of running.values()){ const c=r.cue, dur=actDur(c), a=r.phase==='pre'?0:Math.max(0,tt-r.actStart);
@@ -1946,7 +1956,7 @@ function renderInspector(){
   if(!list.includes(inspTab)){ const EQ={'Audio Levels':['Audio Levels'],'Effects':['Effects'],'Geometry':['Geometry'],'Time & Loops':['Time & Loops'],'Text':['Text'],'Levels':['Audio Levels','Levels'],'Trim':['Trim']}; inspFell=inspTab; inspTab=(EQ[inspTab]||[]).find(t=>list.includes(t))||'Basics'; }
   else if(inspFell && list.includes(inspFell)){ inspTab=inspFell; inspFell=''; }
   else if(inspTab===inspFell) inspFell='';
-  tabs.innerHTML = list.map(t=>`<button class="itab${t===inspTab?' on':''}${tabMarked(c,t)?' mk':''}" data-tab="${t}">${TAB_LBL[t]||t}</button>`).join('') + `<span class="who">${esc(TYPE_NAME[c.type])} Cue · ${esc(cueLabel(c))}</span><button class="ipop" id="inspPop"><svg viewBox="0 0 14 14" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="3.5" width="8" height="8" rx="1"/><path d="M6 8l6-6M8 2h4v4"/></svg></button>`;
+  tabs.innerHTML = list.map(t=>`<button class="itab${t===inspTab?' on':''}${tabMarked(c,t)?' mk':''}" data-tab="${t}">${TAB_LBL[t]||t}</button>`).join('') + `<span class="who">${esc(TYPE_NAME[c.type])} · ${esc(cueLabel(c))}</span><button class="ipop" id="inspPop"><svg viewBox="0 0 14 14" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="3.5" width="8" height="8" rx="1"/><path d="M6 8l6-6M8 2h4v4"/></svg></button>`;
   body.className='ibody'+(c.locked?' locked':''); body.dataset.cue=c.id; body.innerHTML = (c.locked?'<div class="lockbar">🔒<button class="btn" id="unlockBtn">ロックを外す</button></div>':'') + tabBody(c, inspTab);
   if(c.type==='text' && tpanelOpen) body.insertAdjacentHTML('beforeend', tpanelHTML(c));
   if(psc && $('tpscroll')) $('tpscroll').scrollTop=psc;
@@ -2023,14 +2033,15 @@ function tabBody(c, tab){
   if(tab==='Audio Levels'){
     if(c.type==='fade') return `<div class="faders">${fader('fadeVol','メイン',c.fadeVol,!c.fadeVolOn,'fadeVolOn',c.fadeVolOn)}</div>`;
     const pr=(c.outPair||0)*2, nb=(k)=>`<input class="in num lvb" data-k="${k}" value="${c[k]||0}" spellcheck="false">`;
-    return `<div class="lvl"><div class="lvl-l"><button class="btn lvbtn" id="lvDef">初期値</button><button class="btn lvbtn" id="lvSil">全部無音</button>
-      <div class="lvnm"><span>名前</span><button class="btn" disabled>入力</button><button class="btn" disabled>連動</button></div>
-      <div class="lvclr"><button class="btn" disabled>ミュート解除</button><button class="btn" disabled>ソロ解除</button></div>
+    const msb=(k,t)=>`<button data-ms="${k}" class="${c[k]?'on':''}">${t}</button>`, anyM=c.muM||c.muL||c.muR, anyS=c.soL||c.soR;
+    return `<div class="lvl"><div class="lvl-l"><div class="lvrow"><button class="btn lvbtn" id="lvDef">初期値</button><button class="btn lvbtn" id="lvSil">全部無音</button></div>
+      <div class="lvrow"><button class="btn${lvShowIn?' on':''}" data-lvin="1">入力</button><button class="btn${c.gang?' on':''}" data-gang="1">連動</button></div>
+      <div class="lvclr"><button class="btn" id="lvClrM"${anyM?'':' disabled'}>ミュート解除</button><button class="btn" id="lvClrS"${anyS?'':' disabled'}>ソロ解除</button></div>
       <button class="btn lvbtn" id="lvPatch">出力設定</button></div>
-      <div class="lvl-r"><div class="faders">${fader('volume','メイン',c.volume,false,null,false,true)}<div class="fsep"></div>${fader('lvL',String(pr+1),c.lvL||0,false,null,false,true)}${fader('lvR',String(pr+2),c.lvR||0,false,null,false,true)}</div>
-        <div class="lvmx"><b class="mh1">入力</b><b class="mh2">出力へ</b>
+      <div class="lvl-r"><div class="faders">${fader('volume','メイン',c.volume,false,null,false,true,`<span class="ms">${msb('muM','M')}</span>`)}<div class="fsep"></div>${fader('lvL',String(pr+1),c.lvL||0,false,null,false,true,`<span class="ms">${msb('muL','M')}${msb('soL','S')}</span>`)}${fader('lvR',String(pr+2),c.lvR||0,false,null,false,true,`<span class="ms">${msb('muR','M')}${msb('soR','S')}</span>`)}</div>
+        ${lvShowIn?`<div class="lvmx"><b class="mh1">入力</b><b class="mh2">出力へ</b>
           <span>1</span>${nb('inL')}<span>1</span>${nb('xpL')}<i></i>
-          <span>2</span>${nb('inR')}<span>2</span><i></i>${nb('xpR')}</div></div></div>`;
+          <span>2</span>${nb('inR')}<span>2</span><i></i>${nb('xpR')}</div>`:''}</div></div>`;
   }
   if(tab==='I/O'){
     const vo=['video','text','camera'].includes(c.type) ? `<div class="f"><label>映像出力</label><select class="sel2" data-k="output">${OUTS.map((o,i)=>`<option value="${i}"${outIdx(c)===i?' selected':''}>${esc(outName(i))}</option>`).join('')}</select></div>` : '';
@@ -2110,7 +2121,10 @@ function tabBody(c, tab){
         + row('ベースライン','baseline',T.baseline,-200,200,1)
         + row('傾き','slant',T.slant,-45,45,1,'°')
         + row('水平スケール','hScale',T.hScale,10,400,1,'%')
+        + row('ボックス高さ','boxH',T.boxH,0,2000,1)
+        + `<div class="trow"><label>縦位置</label><span style="grid-column:span 3;display:flex;gap:8px">${seg('valign',T.valign,[['top',AL('<rect x="1" y="1.5" width="12" height="1.6"/><rect x="3" y="5" width="8" height="5"/>'),'上'],['middle',AL('<rect x="1" y="6.2" width="12" height="1.6"/><rect x="3" y="3" width="8" height="8" opacity=".55"/>'),'中央'],['bottom',AL('<rect x="1" y="10.9" width="12" height="1.6"/><rect x="3" y="4" width="8" height="5"/>'),'下']])}</span></div>`
         ,'fmt');
+    const d3 = sec('3D','d3On',T.d3On, row('奥行き','d3Depth',T.d3Depth,0,200,1) + row('角度','d3Angle',T.d3Angle,-180,180,1,'°') + crow('カラー','d3Color',T.d3Color),'d3');
     const xf = sec('位置・回転','',true, mrow('位置 X','x',M.x,'px') + mrow('位置 Y','y',M.y,'px') + mrow('回転','rot',M.rot,'°') + mrow('スケール','scale',M.scale,'%'),'');
     const face = sec('フェース','faceOn',T.faceOn, crow('カラー','textColor',T.faceColor) + row('不透明度','faceOpacity',T.faceOpacity,0,100,1,'%') + row('ブラー','faceBlur',T.faceBlur,0,50,0.5),'face');
     const outl = `<div class="tsec"><div class="th"><span>アウトライン</span><button class="btn" data-oladd style="margin-left:auto;padding:0 10px" title="Add">＋</button><button class="rst" data-rst="ol" title="Reset">↺</button></div><div class="tbd">${T.outlines.map((o,i)=>`<div class="olbox${o.on?'':' off'}"><div class="oh"><input type="checkbox" data-k="ol:${i}:on"${o.on?' checked':''}>${i+1}<button class="x" data-oldel="${i}" title="Delete">✕</button></div>`
@@ -2121,7 +2135,7 @@ function tabBody(c, tab){
     const bg = sec('背景','bgOn',T.bgOn, crow('カラー','bgColor',T.bgColor) + row('不透明度','bgOpacity',T.bgOpacity,0,100,1,'%'),'bg');
     const anim = sec('アニメーション','',true, `<div class="trow"><label>イン</label><select class="sel2" data-k="animIn" style="grid-column:span 2">${Object.entries(ANIM).map(([k,l])=>`<option value="${k}"${c.animIn===k?' selected':''}>${l}</option>`).join('')}</select><span></span></div>` + row('イン秒数','animInDur',c.animInDur,0,10,0.1,'s')
       + `<div class="trow"><label>アウト</label><select class="sel2" data-k="animOut" style="grid-column:span 2">${Object.entries(ANIM).filter(([k])=>k!=='type').map(([k,l])=>`<option value="${k}"${c.animOut===k?' selected':''}>${l}</option>`).join('')}</select><span></span></div>` + row('アウト秒数','animOutDur',c.animOutDur,0,10,0.1,'s'),'');
-    if(tab==='__TextPanel') return `${fmt1}${face}${outl}${glow}${shad}${bg}`;
+    if(tab==='__TextPanel') return `${fmt1}${face}${outl}${glow}${shad}${d3}${bg}`;
     return `<div class="tpvwrap"><div class="tpv"><canvas id="tpvCv"></canvas></div></div><textarea class="in" data-k="text" id="liveText" spellcheck="false" placeholder="" style="${T.vertical?'writing-mode:vertical-rl;':''}font-family:${esc(fontCSS(T.font))}">${esc(c.text)}</textarea>
       <div class="tpbar"><button class="btn" data-tpanel="1">スタイル</button></div><div class="fcp">${anim}</div>`;
   }
@@ -2144,10 +2158,12 @@ function geoTab(c){
     <div class="grid2"><div>
       <div class="gsec">縦横比</div>
       <div class="g2"><label>比率</label><select class="sel2" data-k="aspect">${ASPECTS.map(([v,l])=>`<option value="${v}"${(c.aspect||'')===v?' selected':''}>${l}</option>`).join('')}</select>${c.aspect==='custom'?`${inp('aspectW', c.aspectW||16, 'in num')}<span class="small">:</span>${inp('aspectH', c.aspectH||9, 'in num')}`:''}
-        <button class="btn" data-fit="fit" title="Fit">▣</button><button class="btn" data-fit="fill" title="Fill">▤</button></div>
+        <button class="btn" data-fit="fit" title="収める">▣</button><button class="btn" data-fit="fill" title="全面">▤</button></div>
       <div class="gsec" style="margin-top:10px">変形</div>
       <div class="g2"><label>位置</label>X ${mi('x',M.x,'px')} Y ${mi('y',M.y,'px')}</div>
       <div class="g2"><label>回転</label>${mi('rot',M.rot,'°')}</div>
+      <div class="g2"><label>回転 X / Y</label>${mi('rotX',M.rotX||0)}${mi('rotY',M.rotY||0,'°')}</div>
+      <div class="g2"><label>位置 Z</label>${mi('z',M.z||0,'px')}</div>
       <div class="g2"><label>拡大</label>${mi('scale',M.scale,'%')}</div>
       <div class="g2"><label>拡大 X / Y</label>${mi('sx',M.sx)}${mi('sy',M.sy,'%')}</div>
       <div class="g2"><label>不透明度</label>${inp('opacity', c.opacity, 'in num')}<span class="small">%</span></div>
@@ -2202,22 +2218,23 @@ function fxTab(c){
     </div><div class="fxparams">${params}</div></div>`;
 }
 /* effects browser */
+const CATJA={Blur:'ぼかし',Color:'カラー',Delay:'ディレイ',Distortion:'ディストーション',Dynamics:'ダイナミクス',EQ:'EQ',Filter:'フィルター',Keying:'キーイング',Light:'ライト',Modulation:'モジュレーション',Reverb:'リバーブ',Stylize:'スタイライズ'};
 let fxbCat='すべて';
 function openFxBrowser(){ const c=find(selected); const ks=c?fxKinds(c):['v']; fxbCat='すべて'; renderFxBrowser(ks); openModal('mFx'); }
 function renderFxBrowser(ks){ ks = ks || fxKinds(find(selected)||{type:'video'}); fxbKs=ks; $('fxbTitle').textContent='エフェクト';
   const cats=['すべて']; if(ks.length>1){ cats.push('映像','音'); } else cats.push(...new Set(Object.values(ks[0]==='v'?VFX:AFX).map(d=>d.cat)));
-  $('fxcats').innerHTML = cats.map(c=>`<div class="fxcat${c===fxbCat?' on':''}" data-cat="${esc(c)}">${esc(c)}</div>`).join('');
+  $('fxcats').innerHTML = cats.map(c=>`<div class="fxcat${c===fxbCat?' on':''}" data-cat="${esc(c)}">${esc(CATJA[c]||c)}</div>`).join('');
   const rows=[]; for(const k of ks){ const DEF=k==='v'?VFX:AFX; for(const [key,d] of Object.entries(DEF)){ if(fxbCat!=='すべて'&&fxbCat!==d.cat&&!(fxbCat==='映像'&&k==='v')&&!(fxbCat==='音'&&k==='a')) continue; rows.push([k,key,d]); } }
   $('fxtiles').innerHTML = rows.map(([k,key,d])=>{
     const thumb = k==='v' && !d.icon ? `<div class="fxthumb" style="background-image:url(${testThumb});filter:${d.pv||'none'}">${d.vg?'<span class="vg"></span>':''}</div>` : `<div class="fxthumb">${d.icon||'◆'}</div>`;
-    return `<div class="fxtile" data-addfx="${k}:${key}">${thumb}<div class="t">${esc(d.name)}<small>${esc(d.ja)}</small></div></div>`; }).join('');
+    return `<div class="fxtile" data-addfx="${k}:${key}">${thumb}<div class="t">${esc(d.ja)}</div></div>`; }).join('');
 }
 let fxbKs=['v'];
 $('fxcats').addEventListener('click', e=>{ const c=e.target.closest('[data-cat]'); if(!c) return; fxbCat=c.dataset.cat; renderFxBrowser(); });
 $('fxtiles').addEventListener('click', e=>{ const t=e.target.closest('[data-addfx]'); if(!t) return; const c=find(selected); if(!c) return;
   const [fk,fkey]=t.dataset.addfx.split(':'); const d=(fk==='v'?VFX:AFX)[fkey]; const f={id:newFxId(), type:fkey, on:true, p:fxDefaults(d)};
   snapshot(); (fk==='v'?c.vfx:c.afx).push(f); fxSel[c.id]=f.id; inspTab='Effects';
-  closeModals(); render(); toast(`＋ ${d.name}`); log(`エフェクト追加: ${cueLabel(c)} ← ${d.name}`); });
+  closeModals(); render(); toast(`＋ ${d.ja}`); log(`エフェクト追加: ${cueLabel(c)} ← ${d.name}`); });
 let wView={id:null,t0:0,span:0}, wHover=null;
 function wvOf(c){ const md=c.mediaDur||0; if(wView.id!==c.id||!(wView.span>0)) wView={id:c.id,t0:0,span:md}; wView.span=clamp(wView.span,Math.min(md,0.2),md||1); wView.t0=clamp(wView.t0,0,Math.max(0,md-wView.span)); return wView; }
 const W_RULER=15;
@@ -2265,7 +2282,7 @@ function setActive(id){
 }
 function addList(type){
   snapshot(); const n=lists.filter(l=>l.type===type).length+1;
-  const L = type==='cart' ? {id:newListId(), name:'Cart '+n, type:'cart', cols:4, rows:3, cues:[]} : {id:newListId(), name:'Cue List '+n, type:'list', cues:[]};
+  const L = type==='cart' ? {id:newListId(), name:'カート '+n, type:'cart', cols:4, rows:3, cues:[]} : {id:newListId(), name:'Cueリスト '+n, type:'list', cues:[]};
   lists.push(L); setActive(L.id); toast(`＋ ${L.name}`); }
 let delListArmed=0;
 $('tabs').addEventListener('click', e=>{
@@ -2290,11 +2307,11 @@ $('tabs').addEventListener('drop', e=>{ const t=e.target.closest('[data-list]');
   log(`移動: ${cueLabel(c)} → ${L.name}`); toast(`${cueLabel(c)} → ${L.name}`); render(); });
 $('tabAdd').addEventListener('click', e=>{ e.currentTarget.blur(); const old=document.querySelector('.addmenu'); if(old){ old.remove(); return; }
   const r=e.currentTarget.getBoundingClientRect(), m=document.createElement('div'); m.className='addmenu'; m.style.left=r.left+'px'; m.style.top=(r.bottom+4)+'px';
-  m.innerHTML='<div data-addlist="list">＋ Cue List を追加</div><div data-addlist="cart">＋ Cart を追加</div>'; $('win').appendChild(m);
+  m.innerHTML='<div data-addlist="list">＋ Cueリストを追加</div><div data-addlist="cart">＋ カートを追加</div>'; $('win').appendChild(m);
   m.addEventListener('click', ev=>{ const a=ev.target.closest('[data-addlist]'); if(a){ m.remove(); addList(a.dataset.addlist); } });
   setTimeout(()=>addEventListener('mousedown', function off(ev){ if(!m.contains(ev.target)){ m.remove(); removeEventListener('mousedown', off); } }),0); });
 $('sbody').addEventListener('click', e=>{ const t=e.target.closest('[data-golist]'); if(t && t.dataset.golist!==activeId) setActive(t.dataset.golist); });
-function fireCart(c){ const rs=runsOf(c); if(rs.length){ rs.forEach(stopRun); log(`Cart 停止: ${cueLabel(c)}`); } else { ac(); fire(c,false); } }
+function fireCart(c){ const rs=runsOf(c); if(rs.length){ rs.forEach(stopRun); log(`カート停止: ${cueLabel(c)}`); } else { ac(); fire(c,false); } }
 
 $('setGuard').addEventListener('keydown', e=>{ if(e.isComposing) return; if(e.key==='Enter'){ e.preventDefault(); e.target.blur(); } });
 $('setGuard').addEventListener('blur', e=>{ const v=clamp(parseInt(toHalf(e.target.value))||0,0,2000); e.target.value=v; if(v!==settings.goGuard){ settings.goGuard=v; save(); } });
@@ -2378,7 +2395,7 @@ function routeOut(p, gain, pair){
 }
 function outPairOptions(cur){ const n=Math.max(2,audioChannels()); const pairs=Math.max(1,Math.floor(n/2)); let h=''; for(let i=0;i<Math.max(pairs,4);i++){ const ok=i<pairs; h+=`<option value="${i}"${i===(cur|0)?' selected':''}${ok?'':' disabled'}>${i*2+1}-${i*2+2}  ${esc(settings.outNames?.[i]||'')}${ok?'':' ✕'}</option>`; } return h; }
 async function listAudioOuts(){ try{ const ds=await navigator.mediaDevices.enumerateDevices(); return ds.filter(d=>d.kind==='audiooutput'); }catch(e){ return []; } }
-async function applySink(){ if(!settings.audioSink) return; ac(); if(actx && actx.setSinkId){ try{ await actx.setSinkId(settings.audioSink==='default'?'':settings.audioSink); outBus=null; log(`音声出力デバイスを切り替え`); toast(`🔊 ${audioChannels()}ch`); renderInspector(); }catch(e){ log('音声出力の切り替えに失敗: '+e.name); toast('✕ Audio', true); } } }
+async function applySink(){ if(!settings.audioSink) return; ac(); if(actx && actx.setSinkId){ try{ await actx.setSinkId(settings.audioSink==='default'?'':settings.audioSink); outBus=null; log(`音声出力デバイスを切り替え`); toast(`🔊 ${audioChannels()}ch`); renderInspector(); }catch(e){ log('音声出力の切り替えに失敗: '+e.name); toast('✕ 音声', true); } } }
 
 /* ================= preload ================= */
 const preloaded=new Map(); // cueId -> element
@@ -2541,7 +2558,7 @@ function updateMonitor(){ fpsN++; const t=performance.now(); if(t-fpsT<1000) { c
   fpsVal=Math.round(fpsN*1000/(t-fpsT)); fpsN=0; fpsT=t; let drop=0;
   for(const r of running.values()){ const el=r.player&&r.player.el; if(el && el.getVideoPlaybackQuality){ drop+=el.getVideoPlaybackQuality().droppedVideoFrames||0; } }
   const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize/1048576) : null;
-  const html = `<span class="${fpsVal<50?'bad':''}">FPS <b>${fpsVal}</b></span> · <span class="${drop?'bad':''}">Drop <b>${drop}</b></span>${mem!=null?` · RAM <b>${mem}MB</b>`:''} · Audio <b>${actx?(actx.sampleRate/1000)+'k '+audioChannels()+'ch':'—'}</b>${midiAcc?' · MIDI <b>ON</b>':''}`;
+  const html = `<span class="${fpsVal<50?'bad':''}">FPS <b>${fpsVal}</b></span> · <span class="${drop?'bad':''}">ドロップ <b>${drop}</b></span>${mem!=null?` · メモリ <b>${mem}MB</b>`:''} · 音声 <b>${actx?(actx.sampleRate/1000)+'k '+audioChannels()+'ch':'—'}</b>${midiAcc?' · MIDI <b>ON</b>':''}`;
   if(html!==lastMon){ $('mon').innerHTML=html; lastMon=html; } }
 
 async function renderAudioSettings(){
@@ -2630,9 +2647,9 @@ function drawStrip(){
         b.fillStyle = c.type==='video' ? 'rgba(120,200,140,.85)' : '#5ec27a'; const mid=top+hh/2; for(let x=0;x<W;x++){ const p=d.peaks[Math.floor(x/W*d.peaks.length)]||0; const a=Math.max(0.5,p*hh*0.48); b.fillRect(x,mid-a,1,a*2); } }
       if(md>0 && !img){ const sx=c.startOff/md*W, ex=(c.endOff>0?c.endOff/md:1)*W; b.fillStyle='rgba(0,0,0,.6)'; b.fillRect(0,0,sx,H); b.fillRect(ex,0,W-ex,H);
         b.fillStyle='rgba(255,255,255,.18)'; b.font='9px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif'; for(let s=0;s<md;s+=md>120?30:md>30?10:5){ const x=s/md*W; b.fillRect(x,H-6,1,6); } } }
-    else { const label = c.type==='text' ? (c.text||'').split('\n')[0] : c.type==='camera' ? `● LIVE  ${camOf(c)?.name||''}` : `${TYPE_NAME[c.type]} Cue`;
+    else { const label = c.type==='text' ? (c.text||'').split('\n')[0] : c.type==='camera' ? `● ライブ  ${camOf(c)?.name||''}` : `${TYPE_NAME[c.type]} Cue`;
       b.fillStyle = c.type==='camera' ? '#2a1414' : '#1a1d24'; b.fillRect(0,0,W,H); b.fillStyle = c.type==='camera' ? '#ff6b63' : '#cfd6e6';
-      b.font=`600 ${Math.min(22,H*0.4)}px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif`; b.textBaseline='middle'; b.fillText(label.slice(0,80), 90, H/2);
+      b.font=`600 ${Math.min(22,H*0.4)}px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif`; b.textBaseline='middle'; if(!problem(c)) b.fillText(label.slice(0,80), 90, H/2);
       const dur=actDur(c); if(isFinite(dur)&&dur>0){ b.fillStyle='rgba(107,155,224,.35)'; b.fillRect(0,H-5,W,5); } }
     if(c && problem(c)){ b.fillStyle='rgba(120,20,20,.55)'; b.fillRect(0,0,W,H); b.fillStyle='#ff8a8d'; b.font='600 13px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif'; b.textBaseline='middle'; b.fillText('✕ '+problem(c), 90, H/2); }
   }
@@ -2675,7 +2692,7 @@ function projectData(){
   return {format:PROJECT_FORMAT, formatVersion:PROJECT_VERSION, app:'Alien Lab', appVersion:VERSION, savedAt:new Date().toISOString(),
     name:settings.projectName, settings, lists, activeId, goListId, media:used};
 }
-function projectFileName(){ return (settings.projectName||'Untitled').replace(/[\\/:*?"<>|]/g,'_') + '.alienlab.json'; }
+function projectFileName(){ return (settings.projectName||'無題').replace(/[\\/:*?"<>|]/g,'_') + '.alienlab.json'; }
 async function saveProject(){
   const json = JSON.stringify(projectData(), null, 1);
   let dl=null; try{ dl = await claude.use('downloads'); }catch(e){ dl=null; }
@@ -2689,14 +2706,14 @@ function openProjectText(text, fname){
   if((d.formatVersion||1) > PROJECT_VERSION) toast('⚠ 新しい版のファイル', true);
   hardStop(); removePreview(); snapshot();
   lists = d.lists.map(l=>({...l, cues:l.cues.map(mk)}));
-  settings = Object.assign({projectName:'Untitled', showStart:'19:00:00', phoneCount:8, surfaces:{}}, d.settings||{});
+  settings = Object.assign({projectName:'無題', showStart:'19:00:00', phoneCount:8, surfaces:{}}, d.settings||{});
   if(d.name) settings.projectName=d.name;
   fixIds(); walkAll(c=>{ const m=d.media&&d.media[c.file]; if(m && !c.mediaDur) c.mediaDur=m.duration||0; });
   activeId = lists.some(l=>l.id===d.activeId) ? d.activeId : lists[0].id; cues=curList().cues;
   const gl = lists.find(l=>l.id===d.goListId && l.type==='list') || lists.find(l=>l.type==='list'); goListId = gl?gl.id:null;
   playhead = gl ? (gl.playhead && find(gl.playhead) ? gl.playhead : gl.cues[0]?.id||null) : null;
   selected = curList().selected && find(curList().selected) ? curList().selected : (curList().type==='list'?playhead:null);
-  if(!Array.isArray(settings.outputs)||!settings.outputs.length) settings.outputs=[{name:'Output 1'}]; ensureOutputs();
+  if(!Array.isArray(settings.outputs)||!settings.outputs.length) settings.outputs=[{name:'出力 1'}]; ensureOutputs();
   buildPhones(); lastSec=-1; setDirty(false); render();
   let miss=0; walkAll(c=>{ if(problem(c) && (c.type==='audio'||c.type==='video') && c.file) miss++; });
   log(`開く: ${fname}（${lists.length}リスト・${allCount()}Cue・見つからない素材 ${miss}件）`);
@@ -2706,7 +2723,7 @@ function isProjectFile(f){ return /\.(alienlab|json)$/i.test(f.name); }
 function openProjectFile(f){ const rd=new FileReader(); rd.onload=()=>openProjectText(rd.result, f.name); rd.readAsText(f); }
 function relinkFiles(files){ let n=0, used=0; for(const f of files){ const k=kindOf(f); if(!k) continue; let need=false; walkAll(c=>{ if((c.file===f.name||c.phoneFile===f.name)) need=true; }); if(!need) continue; const [u,pp]=fileURL(f); registerMedia(f.name, u, k, pp); used++; }
   walkAll(c=>{ if((c.type==='audio'||c.type==='video') && c.file && !mediaOf(c)) n++; }); render(); log(`素材フォルダから ${used}件 つなぎ直し（残り ${n}件）`); toast(n?`✓ ${used}　✕ ${n}`:`✓ ${used}`, !!n); }
-function newProject(){ hardStop(); removePreview(); snapshot(); lists=[{id:newListId(), name:'Main Cue List', type:'list', cues:[]}]; activeId=goListId=lists[0].id; cues=lists[0].cues; selected=playhead=null; settings.projectName='Untitled'; settings.surfaces={}; setDirty(false); render(); toast('＋'); log('新規プロジェクト'); }
+function newProject(){ hardStop(); removePreview(); snapshot(); lists=[{id:newListId(), name:'メインCueリスト', type:'list', cues:[]}]; activeId=goListId=lists[0].id; cues=lists[0].cues; selected=playhead=null; settings.projectName='無題'; settings.surfaces={}; setDirty(false); render(); toast('＋'); log('新規プロジェクト'); }
 let newArmed=0;
 function askNew(btn){ if(Date.now()-newArmed>2000){ newArmed=Date.now(); if(btn){ btn.classList.add('armed'); setTimeout(()=>btn.classList.remove('armed'),2000); } else armFlash(); return; } newArmed=0; if(btn) btn.classList.remove('armed'); newProject(); }
 $('btnSave').addEventListener('click', e=>{ e.currentTarget.blur(); saveProject(); });
@@ -2718,7 +2735,7 @@ $('btnFolder').addEventListener('click', e=>{ e.currentTarget.blur(); $('folderP
 $('folderPick').addEventListener('change', e=>{ if(e.target.files.length){ closeModals(); relinkFiles(e.target.files); } });
 $('btnCopyProj').addEventListener('click', e=>{ e.currentTarget.blur(); try{ navigator.clipboard.writeText($('exportText').value).then(()=>toast('⧉'),()=>toast('✕')); }catch(_){ toast('✕'); } });
 $('setName').addEventListener('keydown', e=>{ if(e.isComposing) return; if(e.key==='Enter'){ e.preventDefault(); e.target.blur(); } });
-$('setName').addEventListener('blur', e=>{ const v=e.target.value.trim()||'Untitled'; if(v!==settings.projectName){ settings.projectName=v; setDirty(true); save(); renderTitle(); } });
+$('setName').addEventListener('blur', e=>{ const v=e.target.value.trim()||'無題'; if(v!==settings.projectName){ settings.projectName=v; setDirty(true); save(); renderTitle(); } });
 function renderTitle(){ $('wsTitle').textContent = `${settings.projectName}.alienlab — Alien Lab`; document.title = `${settings.projectName} — Alien Lab`; }
 
 /* ================= events ================= */
@@ -2764,7 +2781,7 @@ $('toolbar').addEventListener('click', e=>{
     c.targetId=sc.id; c.targetCue=sc.number; c.name=`${TYPE_NAME[type]}: ${sc.name||sc.file||TYPE_NAME[sc.type]}`;
     if(type==='fade'){ const k=sc.type==='video'?(mediaOf(sc)?.kind||'video'):sc.type; c.fadeVolOn = k==='audio'||k==='video'||k==='mic'; c.fadeOpOn = k!=='audio'&&k!=='mic'; }
   }
-  if(isCart()){ const sl=firstEmptySlot(curList()); if(sl==null){ undoStack.pop(); toast('✕ Cart', true); return; } c.slot=sl; cues.push(c); selected=c.id; inspTab='Basics'; render(); return; }
+  if(isCart()){ const sl=firstEmptySlot(curList()); if(sl==null){ undoStack.pop(); toast('✕ カート', true); return; } c.slot=sl; cues.push(c); selected=c.id; inspTab='Basics'; render(); return; }
   const outerOf=(id)=>{ if(!HAS_TARGET_CUE.has(type)) return id; for(;;){ let g=null; walkAll(x=>{ if(x.children && x.children.some(k=>k.id===id)) g=x; }); if(g && g.groupMode==='all') id=g.id; else return id; } };
   const anc=outerOf(selected); const list = findParentList(anc) || cues; const i = list.findIndex(x=>x.id===anc);
   let at = i<0?list.length:i+1, made=[c];
@@ -2777,7 +2794,7 @@ $('toolbar').addEventListener('click', e=>{
 /* toolbar tooltip: すぐ表示 */
 (()=>{ const tip=$('tip'), tb=$('toolbar');
   tb.addEventListener('mouseover', e=>{ const b=e.target.closest('.tb'); if(!b){ tip.classList.remove('on'); return; } const t=b.dataset.type;
-    tip.innerHTML=`${TYPE_NAME[t]} Cue<small>${TYPE_JA[t]||''}</small>`; const r=b.getBoundingClientRect(); tip.classList.add('on');
+    tip.innerHTML=`${TYPE_NAME[t]}<small>${TYPE_JA[t]&&TYPE_JA[t]!==TYPE_NAME[t]?TYPE_JA[t]:''}</small>`; const r=b.getBoundingClientRect(); tip.classList.add('on');
     tip.style.top=(r.bottom+6)+'px'; tip.style.left=clamp(r.left+r.width/2-tip.offsetWidth/2, 4, innerWidth-tip.offsetWidth-4)+'px'; });
   tb.addEventListener('mouseleave', ()=>tip.classList.remove('on'));
   tb.addEventListener('mousedown', ()=>tip.classList.remove('on')); })();
@@ -2876,7 +2893,7 @@ window.addEventListener('drop', e=>{ if(e.dataTransfer?.files?.length){ e.preven
 
 /* ---- inspector ---- */
 $('itabs').addEventListener('click', e=>{ if(e.target.closest('#inspPop')){ popInsp(); return; } const b=e.target.closest('[data-tab]'); if(!b) return; b.blur(); inspFell=''; inspTab=b.dataset.tab; if(inspTab!=='Geometry') ose=null; renderInspector(); });
-const NUMERIC = new Set(['aspectW','aspectH','hScale','wordSpacing','tracking','kerning','lineSpacing','baseline','slant','faceOpacity','faceBlur','outlineOpacity','outlineBlur','outlineWidth','glowOpacity','glowBlur','glowRadius','shadowOpacity','shadowBlur','shadowDistance','shadowAngle','bgOpacity','output','fadeX','fadeY','fadeScale','fadeRot','animInDur','animOutDur','tcRate','outPair','midiCh','midiNum','midiVal','mscDev','camDelay','loop','rate','fadeIn','fadeOut','volume','posX','posY','scale','rotation','opacity','fontSize','fadeVol','fadeOp',
+const NUMERIC = new Set(['boxH','d3Depth','d3Angle','aspectW','aspectH','hScale','wordSpacing','tracking','kerning','lineSpacing','baseline','slant','faceOpacity','faceBlur','outlineOpacity','outlineBlur','outlineWidth','glowOpacity','glowBlur','glowRadius','shadowOpacity','shadowBlur','shadowDistance','shadowAngle','bgOpacity','output','fadeX','fadeY','fadeScale','fadeRot','animInDur','animOutDur','tcRate','outPair','midiCh','midiNum','midiVal','mscDev','camDelay','loop','rate','fadeIn','fadeOut','volume','posX','posY','scale','rotation','opacity','fontSize','fadeVol','fadeOp',
   'pan','eqLow','eqMid','eqHigh','compThresh','compRatio','delayMix','delayTime','delayFb','revMix','revSize','fxBlur','fxBright','fxContrast','fxSat','fxHue','fxGray','fxInvert',
   'fontWeight','letterSpacing','lineHeight','strokeW','bgOpacity','phoneBright','blinkHz']);
 const TIMES = new Set(['preWait','duration','postWait','startOff','endOff']);
@@ -2909,6 +2926,12 @@ ibody.addEventListener('keydown', e=>{ if(e.isComposing) return;
   if(e.key==='Escape'){ e.stopPropagation(); e.preventDefault(); const el=e.target; el.blur(); } });
 ibody.addEventListener('pointerdown', e=>{ if(e.target.matches('input[type=range]')) snapshot(); });
 ibody.addEventListener('focusin', e=>{ if(e.target.id==='liveText') snapshot(); });
+ibody.addEventListener('click', e=>{ const t=e.target.closest('button'); if(!t) return; const c=find(ibody.dataset.cue); if(!c) return;
+  if(t.dataset.ms){ t.blur(); if(c.locked) return; snapshot(); c[t.dataset.ms]=!c[t.dataset.ms]; save(); renderInspector(); return; }
+  if(t.dataset.gang){ t.blur(); if(c.locked) return; snapshot(); c.gang=!c.gang; save(); renderInspector(); return; }
+  if(t.dataset.lvin){ t.blur(); lvShowIn=!lvShowIn; renderInspector(); return; }
+  if(t.id==='lvClrM'){ t.blur(); if(c.locked) return; snapshot(); c.muM=c.muL=c.muR=false; save(); renderInspector(); return; }
+  if(t.id==='lvClrS'){ t.blur(); if(c.locked) return; snapshot(); c.soL=c.soR=false; save(); renderInspector(); return; } });
 ibody.addEventListener('click', e=>{ const b=e.target.closest('[data-tpanel]'); if(!b) return; b.blur(); tpanelOpen=b.dataset.tpanel==='1'; renderInspector(); });
 let tpDrag=null;
 ibody.addEventListener('pointerdown', e=>{ const h=e.target.closest('[data-tpdrag]'); if(!h||e.target.closest('button')) return; const pn=h.parentNode, r=pn.getBoundingClientRect(); tpDrag={pn,dx:e.clientX-r.left,dy:e.clientY-r.top}; h.setPointerCapture(e.pointerId); e.preventDefault(); });
@@ -2929,13 +2952,13 @@ ibody.addEventListener('input', e=>{ const el=e.target; if(!el.matches('input[ty
 /* ---------- 縦フェーダー（QLab の Audio Levels 風） ---------- */
 const F_MIN=-60, F_MAX=12;
 const fPos = d => clamp((Math.max(F_MIN,d)-F_MIN)/(F_MAX-F_MIN),0,1);
-function fader(k, label, v, dis, onK, on, below){
+function fader(k, label, v, dis, onK, on, below, extra){
   const ticks=[12,6,0,-6,-12,-20,-30,-40,-60].map(d=>`<i style="bottom:${fPos(d)*100}%"><b>${d===-60?'-∞':d>0?'+'+d:d}</b></i>`).join('');
   const lab=`<div class="fl">${onK?`<input type="checkbox" data-k="${onK}"${on?' checked':''}> `:''}${esc(label)}</div>`;
   return `<div class="fstrip${dis?' off':''}" data-fk="${k}">
     ${below?'':lab}
     <div class="ftrack" data-fk="${k}"><div class="fticks">${ticks}</div><div class="frail"></div><div class="fmeter"><s data-m="0"></s><s data-m="1"></s></div><div class="fthumb" style="bottom:${fPos(v)*100}%"></div></div>
-    <input class="in num fdb" data-k="${k}" value="${v<=F_MIN?'-∞':Math.round(v*10)/10}" spellcheck="false"${dis?' disabled':''}>${below?lab:''}</div>`;
+    <input class="in num fdb" data-k="${k}" value="${v<=F_MIN?'-∞':Math.round(v*10)/10}" spellcheck="false"${dis?' disabled':''}>${below?lab:''}${extra||''}</div>`;
 }
 let fDrag=null;
 let textSub='format', sysFonts=[], textCaret=0, fontsBusy=false, fontsTry=0;
@@ -2957,13 +2980,14 @@ ibody.addEventListener('dragover', e=>{ const b=e.target.closest&&e.target.close
 ibody.addEventListener('dragleave', e=>{ const b=e.target.closest&&e.target.closest('[data-srcdrop]'); if(b && !b.contains(e.relatedTarget)) b.classList.remove('dropto'); });
 ibody.addEventListener('drop', e=>{ const b=e.target.closest&&e.target.closest('[data-srcdrop]'); if(!b) return; e.preventDefault(); e.stopPropagation(); b.classList.remove('dropto'); const c=find(ibody.dataset.cue); if(c && !c.locked && e.dataTransfer.files.length) importFiles(e.dataTransfer.files, {replace:c}); }, true);
 ibody.addEventListener('click', async e=>{
-  const rs=e.target.closest('[data-rst]'); if(rs){ rs.blur(); const c=find(ibody.dataset.cue); if(!c||c.locked) return; const R={fmt:['fontFamily','fontWeight','fontSize','tracking','kerning','lineSpacing','baseline','slant','allCaps','italic','underline','strike','hScale','wordSpacing','kern','align','vertical'],face:['textColor','faceOpacity','faceBlur','faceOn'],glow:['glowOn','glowColor','glowOpacity','glowBlur','glowRadius'],shadow:['shadowOn','shadowColor','shadowOpacity','shadowBlur','shadowDistance','shadowAngle','shadow'],bg:['bgOn','bgColor','bgOpacity']}[rs.dataset.rst];
+  const rs=e.target.closest('[data-rst]'); if(rs){ rs.blur(); const c=find(ibody.dataset.cue); if(!c||c.locked) return; const R={fmt:['fontFamily','fontWeight','fontSize','tracking','kerning','lineSpacing','baseline','slant','allCaps','italic','underline','strike','hScale','wordSpacing','kern','align','vertical','boxH','valign'],d3:['d3On','d3Depth','d3Angle','d3Color'],face:['textColor','faceOpacity','faceBlur','faceOn'],glow:['glowOn','glowColor','glowOpacity','glowBlur','glowRadius'],shadow:['shadowOn','shadowColor','shadowOpacity','shadowBlur','shadowDistance','shadowAngle','shadow'],bg:['bgOn','bgColor','bgOpacity']}[rs.dataset.rst];
     snapshot(); if(rs.dataset.rst==='ol'){ c.outlines=[]; c.outlineOn=false; c.strokeW=0; } else R.forEach(k=>delete c[k]); save(); render(); return; }
   const ts=e.target.closest('[data-tsub]'); if(ts){ ts.blur(); textSub=ts.dataset.tsub; renderInspector(); return; }
   const sk=e.target.closest('[data-setk]'); if(sk){ sk.blur(); const c=find(ibody.dataset.cue); if(!c||c.locked) return; const k=sk.dataset.setk; let v=sk.dataset.v; if(k.startsWith('ol:')){ snapshot(); olSet(c,k,v); save(); renderInspector(); return; } if(['vertical','allCaps','italic','underline','strike'].includes(k)) v=v==='1'; if(c[k]!==v){ snapshot(); c[k]=v; save(); } renderInspector(); return; }
   if(e.target.id==='loadFonts'){ e.target.blur(); try{ const fs=await window.queryLocalFonts(); sysFonts=[...new Set(fs.map(f=>f.family))].sort((a,b)=>a.localeCompare(b,'ja')); renderInspector(); }catch(err){ toast('✕', true); } }
 });
-function fSet(st, c, k, v){ v=Math.round(clamp(v,F_MIN,F_MAX)*10)/10; c[k]=v; st.querySelector('.fthumb').style.bottom=fPos(v)*100+'%'; const n=st.querySelector('.fdb'); if(n) n.value=v<=F_MIN?'-∞':v; if(k==='volume') runsOf(c).forEach(r=>{ if(r.player) r.player.level=v; }); }
+function fSet(st, c, k, v){ v=Math.round(clamp(v,F_MIN,F_MAX)*10)/10; const old=c[k]||0; c[k]=v;
+  if(c.gang&&(k==='lvL'||k==='lvR')){ const o=k==='lvL'?'lvR':'lvL', nv=Math.round(clamp((c[o]||0)+(v-old),F_MIN,F_MAX)*10)/10; c[o]=nv; const os=ibody.querySelector(`.fstrip[data-fk="${o}"]`); if(os){ os.querySelector('.fthumb').style.bottom=fPos(nv)*100+'%'; const nn=os.querySelector('.fdb'); if(nn) nn.value=nv<=F_MIN?'-∞':nv; } } st.querySelector('.fthumb').style.bottom=fPos(v)*100+'%'; const n=st.querySelector('.fdb'); if(n) n.value=v<=F_MIN?'-∞':v; if(k==='volume') runsOf(c).forEach(r=>{ if(r.player) r.player.level=v; }); }
 ibody.addEventListener('pointerdown', e=>{ const tr=e.target.closest('.ftrack'); if(!tr) return; const st=tr.closest('.fstrip'); if(st.classList.contains('off')) return; const c=find(ibody.dataset.cue); if(!c||c.locked) return;
   e.preventDefault(); snapshot(); const k=tr.dataset.fk, r=tr.getBoundingClientRect(), onThumb=e.target.classList.contains('fthumb');
   const y2v = y => F_MIN + (1-clamp((y-r.top)/r.height,0,1))*(F_MAX-F_MIN);
@@ -3050,7 +3074,7 @@ ibody.addEventListener('click', e=>{
     const ar=aspectOf(c); if(ar) w=Math.round(h*ar); const M=getMap(c); snapshot(); const kx=(M.sx??100)/100, ky=(M.sy??100)/100; const sc=(fb.dataset.fit==='fit'?Math.min:Math.max)(1920/(w*kx), 1080/(h*ky)); M.scale=Math.round(sc*1000)/10; M.x=0; M.y=0; M.rot=0; save(); ovlKey='x'; render(); return; }
   const ob=t.closest('[data-ose]'); if(ob){ ob.blur(); ose = ose===ob.dataset.ose ? null : ob.dataset.ose; if(ose) showStage(0,true); if(ose==='mesh'){ const c=find(ibody.dataset.cue); const M=getMap(c); if(!M.mesh.on){ snapshot(); M.mesh.on=true; save(); } } ovlKey='x'; renderInspector(); return; }
   if(t.id==='hkCap'){ t.blur(); const c=find(ibody.dataset.cue); hkCapture = hkCapture===c.id ? null : c.id; renderInspector(); return; }
-  if(t.id==='fadeGeoCopy'){ t.blur(); const c=find(ibody.dataset.cue), tc=tgt(c); if(!tc){ toast('✕ Target', true); return; } const M=getMap(tc); snapshot(); Object.assign(c,{fadeGeoOn:true, fadeX:M.x, fadeY:M.y, fadeScale:M.scale, fadeRot:M.rot}); render(); toast('✓'); return; }
+  if(t.id==='fadeGeoCopy'){ t.blur(); const c=find(ibody.dataset.cue), tc=tgt(c); if(!tc){ toast('✕ 対象', true); return; } const M=getMap(tc); snapshot(); Object.assign(c,{fadeGeoOn:true, fadeX:M.x, fadeY:M.y, fadeScale:M.scale, fadeRot:M.rot}); render(); toast('✓'); return; }
   if(t.id==='unlockBtn'){ t.blur(); const c=find(ibody.dataset.cue); snapshot(); c.locked=false; render(); return; }
   if(t.id==='midiLearnTrig'){ t.blur(); learnFor = learnFor==='cue:'+ibody.dataset.cue ? null : 'cue:'+ibody.dataset.cue; renderInspector(); if(learnFor) toast('MIDI …'); return; }
   if(t.id==='midiTrigClear'){ t.blur(); const c=find(ibody.dataset.cue); snapshot(); c.midiTrig=null; render(); return; }
@@ -3139,11 +3163,11 @@ function groupSelection(){
   const ids = multi.size ? [...multi] : (selected?[selected]:[]); if(!ids.length) return;
   const list=findParentList(ids[0]); const items=list.filter(c=>ids.includes(c.id)); if(items.length!==ids.length){ toast('✕', true); return; }
   snapshot(); const idx=list.indexOf(items[0]); items.forEach(c=>list.splice(list.indexOf(c),1));
-  const g=mk({type:'group', number:nextNumber(), name:'Group', children:[]}); g.children=items; list.splice(idx,0,g); inspTab='Basics';
+  const g=mk({type:'group', number:nextNumber(), name:'グループ', children:[]}); g.children=items; list.splice(idx,0,g); inspTab='Basics';
   multi.clear(); selected=g.id; if(!isCart()) playhead=g.id; log(`グループ化: ${items.length}個 → ${cueLabel(g)}`); render(); toast(`▣ ${items.length}`); }
 function insertCopy(json){
   const c=reid(mk(JSON.parse(json))); if(c.number){ c.number=nextNumber(); if(c.children) c.children.forEach((ch,i)=>{ if(ch.number) ch.number=c.number+'.'+(i+1); }); }
-  if(isCart()){ const sl=firstEmptySlot(curList()); if(sl==null){ toast('✕ Cart', true); return; } snapshot(); c.slot=sl; cues.push(c); selected=c.id; render(); return; }
+  if(isCart()){ const sl=firstEmptySlot(curList()); if(sl==null){ toast('✕ カート', true); return; } snapshot(); c.slot=sl; cues.push(c); selected=c.id; render(); return; }
   delete c.slot; const list=findParentList(selected)||cues; const i=list.findIndex(x=>x.id===selected); snapshot(); list.splice(i<0?list.length:i+1,0,c);
   selected=playhead=c.id; log(`複製: ${cueLabel(c)}`); render(); scrollToSel(); }
 
@@ -3170,7 +3194,7 @@ document.addEventListener('keydown', e=>{
   if(mod && e.code==='KeyD' && selected && mode==='edit'){ e.preventDefault(); insertCopy(JSON.stringify(find(selected))); return; }
   const hk = (!mod && !e.altKey) ? codeKey(e) : null;
   if(hk){ let tc=null; walkAll(c=>{ if(!tc && c.hotkey && normHK(c.hotkey)===hk) tc=c; });
-    if(tc){ e.preventDefault(); if(e.repeat) return; ac(); log(`Hotkey ${hk}: ${cueLabel(tc)}`); fire(tc,false); toast(`Hotkey ${hk} → ${cueLabel(tc)}`); return; }
+    if(tc){ e.preventDefault(); if(e.repeat) return; ac(); log(`Hotkey ${hk}: ${cueLabel(tc)}`); fire(tc,false); toast(`ホットキー ${hk} → ${cueLabel(tc)}`); return; }
     if(hk!=='B' && hk!=='P'){ log(`キー入力 ${hk}（割り当てなし）`); toast(`${hk} —`); } }
   if(!mod && e.code==='KeyB'){ e.preventDefault(); setBlackout(!blackout); return; }
   if(!mod && e.code==='KeyP'){ e.preventDefault(); pauseAll(); return; }
@@ -3289,7 +3313,7 @@ async function rmFrame(){
 }
 function setRmPhones(n){ if(RM.phones===n) return; const was=RM.phones; RM.phones=n; const b=$('btnRemote'); if(b){ b.classList.toggle('on', n>0); $('rmCount').textContent = n>0 ? n : ''; }
   if(n>was) log(`スマホ連携: ${n}台が接続`); else if(n<was) log(`スマホ連携: ${n}台`); if(!$('mRemote').classList.contains('hide')) renderRemote(); }
-const RM_NAME={go:'GO', stop:'STOP', panic:'RESET', pause:'一時停止', prev:'前へ', next:'次へ', ph:'選択', fire:'Cart', bo:'BLACKOUT'};
+const RM_NAME={go:'GO', stop:'停止', panic:'リセット', pause:'一時停止', prev:'前へ', next:'次へ', ph:'選択', fire:'カート', bo:'暗転'};
 function rmExec(m){
   const c=m.id?find(m.id):null; log(`スマホ: ${RM_NAME[m.c]||m.c}${c?' '+cueLabel(c):''}`);
   switch(m.c){
@@ -3330,7 +3354,7 @@ else if(APP){ const tryInfo=()=>APP.remote.info().then(sv=>{ if(!sv){ setTimeout
 document.querySelector('#mSettings .qside').addEventListener('click', e=>{ const b=e.target.closest('[data-spage]'); if(!b) return; b.blur();
   document.querySelectorAll('#mSettings .sside').forEach(x=>x.classList.toggle('on', x===b)); document.querySelectorAll('#mSettings .spage').forEach(x=>x.classList.toggle('hide', x.dataset.page!==b.dataset.spage)); });
 /* ================= Mac アプリ版 ================= */
-async function doBackup(){ if(!APP) return; const r=await APP.backup(JSON.stringify(projectData(),null,1), settings.projectName); if(r&&r.ok){ if(r.name){ settings.projectName=r.name; renderTitle(); } setDirty(false); toast('✓ Backup'); log(`バックアップ: ${r.path}`); } else if(r&&r.error){ toast('✕ Backup', true); log('バックアップ失敗: '+r.error); } }
+async function doBackup(){ if(!APP) return; const r=await APP.backup(JSON.stringify(projectData(),null,1), settings.projectName); if(r&&r.ok){ if(r.name){ settings.projectName=r.name; renderTitle(); } setDirty(false); toast('✓ バックアップ'); log(`バックアップ: ${r.path}`); } else if(r&&r.error){ toast('✕ バックアップ', true); log('バックアップ失敗: '+r.error); } }
 $('btnBackup').addEventListener('click', e=>{ e.currentTarget.blur(); doBackup(); });
 function kindOfName(n){ const e=String(n).toLowerCase().split('.').pop(); if(['mp3','wav','aif','aiff','m4a','aac','flac','ogg','opus','caf'].includes(e)) return 'audio'; if(['mp4','mov','m4v','webm','mkv','avi','mpg','mpeg','hevc'].includes(e)) return 'video'; if(['png','jpg','jpeg','gif','webp','bmp','heic','tif','tiff','svg'].includes(e)) return 'image'; return null; }
 if(APP){

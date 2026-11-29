@@ -77,6 +77,10 @@
         {
           "from": "build/alienlab.icns",
           "to": "alienlab.icns"
+        },
+        {
+          "from": "build/folder.icns",
+          "to": "folder.icns"
         }
       ]
     }

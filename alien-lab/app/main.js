@@ -152,6 +152,13 @@ function stampIcon(file) {
   const js = 'function run(a){ ObjC.import("AppKit"); var i=$.NSImage.alloc.initWithContentsOfFile(a[0]); return $.NSWorkspace.sharedWorkspace.setIconForFileOptions(i,a[1],0); }';
   try { execFile('osascript', ['-l', 'JavaScript', '-e', js, icns, file], { timeout: 8000 }, () => {}); } catch {}
 }
+function stampFolder(dir) {
+  if (process.platform !== 'darwin' || SMOKE) return;
+  const icns = app.isPackaged ? path.join(process.resourcesPath, 'folder.icns') : path.join(__dirname, 'build', 'folder.icns');
+  if (!fs.existsSync(icns)) return;
+  const js = 'function run(a){ ObjC.import("AppKit"); var i=$.NSImage.alloc.initWithContentsOfFile(a[0]); return $.NSWorkspace.sharedWorkspace.setIconForFileOptions(i,a[1],0); }';
+  try { execFile('osascript', ['-l', 'JavaScript', '-e', js, icns, dir], { timeout: 8000 }, () => {}); } catch {}
+}
 function createWindow(initial) {
   const id = ++docSeq;
   const win = new BrowserWindow({
@@ -171,7 +178,7 @@ function createWindow(initial) {
   win.on('close', (e) => {
     if (d.dirty && !d.force) {
       e.preventDefault();
-      const r = dialog.showMessageBoxSync(win, { type: 'warning', buttons: ['Save', "Don't Save", 'Cancel'], defaultId: 0, cancelId: 2, message: d.path ? nameOf(d.path) : 'Untitled' });
+      const r = dialog.showMessageBoxSync(win, { type: 'warning', buttons: ['保存', '保存しない', 'キャンセル'], defaultId: 0, cancelId: 2, message: d.path ? nameOf(d.path) : '無題' });
       if (r === 0) win.webContents.send('al:menu', 'saveThenClose');
       else if (r === 1) { d.force = true; win.close(); }
       else { quitting = false; clearTimeout(quitTimer); }
@@ -196,9 +203,14 @@ async function writeAtomic(file, text) { const tmp = file + '.saving'; await fsp
 async function doSave(d, json, saveAs, name) {
   let file = d.path;
   if (!file || saveAs) {
-    const r = await dialog.showSaveDialog(d.win, { defaultPath: path.join(file ? path.dirname(file) : app.getPath('documents'), `${(name || 'Untitled').replace(/[\\/:*?"<>|]/g, '_')}.${EXT}`), filters: [{ name: 'Alien Lab', extensions: [EXT] }] });
+    const r = await dialog.showSaveDialog(d.win, { buttonLabel: '保存', nameFieldLabel: '名前', defaultPath: path.join(file ? path.dirname(path.dirname(file)) : app.getPath('documents'), (name || '無題').replace(/[\\/:*?"<>|]/g, '_')), properties: ['createDirectory'] });
     if (r.canceled || !r.filePath) return { ok: false };
-    file = r.filePath.endsWith('.' + EXT) ? r.filePath : r.filePath + '.' + EXT;
+    const base = path.basename(r.filePath).replace(/\.alienlab(\.json)?$/i, '');
+    let dir = path.dirname(r.filePath);
+    if (path.basename(dir) !== base) { dir = path.join(dir, base); } // 名前のフォルダを作り、その中にプロジェクトと Backup を入れる
+    await fsp.mkdir(path.join(dir, 'Backup'), { recursive: true });
+    stampFolder(dir);
+    file = path.join(dir, base + '.' + EXT);
   }
   const data = withRelative(json, file); data.name = nameOf(file);
   await writeAtomic(file, JSON.stringify(data, null, 1));
@@ -260,20 +272,20 @@ ipcMain.on('al:rframe', (e, buf) => { const d = docOf(e); if (d === lastActive) 
 const send = (cmd) => { const w = BrowserWindow.getFocusedWindow(); const d = (w && !w.isDestroyed() && docs.get(w.webContents.id)) || lastActive; if (d && !d.win.isDestroyed()) d.win.webContents.send('al:menu', cmd); };
 function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'Alien Lab', submenu: [{ role: 'about', label: 'About Alien Lab' }, { type: 'separator' }, { label: 'Settings…', accelerator: 'Cmd+,', click: () => send('settings') }, { type: 'separator' }, { role: 'hide', label: 'Hide Alien Lab' }, { role: 'hideOthers', label: 'Hide Others' }, { role: 'unhide', label: 'Show All' }, { type: 'separator' }, { role: 'quit', label: 'Quit Alien Lab' }] },
-    { label: 'File', submenu: [
-      { label: 'New', accelerator: 'Cmd+N', click: () => createWindow({}) },
-      { label: 'Open…', accelerator: 'Cmd+O', click: async () => { const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: [{ name: 'Alien Lab', extensions: [EXT, 'json'] }] }); if (!r.canceled) for (const f of r.filePaths) await openPath(f); } },
-      { role: 'recentDocuments', label: 'Open Recent', submenu: [{ role: 'clearRecentDocuments', label: 'Clear Menu' }] },
+    { label: 'Alien Lab', submenu: [{ role: 'about', label: 'Alien Lab について' }, { type: 'separator' }, { label: '設定…', accelerator: 'Cmd+,', click: () => send('settings') }, { type: 'separator' }, { role: 'hide', label: 'Alien Lab を隠す' }, { role: 'hideOthers', label: 'ほかを隠す' }, { role: 'unhide', label: 'すべてを表示' }, { type: 'separator' }, { role: 'quit', label: 'Alien Lab を終了' }] },
+    { label: 'ファイル', submenu: [
+      { label: '新規', accelerator: 'Cmd+N', click: () => createWindow({}) },
+      { label: '開く…', accelerator: 'Cmd+O', click: async () => { const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: [{ name: 'Alien Lab', extensions: [EXT, 'json'] }] }); if (!r.canceled) for (const f of r.filePaths) await openPath(f); } },
+      { role: 'recentDocuments', label: '最近使った項目', submenu: [{ role: 'clearRecentDocuments', label: 'メニューを消去' }] },
       { type: 'separator' },
-      { role: 'close', label: 'Close' },
-      { label: 'Save', accelerator: 'Cmd+S', click: () => send('save') },
-      { label: 'Save As…', accelerator: 'Shift+Cmd+S', click: () => send('saveAs') },
-      { label: 'Backup', accelerator: 'Alt+Cmd+B', click: () => send('backup') },
+      { role: 'close', label: '閉じる' },
+      { label: '保存', accelerator: 'Cmd+S', click: () => send('save') },
+      { label: '別名で保存…', accelerator: 'Shift+Cmd+S', click: () => send('saveAs') },
+      { label: 'バックアップ', accelerator: 'Alt+Cmd+B', click: () => send('backup') },
     ] },
-    { label: 'Edit', submenu: [{ role: 'undo', label: 'Undo' }, { role: 'redo', label: 'Redo' }, { type: 'separator' }, { role: 'cut', label: 'Cut' }, { role: 'copy', label: 'Copy' }, { role: 'paste', label: 'Paste' }, { role: 'selectAll', label: 'Select All' }] },
-    { label: 'View', submenu: [{ role: 'togglefullscreen', label: 'Enter Full Screen' }, { type: 'separator' }, { role: 'toggleDevTools', label: 'Developer Tools' }] },
-    { role: 'windowMenu', label: 'Window' },
+    { label: '編集', submenu: [{ role: 'undo', label: '取り消す' }, { role: 'redo', label: 'やり直す' }, { type: 'separator' }, { role: 'cut', label: 'カット' }, { role: 'copy', label: 'コピー' }, { role: 'paste', label: 'ペースト' }, { role: 'selectAll', label: 'すべてを選択' }] },
+    { label: '表示', submenu: [{ role: 'togglefullscreen', label: 'フルスクリーン' }, { type: 'separator' }, { role: 'toggleDevTools', label: '開発者ツール' }] },
+    { role: 'windowMenu', label: 'ウインドウ' },
   ]));
 }
 
@@ -297,7 +309,7 @@ async function startDocs() {
   for (const f of rec) {
     try { const r = JSON.parse(fs.readFileSync(path.join(RECOVER(), f), 'utf8')); fs.rmSync(path.join(RECOVER(), f), { force: true });
       let media = {}; try { media = r.path ? await resolveMedia(r.path, JSON.parse(r.json)) : {}; } catch {}
-      const w = createWindow({ path: r.path, text: r.json, media, name: r.path ? nameOf(r.path) : 'Untitled', dirty: true }); log('復旧', r.path || 'Untitled');
+      const w = createWindow({ path: r.path, text: r.json, media, name: r.path ? nameOf(r.path) : '無題', dirty: true }); log('復旧', r.path || '無題');
     } catch {}
   }
   if (docs.size) return;
