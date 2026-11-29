@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.95.4';
+const VERSION = '0.96.0';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -4028,7 +4028,21 @@ function shareSheet(url, text) {
 }
 
 // ---------- ダウンロード ----------
+// この Mac の「X-FILE 元ファイル」アプリに、YouTube の動画 ID の元ファイルがあれば、それを渡す
+const ORIG_LOCAL = 'http://127.0.0.1:47831';
+async function localOriginal(it) {
+  if (it.type !== 'video' || !it.youtube_id || !isPC()) return false;
+  try {
+    const r = await fetch(`${ORIG_LOCAL}/have?ids=${encodeURIComponent(it.youtube_id)}`, { signal: AbortSignal.timeout(1500) });
+    if (!r.ok || !(await r.json()).includes(it.youtube_id)) return false;
+  } catch { return false; }
+  const a = document.createElement('a'); a.href = `${ORIG_LOCAL}/orig/${encodeURIComponent(it.youtube_id)}`; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('元ファイルを保存しています', 2500);
+  return true;
+}
 async function downloadItem(it) {
+  if (await localOriginal(it)) return;
   // 元のファイルが残っているもの（動画・音源）は、それをそのまま落とす
   if (it.orig_id) { window.open('https://drive.google.com/uc?export=download&id=' + encodeURIComponent(it.orig_id), '_blank', 'noopener'); return; }
   if (it.host === 'audiocom') {
