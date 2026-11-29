@@ -40,7 +40,8 @@ gunzip -f "$B/ffmpeg-darwin-arm64.gz" "$B/ffmpeg-darwin-x64.gz"
 lipo -create "$B/ffmpeg-darwin-arm64" "$B/ffmpeg-darwin-x64" -output "$R/ffmpeg"
 chmod +x "$R/ffmpeg"
 # Homebrew などの外部のライブラリに頼っていないことを確認
-if otool -L "$R/ffmpeg" | tail -n +2 | grep -v -E '^\s*/(usr/lib|System/Library)/'; then echo "ffmpeg が外部ライブラリに依存"; exit 1; fi
+otool -L "$R/ffmpeg"
+if otool -L "$R/ffmpeg" | grep -E '^\s' | grep -v -E '^\s*/(usr/lib|System/Library)/'; then echo "ffmpeg が外部ライブラリに依存"; exit 1; fi
 # ffprobe（あれば入れる。無くても保存はできる）
 if gh release download --repo eugeneware/ffmpeg-static --pattern 'ffprobe-darwin-arm64.gz' --pattern 'ffprobe-darwin-x64.gz' --dir "$B" --clobber 2>/dev/null; then
   gunzip -f "$B/ffprobe-darwin-arm64.gz" "$B/ffprobe-darwin-x64.gz" && lipo -create "$B/ffprobe-darwin-arm64" "$B/ffprobe-darwin-x64" -output "$R/ffprobe" && chmod +x "$R/ffprobe" && codesign --force -s - "$R/ffprobe" || rm -f "$R/ffprobe"
