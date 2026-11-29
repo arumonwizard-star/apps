@@ -1,0 +1,52 @@
+name: X-FILE 元ファイル（Mac アプリ）を作成
+on:
+  push:
+    branches: [main]
+    paths: ['x-file-originals/src/**', 'x-file-originals/Info.plist', 'x-file-originals/build.sh', 'x-file-originals/icon.png', '.github/workflows/x-file-originals.yml']
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 実行する Mac の種類（混んでいるときに変える）
+        default: macos-15
+permissions:
+  contents: write
+concurrency: x-file-originals-build
+jobs:
+  build:
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 作成
+        run: bash x-file-originals/build.sh "${{ github.run_number }}"
+      - name: 確認（取り込みと配信）
+        working-directory: x-file-originals
+        run: |
+          A="X-FILE 元ファイル.app"; X="$A/Contents/MacOS/XFileOriginals"
+          file "$X"; plutil -lint "$A/Contents/Info.plist"; codesign -v "$X"
+          T=$(mktemp -d); export XFILE_SUPPORT="$T/support"
+          mkdir -p "$T/src/Takeout/YouTube"
+          printf 'Video ID,Approx duration,Video title (original)\nAbCdEfGhIjK,10,テスト 動画\n' > "$T/src/Takeout/YouTube/videos.csv"
+          head -c 3000000 /dev/urandom > "$T/src/Takeout/YouTube/テスト 動画.mp4"
+          (cd "$T/src" && zip -qr "$T/takeout.zip" Takeout)
+          "$X" --import "$T/takeout.zip" | tee out.txt
+          grep -q "COUNT 1 STAGED 0" out.txt
+          cmp "$XFILE_SUPPORT/files/AbCdEfGhIjK.mp4" "$T/src/Takeout/YouTube/テスト 動画.mp4"
+          "$X" --server-only & P=$!; sleep 3
+          curl -sf -H "Origin: https://x-file.xfile-drive.workers.dev" "http://127.0.0.1:47831/have?ids=AbCdEfGhIjK,zzzzzzzzzzz" | tee have.txt; grep -q '\["AbCdEfGhIjK"\]' have.txt
+          curl -sf -H "Origin: https://x-file.xfile-drive.workers.dev" -H "Range: bytes=10-99" -D h.txt -o part.bin "http://127.0.0.1:47831/orig/AbCdEfGhIjK"
+          grep -qi "206" h.txt; [ "$(stat -f%z part.bin)" = 90 ]
+          curl -s -o /dev/null -w "%{http_code}\n" "http://127.0.0.1:47831/orig/AbCdEfGhIjK" | grep -q 403
+          kill $P || true
+      - name: 起動の確認
+        working-directory: x-file-originals
+        run: |
+          XFILE_SUPPORT="$RUNNER_TEMP/s" "X-FILE 元ファイル.app/Contents/MacOS/XFileOriginals" > run.log 2>&1 &
+          P=$!; sleep 8; kill -0 $P && echo "起動 OK" || { cat run.log; exit 1; }; kill $P || true
+      - name: 配布用に置く
+        working-directory: x-file-originals
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          ditto -c -k --keepParent "X-FILE 元ファイル.app" X-FILE-Originals.zip
+          echo "{\"version\":\"1.${{ github.run_number }}\",\"file\":\"X-FILE-Originals.zip\"}" > latest.json
+          gh release view x-file-originals >/dev/null 2>&1 || gh release create x-file-originals --title "X-FILE 元ファイル" --notes "Mac 用。X-FILE-Originals.zip を開く。"
+          gh release upload x-file-originals X-FILE-Originals.zip latest.json --clobber

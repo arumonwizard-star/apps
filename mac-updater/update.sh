@@ -62,6 +62,27 @@ if [ "$MDNEED" = 1 ]; then
   fi
 fi
 
+# X-FILE 元ファイル（Mac アプリ）がまだ無い・閉じていて新しい版があるときに入れる
+XO="$A/X-FILE 元ファイル.app"
+XOPAT="X-FILE 元ファイル.app/Contents/MacOS/XFileOriginals"
+XONEED=0
+if [ ! -d "$XO" ]; then XONEED=1
+elif ! pgrep -f "$XOPAT" >/dev/null 2>&1; then
+  XOV=$(defaults read "$XO/Contents/Info" CFBundleShortVersionString 2>/dev/null)
+  XOL=$(curl -fsSL -m 15 https://github.com/arumonwizard-star/apps/releases/download/x-file-originals/latest.json 2>/dev/null | sed -n 's/.*"version":"\([0-9.]*\)".*/\1/p')
+  [ -n "$XOL" ] && [ -n "$XOV" ] && [ "$XOL" != "$XOV" ] && [ "$(printf '%s\n%s\n' "$XOV" "$XOL" | sort -V | tail -1)" = "$XOL" ] && XONEED=1
+fi
+if [ "$XONEED" = 1 ]; then
+  if curl -fsSL -m 900 -o "$D/xo.zip" https://github.com/arumonwizard-star/apps/releases/download/x-file-originals/X-FILE-Originals.zip; then
+    rm -rf "$D/xo-new" && mkdir -p "$D/xo-new" && ditto -x -k "$D/xo.zip" "$D/xo-new" \
+      && [ -d "$D/xo-new/X-FILE 元ファイル.app" ] && ! pgrep -f "$XOPAT" >/dev/null 2>&1 \
+      && rm -rf "$XO.old" && { [ ! -d "$XO" ] || mv "$XO" "$XO.old"; } && mv "$D/xo-new/X-FILE 元ファイル.app" "$XO" && rm -rf "$XO.old" && xattr -dr com.apple.quarantine "$XO" 2>/dev/null
+    [ -d "$XO.old" ] && [ ! -d "$XO" ] && mv "$XO.old" "$XO"
+    [ -d "$XO" ] && log "X-FILE 元ファイルを入れました" && /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$XO" 2>/dev/null && open -g "$XO"
+    rm -rf "$D/xo-new" "$D/xo.zip"
+  fi
+fi
+
 SHA=$(curl -fsS -m 15 -H "Accept: application/vnd.github.sha" https://api.github.com/repos/arumonwizard-star/apps/commits/main) || exit 0
 case "$SHA" in *[!0-9a-f]*|"") exit 0;; esac
 [ "$SHA" = "$(cat sha 2>/dev/null)" ] && exit 0
