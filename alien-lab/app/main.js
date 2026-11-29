@@ -71,6 +71,7 @@ async function updateShell() {
     pendingApp = { version: j.version, path: nb }; log('新しいアプリを用意', j.version);
   } catch (e) { log('アプリ更新を確認できず', e.message); }
 }
+let relaunchAfter = false;
 function applyShellUpdate() {
   if (!pendingApp) return;
   const bp = bundlePath(), nb = pendingApp.path, pid = process.pid;
@@ -78,9 +79,39 @@ function applyShellUpdate() {
 B=${JSON.stringify(bp)}; N=${JSON.stringify(nb)}
 rm -rf "$B.old" && mv "$B" "$B.old" && mv "$N" "$B" && rm -rf "$B.old" || { [ -d "$B" ] || mv "$B.old" "$B"; }
 xattr -dr com.apple.quarantine "$B" 2>/dev/null
+${relaunchAfter ? 'sleep 1; open "$B"' : ''}
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$B" 2>/dev/null; true`;
   spawn('/bin/bash', ['-c', sh], { detached: true, stdio: 'ignore' }).unref();
   log('終了後にアプリを入れ替え', pendingApp.version);
+}
+
+// ---------- ⌘Q なしで更新を反映（何も再生していないときだけ） ----------
+const SNAP_JS = `(()=>{ try{ if(running.size||pending.length) return null; const m=[]; for(const [n,v] of media.entries()) if(v&&v.path) m.push([n,v.path]); return JSON.stringify({text:JSON.stringify(projectData()),name:settings.projectName||'',dirty:!!dirty,media:m}); }catch(e){ return null; } })()`;
+async function snapDoc(d) { try { const r = await d.win.webContents.executeJavaScript(SNAP_JS); return r ? JSON.parse(r) : null; } catch { return null; } }
+let liveBusy = false;
+async function liveTick() {
+  if (liveBusy || quitting) return; liveBusy = true;
+  try {
+    const cur = verOf(fs.readFileSync(path.join(uiDir, 'index.html'), 'utf8'));
+    const list = [...docs.values()].filter((d) => !d.win.isDestroyed());
+    // 1) 画面（UI）だけの更新 … その場で読み直す
+    for (const d of list) {
+      if (d.ver && newer(cur, d.ver)) {
+        const st = await snapDoc(d); if (!st) continue;
+        d.initial = { ...d.initial, text: st.text, name: st.name || d.initial.name, dirty: st.dirty, media: Object.fromEntries(st.media), sample: false };
+        d.ver = null; log('画面を読み直し', cur); d.win.webContents.reloadIgnoringCache();
+      }
+    }
+    // 2) アプリ本体の更新 … 全部のウィンドウが静かなときに入れ替えて開き直す
+    if (pendingApp && list.length) {
+      const sts = []; for (const d of list) { const st = await snapDoc(d); if (!st) { sts.length = 0; break; } sts.push([d, st]); }
+      if (sts.length === list.length) {
+        for (const [d, st] of sts) { if (st.dirty) { try { fs.mkdirSync(RECOVER(), { recursive: true }); fs.writeFileSync(path.join(RECOVER(), d.id + '.json'), JSON.stringify({ path: d.path, json: st.text })); } catch {} } d.force = true; }
+        log('アプリを入れ替えて開き直し', pendingApp.version); relaunchAfter = true; app.quit();
+      }
+    }
+  } catch (e) { log('自動反映できず', e.message); }
+  liveBusy = false;
 }
 
 // ---------- 素材・画面の配信（alien://app/…） ----------
@@ -187,7 +218,7 @@ function createWindow(initial) {
   win.on('closed', () => { for (const k of d.kids) { try { k.close(); } catch {} } docs.delete(wcId); clearRecovery(d); if (lastActive === d) lastActive = [...docs.values()].filter((x) => !x.win.isDestroyed()).pop() || null; });
   win.webContents.on('render-process-gone', (e, det) => log('画面が落ちた', det.reason));
   win.webContents.on('console-message', (e) => { const m = e.message || ''; if (SMOKE || /error/i.test(m)) log('console', m); });
-  win.webContents.on('did-finish-load', () => win.webContents.executeJavaScript('VERSION').then((v) => log('画面の版', v, 'UI元', uiDir === BUNDLED ? 'bundled' : 'cache')).catch(() => {}));
+  win.webContents.on('did-finish-load', () => win.webContents.executeJavaScript('VERSION').then((v) => { d.ver = v; log('画面の版', v, 'UI元', uiDir === BUNDLED ? 'bundled' : 'cache'); }).catch(() => {}));
   win.loadURL('alien://app/index.html');
   return win;
 }
@@ -331,8 +362,8 @@ app.whenReady().then(async () => {
   const argFiles = process.argv.slice(1).filter((a) => /\.(alienlab|json)$/i.test(a) && fs.existsSync(a)); pendingOpen.push(...argFiles);
   await startDocs();
   if (SMOKE) return smokeTest();
-  setInterval(updateUI, 3 * 60 * 1000);
-  setTimeout(updateShell, 20000); setInterval(updateShell, 30 * 60 * 1000);
+  setInterval(updateUI, 3 * 60 * 1000); setInterval(liveTick, 15 * 1000);
+  setTimeout(updateShell, 20000); setInterval(updateShell, 5 * 60 * 1000);
 });
 
 // ---------- CI の動作確認 ----------

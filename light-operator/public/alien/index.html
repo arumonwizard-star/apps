@@ -140,7 +140,7 @@ button{font:inherit;color:inherit}
 .row.ph{box-shadow:inset 0 0 0 1px #6b9be0}
 .row.droponto{box-shadow:inset 0 0 0 2px #e8c53a!important}
 .row .phm{color:#fff;justify-content:center;padding:0}
-.row .phm svg{width:11px;height:11px}
+.row .phm{align-items:stretch}.row .phm svg{width:11px;height:100%;display:block}
 .row .st{justify-content:center;padding:0}
 .row .st svg{width:12px;height:12px}
 .row .st svg.bad{width:18px;height:18px;animation:badblink 1s ease-in-out infinite}
@@ -274,7 +274,7 @@ input[type=color]{width:34px;height:22px;border:1px solid #3c3c3c;background:#1a
 .layer .ov{position:absolute;inset:0;pointer-events:none}
 .layer video,.layer img{display:block}
 .layer.text{white-space:pre;text-align:center;font-weight:700;line-height:1.25}
-.blackout{position:absolute;inset:0;background:#000;opacity:0;transition:opacity .5s;pointer-events:none}
+.blackout{position:absolute;inset:0;background:#000;opacity:0;transition:opacity 1s;pointer-events:none}
 .blackout.on{opacity:1}
 .stageview:fullscreen{background:#000}
 
@@ -438,7 +438,7 @@ input[type=color]{width:34px;height:22px;border:1px solid #3c3c3c;background:#1a
 button,input,select,textarea{font-family:inherit}
 .tsub{display:flex;gap:2px;margin-bottom:8px}.tsub button{padding:3px 12px;border:1px solid #3a3a3a;background:#262626;color:#aaa;font-size:12.5px;border-radius:4px}.tsub button.on{background:#3a5a8a;color:#fff;border-color:#4a6a9a}
 .tsec{border-top:1px solid #333;padding:6px 0 4px}.tsec>.th{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#ddd;margin-bottom:4px}
-.trow{display:grid;grid-template-columns:92px 1fr 52px 16px;align-items:center;gap:8px;min-height:30px;padding:0 8px}
+.trow{display:grid;grid-template-columns:92px 130px 52px 16px;justify-content:start;align-items:center;gap:8px;min-height:30px;padding:0 8px}
 .fcp .tsec{border:0;padding:0;margin:0 0 4px;background:#222;border-radius:5px;overflow:hidden}
 .fcp .tsec>.th{background:#333;padding:0 10px;height:28px;margin:0;font-size:13.5px;color:#eee}
 .fcp .tsec>.th .rst{margin-left:auto;border:0;background:transparent;color:#aaa;font-size:15px;cursor:pointer;padding:0 4px}.fcp .tsec>.th .btn+.rst{margin-left:6px}
@@ -451,6 +451,7 @@ button,input,select,textarea{font-family:inherit}
 .trow .in.num{width:60px!important}
 .trow .u{font-size:11.4px;color:#777}
 .segb{display:inline-flex;border:1px solid #3a3a3a;border-radius:4px;overflow:hidden}.segb button{width:28px;height:20px;border:0;background:#262626;color:#aaa;display:flex;align-items:center;justify-content:center}.segb button+button{border-left:1px solid #3a3a3a}.segb button.on{background:#3a5a8a;color:#fff}.segb svg{width:14px;height:14px}
+.tpopen{position:absolute;right:16px;top:12px;display:flex;align-items:center;height:26px;padding:0 10px;background:#3a3a3a;border-color:#666}.tpopen:hover{background:#4a4a4a}
 .tpvwrap{position:sticky;top:0;z-index:5;background:var(--panel2);margin:-12px -14px 8px;padding:10px 14px 6px}
 .tpvwrap .tpv{margin-bottom:0}
 #liveText{display:block;box-sizing:border-box;min-height:34px;max-width:100%;resize:none;overflow:hidden}
@@ -514,20 +515,20 @@ body.inspOut #insp{display:none}
     <div class="rt">
       <div class="rtbox" id="rtbox" title="開演時刻">
         <div class="clock" id="clock">--:--:--</div>
-        <div class="run" id="runtime"><small>経過</small>00:00:00</div>
+        <div class="run" id="runtime"><small>RUNTIME</small>00:00:00</div>
       </div>
       <div class="rtbtns">
-        <button class="panic" id="btnPanic" title="リセット（Esc）">リセット</button>
-        <button class="bo" id="btnBO" title="暗転（B）">暗転</button>
+        <button class="panic" id="btnPanic" title="RESET（Esc）">RESET</button>
+        <button class="bo" id="btnBO" title="BLACKOUT（B）">BLACKOUT</button>
       </div>
     </div>
   </div>
 
   <div class="perfbar" id="perfbar">
-    <button class="prev" id="pfPrev" title="前（↑）">◀ 前へ</button>
-    <button class="next" id="pfNext" title="次（↓）">次へ ▶</button>
-    <button class="pause" id="pfPause" title="一時停止（P）">❚❚ 一時停止</button>
-    <button class="stop" id="pfStop" title="停止">■ 停止</button>
+    <button class="prev" id="pfPrev" title="PREV（↑）">◀ PREV</button>
+    <button class="next" id="pfNext" title="次（↓）">NEXT ▶</button>
+    <button class="pause" id="pfPause" title="PAUSE（P）">❚❚ PAUSE</button>
+    <button class="stop" id="pfStop" title="STOP">■ STOP</button>
     <button class="info" id="pfInfo"></button>
   </div>
   <div class="toolbar" id="toolbar"></div>
@@ -537,8 +538,8 @@ body.inspOut #insp{display:none}
       <div class="listwrap">
         <div class="listtabs"><div id="tabs" style="display:flex;align-items:flex-end"></div><button class="tabadd" id="tabAdd" title="Cueリスト／カートを追加">＋</button><input class="search" id="search" placeholder="🔍" spellcheck="false"></div>
         <div class="cols" id="colsHead">
-          <div></div><div></div><div></div><div>番号</div><div>名前</div><div>対象</div>
-          <div class="r">プリウェイト</div><div class="r">アクション</div><div class="r">ポストウェイト</div><div style="justify-content:center;padding:0" title="続行">続</div>
+          <div></div><div></div><div></div><div>Number</div><div>Q</div><div>Target</div>
+          <div class="r">Pre-Wait</div><div class="r">Action</div><div class="r">Post-Wait</div><div style="justify-content:center;padding:0" title="続行">続</div>
         </div>
         <div class="rows" id="rows"></div>
       </div>
@@ -555,7 +556,7 @@ body.inspOut #insp{display:none}
   </div>
 
   <div class="footer">
-    <div class="seg" id="mode"><button data-m="edit" class="on">編集</button><button data-m="show" title="本番">本番</button></div>
+    <div class="seg" id="mode"><button data-m="edit" class="on">EDIT</button><button data-m="show" title="SHOW">SHOW</button></div>
     <span class="spacer"></span>
     <span id="count"></span>
     <span class="mon" id="mon" title="動作状況"></span>
@@ -594,7 +595,7 @@ body.inspOut #insp{display:none}
       <div class="f"><label>フォント</label><select class="sel2" id="uiFont" style="flex:1;min-width:0;max-width:260px"></select><button class="btn" id="uiFontReset" title="標準">↺</button></div>
       <div class="f"><label>開演時刻</label><input class="in time" id="setStart" spellcheck="false"></div>
       <div class="f"><label>GO 連打防止</label><input class="in num" id="setGuard" spellcheck="false"><span class="small">ms</span></div>
-      <div class="f"><label>リセット</label><span class="small">Esc　1.5秒フェードアウト ／ Esc×2　■</span></div>
+      <div class="f"><label>RESET</label><span class="small">Esc　1s FO + BLACKOUT ／ Esc×2　■</span></div>
       <div class="f" style="margin-top:16px"><label></label><button class="btn danger" id="btnReset">サンプルの状態に戻す</button></div></div><div class="spage hide" data-page="audio"><div class="sptitle">音声</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">音声出力</label><div style="flex:1"><select class="sel2" id="sinkSel" style="max-width:300px"><option value="">既定の出力</option></select> <span class="small" id="sinkInfo"></span>
         <div class="small" style="margin-top:4px"><span id="outNames"></span></div></div></div></div><div class="spage hide" data-page="video"><div class="sptitle">映像</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">映像出力</label><div style="flex:1"><select class="sel2" id="outCnt"><option value="1">1系統</option><option value="2">2系統</option><option value="3">3系統</option><option value="4">4系統</option></select> <span id="outNamesV"></span>
         </div></div></div><div class="spage hide" data-page="media"><div class="sptitle">素材</div>      <div class="f"><label>素材フォルダ</label><button class="btn" id="btnDirReg">素材フォルダを登録</button><span class="small" id="dirInfo"></span></div>
@@ -648,11 +649,11 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.25.0';
+const VERSION = '0.26.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
-const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
+const BLENDS=[['normal','Normal'],['multiply','Multiply'],['screen','Screen'],['overlay','Overlay'],['darken','Darken'],['lighten','Lighten'],['color-dodge','Color Dodge'],['color-burn','Color Burn'],['hard-light','Hard Light'],['soft-light','Soft Light'],['difference','Difference'],['exclusion','Exclusion'],['hue','Hue'],['saturation','Saturation'],['color','Color'],['luminosity','Luminosity'],['plus-lighter','Add']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
-const PANIC_SEC = 1.5;
+const PANIC_SEC = 1;
 /* ================= icons ================= */
 const S = (p) => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const ICON = {
@@ -684,12 +685,12 @@ const ICON = {
   script:  S('<path d="M6 2.5c-2 0-2 .8-2 2.3s-.6 2.4-2 3.2c1.4.8 2 1.7 2 3.2s0 2.3 2 2.3M10 2.5c2 0 2 .8 2 2.3s.6 2.4 2 3.2c-1.4.8-2 1.7-2 3.2s0 2.3-2 2.3"/>'),
 };
 const TOOLBAR = [
-  ['group','グループ'],null,
-  ['audio','音声'],['mic','マイク'],['video','映像'],['camera','カメラ'],['text','テキスト'],['phone','スマホ'],null,
-  ['fade','フェード'],null,
-  ['network','ネットワーク'],['midi','MIDI'],['midifile','MIDIファイル'],['timecode','タイムコード'],null,
-  ['start','開始'],['stop','停止'],['pause','一時停止'],['load','ロード'],['reset','リセット'],['devamp','ループ解除'],['goto','移動'],['target','ターゲット'],['arm','有効'],['disarm','無効'],null,
-  ['wait','待機'],['memo','メモ'],['script','スクリプト'],
+  ['group','Group'],null,
+  ['audio','Sound'],['mic','Mic'],['video','Video'],['camera','Camera'],['text','Text'],['phone','Smartphone'],null,
+  ['fade','Fade'],null,
+  ['network','Network'],['midi','MIDI'],['midifile','MIDI File'],['timecode','Timecode'],null,
+  ['start','Start'],['stop','Stop'],['pause','Pause'],['load','Load'],['reset','Reset'],['devamp','Devamp'],['goto','GoTo'],['target','Target'],['arm','Arm'],['disarm','Disarm'],null,
+  ['wait','Wait'],['memo','Memo'],['script','Script'],
 ];
 const TYPE_NAME = Object.fromEntries(TOOLBAR.filter(Boolean));
 const TYPE_JA = {group:'グループ',audio:'音声',mic:'マイク',video:'映像・画像',camera:'カメラ',text:'テキスト',light:'照明',fade:'フェード',network:'ネットワーク',midi:'MIDI送信',midifile:'MIDIファイル',timecode:'タイムコード',start:'他のCueを開始',stop:'他のCueを停止',pause:'他のCueを一時停止',load:'ロード',reset:'リセット',devamp:'ループを抜ける',goto:'再生位置を移動',target:'ターゲット変更',arm:'有効にする',disarm:'無効にする',wait:'待機',memo:'メモ',script:'スクリプト',phone:'スマホの画面・ライト'};
@@ -736,7 +737,7 @@ function eqDefaults(){ return {gain:0, bands:[
   {type:'lp',on:false,freq:18000,slope:12,q:0.71}]}; }
 function normalizeEq(p){ if(!p.bands){ for(const k of Object.keys(p)) delete p[k]; Object.assign(p, eqDefaults()); } return p; }
 const newFxId = () => 'fx'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const PHONE_ACT = {color:'画面：色',text:'画面：文字',image:'画面：画像',black:'画面：黒','light-on':'ライト ON','light-off':'ライト OFF',blink:'ライト 点滅'};
+const PHONE_ACT = {color:'Screen: Color',text:'Screen: Text',image:'Screen: Image',black:'Screen: Black','light-on':'Light ON','light-off':'Light OFF',blink:'Light Blink'};
 const FONTS = {sans:'"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif', serif:'"Hiragino Mincho ProN","Yu Mincho","YuMincho",serif', maru:'"Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif', helvetica:'"Helvetica Neue",Arial,sans-serif', mono:'Menlo,Consolas,monospace'};
 const FONT_LABEL = {sans:'ゴシック',serif:'明朝',maru:'丸ゴシック',helvetica:'Helvetica',mono:'等幅'};
 const HAS_FILE = new Set(['audio','video','midifile']);
@@ -744,9 +745,9 @@ const HAS_TARGET_CUE = new Set(['fade','start','stop','pause','load','reset','de
 function tgt(c){ return (c.targetId && find(c.targetId)) || (c.targetCue ? findByNumber(c.targetCue) : null); }
 const DEFAULT_DUR = {fade:5,wait:5};
 const COLORS = [null,'#e5484d','#f08c2e','#e8c53a','#3ec36b','#2fb8b0','#3b8ee8','#9a62e0','#e05a9c','#8a8a8a'];
-const CONT_LABEL = {'none':['継続しない'], 'auto-continue':['自動継続'], 'auto-follow':['自動追従']};
+const CONT_LABEL = {'none':['Do not continue'], 'auto-continue':['Auto-continue'], 'auto-follow':['Auto-follow']};
 const CART_ICON = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1"/><rect x="9" y="9" width="5.5" height="5.5" rx="1"/></svg>`;
-const ARROW = `<svg viewBox="0 0 11 11"><path d="M1.5 2.3H5.2L9.8 5.5 5.2 8.7H1.5z" fill="currentColor"/></svg>`;
+const ARROW = `<svg viewBox="0 0 11 20" preserveAspectRatio="none"><path d="M0 0H6.2L11 10 6.2 20H0z" fill="#fff"/></svg>`;
 const ST_RUN = `<svg viewBox="0 0 12 12"><path d="M2.5 1.5L10.5 6 2.5 10.5z" fill="#3ec36b"/></svg>`;
 const ST_PRE = `<svg viewBox="0 0 12 12"><path d="M2.5 1.5L10.5 6 2.5 10.5z" fill="none" stroke="#3ec36b" stroke-width="1.3"/></svg>`;
 const ST_HOLD = `<svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" rx="1" fill="#3ec36b" opacity=".75"/></svg>`;
@@ -826,8 +827,9 @@ const undoStack = [], redoStack = [];
 const media = new Map();
 
 /* ================= helpers ================= */
-let inspWin=null, inspHome=null, tpanelOpen=false, tpPos={x:null,y:80};
-const $ = (id) => document.getElementById(id) || (inspWin&&!inspWin.closed ? inspWin.document.getElementById(id) : null);
+let inspWin=null, inspHome=null, tpanelOpen=false, tpPos={x:null,y:80}; const IBH=[];
+let tpWin=null;
+const $ = (id) => document.getElementById(id) || (inspWin&&!inspWin.closed ? inspWin.document.getElementById(id) : null) || (tpWin&&!tpWin.closed ? tpWin.document.getElementById(id) : null);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const toHalf = (s) => String(s).replace(/[０-９Ａ-Ｚａ-ｚ．：，－＋]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/。/g,'.');
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
@@ -848,7 +850,7 @@ function allCount(){ let n=0; walkAll(()=>n++); return n; }
 function mediaOf(c){ return HAS_FILE.has(c.type) && c.file ? media.get(c.file) : null; }
 function isImage(c){ const m=mediaOf(c); return c.type==='video' && (m ? m.kind==='image' : /\.(png|jpe?g|gif|tiff?|svg|webp)$/i.test(c.file)); }
 function isBroken(c){ return (c.type==='audio'||c.type==='video') && !mediaOf(c); }
-const CAM_TYPES = {sim:'シミュレーション', usb:'USB カメラ', capture:'HDMI / SDI キャプチャー', ndi:'NDI（ネットワーク）', iphone:'iPhone（連係カメラ）'};
+const CAM_TYPES = {sim:'Simulation', usb:'USB Camera', capture:'HDMI / SDI Capture', ndi:'NDI (Network)', iphone:'iPhone (Continuity Camera)'};
 function camOf(c){ return (settings.cameras||[]).find(x=>x.id===c.camDevice) || null; }
 function problem(c){
   if(c.type==='audio'||c.type==='video'){ if(!c.file) return 'ファイルが未設定'; if(!mediaOf(c)) return `素材が見つかりません：${c.file}`; }
@@ -1004,7 +1006,7 @@ function openOutputWindow(i=shownOut){
   let idleT; const act=()=>{ d.body.classList.remove('idle'); clearTimeout(idleT); idleT=setTimeout(()=>d.body.classList.add('idle'),2500); }; act();
   d.addEventListener('mousemove', act);
   d.addEventListener('dblclick', ()=>{ try{ if(d.fullscreenElement) d.exitFullscreen(); else d.documentElement.requestFullscreen(); }catch(e){} });
-  d.addEventListener('keydown', ev=>{ if(ev.code==='Space'){ ev.preventDefault(); go(); } else if(ev.key==='Escape' && !d.fullscreenElement){ panic(); } });
+  d.addEventListener('keydown', ev=>{ if(ev.code==='Space'){ ev.preventDefault(); go(); } else if(ev.key==='Escape' && !d.fullscreenElement){ escKey(); } });
   w.addEventListener('resize', fitStage); setTimeout(fitStage,50);
   w.addEventListener('pagehide', ()=>closeOutputWindow(i));
   renderOutSel(); log(`出力ウィンドウを開きました: ${outName(i)}`); toast(`▭ ${outName(i)}`);
@@ -1342,7 +1344,7 @@ function drawCam(p, c){
   g.font=`${Math.round(fs*0.9)}px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif`; g.fillStyle='rgba(0,0,0,.45)'; g.fillRect(W-fs*8.6,H-fs*2,fs*8,fs*1.4); g.fillStyle='#fff'; g.fillText(tc, W-fs*8.2, H-fs*1.8);
   g.font=`${Math.round(fs*0.7)}px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif`; g.fillStyle='rgba(255,255,255,.5)'; g.fillText('SIM', fs*0.7, H-fs*1.6);
 }
-const ASPECTS=[['','元のまま'],['16:9','16:9'],['16:10','16:10'],['4:3','4:3'],['3:2','3:2'],['1:1','1:1'],['9:16','9:16'],['21:9','21:9'],['2.39:1','2.39:1'],['custom','自由']];
+const ASPECTS=[['','Native'],['16:9','16:9'],['16:10','16:10'],['4:3','4:3'],['3:2','3:2'],['1:1','1:1'],['9:16','9:16'],['21:9','21:9'],['2.39:1','2.39:1'],['custom','W : H']];
 function aspectOf(c){ const a=c.aspect; if(!a) return 0; if(a==='custom'){ const r=(+c.aspectW||0)/(+c.aspectH||0); return isFinite(r)&&r>0?r:0; } const [x,y]=a.split(':').map(Number); const r=x/(y||1); return isFinite(r)&&r>0?r:0; }
 function renderVisual(p, c, op){
   const L=p.layer; L.style.opacity=clamp(op,0,1);
@@ -1573,14 +1575,15 @@ function togglePause(r){
   else { r.prevPhase=r.phase; r.phase='paused'; r.pausedAt=t; if(r.player&&r.player.el&&r.player.el.pause) r.player.el.pause(); log(`一時停止: ${cueLabel(r.cue)}`); }
 }
 function hardStop(){ for(const r of [...running.values()]) stopRun(r); pending=[]; if(panicT0!=null) phonesAllOff(0); panicT0=null; panicMult=1; $('btnPanic').classList.remove('on'); log('すべて停止'); render(); }
+function escKey(){ panic(); if(!blackout) setBlackout(true); }
 function panic(){
   if(panicT0!=null){ hardStop(); toast('■'); return; }
   pending=[];
   for(const r of [...running.values()]) if(r.phase==='pre' || !r.player) stopRun(r);
-  if(!running.size){ hardStop(); phonesAllOff(0.5); toast('リセット'); return; }
+  if(!running.size){ hardStop(); phonesAllOff(0.5); toast('RESET'); return; }
   phonesAllOff(PANIC_SEC);
   panicT0=now(); $('btnPanic').classList.add('on'); log(`RESET: ${PANIC_SEC}秒でフェードアウト`);
-  toast('リセット', true);
+  toast('RESET', true);
 }
 function stepFade(r, a){
   const c=r.cue, k = c.duration>0 ? clamp(a/c.duration,0,1) : 1, s=k*k*(3-2*k);
@@ -1949,22 +1952,31 @@ const chk = (key, on, label) => `<label class="chk"><input type="checkbox" data-
 let inspFell='';
 function tabMarked(c,t){ const z=k=>+c[k]||0; switch(t){ case 'Audio Levels': return ['volume','lvL','lvR','inL','inR','xpL','xpR'].some(z); case 'Time & Loops': return (c.env&&c.env.length)||z('startOff')||z('endOff')||z('fadeIn')||z('fadeOut')||(c.type!=='text'&&((c.loop??1)!==1||(c.rate??1)!==1)); case 'Trim': return !!z('trim'); case 'Effects': return !!((c.afx&&c.afx.length)||(c.vfx&&c.vfx.length)); default: return false; } }
 function renderInspector(){
-  const c = find(selected); const tabs=$('itabs'), body=$('ibody'); const psc=$('tpscroll')?$('tpscroll').scrollTop:0;
+  const c = find(selected); const tabs=$('itabs'), body=$('ibody'); 
   { const ae=body.ownerDocument.activeElement; if(ae && body.contains(ae) && ae.matches('input.in,textarea.in')) return; } // 入力中は書き換えない
-  if(!c){ tabs.innerHTML=''; body.className='ibody none'; body.innerHTML=''; return; }
+  if(!c){ tabs.innerHTML=''; body.className='ibody none'; body.innerHTML=''; renderTpWin(); return; }
   const list = tabsFor(c);
   if(!list.includes(inspTab)){ const EQ={'Audio Levels':['Audio Levels'],'Effects':['Effects'],'Geometry':['Geometry'],'Time & Loops':['Time & Loops'],'Text':['Text'],'Levels':['Audio Levels','Levels'],'Trim':['Trim']}; inspFell=inspTab; inspTab=(EQ[inspTab]||[]).find(t=>list.includes(t))||'Basics'; }
   else if(inspFell && list.includes(inspFell)){ inspTab=inspFell; inspFell=''; }
   else if(inspTab===inspFell) inspFell='';
   tabs.innerHTML = list.map(t=>`<button class="itab${t===inspTab?' on':''}${tabMarked(c,t)?' mk':''}" data-tab="${t}">${TAB_LBL[t]||t}</button>`).join('') + `<span class="who">${esc(TYPE_NAME[c.type])} · ${esc(cueLabel(c))}</span><button class="ipop" id="inspPop"><svg viewBox="0 0 14 14" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="3.5" width="8" height="8" rx="1"/><path d="M6 8l6-6M8 2h4v4"/></svg></button>`;
   body.className='ibody'+(c.locked?' locked':''); body.dataset.cue=c.id; body.innerHTML = (c.locked?'<div class="lockbar">🔒<button class="btn" id="unlockBtn">ロックを外す</button></div>':'') + tabBody(c, inspTab);
-  if(c.type==='text' && tpanelOpen) body.insertAdjacentHTML('beforeend', tpanelHTML(c));
-  if(psc && $('tpscroll')) $('tpscroll').scrollTop=psc;
   fitLiveText();
   if(inspTab==='Time & Loops') drawWave(c);
+  renderTpWin();
 }
-function tpanelHTML(c){ const x=tpPos.x==null?Math.max(20,innerWidth-380):tpPos.x;
-  return `<div class="tpanel" id="tpanel" style="left:${x}px;top:${tpPos.y}px"><div class="tph" data-tpdrag><span>テキストスタイル</span><button class="tpx" data-tpanel="0">×</button></div><div class="tscroll fcp" id="tpscroll">${tabBody(c,'__TextPanel')}</div></div>`; }
+function renderTpWin(){ if(!tpWin) return; if(tpWin.closed){ tpWin=null; return; }
+  const root=tpWin.document.getElementById('tpscroll'); if(!root) return; const c=find(selected);
+  const ae=tpWin.document.activeElement; if(ae && root.contains(ae) && ae.matches('input.in,textarea.in')) return;
+  const sc=root.scrollTop; root.innerHTML = (c&&c.type==='text') ? tabBody(c,'__TextPanel') : ''; root.scrollTop=sc; }
+function openTpWin(){ if(tpWin&&!tpWin.closed){ tpWin.focus(); return; }
+  let w=null; try{ w=window.open('', 'alienlab-textstyle', 'width=380,height=760'); }catch(e){}
+  if(!w){ toast('✕', true); return; }
+  const d=w.document; d.open(); d.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Alien Lab — テキストスタイル</title>${[...document.querySelectorAll('style')].map(x=>x.outerHTML).join('')}<style>html,body{margin:0;height:100%;background:#262626;overflow:hidden}#tpscroll{height:100%;overflow-y:auto;padding:6px;box-sizing:border-box}</style></head><body><div id="tpscroll" class="fcp"></div></body></html>`); d.close();
+  tpWin=w; const root=d.getElementById('tpscroll');
+  for(const [t,fn,o] of IBH) root.addEventListener(t,fn,o);
+  w.addEventListener('pagehide', ()=>{ if(tpWin===w) tpWin=null; }); w.addEventListener('keydown', e=>{ if(e.key==='Escape') w.close(); });
+  renderTpWin(); }
 function fitLiveText(){ const t=$('liveText'); if(!t) return; const lines=String(t.value).split('\n'); const mx=Math.max(1,...lines.map(l=>[...l].reduce((a,ch)=>a+(ch.charCodeAt(0)>0x7f?2:1),0)));
   t.style.width=Math.min(Math.max(mx+3,12),48)+'ch'; t.style.height='auto'; t.style.height=Math.min(t.scrollHeight+2,260)+'px'; }
 function popInsp(){ if(inspWin&&!inspWin.closed){ inspWin.close(); return; }
@@ -1979,85 +1991,85 @@ function tabBody(c, tab){
     let target='';
     if(c.type==='audio'||c.type==='video'){
       const prob=problem(c), m=mediaOf(c);
-      const pth=(m&&m.path)||'', dir=pth?pth.replace(/\/[^/]*$/,''):'', KL={video:'映像',audio:'音声',image:'画像'};
+      const pth=(m&&m.path)||'', dir=pth?pth.replace(/\/[^/]*$/,''):'', KL={video:'Video',audio:'Sound',image:'Image'};
       target = `<div class="srcbox${prob?' bad':''}" data-srcdrop>
-        <div class="sr"><span class="sk">素材</span><span class="sn">${ICON[c.type]||''}<b>${esc(c.file)||'—'}</b></span><span class="ss">${prob?ST_BAD:'<i style="color:#3ec36b;font-style:normal">✓</i>'}</span><button class="btn" id="btnPick" title="…">…</button></div>
-        <div class="sr"><span class="sk">場所</span><span class="sp" title="${esc(pth)}">${esc(dir)||(m?'—':'')}</span></div>
-        <div class="sr"><span class="sk">情報</span><span class="si">${m?`${KL[m.kind]||''}${m.w?'　'+m.w+'×'+m.h:''}${m.dur?'　'+fmt(m.dur):''}`:''}</span></div>
+        <div class="sr"><span class="sk">Source</span><span class="sn">${ICON[c.type]||''}<b>${esc(c.file)||'—'}</b></span><span class="ss">${prob?ST_BAD:'<i style="color:#3ec36b;font-style:normal">✓</i>'}</span><button class="btn" id="btnPick" title="…">…</button></div>
+        <div class="sr"><span class="sk">Path</span><span class="sp" title="${esc(pth)}">${esc(dir)||(m?'—':'')}</span></div>
+        <div class="sr"><span class="sk">Info</span><span class="si">${m?`${KL[m.kind]||''}${m.w?'　'+m.w+'×'+m.h:''}${m.dur?'　'+fmt(m.dur):''}`:''}</span></div>
       </div>`;
-    } else if(HAS_TARGET_CUE.has(c.type)) target = field('対象', inp('targetCue', c.targetCue, 'in num') + `<span class="small">${c.targetCue ? (tgt(c) ? '→ '+esc(cueLabel(tgt(c))) : '<span style="color:var(--err)">✕ 見つかりません</span>') : 'Cue番号'}</span>`);
+    } else if(HAS_TARGET_CUE.has(c.type)) target = field('Target', inp('targetCue', c.targetCue, 'in num') + `<span class="small">${c.targetCue ? (tgt(c) ? '→ '+esc(cueLabel(tgt(c))) : '<span style="color:var(--err)">✕ Not found</span>') : 'Cue number'}</span>`);
     const durEditable = ['wait','fade','text','light','phone'].includes(c.type);
     return `<div class="grid2"><div>
-      ${field('番号', inp('number', c.number, 'in num'))}
-      ${field('名前', inp('name', c.name, 'in grow', `placeholder="${esc(dispName({...c,name:''}))}"`))}
+      ${field('Number', inp('number', c.number, 'in num'))}
+      ${field('Name', inp('name', c.name, 'in grow', `placeholder="${esc(dispName({...c,name:''}))}"`))}
       ${target}
-      <div class="f"><label>前待ち</label>${inp('preWait', fmt(c.preWait),'in time')}
-        <label class="w" style="margin-left:10px;color:#bdbdbd">長さ</label>${inp('duration', fmt(actDur(c)),'in time', durEditable?'':'disabled')}
-        <label class="w" style="margin-left:10px;color:#bdbdbd">後待ち</label>${inp('postWait', fmt(c.postWait),'in time')}</div>
+      <div class="f"><label>Pre-Wait</label>${inp('preWait', fmt(c.preWait),'in time')}
+        <label class="w" style="margin-left:10px;color:#bdbdbd">Duration</label>${inp('duration', fmt(actDur(c)),'in time', durEditable?'':'disabled')}
+        <label class="w" style="margin-left:10px;color:#bdbdbd">Post-Wait</label>${inp('postWait', fmt(c.postWait),'in time')}</div>
       ${field('', `<select class="sel2" data-k="cont">
           ${Object.entries(CONT_LABEL).map(([k,l])=>`<option value="${k}"${c.cont===k?' selected':''}>${l[0]}</option>`).join('')}</select>`)}
-      ${c.type==='fade' ? field('', chk('stopWhenDone', c.stopWhenDone, '終了で対象を止める')) : ''}
-      ${field('色', `<div class="swatches">${COLORS.map(col=>`<div class="sw${c.color===col?' on':''}" data-color="${col||''}" style="background:${col||'#1a1a1a'}" title="${col?'':'色なし'}"></div>`).join('')}<label class="sw custom${c.color && !COLORS.includes(c.color)?' on':''}" title="好きな色を選ぶ" style="${c.color && !COLORS.includes(c.color)?`--cur:${c.color}`:''}"><input type="color" data-k="color" value="${esc(c.color||'#ff00aa')}"></label></div>`)}
-      ${c.type==='group' ? field('枠', `<div class="swatches">${COLORS.map(col=>`<div class="sw${(c.frameColor||null)===col?' on':''}" data-fcolor="${col||''}" style="background:${col||'#3fbf4a'}"></div>`).join('')}<label class="sw custom${c.frameColor && !COLORS.includes(c.frameColor)?' on':''}" style="${c.frameColor && !COLORS.includes(c.frameColor)?`--cur:${c.frameColor}`:''}"><input type="color" data-k="frameColor" value="${esc(c.frameColor||'#3fbf4a')}"></label></div>`) : ''}
-      ${field('', chk('armed', c.armed, '有効') + '<span style="width:14px"></span>' + chk('flagged', c.flagged, '旗') + '<span style="width:14px"></span>' + chk('locked', c.locked, '🔒 ロック'))}
+      ${c.type==='fade' ? field('', chk('stopWhenDone', c.stopWhenDone, 'Stop target when done')) : ''}
+      ${field('Color', `<div class="swatches">${COLORS.map(col=>`<div class="sw${c.color===col?' on':''}" data-color="${col||''}" style="background:${col||'#1a1a1a'}" title="${col?'':'None'}"></div>`).join('')}<label class="sw custom${c.color && !COLORS.includes(c.color)?' on':''}" title="Custom" style="${c.color && !COLORS.includes(c.color)?`--cur:${c.color}`:''}"><input type="color" data-k="color" value="${esc(c.color||'#ff00aa')}"></label></div>`)}
+      ${c.type==='group' ? field('Frame', `<div class="swatches">${COLORS.map(col=>`<div class="sw${(c.frameColor||null)===col?' on':''}" data-fcolor="${col||''}" style="background:${col||'#3fbf4a'}"></div>`).join('')}<label class="sw custom${c.frameColor && !COLORS.includes(c.frameColor)?' on':''}" style="${c.frameColor && !COLORS.includes(c.frameColor)?`--cur:${c.frameColor}`:''}"><input type="color" data-k="frameColor" value="${esc(c.frameColor||'#3fbf4a')}"></label></div>`) : ''}
+      ${field('', chk('armed', c.armed, 'Armed') + '<span style="width:14px"></span>' + chk('flagged', c.flagged, 'Flagged') + '<span style="width:14px"></span>' + chk('locked', c.locked, '🔒 Locked'))}
     </div><div>
-      <div class="sect">メモ</div>
+      <div class="sect">Notes</div>
       <textarea class="in" data-k="notes" rows="7" spellcheck="false">${esc(c.notes)}</textarea>
     </div></div>`;
   }
   if(tab==='Triggers'){
     return `<div class="grid2"><div>
-      ${field('キー', `<button class="in hkcap${hkCapture===c.id?' wait':''}" id="hkCap">${hkCapture===c.id?'⌨ …':(esc(c.hotkey)||'—')}</button><button class="btn" id="hkTest">テスト</button>`)}
-      ${field('', chk('wallOn', c.wallOn, '時刻') + inp('wallTime', c.wallTime, 'in time') + '')}
-      ${field('MIDI', `<button class="btn${learnFor==='cue:'+c.id?' learn':''}" id="midiLearnTrig">${learnFor==='cue:'+c.id?'MIDI …':'MIDI学習'}</button><span class="small">${c.midiTrig?esc(midiTrigLabel(c.midiTrig)):'未設定'}</span>${c.midiTrig?'<button class="btn" id="midiTrigClear">解除</button>':''}`)}
-      ${field('TC', chk('tcOn', c.tcOn, '') + inp('tcTime', c.tcTime, 'in time') + '')}
+      ${field('Hotkey', `<button class="in hkcap${hkCapture===c.id?' wait':''}" id="hkCap">${hkCapture===c.id?'⌨ …':(esc(c.hotkey)||'—')}</button><button class="btn" id="hkTest">Test</button>`)}
+      ${field('', chk('wallOn', c.wallOn, 'Wall Clock') + inp('wallTime', c.wallTime, 'in time') + '')}
+      ${field('MIDI', `<button class="btn${learnFor==='cue:'+c.id?' learn':''}" id="midiLearnTrig">${learnFor==='cue:'+c.id?'MIDI …':'MIDI Learn'}</button><span class="small">${c.midiTrig?esc(midiTrigLabel(c.midiTrig)):'Not set'}</span>${c.midiTrig?'<button class="btn" id="midiTrigClear">Clear</button>':''}`)}
+      ${field('Timecode', chk('tcOn', c.tcOn, '') + inp('tcTime', c.tcTime, 'in time') + '')}
       ${field('', `<label class="chk"><input type="checkbox" disabled> OSC</label> <input class="in grow" disabled placeholder="/cue/1/start">`)}
     </div><div></div></div>`;
   }
   if(tab==='Mode' && c.type==='group'){
     const m=(v,t,d)=>`<label class="chk" style="margin-bottom:10px;align-items:flex-start"><input type="radio" name="gm" data-k="groupMode" value="${v}"${c.groupMode===v?' checked':''}> <span><b style="font-weight:600">${t}</b><br><span class="small">${d}</span></span></label>`;
-    return m('all','同時に開始','中のCueをすべて同時に動かす') + m('first','順に開始','最初のCueだけ開始。以降は各Cueの継続設定');
+    return m('all','Start all children simultaneously','') + m('first','Start first child and go to next cue','');
   }
   if(tab==='Time & Loops'){
-    if(c.type==='text') return field('長さ', inp('duration', fmt(c.duration), 'in time') + '<span class="small">0 = ∞</span>')  +
-      `<div class="f"><label>フェードイン</label>${inp('fadeIn', c.fadeIn, 'in num')}<span class="small">秒</span><label class="w" style="margin-left:14px">フェードアウト</label>${inp('fadeOut', c.fadeOut, 'in num')}<span class="small">秒</span></div>`;
+    if(c.type==='text') return field('Duration', inp('duration', fmt(c.duration), 'in time') + '<span class="small">0 = ∞</span>')  +
+      `<div class="f"><label>Fade In</label>${inp('fadeIn', c.fadeIn, 'in num')}<span class="small">s</span><label class="w" style="margin-left:14px">Fade Out</label>${inp('fadeOut', c.fadeOut, 'in num')}<span class="small">s</span></div>`;
     const img = isImage(c);
     return `${img?'':'<div class="wave"><canvas id="wave"></canvas><canvas id="waveCur" data-wavecur></canvas></div>'}
       ${img ? '' : `
-      <div class="f"><label>開始</label>${inp('startOff', fmt(c.startOff),'in time')}<label class="w" style="margin-left:10px">終了</label>${inp('endOff', c.endOff?fmt(c.endOff):'','in time','placeholder="最後まで"')}
-        <label class="w" style="margin-left:18px">回数</label>${inp('loop', c.loop,'in num')}<span class="small">回（0=∞）</span>
-        <label class="w" style="margin-left:18px">速度</label>${inp('rate', c.rate,'in num')}</div>
-      <div class="f"><label>フェードイン</label>${inp('fadeIn', c.fadeIn, 'in num')}<span class="small">秒</span><label class="w" style="margin-left:14px">フェードアウト</label>${inp('fadeOut', c.fadeOut, 'in num')}<span class="small">秒</span>
-        ${c.type==='video' ? '<span style="width:24px"></span>'+chk('holdLast', c.holdLast, '最後で止める') : ''}</div>`}`;
+      <div class="f"><label>Start</label>${inp('startOff', fmt(c.startOff),'in time')}<label class="w" style="margin-left:10px">End</label>${inp('endOff', c.endOff?fmt(c.endOff):'','in time','placeholder="end"')}
+        <label class="w" style="margin-left:18px">Play</label>${inp('loop', c.loop,'in num')}<span class="small">x (0 = ∞)</span>
+        <label class="w" style="margin-left:18px">Rate</label>${inp('rate', c.rate,'in num')}</div>
+      <div class="f"><label>Fade In</label>${inp('fadeIn', c.fadeIn, 'in num')}<span class="small">s</span><label class="w" style="margin-left:14px">Fade Out</label>${inp('fadeOut', c.fadeOut, 'in num')}<span class="small">s</span>
+        ${c.type==='video' ? '<span style="width:24px"></span>'+chk('holdLast', c.holdLast, 'Hold last frame') : ''}</div>`}`;
   }
   if(tab==='Audio Levels'){
-    if(c.type==='fade') return `<div class="faders">${fader('fadeVol','メイン',c.fadeVol,!c.fadeVolOn,'fadeVolOn',c.fadeVolOn)}</div>`;
+    if(c.type==='fade') return `<div class="faders">${fader('fadeVol','Main',c.fadeVol,!c.fadeVolOn,'fadeVolOn',c.fadeVolOn)}</div>`;
     const pr=(c.outPair||0)*2, nb=(k)=>`<input class="in num lvb" data-k="${k}" value="${c[k]||0}" spellcheck="false">`;
     const msb=(k,t)=>`<button data-ms="${k}" class="${c[k]?'on':''}">${t}</button>`, anyM=c.muM||c.muL||c.muR, anyS=c.soL||c.soR;
-    return `<div class="lvl"><div class="lvl-l"><div class="lvrow"><button class="btn lvbtn" id="lvDef">初期値</button><button class="btn lvbtn" id="lvSil">全部無音</button></div>
-      <div class="lvrow"><button class="btn${lvShowIn?' on':''}" data-lvin="1">入力</button><button class="btn${c.gang?' on':''}" data-gang="1">連動</button></div>
-      <div class="lvclr"><button class="btn" id="lvClrM"${anyM?'':' disabled'}>ミュート解除</button><button class="btn" id="lvClrS"${anyS?'':' disabled'}>ソロ解除</button></div>
-      <button class="btn lvbtn" id="lvPatch">出力設定</button></div>
-      <div class="lvl-r"><div class="faders">${fader('volume','メイン',c.volume,false,null,false,true,`<span class="ms">${msb('muM','M')}</span>`)}<div class="fsep"></div>${fader('lvL',String(pr+1),c.lvL||0,false,null,false,true,`<span class="ms">${msb('muL','M')}${msb('soL','S')}</span>`)}${fader('lvR',String(pr+2),c.lvR||0,false,null,false,true,`<span class="ms">${msb('muR','M')}${msb('soR','S')}</span>`)}</div>
-        ${lvShowIn?`<div class="lvmx"><b class="mh1">入力</b><b class="mh2">出力へ</b>
+    return `<div class="lvl"><div class="lvl-l"><div class="lvrow"><button class="btn lvbtn" id="lvDef">Set Default Levels</button><button class="btn lvbtn" id="lvSil">Set All Silent Levels</button></div>
+      <div class="lvrow"><button class="btn${lvShowIn?' on':''}" data-lvin="1">Inputs</button><button class="btn${c.gang?' on':''}" data-gang="1">Gangs</button></div>
+      <div class="lvclr"><button class="btn" id="lvClrM"${anyM?'':' disabled'}>Clear Mutes</button><button class="btn" id="lvClrS"${anyS?'':' disabled'}>Clear Solos</button></div>
+      <button class="btn lvbtn" id="lvPatch">Edit Audio Patch</button></div>
+      <div class="lvl-r"><div class="faders">${fader('volume','Main',c.volume,false,null,false,true,`<span class="ms">${msb('muM','M')}</span>`)}<div class="fsep"></div>${fader('lvL',String(pr+1),c.lvL||0,false,null,false,true,`<span class="ms">${msb('muL','M')}${msb('soL','S')}</span>`)}${fader('lvR',String(pr+2),c.lvR||0,false,null,false,true,`<span class="ms">${msb('muR','M')}${msb('soR','S')}</span>`)}</div>
+        ${lvShowIn?`<div class="lvmx"><b class="mh1">inputs</b><b class="mh2">crosspoints</b>
           <span>1</span>${nb('inL')}<span>1</span>${nb('xpL')}<i></i>
           <span>2</span>${nb('inR')}<span>2</span><i></i>${nb('xpR')}</div>`:''}</div></div>`;
   }
   if(tab==='I/O'){
-    const vo=['video','text','camera'].includes(c.type) ? `<div class="f"><label>映像出力</label><select class="sel2" data-k="output">${OUTS.map((o,i)=>`<option value="${i}"${outIdx(c)===i?' selected':''}>${esc(outName(i))}</option>`).join('')}</select></div>` : '';
+    const vo=['video','text','camera'].includes(c.type) ? `<div class="f"><label>Video Output</label><select class="sel2" data-k="output">${OUTS.map((o,i)=>`<option value="${i}"${outIdx(c)===i?' selected':''}>${esc(outName(i))}</option>`).join('')}</select></div>` : '';
     if(c.type==='text'||c.type==='camera') return `<div class="grid2"><div>${vo}</div><div></div></div>`;
-    return `<div class="grid2"><div>${vo}<div class="f"><label>${vo?'音声出力':'出力'}</label><select class="sel2" data-k="outPair">${outPairOptions(c.outPair)}</select></div>
-      <div class="f"><label>パン</label><input type="range" min="-1" max="1" step="0.01" data-live="pan" value="${c.pan}">${inp('pan', c.pan, 'in num')}</div></div><div></div></div>`;
+    return `<div class="grid2"><div>${vo}<div class="f"><label>${vo?'Audio Output':'Output'}</label><select class="sel2" data-k="outPair">${outPairOptions(c.outPair)}</select></div>
+      <div class="f"><label>Pan</label><input type="range" min="-1" max="1" step="0.01" data-live="pan" value="${c.pan}">${inp('pan', c.pan, 'in num')}</div></div><div></div></div>`;
   }
   if(tab==='Objects') return '';
-  if(tab==='Trim') return field('トリム', inp('trim', c.trim||0, 'in num')+'<span class="small">dB</span>');
+  if(tab==='Trim') return field('Trim', inp('trim', c.trim||0, 'in num')+'<span class="small">dB</span>');
   if(tab==='Geometry'){
-    if(c.type==='fade') return `<div class="grid2"><div><div class="f"><label></label>${chk('fadeOpOn', c.fadeOpOn, '不透明度')}</div>${field('不透明度', inp('fadeOp', c.fadeOp, 'in num', c.fadeOpOn?'':'disabled')+'<span class="small">%</span>')}</div>
-      <div><div class="f"><label></label>${chk('fadeGeoOn', c.fadeGeoOn, '配置')}</div>
-      ${field('位置', 'X '+inp('fadeX', c.fadeX, 'in num', c.fadeGeoOn?'':'disabled')+' Y '+inp('fadeY', c.fadeY, 'in num', c.fadeGeoOn?'':'disabled'))}
-      ${field('拡大', inp('fadeScale', c.fadeScale, 'in num', c.fadeGeoOn?'':'disabled')+'<span class="small">%</span>')}
-      ${field('回転', inp('fadeRot', c.fadeRot, 'in num', c.fadeGeoOn?'':'disabled')+'<span class="small">°</span>')}
-      ${field('', '<button class="btn" id="fadeGeoCopy">対象の今の位置</button>')}</div></div>
+    if(c.type==='fade') return `<div class="grid2"><div><div class="f"><label></label>${chk('fadeOpOn', c.fadeOpOn, 'Opacity')}</div>${field('Opacity', inp('fadeOp', c.fadeOp, 'in num', c.fadeOpOn?'':'disabled')+'<span class="small">%</span>')}</div>
+      <div><div class="f"><label></label>${chk('fadeGeoOn', c.fadeGeoOn, 'Geometry')}</div>
+      ${field('Position', 'X '+inp('fadeX', c.fadeX, 'in num', c.fadeGeoOn?'':'disabled')+' Y '+inp('fadeY', c.fadeY, 'in num', c.fadeGeoOn?'':'disabled'))}
+      ${field('Scale', inp('fadeScale', c.fadeScale, 'in num', c.fadeGeoOn?'':'disabled')+'<span class="small">%</span>')}
+      ${field('Rotation', inp('fadeRot', c.fadeRot, 'in num', c.fadeGeoOn?'':'disabled')+'<span class="small">°</span>')}
+      ${field('', '<button class="btn" id="fadeGeoCopy">Copy target position</button>')}</div></div>
       `;
     return geoTab(c);
   }
@@ -2067,27 +2079,27 @@ function tabBody(c, tab){
     const imgs=[...media.entries()].filter(([n,m])=>m.kind==='image').map(([n])=>n);
     const a=c.phoneAction, screen=['color','text','image'].includes(a);
     return `<div class="grid2"><div>
-      ${field('機器', `<select class="sel2" data-k="phoneTarget">${devs.map(d=>`<option value="${esc(d)}"${d===c.phoneTarget?' selected':''}>${d==='all'?'全台':esc(d)}</option>`).join('')}</select>`)}
-      ${field('動作', `<select class="sel2" data-k="phoneAction">${Object.entries(PHONE_ACT).map(([k,v])=>`<option value="${k}"${k===a?' selected':''}>${v}</option>`).join('')}</select>`)}
-      ${a==='color'||a==='text' ? field('色', `<input type="color" data-k="phoneColor" value="${esc(c.phoneColor)}">`) : ''}
-      ${a==='text' ? field('文字', inp('phoneText', c.phoneText)) : ''}
-      ${a==='image' ? field('画像', `<select class="sel2" data-k="phoneFile"><option value="">（選択）</option>${imgs.map(n=>`<option${n===c.phoneFile?' selected':''}>${esc(n)}</option>`).join('')}</select>`) : ''}
+      ${field('Device', `<select class="sel2" data-k="phoneTarget">${devs.map(d=>`<option value="${esc(d)}"${d===c.phoneTarget?' selected':''}>${d==='all'?'All':esc(d)}</option>`).join('')}</select>`)}
+      ${field('Action', `<select class="sel2" data-k="phoneAction">${Object.entries(PHONE_ACT).map(([k,v])=>`<option value="${k}"${k===a?' selected':''}>${v}</option>`).join('')}</select>`)}
+      ${a==='color'||a==='text' ? field('Color', `<input type="color" data-k="phoneColor" value="${esc(c.phoneColor)}">`) : ''}
+      ${a==='text' ? field('Text', inp('phoneText', c.phoneText)) : ''}
+      ${a==='image' ? field('Image', `<select class="sel2" data-k="phoneFile"><option value="">Select</option>${imgs.map(n=>`<option${n===c.phoneFile?' selected':''}>${esc(n)}</option>`).join('')}</select>`) : ''}
     </div><div>
-      ${screen ? field('明るさ', inp('phoneBright', c.phoneBright, 'in num')+'<span class="small">%</span>') : ''}
-      ${a==='blink' ? field('点滅', inp('blinkHz', c.blinkHz, 'in num')+'<span class="small">回／秒</span>') : ''}
-      ${a!=='blink'&&a!=='light-on'&&a!=='light-off' ? field('フェード', inp('duration', fmt(c.duration), 'in time')) : ''}
+      ${screen ? field('Brightness', inp('phoneBright', c.phoneBright, 'in num')+'<span class="small">%</span>') : ''}
+      ${a==='blink' ? field('Blink', inp('blinkHz', c.blinkHz, 'in num')+'<span class="small">Hz</span>') : ''}
+      ${a!=='blink'&&a!=='light-on'&&a!=='light-off' ? field('Fade', inp('duration', fmt(c.duration), 'in time')) : ''}
       
     </div></div>`;
   }
   if(tab==='Camera'){
     const cams=settings.cameras||[], cam=camOf(c);
     return `<div class="grid2"><div>
-      ${field('カメラ', `<select class="sel2" data-k="camDevice"><option value="">（選択）</option>${cams.map(x=>`<option value="${x.id}"${x.id===c.camDevice?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`
-        + (cam ? `<span class="small" style="color:${cam.online?'#3ec36b':'var(--err)'}">${cam.online?'● 接続中':'✕ 未接続'}</span>` : ''))}
+      ${field('Camera', `<select class="sel2" data-k="camDevice"><option value="">Select</option>${cams.map(x=>`<option value="${x.id}"${x.id===c.camDevice?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`
+        + (cam ? `<span class="small" style="color:${cam.online?'#3ec36b':'var(--err)'}">${cam.online?'● Online':'✕ Offline'}</span>` : ''))}
       ${cam ? field('', `<span class="small">${esc(CAM_TYPES[cam.type]||cam.type)} ・ ${esc(cam.res)}</span>`) : ''}
       ${field('', chk('camMirror', c.camMirror, '⇋') + '<span style="width:12px"></span>' + chk('camFlipV', c.camFlipV, '⇵'))}
-      ${field('遅延', inp('camDelay', c.camDelay, 'in num') + '<span class="small">fr</span>')}
-      <div class="g2" style="margin-top:6px"><label></label><button class="btn" id="btnCamScanTab">カメラ検索</button><button class="btn" id="btnCamSettings">カメラ設定</button></div>
+      ${field('Delay', inp('camDelay', c.camDelay, 'in num') + '<span class="small">fr</span>')}
+      <div class="g2" style="margin-top:6px"><label></label><button class="btn" id="btnCamScanTab">Scan Cameras</button><button class="btn" id="btnCamSettings">Camera Settings</button></div>
     </div><div>
       
     </div></div>`;
@@ -2136,8 +2148,8 @@ function tabBody(c, tab){
     const anim = sec('アニメーション','',true, `<div class="trow"><label>イン</label><select class="sel2" data-k="animIn" style="grid-column:span 2">${Object.entries(ANIM).map(([k,l])=>`<option value="${k}"${c.animIn===k?' selected':''}>${l}</option>`).join('')}</select><span></span></div>` + row('イン秒数','animInDur',c.animInDur,0,10,0.1,'s')
       + `<div class="trow"><label>アウト</label><select class="sel2" data-k="animOut" style="grid-column:span 2">${Object.entries(ANIM).filter(([k])=>k!=='type').map(([k,l])=>`<option value="${k}"${c.animOut===k?' selected':''}>${l}</option>`).join('')}</select><span></span></div>` + row('アウト秒数','animOutDur',c.animOutDur,0,10,0.1,'s'),'');
     if(tab==='__TextPanel') return `${fmt1}${face}${outl}${glow}${shad}${d3}${bg}`;
-    return `<div class="tpvwrap"><div class="tpv"><canvas id="tpvCv"></canvas></div></div><textarea class="in" data-k="text" id="liveText" spellcheck="false" placeholder="" style="${T.vertical?'writing-mode:vertical-rl;':''}font-family:${esc(fontCSS(T.font))}">${esc(c.text)}</textarea>
-      <div class="tpbar"><button class="btn" data-tpanel="1">スタイル</button></div><div class="fcp">${anim}</div>`;
+    return `<div class="tpvwrap"><div class="tpv"><canvas id="tpvCv"></canvas></div><button class="btn tpopen" data-tpanel="1" title="テキストスタイル"><svg viewBox="0 0 14 14" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="3.5" width="8" height="8" rx="1"/><path d="M6 8l6-6M8 2h4v4"/></svg><b style="margin-left:6px;font-size:12.5px">Aa</b></button></div><textarea class="in" data-k="text" id="liveText" spellcheck="false" placeholder="" style="${T.vertical?'writing-mode:vertical-rl;':''}font-family:${esc(fontCSS(T.font))}">${esc(c.text)}</textarea>
+      <div class="fcp">${anim}</div>`;
   }
   if(tab==='Settings' && c.type==='midi') return midiTab(c);
   if(tab==='Settings' && c.type==='network') return netTab(c);
@@ -2149,41 +2161,41 @@ function geoTab(c){
   const mi=(path,val,unit='')=>`<input class="in num" data-mk="${path}" value="${val}" spellcheck="false">${unit?`<span class="small">${unit}</span>`:''}`;
   const ob=(m,l)=>`<button class="osebtn${ose===m?' on':''}" data-ose="${m}">${l}</button>`;
   return `<div class="gh">
-      <span style="color:#bdbdbd">出力先</span><select class="sel2" data-k="output">${OUTS.map((o,i)=>`<option value="${i}"${outIdx(c)===i?' selected':''}>${esc(outName(i))}</option>`).join('')}</select>
-      <span style="width:8px"></span><span style="color:#bdbdbd">マッピング</span>
-      <select class="sel2" id="surfSel"><option value="">このCueだけ</option>${surf.map(n=>`<option value="${esc(n)}"${n===c.surface?' selected':''}>${esc(n)}</option>`).join('')}<option value="__new">＋ 新しいマッピングを作る</option></select>
-      ${c.surface?`<input class="in" id="surfName" value="${esc(c.surface)}" style="width:110px" spellcheck="false" title="名前を変える">`:''}
-            <button class="btn" id="mapReset" style="margin-left:auto">リセット</button>
+      <span style="color:#bdbdbd">Output</span><select class="sel2" data-k="output">${OUTS.map((o,i)=>`<option value="${i}"${outIdx(c)===i?' selected':''}>${esc(outName(i))}</option>`).join('')}</select>
+      <span style="width:8px"></span><span style="color:#bdbdbd">Mapping</span>
+      <select class="sel2" id="surfSel"><option value="">This cue only</option>${surf.map(n=>`<option value="${esc(n)}"${n===c.surface?' selected':''}>${esc(n)}</option>`).join('')}<option value="__new">+ New mapping</option></select>
+      ${c.surface?`<input class="in" id="surfName" value="${esc(c.surface)}" style="width:110px" spellcheck="false" title="Rename">`:''}
+            <button class="btn" id="mapReset" style="margin-left:auto">Reset</button>
     </div>
     <div class="grid2"><div>
-      <div class="gsec">縦横比</div>
-      <div class="g2"><label>比率</label><select class="sel2" data-k="aspect">${ASPECTS.map(([v,l])=>`<option value="${v}"${(c.aspect||'')===v?' selected':''}>${l}</option>`).join('')}</select>${c.aspect==='custom'?`${inp('aspectW', c.aspectW||16, 'in num')}<span class="small">:</span>${inp('aspectH', c.aspectH||9, 'in num')}`:''}
-        <button class="btn" data-fit="fit" title="収める">▣</button><button class="btn" data-fit="fill" title="全面">▤</button></div>
-      <div class="gsec" style="margin-top:10px">変形</div>
-      <div class="g2"><label>位置</label>X ${mi('x',M.x,'px')} Y ${mi('y',M.y,'px')}</div>
-      <div class="g2"><label>回転</label>${mi('rot',M.rot,'°')}</div>
-      <div class="g2"><label>回転 X / Y</label>${mi('rotX',M.rotX||0)}${mi('rotY',M.rotY||0,'°')}</div>
-      <div class="g2"><label>位置 Z</label>${mi('z',M.z||0,'px')}</div>
-      <div class="g2"><label>拡大</label>${mi('scale',M.scale,'%')}</div>
-      <div class="g2"><label>拡大 X / Y</label>${mi('sx',M.sx)}${mi('sy',M.sy,'%')}</div>
-      <div class="g2"><label>不透明度</label>${inp('opacity', c.opacity, 'in num')}<span class="small">%</span></div>
-      <div class="g2"><label>ブレンド</label><select class="sel2" data-k="blend">${BLENDS.map(([v,l])=>`<option value="${v}"${(c.blend||'normal')===v?' selected':''}>${l}</option>`).join('')}</select></div>
-      <div class="gsec" style="margin-top:10px">切り抜き</div>
-      <div class="g2"><label>左 / 右</label>${mi('crop.0',M.crop[0])}${mi('crop.2',M.crop[2],'px')}</div>
-      <div class="g2"><label>上 / 下</label>${mi('crop.1',M.crop[1])}${mi('crop.3',M.crop[3],'px')}</div>
+      <div class="gsec">Aspect</div>
+      <div class="g2"><label>Ratio</label><select class="sel2" data-k="aspect">${ASPECTS.map(([v,l])=>`<option value="${v}"${(c.aspect||'')===v?' selected':''}>${l}</option>`).join('')}</select>${c.aspect==='custom'?`${inp('aspectW', c.aspectW||16, 'in num')}<span class="small">:</span>${inp('aspectH', c.aspectH||9, 'in num')}`:''}
+        <button class="btn" data-fit="fit" title="Fit">▣</button><button class="btn" data-fit="fill" title="Fill">▤</button></div>
+      <div class="gsec" style="margin-top:10px">Transform</div>
+      <div class="g2"><label>Position</label>X ${mi('x',M.x,'px')} Y ${mi('y',M.y,'px')}</div>
+      <div class="g2"><label>Rotation</label>${mi('rot',M.rot,'°')}</div>
+      <div class="g2"><label>Rotation X / Y</label>${mi('rotX',M.rotX||0)}${mi('rotY',M.rotY||0,'°')}</div>
+      <div class="g2"><label>Position Z</label>${mi('z',M.z||0,'px')}</div>
+      <div class="g2"><label>Scale</label>${mi('scale',M.scale,'%')}</div>
+      <div class="g2"><label>Scale X / Y</label>${mi('sx',M.sx)}${mi('sy',M.sy,'%')}</div>
+      <div class="g2"><label>Opacity</label>${inp('opacity', c.opacity, 'in num')}<span class="small">%</span></div>
+      <div class="g2"><label>Blend</label><select class="sel2" data-k="blend">${BLENDS.map(([v,l])=>`<option value="${v}"${(c.blend||'normal')===v?' selected':''}>${l}</option>`).join('')}</select></div>
+      <div class="gsec" style="margin-top:10px">Crop</div>
+      <div class="g2"><label>Left / Right</label>${mi('crop.0',M.crop[0])}${mi('crop.2',M.crop[2],'px')}</div>
+      <div class="g2"><label>Top / Bottom</label>${mi('crop.1',M.crop[1])}${mi('crop.3',M.crop[3],'px')}</div>
     </div><div>
-      <div class="gsec">歪み</div>
-      <div class="g2"><label>左下</label>X ${mi('dist.3.0',M.dist[3][0])} Y ${mi('dist.3.1',M.dist[3][1])}</div>
-      <div class="g2"><label>右下</label>X ${mi('dist.2.0',M.dist[2][0])} Y ${mi('dist.2.1',M.dist[2][1])}</div>
-      <div class="g2"><label>右上</label>X ${mi('dist.1.0',M.dist[1][0])} Y ${mi('dist.1.1',M.dist[1][1])}</div>
-      <div class="g2"><label>左上</label>X ${mi('dist.0.0',M.dist[0][0])} Y ${mi('dist.0.1',M.dist[0][1])}</div>
-      <div class="gsec" style="margin-top:10px">メッシュ</div>
+      <div class="gsec">Distort</div>
+      <div class="g2"><label>Bottom Left</label>X ${mi('dist.3.0',M.dist[3][0])} Y ${mi('dist.3.1',M.dist[3][1])}</div>
+      <div class="g2"><label>Bottom Right</label>X ${mi('dist.2.0',M.dist[2][0])} Y ${mi('dist.2.1',M.dist[2][1])}</div>
+      <div class="g2"><label>Top Right</label>X ${mi('dist.1.0',M.dist[1][0])} Y ${mi('dist.1.1',M.dist[1][1])}</div>
+      <div class="g2"><label>Top Left</label>X ${mi('dist.0.0',M.dist[0][0])} Y ${mi('dist.0.1',M.dist[0][1])}</div>
+      <div class="gsec" style="margin-top:10px">Mesh Warp</div>
       <div class="g2"><label></label><label class="chk"><input type="checkbox" id="meshOn"${M.mesh.on?' checked':''}> ON</label>
-        <select class="sel2" id="meshGrid">${[2,3,4,5,6,8].map(n=>`<option value="${n}"${M.mesh.cols===n?' selected':''}>${n}×${n}</option>`).join('')}</select><button class="btn" id="meshReset">戻す</button></div>
-      <div class="gsec" style="margin-top:10px">ソフトエッジ</div>
-      <div class="g2"><label>左 / 右</label>${mi('soft.l',M.soft.l)}${mi('soft.r',M.soft.r,'px')}</div>
-      <div class="g2"><label>上 / 下</label>${mi('soft.t',M.soft.t)}${mi('soft.b',M.soft.b,'px')}</div>
-      <div class="g2"><label>ガンマ</label>${mi('soft.gamma',M.soft.gamma)}</div>
+        <select class="sel2" id="meshGrid">${[2,3,4,5,6,8].map(n=>`<option value="${n}"${M.mesh.cols===n?' selected':''}>${n}×${n}</option>`).join('')}</select><button class="btn" id="meshReset">Reset</button></div>
+      <div class="gsec" style="margin-top:10px">Soft Edge</div>
+      <div class="g2"><label>Left / Right</label>${mi('soft.l',M.soft.l)}${mi('soft.r',M.soft.r,'px')}</div>
+      <div class="g2"><label>Top / Bottom</label>${mi('soft.t',M.soft.t)}${mi('soft.b',M.soft.b,'px')}</div>
+      <div class="g2"><label>Gamma</label>${mi('soft.gamma',M.soft.gamma)}</div>
       
     </div></div>`;
 }
@@ -2199,21 +2211,21 @@ function fxTab(c){
   const sel=selR&&selR.f, kind=selR&&selR.kind, DEF=selR&&selR.DEF;
   const both=ls.length>1;
   const items = all.map(([k,f])=>{ const d=(k==='v'?VFX:AFX)[f.type]; if(!d) return ''; return `<div class="fxitem${sel&&f.id===sel.id?' on':''}${f.on?'':' off'}" data-fxsel="${f.id}" draggable="true">
-      <input type="checkbox" data-fxon="${f.id}"${f.on?' checked':''}><span class="n">${esc(d.ja)}</span>${both?`<span class="fxk">${k==='v'?'映像':'音'}</span>`:''}<button class="x" data-fxdel="${f.id}">×</button></div>`; }).join('');
+      <input type="checkbox" data-fxon="${f.id}"${f.on?' checked':''}><span class="n">${esc(d.name)}</span>${both?`<span class="fxk">${k==='v'?'Video':'Sound'}</span>`:''}<button class="x" data-fxdel="${f.id}">×</button></div>`; }).join('');
   let params='';
   if(sel && kind==='a' && sel.type==='eq'){ normalizeEq(sel.p);
-    params = `<div class="sect" style="display:flex;align-items:center;gap:10px">EQ<button class="btn" data-eqopen="${sel.id}" style="margin-left:auto">EQ画面</button><button class="btn" data-fxreset>初期値</button></div>
+    params = `<div class="sect" style="display:flex;align-items:center;gap:10px">EQ<button class="btn" data-eqopen="${sel.id}" style="margin-left:auto">EQ</button><button class="btn" data-fxreset>Reset</button></div>
       <canvas class="eqmini" id="eqmini" data-eqopen="${sel.id}"></canvas>`;
   } else if(sel && DEF[sel.type]){ const d=DEF[sel.type];
-    params = `<div class="sect" style="display:flex;align-items:center;gap:10px">${esc(d.ja)}<button class="btn" data-fxreset style="margin-left:auto">初期値</button></div>` +
+    params = `<div class="sect" style="display:flex;align-items:center;gap:10px">${esc(d.name)}<button class="btn" data-fxreset style="margin-left:auto">Reset</button></div>` +
       d.ps.map(pd=>{ const v=sel.p[pd.k] ?? pd.def;
-        if(pd.t==='color') return `<div class="fxp"><label>${JPL[pd.l]||pd.l}</label><input type="color" data-fxc="${pd.k}" value="${esc(v)}"></div>`;
-        if(pd.t==='select') return `<div class="fxp"><label>${JPL[pd.l]||pd.l}</label><select class="sel2" data-fxs="${pd.k}">${Object.entries(pd.o).map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${JPL[l]||l}</option>`).join('')}</select></div>`;
-        if(pd.t==='check') return `<div class="fxp"><label>${JPL[pd.l]||pd.l}</label><input type="checkbox" data-fxk="${pd.k}"${v?' checked':''}></div>`;
-        return `<div class="fxp"><label>${JPL[pd.l]||pd.l}</label><input type="range" min="${pd.log?0:pd.min}" max="${pd.log?1000:pd.max}" step="${pd.log?1:(pd.step||1)}" data-fxp="${pd.k}" value="${fxSliderPos(pd,v)}"><input class="in num" data-fxn="${pd.k}" value="${v}" spellcheck="false"><span class="small">${pd.u||''}</span></div>`; }).join('');
+        if(pd.t==='color') return `<div class="fxp"><label>${pd.l}</label><input type="color" data-fxc="${pd.k}" value="${esc(v)}"></div>`;
+        if(pd.t==='select') return `<div class="fxp"><label>${pd.l}</label><select class="sel2" data-fxs="${pd.k}">${Object.entries(pd.o).map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${l}</option>`).join('')}</select></div>`;
+        if(pd.t==='check') return `<div class="fxp"><label>${pd.l}</label><input type="checkbox" data-fxk="${pd.k}"${v?' checked':''}></div>`;
+        return `<div class="fxp"><label>${pd.l}</label><input type="range" min="${pd.log?0:pd.min}" max="${pd.log?1000:pd.max}" step="${pd.log?1:(pd.step||1)}" data-fxp="${pd.k}" value="${fxSliderPos(pd,v)}"><input class="in num" data-fxn="${pd.k}" value="${v}" spellcheck="false"><span class="small">${pd.u||''}</span></div>`; }).join('');
   } else params = ``;
   return `<div class="fxwrap"><div class="fxlist">
-      <div class="fxhead">エフェクト<button class="btn" data-fxadd="1">＋</button></div>
+      <div class="fxhead">Effects<button class="btn" data-fxadd="1">＋</button></div>
       ${items}
     </div><div class="fxparams">${params}</div></div>`;
 }
@@ -2251,7 +2263,7 @@ function drawWave(c){
   if(md>0){ g.fillStyle='rgba(0,0,0,.55)'; const sx=X(c.startOff||0), ex=X(c.endOff>0?c.endOff:md); g.fillRect(0,top,Math.max(0,sx),H); g.fillRect(Math.min(w,ex),top,Math.max(0,w-ex),H);
     // トリムの取っ手
     g.fillStyle='#ffd24a'; for(const [x,dir] of [[sx,1],[ex,-1]]){ if(x<-8||x>w+8) continue; g.fillRect(Math.round(x)-1,top,2,H); g.beginPath(); g.moveTo(x,top); g.lineTo(x+dir*9,top); g.lineTo(x,top+9); g.fill(); g.beginPath(); g.moveTo(x,h); g.lineTo(x+dir*9,h); g.lineTo(x,h-9); g.fill(); } }
-  if(md>0){ const E=c.env||[], Y=db=>top+(ENV_MAX-db)/(ENV_MAX-ENV_MIN)*H;
+  if(md>0){ const E=c.env||[], Y=db=>envY(db,h);
     g.strokeStyle='rgba(232,197,58,.9)'; g.lineWidth=1.2; g.beginPath();
     if(!E.length){ g.moveTo(0,Y(0)); g.lineTo(w,Y(0)); g.stroke(); }
     else { g.moveTo(0,Y(E[0].db)); E.forEach(q=>g.lineTo(X(q.t),Y(q.db))); g.lineTo(w,Y(E[E.length-1].db)); g.stroke(); g.fillStyle='#e8c53a'; E.forEach(q=>{ g.beginPath(); g.arc(X(q.t),Y(q.db),3.5,0,7); g.fill(); }); }
@@ -2261,7 +2273,8 @@ function drawWave(c){
     const st=rulerStep(V.span,w); g.font='10px -apple-system,sans-serif'; g.fillStyle='#aaa'; g.textBaseline='middle'; g.strokeStyle='#777'; g.lineWidth=1;
     for(let t=Math.ceil(V.t0/st)*st; t<=V.t0+V.span+1e-6; t+=st){ const x=Math.round(X(t))+.5; g.beginPath(); g.moveTo(x,top-5); g.lineTo(x,top); g.stroke(); g.fillText(fmtTick(t,st),x+3,top/2-.5); } }
 }
-const ENV_MAX=6, ENV_MIN=-60;
+const ENV_MAX=0, ENV_MIN=-60, ENV_PAD=3;
+const envY=(db,h)=>W_RULER+ENV_PAD+(ENV_MAX-Math.min(db,ENV_MAX))/(ENV_MAX-ENV_MIN)*(h-W_RULER-ENV_PAD*2);
 function drawWaveCursor(){ const cv=$('waveCur'); if(!cv) return; const c=find(ibody.dataset.cue); if(!c) return; const w=cv.clientWidth, h=cv.clientHeight; if(!w) return; const dp=Math.max(1,devicePixelRatio||1);
   if(cv.width!==Math.round(w*dp)||cv.height!==Math.round(h*dp)){ cv.width=Math.round(w*dp); cv.height=Math.round(h*dp); }
   const g=cv.getContext('2d'); g.setTransform(dp,0,0,dp,0,0); g.clearRect(0,0,w,h);
@@ -2794,7 +2807,7 @@ $('toolbar').addEventListener('click', e=>{
 /* toolbar tooltip: すぐ表示 */
 (()=>{ const tip=$('tip'), tb=$('toolbar');
   tb.addEventListener('mouseover', e=>{ const b=e.target.closest('.tb'); if(!b){ tip.classList.remove('on'); return; } const t=b.dataset.type;
-    tip.innerHTML=`${TYPE_NAME[t]}<small>${TYPE_JA[t]&&TYPE_JA[t]!==TYPE_NAME[t]?TYPE_JA[t]:''}</small>`; const r=b.getBoundingClientRect(); tip.classList.add('on');
+    tip.innerHTML=`${TYPE_NAME[t]}`; const r=b.getBoundingClientRect(); tip.classList.add('on');
     tip.style.top=(r.bottom+6)+'px'; tip.style.left=clamp(r.left+r.width/2-tip.offsetWidth/2, 4, innerWidth-tip.offsetWidth-4)+'px'; });
   tb.addEventListener('mouseleave', ()=>tip.classList.remove('on'));
   tb.addEventListener('mousedown', ()=>tip.classList.remove('on')); })();
@@ -2919,25 +2932,26 @@ function commitField(el){
   setTimeout(render,0);
 }
 const ibody=$('ibody');
-ibody.addEventListener('change', e=>{ if(e.target.matches('select,input[type=checkbox],input[type=radio],input[type=color]')) commitField(e.target); });
-ibody.addEventListener('focusout', e=>{ if(e.target.matches('input[data-fxn]')) return commitFx(e.target); if(e.target.id==='surfName') return renameSurface(e.target.value); if(e.target.matches('input.in,textarea.in')) commitField(e.target); });
-ibody.addEventListener('keydown', e=>{ if(e.isComposing) return;
+function onIb(type,fn,opt){ ibody.addEventListener(type,fn,opt); IBH.push([type,fn,opt]); }
+onIb('change', e=>{ if(e.target.matches('select,input[type=checkbox],input[type=radio],input[type=color]')) commitField(e.target); });
+onIb('focusout', e=>{ if(e.target.matches('input[data-fxn]')) return commitFx(e.target); if(e.target.id==='surfName') return renameSurface(e.target.value); if(e.target.matches('input.in,textarea.in')) commitField(e.target); });
+onIb('keydown', e=>{ if(e.isComposing) return;
   if(e.key==='Enter' && e.target.matches('input.in')){ e.preventDefault(); e.target.blur(); }
   if(e.key==='Escape'){ e.stopPropagation(); e.preventDefault(); const el=e.target; el.blur(); } });
-ibody.addEventListener('pointerdown', e=>{ if(e.target.matches('input[type=range]')) snapshot(); });
-ibody.addEventListener('focusin', e=>{ if(e.target.id==='liveText') snapshot(); });
-ibody.addEventListener('click', e=>{ const t=e.target.closest('button'); if(!t) return; const c=find(ibody.dataset.cue); if(!c) return;
+onIb('pointerdown', e=>{ if(e.target.matches('input[type=range]')) snapshot(); });
+onIb('focusin', e=>{ if(e.target.id==='liveText') snapshot(); });
+onIb('click', e=>{ const t=e.target.closest('button'); if(!t) return; const c=find(ibody.dataset.cue); if(!c) return;
   if(t.dataset.ms){ t.blur(); if(c.locked) return; snapshot(); c[t.dataset.ms]=!c[t.dataset.ms]; save(); renderInspector(); return; }
   if(t.dataset.gang){ t.blur(); if(c.locked) return; snapshot(); c.gang=!c.gang; save(); renderInspector(); return; }
   if(t.dataset.lvin){ t.blur(); lvShowIn=!lvShowIn; renderInspector(); return; }
   if(t.id==='lvClrM'){ t.blur(); if(c.locked) return; snapshot(); c.muM=c.muL=c.muR=false; save(); renderInspector(); return; }
   if(t.id==='lvClrS'){ t.blur(); if(c.locked) return; snapshot(); c.soL=c.soR=false; save(); renderInspector(); return; } });
-ibody.addEventListener('click', e=>{ const b=e.target.closest('[data-tpanel]'); if(!b) return; b.blur(); tpanelOpen=b.dataset.tpanel==='1'; renderInspector(); });
+onIb('click', e=>{ const b=e.target.closest('[data-tpanel]'); if(!b) return; b.blur(); if(tpWin&&!tpWin.closed&&b.dataset.tpanel!=='1') tpWin.close(); else openTpWin(); });
 let tpDrag=null;
-ibody.addEventListener('pointerdown', e=>{ const h=e.target.closest('[data-tpdrag]'); if(!h||e.target.closest('button')) return; const pn=h.parentNode, r=pn.getBoundingClientRect(); tpDrag={pn,dx:e.clientX-r.left,dy:e.clientY-r.top}; h.setPointerCapture(e.pointerId); e.preventDefault(); });
-ibody.addEventListener('pointermove', e=>{ if(!tpDrag) return; const w=e.target.ownerDocument.defaultView; const x=clamp(e.clientX-tpDrag.dx,0,w.innerWidth-120), y=clamp(e.clientY-tpDrag.dy,0,w.innerHeight-40); tpDrag.pn.style.left=x+'px'; tpDrag.pn.style.top=y+'px'; tpPos={x,y}; });
-ibody.addEventListener('pointerup', ()=>{ tpDrag=null; });
-ibody.addEventListener('input', e=>{ if(e.target.id!=='liveText') return; fitLiveText(); const c=find(ibody.dataset.cue); if(c){ c.text=e.target.value; save(); renderList(); } });
+onIb('pointerdown', e=>{ const h=e.target.closest('[data-tpdrag]'); if(!h||e.target.closest('button')) return; const pn=h.parentNode, r=pn.getBoundingClientRect(); tpDrag={pn,dx:e.clientX-r.left,dy:e.clientY-r.top}; h.setPointerCapture(e.pointerId); e.preventDefault(); });
+onIb('pointermove', e=>{ if(!tpDrag) return; const w=e.target.ownerDocument.defaultView; const x=clamp(e.clientX-tpDrag.dx,0,w.innerWidth-120), y=clamp(e.clientY-tpDrag.dy,0,w.innerHeight-40); tpDrag.pn.style.left=x+'px'; tpDrag.pn.style.top=y+'px'; tpPos={x,y}; });
+onIb('pointerup', ()=>{ tpDrag=null; });
+onIb('input', e=>{ if(e.target.id!=='liveText') return; fitLiveText(); const c=find(ibody.dataset.cue); if(c){ c.text=e.target.value; save(); renderList(); } });
 function codeKey(e){ const c=e.code||''; if(/^Key[A-Z]$/.test(c)) return c.slice(3); if(/^Digit\d$/.test(c)) return c.slice(5); if(/^Numpad\d$/.test(c)) return c.slice(6); if(/^F\d{1,2}$/.test(c)) return c; return null; }
 let hkCapture=null;
 const normHK = (v) => toHalf(String(v||'')).trim().toUpperCase();
@@ -2946,8 +2960,8 @@ window.addEventListener('keydown', e=>{ if(!hkCapture) return; e.preventDefault(
   if(e.code==='Escape'){ hkCapture=null; renderInspector(); return; }
   let k = (e.code==='Backspace'||e.code==='Delete') ? '' : codeKey(e); if(k===null) return;
   snapshot(); c.hotkey=k; hkCapture=null; log(k?`Hotkey 割り当て: ${k} → ${cueLabel(c)}`:`Hotkey 解除: ${cueLabel(c)}`); save(); render(); toast(k?`${k} → ${cueLabel(c)}`:'Hotkey —'); }, true);
-ibody.addEventListener('input', e=>{ const el=e.target; if(!el.matches('input[type=range][data-live]')) return; const c=find(ibody.dataset.cue); const k=el.dataset.live; let v=parseFloat(el.value); { const mn=+el.min, mx=+el.max; if(mn<0&&mx>0&&Math.abs(v)<(mx-mn)*0.02&&v!==0){ v=0; el.value=0; } } if(k==='kernAt') setKern(c,v); else if(k.startsWith('ol:')) olSet(c,k,v); else c[k]=v;
-  const num=ibody.querySelector(`input.in[data-k="${k}"]`); if(num) num.value=v; if(k==='volume') runsOf(c).forEach(r=>{ if(r.player) r.player.level=v; }); save(); });
+onIb('input', e=>{ const el=e.target; if(!el.matches('input[type=range][data-live]')) return; const c=find(ibody.dataset.cue); const k=el.dataset.live; let v=parseFloat(el.value); { const mn=+el.min, mx=+el.max; if(mn<0&&mx>0&&Math.abs(v)<(mx-mn)*0.02&&v!==0){ v=0; el.value=0; } } if(k==='kernAt') setKern(c,v); else if(k.startsWith('ol:')) olSet(c,k,v); else c[k]=v;
+  const RT=el.closest('#tpscroll')||ibody; const num=RT.querySelector(`input.in[data-k="${k}"]`); if(num) num.value=v; if(k==='volume') runsOf(c).forEach(r=>{ if(r.player) r.player.level=v; }); save(); });
 
 /* ---------- 縦フェーダー（QLab の Audio Levels 風） ---------- */
 const F_MIN=-60, F_MAX=12;
@@ -2974,12 +2988,12 @@ function fillUIFont(){ const sel=$('uiFont'); if(!sel) return; const cur=uiFontG
 applyUIFont();
 function caretSync(){ const t=$('liveText'); if(!t) return; textCaret=Array.from(t.value.slice(0,t.selectionStart||0)).length; const c=find(ibody.dataset.cue); if(!c) return;
   const txt=Array.from(c.text||''), ci=Math.min(textCaret,txt.length), kv=+((c.kern||{})[ci])||0; const p=$('kernPair'); if(p) p.textContent=((ci>0?txt[ci-1]:'｜')+'|'+(ci<txt.length?txt[ci]:'｜')).replace(/\n/g,'↵');
-  const r=ibody.querySelector('input[data-live="kernAt"]'); if(r) r.value=kv; const n=ibody.querySelector('input.in[data-k="kernAt"]'); if(n) n.value=kv; }
-['keyup','mouseup','focusin','select'].forEach(ev=>ibody.addEventListener(ev, e=>{ if(e.target.id==='liveText') caretSync(); }));
-ibody.addEventListener('dragover', e=>{ const b=e.target.closest&&e.target.closest('[data-srcdrop]'); if(!b||![...(e.dataTransfer?.types||[])].includes('Files')) return; e.preventDefault(); e.stopPropagation(); b.classList.add('dropto'); });
-ibody.addEventListener('dragleave', e=>{ const b=e.target.closest&&e.target.closest('[data-srcdrop]'); if(b && !b.contains(e.relatedTarget)) b.classList.remove('dropto'); });
-ibody.addEventListener('drop', e=>{ const b=e.target.closest&&e.target.closest('[data-srcdrop]'); if(!b) return; e.preventDefault(); e.stopPropagation(); b.classList.remove('dropto'); const c=find(ibody.dataset.cue); if(c && !c.locked && e.dataTransfer.files.length) importFiles(e.dataTransfer.files, {replace:c}); }, true);
-ibody.addEventListener('click', async e=>{
+  for(const RT of [ibody, tpWin&&!tpWin.closed?tpWin.document:null]){ if(!RT) continue; const r=RT.querySelector('input[data-live="kernAt"]'); if(r) r.value=kv; const n=RT.querySelector('input.in[data-k="kernAt"]'); if(n) n.value=kv; } }
+['keyup','mouseup','focusin','select'].forEach(ev=>onIb(ev, e=>{ if(e.target.id==='liveText') caretSync(); }));
+onIb('dragover', e=>{ const b=e.target.closest&&e.target.closest('[data-srcdrop]'); if(!b||![...(e.dataTransfer?.types||[])].includes('Files')) return; e.preventDefault(); e.stopPropagation(); b.classList.add('dropto'); });
+onIb('dragleave', e=>{ const b=e.target.closest&&e.target.closest('[data-srcdrop]'); if(b && !b.contains(e.relatedTarget)) b.classList.remove('dropto'); });
+onIb('drop', e=>{ const b=e.target.closest&&e.target.closest('[data-srcdrop]'); if(!b) return; e.preventDefault(); e.stopPropagation(); b.classList.remove('dropto'); const c=find(ibody.dataset.cue); if(c && !c.locked && e.dataTransfer.files.length) importFiles(e.dataTransfer.files, {replace:c}); }, true);
+onIb('click', async e=>{
   const rs=e.target.closest('[data-rst]'); if(rs){ rs.blur(); const c=find(ibody.dataset.cue); if(!c||c.locked) return; const R={fmt:['fontFamily','fontWeight','fontSize','tracking','kerning','lineSpacing','baseline','slant','allCaps','italic','underline','strike','hScale','wordSpacing','kern','align','vertical','boxH','valign'],d3:['d3On','d3Depth','d3Angle','d3Color'],face:['textColor','faceOpacity','faceBlur','faceOn'],glow:['glowOn','glowColor','glowOpacity','glowBlur','glowRadius'],shadow:['shadowOn','shadowColor','shadowOpacity','shadowBlur','shadowDistance','shadowAngle','shadow'],bg:['bgOn','bgColor','bgOpacity']}[rs.dataset.rst];
     snapshot(); if(rs.dataset.rst==='ol'){ c.outlines=[]; c.outlineOn=false; c.strokeW=0; } else R.forEach(k=>delete c[k]); save(); render(); return; }
   const ts=e.target.closest('[data-tsub]'); if(ts){ ts.blur(); textSub=ts.dataset.tsub; renderInspector(); return; }
@@ -2988,49 +3002,50 @@ ibody.addEventListener('click', async e=>{
 });
 function fSet(st, c, k, v){ v=Math.round(clamp(v,F_MIN,F_MAX)*10)/10; const old=c[k]||0; c[k]=v;
   if(c.gang&&(k==='lvL'||k==='lvR')){ const o=k==='lvL'?'lvR':'lvL', nv=Math.round(clamp((c[o]||0)+(v-old),F_MIN,F_MAX)*10)/10; c[o]=nv; const os=ibody.querySelector(`.fstrip[data-fk="${o}"]`); if(os){ os.querySelector('.fthumb').style.bottom=fPos(nv)*100+'%'; const nn=os.querySelector('.fdb'); if(nn) nn.value=nv<=F_MIN?'-∞':nv; } } st.querySelector('.fthumb').style.bottom=fPos(v)*100+'%'; const n=st.querySelector('.fdb'); if(n) n.value=v<=F_MIN?'-∞':v; if(k==='volume') runsOf(c).forEach(r=>{ if(r.player) r.player.level=v; }); }
-ibody.addEventListener('pointerdown', e=>{ const tr=e.target.closest('.ftrack'); if(!tr) return; const st=tr.closest('.fstrip'); if(st.classList.contains('off')) return; const c=find(ibody.dataset.cue); if(!c||c.locked) return;
+onIb('pointerdown', e=>{ const tr=e.target.closest('.ftrack'); if(!tr) return; const st=tr.closest('.fstrip'); if(st.classList.contains('off')) return; const c=find(ibody.dataset.cue); if(!c||c.locked) return;
   e.preventDefault(); snapshot(); const k=tr.dataset.fk, r=tr.getBoundingClientRect(), onThumb=e.target.classList.contains('fthumb');
   const y2v = y => F_MIN + (1-clamp((y-r.top)/r.height,0,1))*(F_MAX-F_MIN);
   fDrag={st,c,k,y0:e.clientY,v0:c[k]||0,fine:onThumb,y2v}; if(!onThumb) fSet(st,c,k,y2v(e.clientY)); tr.setPointerCapture(e.pointerId); });
-ibody.addEventListener('pointermove', e=>{ if(!fDrag) return; const {st,c,k,y0,v0,fine,y2v}=fDrag; const r=st.querySelector('.ftrack').getBoundingClientRect();
+onIb('pointermove', e=>{ if(!fDrag) return; const {st,c,k,y0,v0,fine,y2v}=fDrag; const r=st.querySelector('.ftrack').getBoundingClientRect();
   fSet(st,c,k, fine ? v0 + (y0-e.clientY)/r.height*(F_MAX-F_MIN)*(e.shiftKey?0.2:1) : y2v(e.clientY)); });
-ibody.addEventListener('pointerup', ()=>{ if(fDrag){ fDrag=null; save(); } });
+onIb('pointerup', ()=>{ if(fDrag){ fDrag=null; save(); } });
 let wDrag=null;
 function waveXY(e,cv){ const r=cv.getBoundingClientRect(); return [e.clientX-r.left, e.clientY-r.top, r.width, r.height]; }
-const wYdb=(y,h)=>clamp(ENV_MAX-((y-W_RULER)/(h-W_RULER))*(ENV_MAX-ENV_MIN),ENV_MIN,ENV_MAX);
+const wYdb=(y,h)=>clamp(ENV_MAX-((y-W_RULER-ENV_PAD)/(h-W_RULER-ENV_PAD*2))*(ENV_MAX-ENV_MIN),ENV_MIN,ENV_MAX);
 function syncTrimInputs(c){ for(const k of ['startOff','endOff']){ const el=ibody.querySelector(`[data-k="${k}"]`); if(el&&document.activeElement!==el) el.value = k==='endOff'&&!c.endOff ? '' : fmt(c[k]); } }
-ibody.addEventListener('pointerdown', e=>{ const cv=e.target.closest('[data-wavecur]'); if(!cv) return; const c=find(ibody.dataset.cue); if(!c||c.locked||!(c.mediaDur>0)) return; e.preventDefault();
-  const [x,y,w,h]=waveXY(e,cv), md=c.mediaDur, V=wvOf(c), X=t=>(t-V.t0)/V.span*w, T=xx=>V.t0+xx/w*V.span, Y=db=>W_RULER+(ENV_MAX-db)/(ENV_MAX-ENV_MIN)*(h-W_RULER); c.env=c.env||[];
+onIb('pointerdown', e=>{ const cv=e.target.closest('[data-wavecur]'); if(!cv) return; const c=find(ibody.dataset.cue); if(!c||c.locked||!(c.mediaDur>0)) return; e.preventDefault();
+  const [x,y,w,h]=waveXY(e,cv), md=c.mediaDur, V=wvOf(c), X=t=>(t-V.t0)/V.span*w, T=xx=>V.t0+xx/w*V.span, Y=db=>envY(db,h); c.env=c.env||[];
   if(y<W_RULER){ if(e.detail>=2){ wView={id:c.id,t0:0,span:md}; drawWave(c); } return; }
   // トリムの取っ手（頭・お尻）
   const sx=X(c.startOff||0), ex=X(c.endOff>0?c.endOff:md);
   const ht = Math.abs(x-sx)<=7 && (Math.abs(x-sx)<=Math.abs(x-ex)) ? 'startOff' : Math.abs(x-ex)<=7 ? 'endOff' : null;
   let i=c.env.findIndex(q=>Math.hypot(X(q.t)-x,Y(q.db)-y)<9);
-  if(ht && i<0){ snapshot(); wDrag={c,trim:ht,cv}; cv.setPointerCapture(e.pointerId); return; }
+  if(ht && e.detail>=2){ snapshot(); c[ht]=0; syncTrimInputs(c); drawWave(c); save(); applyTrimChange(c); return; }
+  if(ht && (i<0 || Math.abs(x-(ht==='startOff'?sx:ex))<=4)){ snapshot(); wDrag={c,trim:ht,cv}; cv.setPointerCapture(e.pointerId); return; }
   if((e.detail>=2||e.altKey) && i>=0){ snapshot(); c.env.splice(i,1); if(c.env.length===2&&c.env.every(q=>q.db===0)) c.env=[]; save(); drawWave(c); return; }
   snapshot();
   if(i<0){ const q={t:clamp(T(x),0,md), db:0}; if(!c.env.length){ c.env.push({t:0,db:0},{t:md,db:0}); } q.db=Math.round(envAt(c.env,q.t)*10)/10; /* 書くまでは水平。置いた点は今の高さのまま、ドラッグで動かす */
     c.env.push(q); c.env.sort((a,b)=>a.t-b.t); i=c.env.indexOf(q); }
   wDrag={c,i,cv}; cv.setPointerCapture(e.pointerId); drawWave(c); });
-ibody.addEventListener('pointermove', e=>{ const cv0=e.target.closest&&e.target.closest('[data-wavecur]');
+onIb('pointermove', e=>{ const cv0=e.target.closest&&e.target.closest('[data-wavecur]');
   if(cv0&&!wDrag){ wHover=e.clientX-cv0.getBoundingClientRect().left; const c0=find(ibody.dataset.cue); if(c0){ const [x,y,w,h]=waveXY(e,cv0), V=wvOf(c0), md=c0.mediaDur||0, X=t=>(t-V.t0)/V.span*w; const nearTrim=md>0&&(Math.abs(x-X(c0.startOff||0))<=7||Math.abs(x-X(c0.endOff>0?c0.endOff:md))<=7); cv0.style.cursor=y<W_RULER?'default':nearTrim?'ew-resize':'crosshair'; } drawWaveCursor(); }
   if(!wDrag) return; const {c,i,cv,trim}=wDrag; const [x,y,w,h]=waveXY(e,cv), md=c.mediaDur, V=wvOf(c), T=xx=>V.t0+xx/w*V.span;
   if(trim){ let t=clamp(T(x),0,md); if(Math.abs(t)<0.02*V.span) t=0; if(trim==='startOff'){ const lim=(c.endOff>0?c.endOff:md)-0.05; c.startOff=Math.round(Math.min(t,lim)*100)/100; } else { const lo=(c.startOff||0)+0.05; t=Math.max(t,lo); c.endOff = t>=md-0.02*V.span ? 0 : Math.round(t*100)/100; } syncTrimInputs(c); drawWave(c); return; }
   const p=c.env[i]; if(!p) return;
   const lo=i>0?c.env[i-1].t:0, hi=i<c.env.length-1?c.env[i+1].t:md; p.t=clamp(T(x),lo,hi); let db=wYdb(y,h); if(Math.abs(db)<1.2) db=0; p.db=Math.round(db*10)/10; drawWave(c); });
-ibody.addEventListener('contextmenu', e=>{ const cv=e.target.closest('[data-wavecur]'); if(!cv) return; e.preventDefault(); const c=find(ibody.dataset.cue); if(!c||c.locked||!c.env||!c.env.length) return;
-  const [x,y,w,h]=waveXY(e,cv), V=wvOf(c), X=t=>(t-V.t0)/V.span*w, Y=db=>W_RULER+(ENV_MAX-db)/(ENV_MAX-ENV_MIN)*(h-W_RULER); const i=c.env.findIndex(q=>Math.hypot(X(q.t)-x,Y(q.db)-y)<10);
+onIb('contextmenu', e=>{ const cv=e.target.closest('[data-wavecur]'); if(!cv) return; e.preventDefault(); const c=find(ibody.dataset.cue); if(!c||c.locked||!c.env||!c.env.length) return;
+  const [x,y,w,h]=waveXY(e,cv), V=wvOf(c), X=t=>(t-V.t0)/V.span*w, Y=db=>envY(db,h); const i=c.env.findIndex(q=>Math.hypot(X(q.t)-x,Y(q.db)-y)<10);
   if(i>=0){ snapshot(); c.env.splice(i,1); if(c.env.length===2&&c.env.every(q=>q.db===0)) c.env=[]; save(); drawWave(c); } });
-ibody.addEventListener('pointerleave', ()=>{ wHover=null; drawWaveCursor(); }, true);
-ibody.addEventListener('pointerup', ()=>{ if(wDrag){ const t=wDrag.trim; wDrag=null; save(); if(t) { const c=find(ibody.dataset.cue); if(c) applyTrimChange(c); } } });
+onIb('pointerleave', ()=>{ wHover=null; drawWaveCursor(); }, true);
+onIb('pointerup', ()=>{ if(wDrag){ const t=wDrag.trim; wDrag=null; save(); if(t) { const c=find(ibody.dataset.cue); if(c) applyTrimChange(c); } } });
 function applyTrimChange(c){ const r=runsOf(c)[0]; if(r&&r.player&&r.player.el){ try{ if(r.player.el.currentTime<c.startOff) r.player.el.currentTime=c.startOff; }catch(e){} } stripKey=''; }
-ibody.addEventListener('wheel', e=>{ const cv=e.target.closest('[data-wavecur]'); if(!cv) return; const c=find(ibody.dataset.cue); if(!c||!(c.mediaDur>0)) return;
+onIb('wheel', e=>{ const cv=e.target.closest('[data-wavecur]'); if(!cv) return; const c=find(ibody.dataset.cue); if(!c||!(c.mediaDur>0)) return;
   const [x,y,w]=waveXY(e,cv), V=wvOf(c);
   if(e.ctrlKey||e.metaKey||e.altKey){ e.preventDefault(); const tAt=V.t0+x/w*V.span; V.span=clamp(V.span*Math.exp(e.deltaY*(e.ctrlKey?0.012:0.004)),Math.min(c.mediaDur,0.2),c.mediaDur); V.t0=clamp(tAt-x/w*V.span,0,Math.max(0,c.mediaDur-V.span)); }
   else if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){ e.preventDefault(); V.t0=clamp(V.t0+e.deltaX/w*V.span,0,Math.max(0,c.mediaDur-V.span)); }
   else return;
   drawWave(c); drawWaveCursor(); }, {passive:false});
-ibody.addEventListener('dblclick', e=>{ const tr=e.target.closest('.ftrack'); if(!tr) return; const st=tr.closest('.fstrip'); const c=find(ibody.dataset.cue); if(!c||st.classList.contains('off')) return; snapshot(); fSet(st,c,tr.dataset.fk,0); save(); });
+onIb('dblclick', e=>{ const tr=e.target.closest('.ftrack'); if(!tr) return; const st=tr.closest('.fstrip'); const c=find(ibody.dataset.cue); if(!c||st.classList.contains('off')) return; snapshot(); fSet(st,c,tr.dataset.fk,0); save(); });
 function drawFaderMeters(){ const fs=ibody.querySelector('.faders'); if(!fs) return; const c=find(ibody.dataset.cue); if(!c) return;
   const r=runsOf(c).find(x=>x.player&&x.player.ax); const lv=[0,0];
   if(r){ const ax=r.player.ax; [ax.anL,ax.anR].forEach((an,i)=>{ const b=an._b||(an._b=new Float32Array(an.fftSize)); an.getFloatTimeDomainData(b); let m=0; for(let j=0;j<b.length;j++){ const a=Math.abs(b[j]); if(a>m) m=a; } lv[i]=m; }); }
@@ -3041,9 +3056,9 @@ function curFx(){ const c=find(ibody.dataset.cue); if(!c) return {}; const r=fxF
 function commitFx(el){ const {f,DEF}=curFx(); if(!f) return; const pd=DEF[f.type].ps.find(p=>p.k===el.dataset.fxn); let v=parseFloat(toHalf(el.value)); if(isNaN(v)){ renderInspector(); return; } v=clamp(v,pd.min,pd.max); if(f.p[pd.k]!==v){ snapshot(); f.p[pd.k]=v; save(); } setTimeout(renderInspector,0); }
 function renameSurface(name){ const c=find(ibody.dataset.cue); name=String(name).trim(); if(!c||!c.surface||!name||name===c.surface) return; if(settings.surfaces[name]){ toast('✕', true); renderInspector(); return; }
   const old=c.surface; settings.surfaces[name]=settings.surfaces[old]; delete settings.surfaces[old]; walkAll(x=>{ if(x.surface===old) x.surface=name; }); save(); render(); }
-ibody.addEventListener('input', e=>{ const el=e.target; if(!el.matches('input[data-fxp]')) return; const {f,DEF}=curFx(); if(!f) return; const pd=DEF[f.type].ps.find(p=>p.k===el.dataset.fxp);
+onIb('input', e=>{ const el=e.target; if(!el.matches('input[data-fxp]')) return; const {f,DEF}=curFx(); if(!f) return; const pd=DEF[f.type].ps.find(p=>p.k===el.dataset.fxp);
   const v=fxSliderVal(pd, el.value); f.p[pd.k]=v; const n=el.parentNode.querySelector('[data-fxn]'); if(n) n.value=v; save(); });
-ibody.addEventListener('change', e=>{ const el=e.target;
+onIb('change', e=>{ const el=e.target;
   if(el.dataset.fxon){ const c0=find(ibody.dataset.cue); const rr=c0&&fxFind(c0,el.dataset.fxon); const f=rr&&rr.f; if(f){ snapshot(); f.on=el.checked; save(); renderInspector(); } return; }
   if(el.dataset.fxc||el.dataset.fxs||el.dataset.fxk){ const {f}=curFx(); if(!f) return; snapshot(); const k=el.dataset.fxc||el.dataset.fxs||el.dataset.fxk; f.p[k] = el.dataset.fxk ? el.checked : el.value; save(); return; }
   if(el.id==='meshOn'){ const c=find(ibody.dataset.cue); snapshot(); getMap(c).mesh.on=el.checked; if(el.checked){ ose='mesh'; showStage(0,true); } else if(ose==='mesh') ose=null; ovlKey='x'; save(); renderInspector(); return; }
@@ -3053,14 +3068,14 @@ ibody.addEventListener('change', e=>{ const el=e.target;
       settings.surfaces[name]=cloneMap(getMap(c)); c.surface=name; toast(`＋ ${name}`); }
     else c.surface=el.value; save(); render(); return; }
 });
-ibody.addEventListener('keydown', e=>{ if(e.isComposing) return; if(e.key==='Enter' && (e.target.matches('input[data-fxn]')||e.target.id==='surfName')){ e.preventDefault(); e.target.blur(); } });
+onIb('keydown', e=>{ if(e.isComposing) return; if(e.key==='Enter' && (e.target.matches('input[data-fxn]')||e.target.id==='surfName')){ e.preventDefault(); e.target.blur(); } });
 let fxDrag=null, mapResetArmed=0;
-ibody.addEventListener('dragstart', e=>{ const it=e.target.closest && e.target.closest('.fxitem'); if(!it) return; fxDrag=it.dataset.fxsel; e.dataTransfer.effectAllowed='move'; try{ e.dataTransfer.setData('text/plain','fx'); }catch(_){} e.stopPropagation(); });
-ibody.addEventListener('dragover', e=>{ const it=e.target.closest && e.target.closest('.fxitem'); if(!fxDrag||!it) return; e.preventDefault(); e.stopPropagation(); ibody.querySelectorAll('.fxitem').forEach(x=>x.classList.toggle('dragover', x===it)); });
-ibody.addEventListener('drop', e=>{ const it=e.target.closest && e.target.closest('.fxitem'); if(!fxDrag) return; e.preventDefault(); e.stopPropagation();
+onIb('dragstart', e=>{ const it=e.target.closest && e.target.closest('.fxitem'); if(!it) return; fxDrag=it.dataset.fxsel; e.dataTransfer.effectAllowed='move'; try{ e.dataTransfer.setData('text/plain','fx'); }catch(_){} e.stopPropagation(); });
+onIb('dragover', e=>{ const it=e.target.closest && e.target.closest('.fxitem'); if(!fxDrag||!it) return; e.preventDefault(); e.stopPropagation(); ibody.querySelectorAll('.fxitem').forEach(x=>x.classList.toggle('dragover', x===it)); });
+onIb('drop', e=>{ const it=e.target.closest && e.target.closest('.fxitem'); if(!fxDrag) return; e.preventDefault(); e.stopPropagation();
   const c0=find(ibody.dataset.cue); const rr=c0&&fxFind(c0,fxDrag); const list=rr?rr.list:[]; const from=list.findIndex(x=>x.id===fxDrag); if(it && from>=0){ snapshot(); const [f]=list.splice(from,1); const to=list.findIndex(x=>x.id===it.dataset.fxsel); list.splice(to<0?list.length:to,0,f); save(); } fxDrag=null; renderInspector(); });
-ibody.addEventListener('dragend', ()=>{ fxDrag=null; ibody.querySelectorAll('.fxitem').forEach(x=>x.classList.remove('dragover')); });
-ibody.addEventListener('click', e=>{
+onIb('dragend', ()=>{ fxDrag=null; ibody.querySelectorAll('.fxitem').forEach(x=>x.classList.remove('dragover')); });
+onIb('click', e=>{
   const t=e.target;
   if(t.closest('[data-fxadd]')){ t.blur(); openFxBrowser(); return; }
   const del=t.closest('[data-fxdel]');
@@ -3091,7 +3106,7 @@ ibody.addEventListener('click', e=>{
   if(t.id==='mapReset'){ t.blur(); if(Date.now()-mapResetArmed>2000){ mapResetArmed=Date.now(); t.classList.add('danger','armed'); setTimeout(()=>{ if(t.isConnected) t.classList.remove('danger','armed'); },2000); return; }
     mapResetArmed=0; const c=find(ibody.dataset.cue); snapshot(); Object.assign(getMap(c), defMap()); save(); render(); toast('↺'); return; }
 });
-ibody.addEventListener('click', e=>{
+onIb('click', e=>{
   const fsw=e.target.closest('.sw[data-fcolor]'); if(fsw){ const c=find(selected); snapshot(); c.frameColor=fsw.dataset.fcolor||''; save(); render(); return; }
   const sw=e.target.closest('.sw:not(.custom)'); if(sw){ const c=find(selected); snapshot(); c.color = sw.dataset.color || null; render(); return; }
   if(e.target.id==='btnPick'){ e.target.blur(); $('filePick').value=''; $('filePick').click(); }
@@ -3179,7 +3194,7 @@ document.addEventListener('keydown', e=>{
   const t=e.target, typing = !!(t.matches && (t.matches('textarea,[contenteditable=true]') || (t.matches('input') && !['checkbox','radio','range','color','button','submit'].includes(t.type))));
   const modalOpen = [...document.querySelectorAll('.modal')].some(m=>!m.classList.contains('hide'));
   if(e.key==='Escape' && modalOpen){ e.preventDefault(); closeModals(); return; }
-  if(e.key==='Escape' && !typing){ e.preventDefault(); panic(); return; }
+  if(e.key==='Escape' && !typing){ e.preventDefault(); escKey(); return; }
   if(typing || modalOpen) return;
   const mod = e.metaKey || e.ctrlKey;
   if(e.code==='Space'){ e.preventDefault(); if(!e.repeat) go(); return; }
@@ -3313,7 +3328,7 @@ async function rmFrame(){
 }
 function setRmPhones(n){ if(RM.phones===n) return; const was=RM.phones; RM.phones=n; const b=$('btnRemote'); if(b){ b.classList.toggle('on', n>0); $('rmCount').textContent = n>0 ? n : ''; }
   if(n>was) log(`スマホ連携: ${n}台が接続`); else if(n<was) log(`スマホ連携: ${n}台`); if(!$('mRemote').classList.contains('hide')) renderRemote(); }
-const RM_NAME={go:'GO', stop:'停止', panic:'リセット', pause:'一時停止', prev:'前へ', next:'次へ', ph:'選択', fire:'カート', bo:'暗転'};
+const RM_NAME={go:'GO', stop:'STOP', panic:'RESET', pause:'PAUSE', prev:'PREV', next:'NEXT', ph:'選択', fire:'カート', bo:'BLACKOUT'};
 function rmExec(m){
   const c=m.id?find(m.id):null; log(`スマホ: ${RM_NAME[m.c]||m.c}${c?' '+cueLabel(c):''}`);
   switch(m.c){

@@ -16,6 +16,11 @@ Claude が作ったアプリの本体をここにまとめる。どのチャッ�
 
 別のリポジトリにあるもの：dramatic-simulator、aigis-script、uketsuke-keikaku、serifu-take。Alien Lab は Light Operator のサーバーから配信（Claude 上のページは見本用）。
 
+## 決まりごと（全アプリ共通）
+
+- 更新は ⌘Q なしで反映する（動いていないときに自動で入れ替え・開き直し）。
+- 数値をいじるつまみ・バーは画面幅いっぱいにしない（固定の短い幅）。
+
 ## 反映のしかた
 
 - Mac のアプリ：main に送信すると、Mac の mac-updater/update.sh（~/Applications/.apps-updater）が5分以内に取り込む。

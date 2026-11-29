@@ -53,7 +53,17 @@ sync() {
     mkdir -p "$(dirname "$dst/$rel")" && cp -p "$f" "$dst/$rel.new" && mv -f "$dst/$rel.new" "$dst/$rel" && n=$((n+1)) || FAIL=1
   done < <(find "$src" -mindepth 1 -print0)
   [ $n -gt 0 ] && log "反映: $dst（$n 個）"
+  LASTN=$n
   return 0
+}
+# 動いているアプリは終了を待たずに開き直す（動いていなければ何もしない）
+relaunch() {
+  local app="$1" pat="$2" i
+  pgrep -f "$pat" >/dev/null 2>&1 || return 0
+  pkill -f "$pat" 2>/dev/null
+  for i in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "$pat" >/dev/null 2>&1 || break; sleep 1; done
+  pgrep -f "$pat" >/dev/null 2>&1 && pkill -9 -f "$pat" 2>/dev/null
+  sleep 1; open -g "$app" && log "開き直し: $app"
 }
 
 # Light Operator（見張り役 supervisor.sh と鍵は入れ替えない）
@@ -61,8 +71,8 @@ sync "$S/light-operator" "$A/.lightoperator/engine" supervisor.sh opkey.txt topi
 # CH Cut（プリセットはアプリ側で書き換わるので入れ替えない）
 sync "$S/ch-cut" "$A/CHCut" presets __pycache__
 # ARA安全装置・X-FILE 同期
-sync "$S/ara-safety/ARA安全装置.app" "$A/ARA安全装置.app"
-sync "$S/xfile-sync/X-FILE 同期.app" "$A/X-FILE 同期.app"
+sync "$S/ara-safety/ARA安全装置.app" "$A/ARA安全装置.app"; [ "${LASTN:-0}" -gt 0 ] && relaunch "$A/ARA安全装置.app" "ARA安全装置.app/Contents/MacOS"
+sync "$S/xfile-sync/X-FILE 同期.app" "$A/X-FILE 同期.app"; [ "${LASTN:-0}" -gt 0 ] && relaunch "$A/X-FILE 同期.app" "X-FILE 同期.app/Contents/MacOS"
 # Gmail（初回は以前の Safari 版を隠しフォルダへ移して入れ替え、アイコンもそのまま引き継ぐ）
 G="$S/gmail/Gmail.app"; GA="$A/Gmail.app"; GOLD="$D/old/Gmail-safari.app"
 if [ -x "$G/Contents/MacOS/Gmail" ]; then
@@ -88,7 +98,7 @@ if [ -x "$G/Contents/MacOS/Gmail" ]; then
       }
     fi
   else
-    sync "$G" "$GA"
+    sync "$G" "$GA"; [ "${LASTN:-0}" -gt 0 ] && relaunch "$GA" "Gmail.app/Contents/MacOS"
   fi
   [ -d "$G/Contents/_CodeSignature" ] || rm -rf "$GA/Contents/_CodeSignature"
   # アイコン（以前の Gmail のものを使う）
