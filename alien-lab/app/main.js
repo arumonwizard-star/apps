@@ -202,7 +202,7 @@ function createWindow(initial) {
   docs.set(wcId, d); lastActive = d;
   if (d.path) { win.setRepresentedFilename(d.path); app.addRecentDocument(d.path); writeState({ last: d.path }); }
   win.webContents.on('will-prevent-unload', (e) => e.preventDefault());
-  win.webContents.setWindowOpenHandler(() => ({ action: 'allow', overrideBrowserWindowOptions: { backgroundColor: '#000000', autoHideMenuBar: true } }));
+  win.webContents.setWindowOpenHandler((det) => { const o = { backgroundColor: '#000000', autoHideMenuBar: true }; if (det && det.frameName === 'alienlab-textstyle') { o.parent = win; o.backgroundColor = '#262626'; o.minimizable = false; o.fullscreenable = false; } return { action: 'allow', overrideBrowserWindowOptions: o }; });
   win.webContents.on('did-create-window', (child) => { child.webContents.on('will-prevent-unload', (e) => e.preventDefault()); d.kids.add(child); child.on('closed', () => d.kids.delete(child)); });
   win.on('focus', () => { lastActive = d; });
   win.once('ready-to-show', () => { if (!SMOKE) win.show(); });
