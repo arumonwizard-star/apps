@@ -1,4 +1,4 @@
-# 取り込み（Mac）
+# MAX Downloader（Mac）
 
 アプリの中のブラウザで動画を開き、「音声保存」「映像保存」でそのまま保存する。
 
@@ -10,13 +10,13 @@
 - yt-dlp はアプリが1日1回自分で新しくする。部品ごとの作り直しも毎週自動。
 
 ## 反映のしかた
-1. `torikomi/src/main.swift` などを直して main に送信する。
-2. GitHub Actions「取り込み（Mac アプリ）を作成」が Mac で `torikomi/build.sh` を動かし、リリース `torikomi` に Torikomi.zip と latest.json を置く。
+1. `max-downloader/src/main.swift` などを直して main に送信する。
+2. GitHub Actions「MAX Downloader（Mac アプリ）を作成」が Mac で `max-downloader/build.sh` を動かし、リリース `max-downloader` に MAX-Downloader.zip と latest.json を置く。
 3. Mac 側
-   - 入っていなければ mac-updater が ~/Applications/取り込み.app に入れる（起動はしない）。
+   - 入っていなければ mac-updater が ~/Applications/MAX Downloader.app に入れる（起動はしない）。
    - 開いている間は、アプリが10分ごとに新しい版を確認し、保存中でなく前面で使っていないときに自分で入れ替わる（⌘Q 不要）。
    - 閉じているときは mac-updater が入れ替える。
 
 ## テスト
 - Actions の「確認」：部品の署名・版、opus → WAV（24bit・48kHz）の変換、起動の確認。
-- 動作記録：Mac の ~/Library/Logs/取り込み.log
+- 動作記録：Mac の ~/Library/Logs/MAX Downloader.log

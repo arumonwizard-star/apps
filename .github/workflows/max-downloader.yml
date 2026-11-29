@@ -1,8 +1,8 @@
-name: 取り込み（Mac アプリ）を作成
+name: MAX Downloader（Mac アプリ）を作成
 on:
   push:
     branches: [main]
-    paths: ['torikomi/src/**', 'torikomi/Info.plist', 'torikomi/build.sh', 'torikomi/icon.png', '.github/workflows/torikomi.yml']
+    paths: ['max-downloader/src/**', 'max-downloader/Info.plist', 'max-downloader/build.sh', 'max-downloader/icon.png', '.github/workflows/max-downloader.yml']
   schedule:
     - cron: '17 18 * * 1'   # 毎週、中の部品（yt-dlp・deno・ffmpeg）を新しくして作り直す
   workflow_dispatch:
@@ -12,7 +12,7 @@ on:
         default: macos-15
 permissions:
   contents: write
-concurrency: torikomi-build
+concurrency: max-downloader-build
 jobs:
   build:
     runs-on: ${{ inputs.runner || 'macos-15' }}
@@ -20,14 +20,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: 作成
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: bash torikomi/build.sh "${{ github.run_number }}"
+        run: bash max-downloader/build.sh "${{ github.run_number }}"
       - name: 確認
-        working-directory: torikomi
+        working-directory: max-downloader
         run: |
-          A="取り込み.app"; R="$A/Contents/Resources/bin"
-          file "$A/Contents/MacOS/Torikomi" "$R/ffmpeg" "$R/deno" "$R/yt-dlp"
+          A="MAX Downloader.app"; R="$A/Contents/Resources/bin"
+          file "$A/Contents/MacOS/MAXDownloader" "$R/ffmpeg" "$R/deno" "$R/yt-dlp"
           plutil -lint "$A/Contents/Info.plist"
-          codesign -v "$A/Contents/MacOS/Torikomi" && codesign -v "$R/ffmpeg" && codesign -v "$R/deno" && codesign -v "$R/yt-dlp"
+          codesign -v "$A/Contents/MacOS/MAXDownloader" && codesign -v "$R/ffmpeg" && codesign -v "$R/deno" && codesign -v "$R/yt-dlp"
           "$R/yt-dlp" --version
           "$R/deno" --version
           "$R/ffmpeg" -hide_banner -version | head -1
@@ -41,19 +41,19 @@ jobs:
           "$R/yt-dlp" --no-config --js-runtimes "deno:$PWD/$R/deno" --ffmpeg-location "$PWD/$R" -f bestaudio -o "y.%(ext)s" --no-playlist "https://www.youtube.com/watch?v=jNQXAC9IVRw" && ls -la y.* || echo "取得テストは弾かれた（クラウドの Mac のため）"
           rm -f y.*
       - name: 起動の確認
-        working-directory: torikomi
+        working-directory: max-downloader
         run: |
-          "取り込み.app/Contents/MacOS/Torikomi" > run.log 2>&1 &
+          "MAX Downloader.app/Contents/MacOS/MAXDownloader" > run.log 2>&1 &
           P=$!; sleep 8
-          kill -0 $P && echo "起動 OK" || { cat run.log; cat ~/Library/Logs/取り込み.log; exit 1; }
+          kill -0 $P && echo "起動 OK" || { cat run.log; cat "$HOME/Library/Logs/MAX Downloader.log"; exit 1; }
           kill $P || true
-          cat ~/Library/Logs/取り込み.log
-          rm -rf ~/Library/Logs/取り込み.log
+          cat "$HOME/Library/Logs/MAX Downloader.log"
+          rm -rf "$HOME/Library/Logs/MAX Downloader.log"
       - name: 配布用に置く
-        working-directory: torikomi
+        working-directory: max-downloader
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          ditto -c -k --keepParent "取り込み.app" Torikomi.zip
-          echo "{\"version\":\"1.${{ github.run_number }}\",\"file\":\"Torikomi.zip\"}" > latest.json
-          gh release view torikomi >/dev/null 2>&1 || gh release create torikomi --title "取り込み" --notes "Mac 用 取り込み。Torikomi.zip をダウンロードして開く。"
-          gh release upload torikomi Torikomi.zip latest.json --clobber
+          ditto -c -k --keepParent "MAX Downloader.app" MAX-Downloader.zip
+          echo "{\"version\":\"1.${{ github.run_number }}\",\"file\":\"MAX-Downloader.zip\"}" > latest.json
+          gh release view max-downloader >/dev/null 2>&1 || gh release create max-downloader --title "MAX Downloader" --notes "Mac 用 MAX Downloader。MAX-Downloader.zip をダウンロードして開く。"
+          gh release upload max-downloader MAX-Downloader.zip latest.json --clobber

@@ -1,4 +1,4 @@
-// 取り込み（Mac）
+// MAX Downloader（Mac）
 // ・アプリの中のブラウザで動画を開き、そのまま音声（WAV）・映像を保存する
 // ・音声は配信されている一番良い音をそのまま展開して WAV に（再圧縮なし）
 // ・映像は一番高い解像度の元データをそのまま束ねる（再圧縮なし）
@@ -7,14 +7,14 @@ import Cocoa
 import WebKit
 import UniformTypeIdentifiers
 
-let appName = "取り込み"
-let bundleID = "jp.yuito.torikomi"
+let appName = "MAX Downloader"
+let bundleID = "jp.yuito.maxdownloader"
 let home = FileManager.default.homeDirectoryForCurrentUser
 let homeURL = URL(string: "https://www.youtube.com/")!
 let safariUA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15"
-let supportDir = home.appendingPathComponent("Library/Application Support/取り込み")
-let logURL = home.appendingPathComponent("Library/Logs/取り込み.log")
-let releaseBase = "https://github.com/arumonwizard-star/apps/releases/download/torikomi"
+let supportDir = home.appendingPathComponent("Library/Application Support/MAX Downloader")
+let logURL = home.appendingPathComponent("Library/Logs/MAX Downloader.log")
+let releaseBase = "https://github.com/arumonwizard-star/apps/releases/download/max-downloader"
 
 func log(_ s: String) {
     let f = DateFormatter(); f.dateFormat = "MM/dd HH:mm:ss"
@@ -194,7 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         window.delegate = self
         window.minSize = NSSize(width: 720, height: 420)
         window.center()
-        window.setFrameAutosaveName("TorikomiMain")
+        window.setFrameAutosaveName("MaxDownloaderMain")
         window.backgroundColor = NSColor(white: 0.1, alpha: 1)
 
         let cfg = WKWebViewConfiguration()
@@ -704,7 +704,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         let dir = supportDir.appendingPathComponent("update")
         try? fm.removeItem(at: dir)
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        guard let zipURL = URL(string: "\(releaseBase)/Torikomi.zip") else { return }
+        guard let zipURL = URL(string: "\(releaseBase)/MAX-Downloader.zip") else { return }
         URLSession.shared.downloadTask(with: zipURL) { [weak self] tmp, resp, _ in
             guard let self = self, let tmp = tmp, (resp as? HTTPURLResponse)?.statusCode == 200 else { return }
             let zip = dir.appendingPathComponent("a.zip")
@@ -713,8 +713,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             x.arguments = ["-x", "-k", zip.path, dir.path]
             guard (try? x.run()) != nil else { return }
             x.waitUntilExit()
-            let newApp = dir.appendingPathComponent("取り込み.app")
-            guard x.terminationStatus == 0, fm.fileExists(atPath: newApp.appendingPathComponent("Contents/MacOS/Torikomi").path) else {
+            let newApp = dir.appendingPathComponent("MAX Downloader.app")
+            guard x.terminationStatus == 0, fm.fileExists(atPath: newApp.appendingPathComponent("Contents/MacOS/MAXDownloader").path) else {
                 log("更新の展開に失敗"); try? fm.removeItem(at: dir); return
             }
             DispatchQueue.main.async {

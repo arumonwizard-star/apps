@@ -31,23 +31,34 @@ if [ "$ALNEED" = 1 ]; then
   fi
 fi
 
-# 取り込み（Mac アプリ）がまだ無い・閉じていて新しい版があるときに入れる（開いている間はアプリが自分で入れ替わる）
-TK="$A/取り込み.app"
-TKNEED=0
-if [ ! -d "$TK" ]; then TKNEED=1
-elif ! pgrep -f "取り込み.app/Contents/MacOS/Torikomi" >/dev/null 2>&1; then
-  TKV=$(defaults read "$TK/Contents/Info" CFBundleShortVersionString 2>/dev/null)
-  TKL=$(curl -fsSL -m 15 https://github.com/arumonwizard-star/apps/releases/download/torikomi/latest.json 2>/dev/null | sed -n 's/.*"version":"\([0-9.]*\)".*/\1/p')
-  [ -n "$TKL" ] && [ -n "$TKV" ] && [ "$TKL" != "$TKV" ] && [ "$(printf '%s\n%s\n' "$TKV" "$TKL" | sort -V | tail -1)" = "$TKL" ] && TKNEED=1
+# 以前の名前（取り込み）のアプリと、その記録・設定を片付ける（閉じているときだけ）
+OLDTK="$A/取り込み.app"
+if [ -d "$OLDTK" ] && ! pgrep -f "取り込み.app/Contents/MacOS/Torikomi" >/dev/null 2>&1; then
+  rm -rf "$OLDTK" "$HOME/Library/Application Support/取り込み" "$HOME/Library/Logs/取り込み.log" \
+    "$HOME/Library/WebKit/jp.yuito.torikomi" "$HOME/Library/Caches/jp.yuito.torikomi" "$HOME/Library/HTTPStorages/jp.yuito.torikomi" \
+    "$HOME/Library/Saved Application State/jp.yuito.torikomi.savedState"
+  defaults delete jp.yuito.torikomi >/dev/null 2>&1
+  log "以前の 取り込み.app を片付けました"
 fi
-if [ "$TKNEED" = 1 ]; then
-  if curl -fsSL -m 900 -o "$D/torikomi.zip" https://github.com/arumonwizard-star/apps/releases/download/torikomi/Torikomi.zip; then
-    rm -rf "$D/torikomi-new" && mkdir -p "$D/torikomi-new" && ditto -x -k "$D/torikomi.zip" "$D/torikomi-new" \
-      && [ -d "$D/torikomi-new/取り込み.app" ] && ! pgrep -f "取り込み.app/Contents/MacOS/Torikomi" >/dev/null 2>&1 \
-      && rm -rf "$TK.old" && { [ ! -d "$TK" ] || mv "$TK" "$TK.old"; } && mv "$D/torikomi-new/取り込み.app" "$TK" && rm -rf "$TK.old" && xattr -dr com.apple.quarantine "$TK" 2>/dev/null
-    [ -d "$TK.old" ] && [ ! -d "$TK" ] && mv "$TK.old" "$TK"
-    [ -d "$TK" ] && log "取り込み を入れました（$(defaults read "$TK/Contents/Info" CFBundleShortVersionString 2>/dev/null)）" && /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$TK" 2>/dev/null
-    rm -rf "$D/torikomi-new" "$D/torikomi.zip"
+
+# MAX Downloader（Mac アプリ）がまだ無い・閉じていて新しい版があるときに入れる（開いている間はアプリが自分で入れ替わる）
+MD="$A/MAX Downloader.app"
+MDPAT="MAX Downloader.app/Contents/MacOS/MAXDownloader"
+MDNEED=0
+if [ ! -d "$MD" ]; then MDNEED=1
+elif ! pgrep -f "$MDPAT" >/dev/null 2>&1; then
+  MDV=$(defaults read "$MD/Contents/Info" CFBundleShortVersionString 2>/dev/null)
+  MDL=$(curl -fsSL -m 15 https://github.com/arumonwizard-star/apps/releases/download/max-downloader/latest.json 2>/dev/null | sed -n 's/.*"version":"\([0-9.]*\)".*/\1/p')
+  [ -n "$MDL" ] && [ -n "$MDV" ] && [ "$MDL" != "$MDV" ] && [ "$(printf '%s\n%s\n' "$MDV" "$MDL" | sort -V | tail -1)" = "$MDL" ] && MDNEED=1
+fi
+if [ "$MDNEED" = 1 ]; then
+  if curl -fsSL -m 900 -o "$D/maxdl.zip" https://github.com/arumonwizard-star/apps/releases/download/max-downloader/MAX-Downloader.zip; then
+    rm -rf "$D/maxdl-new" && mkdir -p "$D/maxdl-new" && ditto -x -k "$D/maxdl.zip" "$D/maxdl-new" \
+      && [ -d "$D/maxdl-new/MAX Downloader.app" ] && ! pgrep -f "$MDPAT" >/dev/null 2>&1 \
+      && rm -rf "$MD.old" && { [ ! -d "$MD" ] || mv "$MD" "$MD.old"; } && mv "$D/maxdl-new/MAX Downloader.app" "$MD" && rm -rf "$MD.old" && xattr -dr com.apple.quarantine "$MD" 2>/dev/null
+    [ -d "$MD.old" ] && [ ! -d "$MD" ] && mv "$MD.old" "$MD"
+    [ -d "$MD" ] && log "MAX Downloader を入れました（$(defaults read "$MD/Contents/Info" CFBundleShortVersionString 2>/dev/null)）" && /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$MD" 2>/dev/null
+    rm -rf "$D/maxdl-new" "$D/maxdl.zip"
   fi
 fi
 
