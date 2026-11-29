@@ -312,11 +312,12 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionCheckHandler((wc, perm) => ok.has(perm));
   if (process.platform === 'darwin') { try { session.defaultSession.setDevicePermissionHandler(() => true); } catch {} }
   remote.start();
+  await Promise.race([updateUI(), new Promise((r) => setTimeout(r, 5000))]); chooseUI(); // 最初のウィンドウから最新の版
   ready = true;
   const argFiles = process.argv.slice(1).filter((a) => /\.(alienlab|json)$/i.test(a) && fs.existsSync(a)); pendingOpen.push(...argFiles);
   await startDocs();
   if (SMOKE) return smokeTest();
-  setTimeout(updateUI, 8000); setInterval(updateUI, 30 * 60 * 1000);
+  setInterval(updateUI, 3 * 60 * 1000);
   setTimeout(updateShell, 20000); setInterval(updateShell, 30 * 60 * 1000);
 });
 
