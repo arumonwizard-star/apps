@@ -1,0 +1,1 @@
+ALTER TABLE items ADD COLUMN pdf_at INTEGER;

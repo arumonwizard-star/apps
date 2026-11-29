@@ -1,0 +1,26 @@
+name = "x-file"
+main = "src/worker.js"
+compatibility_date = "2025-06-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/oauth/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "x-file"
+database_id = "ここに wrangler d1 create で表示された ID を貼る"
+
+[vars]
+# YouTube の審査が通ったら "true" にすると、アプリから直接アップロードできるようになります
+YT_DIRECT_UPLOAD = "false"
+
+# 以下はシークレットとして登録します（wrangler secret put で設定。ここには書かない）
+# PASSCODE           メンバー用の合言葉
+# ADMIN_PASSCODE     管理者用の合言葉（YouTube連携の設定に使う）
+# TOKEN_SECRET       ランダムな長い文字列
+# GYAZO_ACCESS_TOKEN Gyazo のアクセストークン（画像の保存先）
+# IMGBB_API_KEY      （Gyazo を使わない場合のみ）ImgBB の API キー
+# GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET  （審査後の直接アップロード用）

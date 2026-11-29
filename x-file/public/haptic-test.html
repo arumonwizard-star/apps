@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>振動の確認 | X-FILE</title>
+<style>
+  body { margin: 0; padding: 20px 16px 60px; background: #14121c; color: #eee; font: 16px/1.5 -apple-system, "Hiragino Sans", sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  .row { display: flex; align-items: center; gap: 14px; padding: 14px; margin-bottom: 10px; border-radius: 14px; background: #221f2e; }
+  .num { flex: none; width: 34px; height: 34px; border-radius: 50%; background: #7b9bff; color: #10121a; font-weight: 800; display: grid; place-items: center; }
+  .box { position: relative; width: 120px; height: 56px; border-radius: 12px; background: #34304a; display: grid; place-items: center; flex: none; font-weight: 700; }
+  .cover { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
+  .o0 { opacity: .011; }
+  .o1 { opacity: .2; }
+  button { font: inherit; font-weight: 700; color: #fff; background: #34304a; border: 0; border-radius: 12px; width: 120px; height: 56px; flex: none; }
+  .hide { position: fixed; left: 0; bottom: 0; width: 51px; height: 31px; opacity: .01; pointer-events: none; }
+</style>
+</head>
+<body>
+<h1>振動の確認</h1>
+
+<div class="row"><span class="num">1</span><input type="checkbox" switch></div>
+<div class="row"><span class="num">2</span><div class="box">押す<input type="checkbox" switch class="cover o0"></div></div>
+<div class="row"><span class="num">3</span><div class="box">押す<input type="checkbox" switch class="cover o1"></div></div>
+<div class="row"><span class="num">4</span><div class="box" id="b4">押す<input type="checkbox" switch class="cover o0"></div></div>
+<div class="row"><span class="num">5</span><label class="box">押す<input type="checkbox" switch style="position:absolute;opacity:.011;width:1px;height:1px"></label></div>
+<div class="row"><span class="num">6</span><button id="b6">押す</button></div>
+<div class="row"><span class="num">7</span><button id="b7">押す</button></div>
+<div class="row"><span class="num">8</span><button id="b8">押す</button></div>
+
+<label class="hide" id="hid"><input type="checkbox" switch tabindex="-1"></label>
+<script>
+  // 4：アプリと同じく、押した瞬間に pointerdown を受け取る
+  document.getElementById('b4').addEventListener('pointerdown', () => {}, { passive: true });
+  // 6：画面の隅の見えないスイッチを、押したときに切り替える
+  document.getElementById('b6').addEventListener('click', () => document.getElementById('hid').click());
+  // 7：その場でスイッチを作って切り替える（作ってすぐ消す）
+  document.getElementById('b7').addEventListener('click', () => {
+    const l = document.createElement('label'); l.style.display = 'none';
+    const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); l.appendChild(i);
+    document.head.appendChild(l); l.click(); l.remove();
+  });
+  // 8：見えないスイッチの input を直接切り替える
+  document.getElementById('b8').addEventListener('click', () => document.querySelector('#hid input').click());
+</script>
+</body>
+</html>

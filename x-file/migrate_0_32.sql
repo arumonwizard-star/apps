@@ -1,0 +1,2 @@
+ALTER TABLE avatars ADD COLUMN orig TEXT;
+ALTER TABLE avatars ADD COLUMN crop TEXT;

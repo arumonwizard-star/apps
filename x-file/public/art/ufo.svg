@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 110">
+  <!-- 仮のイラスト：同じ名前のファイルで差し替えてください -->
+  <ellipse cx="100" cy="46" rx="38" ry="34" fill="#9fe7ff" opacity=".85"/>
+  <ellipse cx="88" cy="34" rx="10" ry="7" fill="#fff" opacity=".7"/>
+  <ellipse cx="100" cy="66" rx="94" ry="24" fill="#b9c2d0"/>
+  <ellipse cx="100" cy="60" rx="94" ry="20" fill="#d9dfe8"/>
+  <ellipse cx="100" cy="82" rx="40" ry="9" fill="#7d8899"/>
+  <circle cx="30" cy="66" r="6" fill="#ffd54f"/><circle cx="65" cy="74" r="6" fill="#ff8a65"/>
+  <circle cx="100" cy="77" r="6" fill="#ffd54f"/><circle cx="135" cy="74" r="6" fill="#ff8a65"/>
+  <circle cx="170" cy="66" r="6" fill="#ffd54f"/>
+</svg>

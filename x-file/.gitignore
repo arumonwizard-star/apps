@@ -1,0 +1,6 @@
+env.sh
+state.json
+.dev.vars
+.wrangler/
+node_modules/
+backup/

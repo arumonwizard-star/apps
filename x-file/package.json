@@ -1,0 +1,14 @@
+{
+  "name": "x-file",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:init:local": "wrangler d1 execute x-file --local --file=schema.sql",
+    "db:init": "wrangler d1 execute x-file --remote --file=schema.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

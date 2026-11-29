@@ -1,0 +1,2 @@
+ALTER TABLE items ADD COLUMN pdf_req_at INTEGER;
+ALTER TABLE items ADD COLUMN pdf_req_by TEXT;

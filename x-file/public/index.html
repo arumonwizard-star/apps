@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#111317">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="X-FILE">
+  <title>X-FILE</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/fonts/stick.css">
+  <link rel="stylesheet" href="/style.css" onerror="if(!this.dataset.r){this.dataset.r=1;var l=this;setTimeout(function(){l.href=l.href.split('&r=')[0]+(l.href.indexOf('?')<0?'?':'&')+'r='+Date.now()},600)}">
+</head>
+<body>
+  <!-- ログイン -->
+  <section id="login" class="login" hidden>
+    <form id="loginForm" class="login-card">
+      <img src="/icon-192.png" alt="" class="login-logo">
+      <h1>X-FILE</h1>
+      <label>名前<input id="loginName" type="text" maxlength="40" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+      <label>パスワード<input id="loginPass" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+      <p id="loginError" class="error" hidden></p>
+      <button class="btn primary wide" type="submit">ログイン</button>
+      <button class="btn wide login-alt" type="button" id="loginGuest" hidden>名前だけで見る</button>
+      <button class="btn wide login-alt" type="button" id="loginBack" hidden>パスワードでログイン</button>
+      <p class="legal">動画は <strong>YouTube</strong> に保存・再生されます（YouTube API サービスを使用）<br><a href="/privacy.html" target="_blank">プライバシーポリシー</a> ・ <a href="/terms.html" target="_blank">利用規約</a> ・ <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube 利用規約</a></p>
+    </form>
+  </section>
+
+  <div id="graveyard" class="graveyard" aria-hidden="true"><i class="moon"></i><i class="stars"></i><i class="fog f1"></i><i class="fog f2"></i><i class="tombs"></i></div>
+
+  <!-- アプリ本体 -->
+  <section id="app" class="app" hidden>
+    <div id="sideBackdrop" class="side-backdrop" hidden></div>
+    <aside class="side" id="side" aria-label="メニュー">
+      <div class="side-brand"><img src="/icon-192.png" alt=""><span>X-FILE</span></div>
+      <button id="sideNew" class="side-new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新規</button>
+      <nav class="side-nav">
+        <button id="sideHome" class="side-link"><svg viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg><span>ハイパードライブ</span></button>
+        <button id="sideMe" class="side-link"><svg viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><circle cx="12" cy="12.6" r="2.3"/><path d="M7.8 19.6a4.3 4.3 0 0 1 8.4 0"/></svg><span>マイドライブ</span></button>
+        <button id="sideBms" class="side-link"><svg viewBox="0 0 24 24"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg><span>ブックマーク</span></button>
+        <button id="sideRecent" class="side-link"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>最近使った項目</span></button>
+        <button id="sideAlbums" class="side-link"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="15" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/><path d="M3 17l4-4 3 3 3-3 5 5"/></svg><span>アルバム</span></button>
+        <button id="sideHistory" class="side-link"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span>履歴</span><i class="dot" id="sideDot" hidden></i></button>
+        <div id="sideMore"></div>
+      </nav>
+      <div id="sideOnline" class="side-online" role="button" tabindex="0"></div>
+      <div class="side-foot">
+        <button id="sideUser" class="side-user"><span class="avatar small" id="sideAvatar"></span><span id="sideName"></span></button>
+        <div class="side-ver" id="sideVer"></div>
+      </div>
+    </aside>
+    <div class="main">
+    <header class="topbar">
+      <button id="backBtn" class="icon-btn" aria-label="戻る" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="search">
+        <button id="drawerBtn" class="drawer-btn" type="button" aria-label="メニュー"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <svg viewBox="0 0 24 24" class="search-ic"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+        <input id="searchInput" type="search" placeholder="ドライブ内を検索" enterkeyhint="search">
+        <button id="netChip" class="chip net" hidden></button>
+      </div>
+      <button id="onlineBtn" class="online-btn" aria-label="ログイン状況" hidden></button>
+      <button id="menuBtn" class="avatar" aria-label="アカウント"></button>
+    </header>
+
+    <div class="subbar">
+      <nav id="crumbs" class="crumbs" aria-label="現在の場所"></nav>
+      <div id="hereStack" class="here-stack" hidden></div>
+      <div class="tools">
+        <button id="sortBtn" class="chip" aria-label="並び替え">新しい順</button>
+        <button id="viewBtn" class="icon-btn small" aria-label="表示切り替え"></button>
+      </div>
+    </div>
+
+    <div id="filters" class="filters" role="tablist">
+      <button class="chip album-chip" id="bmChip"><svg viewBox="0 0 24 24"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg>ブックマーク</button>
+      <button class="chip album-chip" id="albumChip"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="15" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/><path d="M3 17l4-4 3 3 3-3 5 5"/></svg>アルバム</button>
+      <button class="chip on" data-filter="all">すべて</button>
+      <button class="chip" data-filter="folder">フォルダ</button>
+      <button class="chip" data-filter="video">動画</button>
+      <button class="chip" data-filter="image">画像</button>
+      <button class="chip" data-filter="audio">音源</button>
+      <button class="chip" data-filter="file">ファイル</button>
+    </div>
+
+    <main id="list" class="list grid" aria-live="polite"></main>
+    </div>
+
+    <nav id="bottomNav" class="bottom-nav" aria-label="ページ">
+      <button data-bn="home"><span class="bn-ic"><svg viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg></span>ハイパードライブ</button>
+      <button data-bn="me"><span class="bn-ic"><svg viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><circle cx="12" cy="12.6" r="2.3"/><path d="M7.8 19.6a4.3 4.3 0 0 1 8.4 0"/></svg></span>マイドライブ</button>
+      <button data-bn="recent"><span class="bn-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>最近</button>
+      <button data-bn="albums"><span class="bn-ic"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="15" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/><path d="M3 17l4-4 3 3 3-3 5 5"/></svg></span>アルバム</button>
+      <button data-bn="history"><span class="bn-ic"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><i class="dot" id="bnDot" hidden></i></span>履歴</button>
+    </nav>
+    <div id="selBar" class="sel-bar" hidden><button id="selCancel" class="sel-x" aria-label="選択の解除"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span id="selCount">0</span><button data-sel="move">移動</button><button data-sel="dup">複製</button><button data-sel="share">共有</button><button data-sel="delete" class="danger-text">削除</button></div>
+    <button id="fab" class="fab" aria-label="追加"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>新規</span></button>
+  </section>
+
+  <!-- 下から出るシート -->
+  <div id="sheetWrap" class="sheet-wrap" hidden>
+    <div class="sheet-backdrop" data-close></div>
+    <div id="sheet" class="sheet" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <!-- ビューア -->
+  <div id="viewer" class="viewer" hidden>
+    <div class="viewer-top">
+      <button class="icon-btn light" data-vclose aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div class="viewer-title"><strong id="vTitle"></strong><span id="vMeta"></span></div>
+<div id="vHere" class="here-stack v" hidden></div>
+      <button class="icon-btn light" id="vNotify" aria-label="通知を送る"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></svg></button>
+      <button class="icon-btn light" id="vCall" aria-label="呼び出し"><svg viewBox="0 0 24 24"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V13M8 12l-1.7-2.2a1.5 1.5 0 0 0-2.4 1.8L7 17.5c1.2 2.2 3 3.5 5.5 3.5 3 0 5.5-2.3 5.5-5.5V13"/></svg></button>
+      <button class="icon-btn light vbm" id="vBm" aria-label="ブックマーク"><svg viewBox="0 0 24 24"><path d="M6 3.5h12v17l-6-4.2-6 4.2z"/></svg></button>
+            <button class="icon-btn light" id="vZoomReset" aria-label="拡大を解除"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M7.5 10.5h6"/></svg></button>
+            <button class="icon-btn light" id="vFull" aria-label="全画面"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button class="icon-btn light" id="vMore" aria-label="その他"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></button>
+    </div>
+    <div id="vStage" class="viewer-stage"></div>
+    <button id="vFsExit" class="fs-exit" type="button" aria-label="全画面を終わる"><svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
+    <div id="fsHint" class="fs-hint" hidden>スマホを横向きにすると大きく見られます</div>
+    <button class="nav prev" id="vPrev" aria-label="前へ"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="nav next" id="vNext" aria-label="次へ"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <div class="viewer-foot" id="vFoot">
+    <div id="vStrip" class="v-strip" hidden></div>
+    <div id="vWho" class="v-who" hidden></div>
+    <div class="v-social"><div id="vReacts" class="reacts"></div><button id="vCmt" class="v-cmt" type="button"></button></div>
+    <div class="viewer-bottom"><button id="vCall" class="btn ghost light" type="button" aria-label="呼び出し"><svg viewBox="0 0 24 24"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V13M17 9.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.7-2.3L4.5 14.6a1.6 1.6 0 0 1 2.4-2.1L8 14"/></svg></button><button id="vDl" class="btn ghost light" type="button"><svg viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 18v1a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1"/></svg>ダウンロード</button><a id="vOpen" class="btn ghost light" target="_blank" rel="noopener"></a></div>
+    </div>
+  </div>
+
+  <!-- 確認ダイアログ -->
+  <div id="dialogWrap" class="dialog-wrap" hidden>
+    <form id="dialog" class="dialog" method="dialog"></form>
+  </div>
+
+  <div id="dropZone" class="drop-zone" hidden><div><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><strong>ここにドロップして追加</strong><span id="dropWhere"></span></div></div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="/guide/guide.js"></script>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

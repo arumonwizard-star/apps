@@ -1,0 +1,4 @@
+ALTER TABLE items ADD COLUMN updated_at INTEGER;
+ALTER TABLE items ADD COLUMN duration REAL;
+CREATE TABLE IF NOT EXISTS views (item_id TEXT NOT NULL, who TEXT NOT NULL, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (item_id, who));
+CREATE INDEX IF NOT EXISTS views_item ON views(item_id, last_at);

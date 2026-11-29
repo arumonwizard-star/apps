@@ -1,0 +1,2 @@
+UPDATE items SET host = 'cosense', host_id = '暗転骸骨　クレジット', mime = 'text/x-cosense', name = '暗転骸骨　クレジット', preview = NULL, thumb_url = NULL WHERE id = 'ef89f6faa31045d4';
+UPDATE items SET host = 'cosense', host_id = '暗転骸骨キャラメモ', mime = 'text/x-cosense', name = '暗転骸骨キャラメモ', page_url = 'https://scrapbox.io/alienspot/' || '%E6%9A%97%E8%BB%A2%E9%AA%B8%E9%AA%A8%E3%82%AD%E3%83%A3%E3%83%A9%E3%83%A1%E3%83%A2', preview = NULL, thumb_url = NULL WHERE id = '44b6b482642349b8';
