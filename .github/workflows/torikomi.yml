@@ -1,0 +1,59 @@
+name: 取り込み（Mac アプリ）を作成
+on:
+  push:
+    branches: [main]
+    paths: ['torikomi/src/**', 'torikomi/Info.plist', 'torikomi/build.sh', 'torikomi/icon.png', '.github/workflows/torikomi.yml']
+  schedule:
+    - cron: '17 18 * * 1'   # 毎週、中の部品（yt-dlp・deno・ffmpeg）を新しくして作り直す
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 実行する Mac の種類（混んでいるときに変える）
+        default: macos-15
+permissions:
+  contents: write
+concurrency: torikomi-build
+jobs:
+  build:
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 作成
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash torikomi/build.sh "${{ github.run_number }}"
+      - name: 確認
+        working-directory: torikomi
+        run: |
+          A="取り込み.app"; R="$A/Contents/Resources/bin"
+          file "$A/Contents/MacOS/Torikomi" "$R/ffmpeg" "$R/deno" "$R/yt-dlp"
+          plutil -lint "$A/Contents/Info.plist"
+          codesign -v "$A/Contents/MacOS/Torikomi" && codesign -v "$R/ffmpeg" && codesign -v "$R/deno" && codesign -v "$R/yt-dlp"
+          "$R/yt-dlp" --version
+          "$R/deno" --version
+          "$R/ffmpeg" -hide_banner -version | head -1
+          # 音の変換が劣化なく通ることを確認（48kHz の正弦波 → opus → WAV 24bit）
+          "$R/ffmpeg" -hide_banner -loglevel error -f lavfi -i "sine=frequency=1000:sample_rate=48000:duration=3" -c:a libopus -b:a 160k t.webm
+          "$R/ffmpeg" -hide_banner -loglevel error -i t.webm -map 0:a:0 -vn -c:a pcm_s24le -map_metadata -1 t.wav
+          afinfo t.wav | grep -E "48000|24-bit|Data format"
+          afinfo t.wav | grep -q 48000
+          rm -f t.webm t.wav
+          # 実際の取得（クラウドの Mac は弾かれることがあるので、失敗しても止めない）
+          "$R/yt-dlp" --no-config --js-runtimes "deno:$PWD/$R/deno" --ffmpeg-location "$PWD/$R" -f bestaudio -o "y.%(ext)s" --no-playlist "https://www.youtube.com/watch?v=jNQXAC9IVRw" && ls -la y.* || echo "取得テストは弾かれた（クラウドの Mac のため）"
+          rm -f y.*
+      - name: 起動の確認
+        working-directory: torikomi
+        run: |
+          "取り込み.app/Contents/MacOS/Torikomi" > run.log 2>&1 &
+          P=$!; sleep 8
+          kill -0 $P && echo "起動 OK" || { cat run.log; cat ~/Library/Logs/取り込み.log; exit 1; }
+          kill $P || true
+          cat ~/Library/Logs/取り込み.log
+          rm -rf ~/Library/Logs/取り込み.log
+      - name: 配布用に置く
+        working-directory: torikomi
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          ditto -c -k --keepParent "取り込み.app" Torikomi.zip
+          echo "{\"version\":\"1.${{ github.run_number }}\",\"file\":\"Torikomi.zip\"}" > latest.json
+          gh release view torikomi >/dev/null 2>&1 || gh release create torikomi --title "取り込み" --notes "Mac 用 取り込み。Torikomi.zip をダウンロードして開く。"
+          gh release upload torikomi Torikomi.zip latest.json --clobber

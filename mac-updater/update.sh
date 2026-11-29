@@ -31,6 +31,26 @@ if [ "$ALNEED" = 1 ]; then
   fi
 fi
 
+# 取り込み（Mac アプリ）がまだ無い・閉じていて新しい版があるときに入れる（開いている間はアプリが自分で入れ替わる）
+TK="$A/取り込み.app"
+TKNEED=0
+if [ ! -d "$TK" ]; then TKNEED=1
+elif ! pgrep -f "取り込み.app/Contents/MacOS/Torikomi" >/dev/null 2>&1; then
+  TKV=$(defaults read "$TK/Contents/Info" CFBundleShortVersionString 2>/dev/null)
+  TKL=$(curl -fsSL -m 15 https://github.com/arumonwizard-star/apps/releases/download/torikomi/latest.json 2>/dev/null | sed -n 's/.*"version":"\([0-9.]*\)".*/\1/p')
+  [ -n "$TKL" ] && [ -n "$TKV" ] && [ "$TKL" != "$TKV" ] && [ "$(printf '%s\n%s\n' "$TKV" "$TKL" | sort -V | tail -1)" = "$TKL" ] && TKNEED=1
+fi
+if [ "$TKNEED" = 1 ]; then
+  if curl -fsSL -m 900 -o "$D/torikomi.zip" https://github.com/arumonwizard-star/apps/releases/download/torikomi/Torikomi.zip; then
+    rm -rf "$D/torikomi-new" && mkdir -p "$D/torikomi-new" && ditto -x -k "$D/torikomi.zip" "$D/torikomi-new" \
+      && [ -d "$D/torikomi-new/取り込み.app" ] && ! pgrep -f "取り込み.app/Contents/MacOS/Torikomi" >/dev/null 2>&1 \
+      && rm -rf "$TK.old" && { [ ! -d "$TK" ] || mv "$TK" "$TK.old"; } && mv "$D/torikomi-new/取り込み.app" "$TK" && rm -rf "$TK.old" && xattr -dr com.apple.quarantine "$TK" 2>/dev/null
+    [ -d "$TK.old" ] && [ ! -d "$TK" ] && mv "$TK.old" "$TK"
+    [ -d "$TK" ] && log "取り込み を入れました（$(defaults read "$TK/Contents/Info" CFBundleShortVersionString 2>/dev/null)）" && /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$TK" 2>/dev/null
+    rm -rf "$D/torikomi-new" "$D/torikomi.zip"
+  fi
+fi
+
 SHA=$(curl -fsS -m 15 -H "Accept: application/vnd.github.sha" https://api.github.com/repos/arumonwizard-star/apps/commits/main) || exit 0
 case "$SHA" in *[!0-9a-f]*|"") exit 0;; esac
 [ "$SHA" = "$(cat sha 2>/dev/null)" ] && exit 0

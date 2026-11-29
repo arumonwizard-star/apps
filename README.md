@@ -11,6 +11,7 @@ Claude が作ったアプリの本体をここにまとめる。どのチャッ�
 | ara-safety | ARA安全装置 | Mac：~/Applications/ARA安全装置.app |
 | xfile-sync | X-FILE 同期 | Mac：~/Applications/X-FILE 同期.app |
 | gmail | Gmail（閉じても受信・Dockに未読数・バナー通知） | Mac：~/Applications/Gmail.app |
+| torikomi | 取り込み（動画の音声・映像を劣化なしで保存） | Mac：~/Applications/取り込み.app ／ 配布：https://github.com/arumonwizard-star/apps/releases/tag/torikomi |
 | x-file | X-FILE | Cloudflare Workers（未移行） |
 | alien-lab/app | Alien Lab（Mac アプリ。.alienlab をダブルクリックで開く） | Mac：~/Applications/Alien Lab.app ／ 配布：https://github.com/arumonwizard-star/apps/releases/tag/alien-lab |
 
