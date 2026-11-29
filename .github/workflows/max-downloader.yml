@@ -57,3 +57,5 @@ jobs:
           echo "{\"version\":\"1.${{ github.run_number }}\",\"file\":\"MAX-Downloader.zip\"}" > latest.json
           gh release view max-downloader >/dev/null 2>&1 || gh release create max-downloader --title "MAX Downloader" --notes "Mac 用 MAX Downloader。MAX-Downloader.zip をダウンロードして開く。"
           gh release upload max-downloader MAX-Downloader.zip latest.json --clobber
+          # 以前の名前（取り込み）の配布を片付ける
+          gh release delete torikomi --cleanup-tag -y 2>/dev/null || true
