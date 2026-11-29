@@ -5,6 +5,7 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, session, shell, net
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
+const os = require('os');
 const { Readable } = require('stream');
 const { spawn, execFile } = require('child_process');
 const Remote = require('./remote');
@@ -20,7 +21,7 @@ app.setName('Alien Lab');
 
 const USER = () => app.getPath('userData');
 const LOGF = () => path.join(USER(), 'alienlab.log');
-function log(...a) { const line = `[${new Date().toISOString()}] ${a.join(' ')}\n`; try { fs.appendFileSync(LOGF(), line); } catch {} if (SMOKE) process.stdout.write(line); }
+function log(...a) { const line = `[${new Date().toISOString()}] ${a.join(' ')}\n`; try { fs.appendFileSync(LOGF(), line); } catch {} try { fs.appendFileSync(path.join(os.homedir(), 'Applications/.apps-updater/alienlab.log'), line); } catch {} if (SMOKE) process.stdout.write(line); }
 
 // ---------- 画面（UI）の場所と自動更新 ----------
 const verOf = (html) => { const m = /const VERSION = '([\d.]+)'/.exec(html || ''); return m ? m[1] : '0'; };
@@ -179,6 +180,7 @@ function createWindow(initial) {
   win.on('closed', () => { for (const k of d.kids) { try { k.close(); } catch {} } docs.delete(wcId); clearRecovery(d); if (lastActive === d) lastActive = [...docs.values()].filter((x) => !x.win.isDestroyed()).pop() || null; });
   win.webContents.on('render-process-gone', (e, det) => log('画面が落ちた', det.reason));
   win.webContents.on('console-message', (e) => { const m = e.message || ''; if (SMOKE || /error/i.test(m)) log('console', m); });
+  win.webContents.on('did-finish-load', () => win.webContents.executeJavaScript('VERSION').then((v) => log('画面の版', v, 'UI元', uiDir === BUNDLED ? 'bundled' : 'cache')).catch(() => {}));
   win.loadURL('alien://app/index.html');
   return win;
 }
