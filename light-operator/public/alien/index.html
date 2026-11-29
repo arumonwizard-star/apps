@@ -159,6 +159,7 @@ button{font:inherit;color:inherit}
 .row.colored .zero{color:#c9c9c9}
 .row .tgt{color:#bdbdbd}
 .row .tgt.bad{color:var(--err)}
+.row [data-act].glow{box-shadow:inset 0 0 0 1.5px #3ec36b,0 0 7px 1px rgba(62,195,107,.65);border-radius:3px}
 .row .prog{position:absolute;left:0;top:3px;bottom:3px;background:rgba(62,195,107,.28);border-radius:2px;pointer-events:none}
 .row .cont{justify-content:center;padding:0;color:#cfcfcf}
 .row .cont svg{width:12px;height:14px}
@@ -221,7 +222,7 @@ textarea.in{height:auto;padding:6px;resize:none;width:100%}
 .small{color:var(--dim);font-size:12.5px}
 .sect{color:#cfcfcf;font-weight:600;margin:2px 0 8px}
 .wave canvas{position:absolute;inset:0;width:100%;height:100%}.wave #waveCur{cursor:crosshair}
-.wave{height:84px;background:#141414;border:1px solid #333;border-radius:4px;position:relative;margin-bottom:10px}
+.wave{height:104px;background:#141414;border:1px solid #333;border-radius:4px;position:relative;margin-bottom:10px}
 .wave canvas{width:100%;height:100%;display:block}
 input[type=range]{-webkit-appearance:none;appearance:none;width:260px;height:18px;background:transparent;margin:0}
 input[type=range]::-webkit-slider-runnable-track{height:2px;background:#5a5a5a;border-radius:1px}
@@ -627,7 +628,7 @@ button,input,select,textarea{font-family:inherit}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.22.3';
+const VERSION = '0.23.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -725,7 +726,7 @@ const DEFAULT_DUR = {fade:5,wait:5};
 const COLORS = [null,'#e5484d','#f08c2e','#e8c53a','#3ec36b','#2fb8b0','#3b8ee8','#9a62e0','#e05a9c','#8a8a8a'];
 const CONT_LABEL = {'none':['継続しない'], 'auto-continue':['自動継続'], 'auto-follow':['自動追従']};
 const CART_ICON = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1"/><rect x="9" y="9" width="5.5" height="5.5" rx="1"/></svg>`;
-const ARROW = `<svg viewBox="0 0 11 11"><path d="M2 1.5L9.5 5.5 2 9.5z" fill="currentColor"/></svg>`;
+const ARROW = `<svg viewBox="0 0 11 11"><path d="M1.5 2.3H5.2L9.8 5.5 5.2 8.7H1.5z" fill="currentColor"/></svg>`;
 const ST_RUN = `<svg viewBox="0 0 12 12"><path d="M2.5 1.5L10.5 6 2.5 10.5z" fill="#3ec36b"/></svg>`;
 const ST_PRE = `<svg viewBox="0 0 12 12"><path d="M2.5 1.5L10.5 6 2.5 10.5z" fill="none" stroke="#3ec36b" stroke-width="1.3"/></svg>`;
 const ST_HOLD = `<svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" rx="1" fill="#3ec36b" opacity=".75"/></svg>`;
@@ -1871,6 +1872,7 @@ function updateRunning(t, force){
     }
     if(st.dataset.v!==stHTML){ st.innerHTML=stHTML; st.dataset.v=stHTML; }
     pre.firstChild.nodeValue=fmt(preT); act.firstChild.nodeValue=fmt(actT);
+    act.classList.toggle('glow', !!r && (r.phase==='act'||r.phase==='hold'));
     if(prog!=null){ if(!bar){ bar=document.createElement('span'); bar.className='prog'; act.appendChild(bar);} bar.style.width=prog+'%'; } else if(bar) bar.remove();
   });
   renderSide(t);
@@ -1896,16 +1898,16 @@ function renderSide(t){
 
 /* ================= inspector ================= */
 const JPL={Amount:'量',Attack:'アタック',Blur:'ぼかし',Color:'色',Contrast:'コントラスト',Cutoff:'カットオフ',Decay:'減衰',Depth:'深さ',Distance:'距離',Drive:'ドライブ',Exposure:'露出',Falloff:'ぼかし幅',Feedback:'フィードバック',Gain:'ゲイン',Hue:'色相',Invert:'反転','Key Color':'抜く色','Make Up':'補正',Mix:'ミックス',Opacity:'不透明度','Output Ceiling':'上限','Pre-Delay':'プリディレイ',Radius:'半径',Rate:'速さ',Ratio:'比率',Release:'リリース',Resonance:'レゾナンス',Saturation:'彩度',Scale:'拡大',Size:'大きさ',Softness:'柔らかさ',Strength:'強さ',Threshold:'しきい値',Time:'時間',Tone:'音色',Type:'種類','Low Pass':'ローパス','High Pass':'ハイパス','Band Pass':'バンドパス'};
-const TAB_LBL={Basics:'基本',Triggers:'トリガー','I/O':'I/O','Time & Loops':'時間','Audio Levels':'レベル',Objects:'オブジェクト',Trim:'トリム','Audio Effects':'音FX','Video Effects':'映像FX',Geometry:'配置',Text:'テキスト',Camera:'カメラ',Smartphone:'スマホ',Levels:'レベル',Curves:'カーブ',Settings:'設定',Mode:'モード',Script:'スクリプト'};
+const TAB_LBL={Basics:'基本',Triggers:'トリガー','I/O':'I/O','Time & Loops':'タイム','Audio Levels':'レベル',Objects:'オブジェクト',Trim:'トリム','Audio Effects':'音FX','Video Effects':'映像FX',Geometry:'配置',Text:'テキスト',Camera:'カメラ',Smartphone:'スマホ',Levels:'レベル',Curves:'カーブ',Settings:'設定',Mode:'モード',Script:'スクリプト'};
 function tabsFor(c){
   const base=['Basics','Triggers'];
   switch(c.type){
     case 'audio': return [...base,'I/O','Time & Loops','Audio Levels','Objects','Trim','Audio Effects'];
     case 'phone': return [...base,'Smartphone'];
     case 'mic': return [...base,'Audio Levels','Audio Effects'];
-    case 'video': return [...base,'Time & Loops','Geometry','Video Effects','Audio Levels','Audio Effects'];
-    case 'camera': return [...base,'Camera','Geometry','Video Effects'];
-    case 'text': return [...base,'Text','Geometry','Video Effects','Time & Loops'];
+    case 'video': return [...base,'I/O','Time & Loops','Geometry','Video Effects','Audio Levels','Audio Effects'];
+    case 'camera': return [...base,'I/O','Camera','Geometry','Video Effects'];
+    case 'text': return [...base,'I/O','Text','Geometry','Video Effects','Time & Loops'];
     case 'light': return [...base,'Levels','Curves'];
     case 'fade': return [...base,'Audio Levels','Geometry'];
     case 'network': case 'midi': case 'midifile': case 'timecode': return ['Settings','Basics','Triggers'];
@@ -2000,7 +2002,9 @@ function tabBody(c, tab){
           <span>2</span>${nb('inR')}<span>2</span><i></i>${nb('xpR')}</div></div></div>`;
   }
   if(tab==='I/O'){
-    return `<div class="grid2"><div><div class="f"><label>出力</label><select class="sel2" data-k="outPair">${outPairOptions(c.outPair)}</select></div>
+    const vo=['video','text','camera'].includes(c.type) ? `<div class="f"><label>映像出力</label><select class="sel2" data-k="output">${OUTS.map((o,i)=>`<option value="${i}"${outIdx(c)===i?' selected':''}>${esc(outName(i))}</option>`).join('')}</select></div>` : '';
+    if(c.type==='text'||c.type==='camera') return `<div class="grid2"><div>${vo}</div><div></div></div>`;
+    return `<div class="grid2"><div>${vo}<div class="f"><label>${vo?'音声出力':'出力'}</label><select class="sel2" data-k="outPair">${outPairOptions(c.outPair)}</select></div>
       <div class="f"><label>パン</label><input type="range" min="-1" max="1" step="0.01" data-live="pan" value="${c.pan}">${inp('pan', c.pan, 'in num')}</div></div><div></div></div>`;
   }
   if(tab==='Objects') return '';
@@ -2177,26 +2181,39 @@ $('fxtiles').addEventListener('click', e=>{ const t=e.target.closest('[data-addf
   const DEF=fxbKind==='v'?VFX:AFX, d=DEF[t.dataset.addfx]; const f={id:newFxId(), type:t.dataset.addfx, on:true, p:fxDefaults(d)};
   snapshot(); (fxbKind==='v'?c.vfx:c.afx).push(f); fxSel[c.id]=f.id; inspTab = fxbKind==='v'?'Video Effects':'Audio Effects';
   closeModals(); render(); toast(`＋ ${d.name}`); log(`エフェクト追加: ${cueLabel(c)} ← ${d.name}`); });
+let wView={id:null,t0:0,span:0}, wHover=null;
+function wvOf(c){ const md=c.mediaDur||0; if(wView.id!==c.id||!(wView.span>0)) wView={id:c.id,t0:0,span:md}; wView.span=clamp(wView.span,Math.min(md,0.2),md||1); wView.t0=clamp(wView.t0,0,Math.max(0,md-wView.span)); return wView; }
+const W_RULER=15;
+function rulerStep(span,w){ const want=span/(w/90), st=[.01,.02,.05,.1,.2,.5,1,2,5,10,15,30,60,120,300,600,1800,3600]; return st.find(x=>x>=want)||3600; }
+function fmtTick(t,step){ const m=Math.floor(t/60), sc=t-m*60; return step<1 ? m+':'+sc.toFixed(step<.1?2:1).padStart(step<.1?5:4,'0') : m+':'+String(Math.floor(sc+1e-6)).padStart(2,'0'); }
 function drawWave(c){
   const cv=$('wave'); if(!cv) return; const w=cv.clientWidth, h=cv.clientHeight; if(!w) return; const dp=Math.max(1,devicePixelRatio||1); cv.width=Math.round(w*dp); cv.height=Math.round(h*dp);
   const g=cv.getContext('2d'); g.scale(dp,dp);
+  const md=c.mediaDur||0, V=wvOf(c), X=t=>(t-V.t0)/V.span*w, T=x=>V.t0+x/w*V.span, top=W_RULER, H=h-top;
   const d=c.file?stripData(c.file):null;
-  if(d&&d.peaks){ const n=d.peaks.length; g.fillStyle=c.type==='video'?'#6f93c4':'#5ec27a';
-    for(let x=0;x<w;x++){ const i0=Math.floor(x/w*n), i1=Math.max(i0+1,Math.floor((x+1)/w*n)); let m=0; for(let i=i0;i<i1&&i<n;i++) if(d.peaks[i]>m) m=d.peaks[i]; const a=Math.max(.5,Math.min(1,m)*h*.48); g.fillRect(x,h/2-a,1,a*2); } }
-  else { g.fillStyle='#4a4a4a'; g.fillRect(0,h/2-.5,w,1); }
-  const md=c.mediaDur; if(md>0){ g.fillStyle='rgba(0,0,0,.55)'; const sx=c.startOff/md*w, ex=(c.endOff>0?c.endOff/md:1)*w; g.fillRect(0,0,sx,h); g.fillRect(ex,0,w-ex,h); }
-  if(md>0){ const E=c.env||[], X=t=>t/md*w, Y=db=>(ENV_MAX-db)/(ENV_MAX-ENV_MIN)*h;
-    g.strokeStyle='rgba(232,197,58,.9)'; g.lineWidth=1.2;
-    if(!E.length){ g.setLineDash([4,4]); g.beginPath(); g.moveTo(0,Y(0)); g.lineTo(w,Y(0)); g.stroke(); g.setLineDash([]); }
-    else { g.beginPath(); g.moveTo(0,Y(E[0].db)); E.forEach(p=>g.lineTo(X(p.t),Y(p.db))); g.lineTo(w,Y(E[E.length-1].db)); g.stroke(); g.fillStyle='#e8c53a'; E.forEach(p=>{ g.beginPath(); g.arc(X(p.t),Y(p.db),3.5,0,7); g.fill(); }); }
+  if(d&&d.peaks&&md>0){ const n=d.peaks.length; g.fillStyle=c.type==='video'?'#6f93c4':'#5ec27a';
+    for(let x=0;x<w;x++){ const a0=T(x)/md*n, a1=T(x+1)/md*n, i0=Math.floor(a0), i1=Math.max(i0+1,Math.ceil(a1)); let m=0; for(let i=i0;i<i1&&i<n;i++) if(d.peaks[i]>m) m=d.peaks[i]; const a=Math.max(.5,Math.min(1,m)*H*.48); g.fillRect(x,top+H/2-a,1,a*2); } }
+  else { g.fillStyle='#4a4a4a'; g.fillRect(0,top+H/2-.5,w,1); }
+  if(md>0){ g.fillStyle='rgba(0,0,0,.55)'; const sx=X(c.startOff||0), ex=X(c.endOff>0?c.endOff:md); g.fillRect(0,top,Math.max(0,sx),H); g.fillRect(Math.min(w,ex),top,Math.max(0,w-ex),H);
+    // トリムの取っ手
+    g.fillStyle='#ffd24a'; for(const [x,dir] of [[sx,1],[ex,-1]]){ if(x<-8||x>w+8) continue; g.fillRect(Math.round(x)-1,top,2,H); g.beginPath(); g.moveTo(x,top); g.lineTo(x+dir*9,top); g.lineTo(x,top+9); g.fill(); g.beginPath(); g.moveTo(x,h); g.lineTo(x+dir*9,h); g.lineTo(x,h-9); g.fill(); } }
+  if(md>0){ const E=c.env||[], Y=db=>top+(ENV_MAX-db)/(ENV_MAX-ENV_MIN)*H;
+    g.strokeStyle='rgba(232,197,58,.9)'; g.lineWidth=1.2; g.beginPath();
+    if(!E.length){ g.moveTo(0,Y(0)); g.lineTo(w,Y(0)); g.stroke(); }
+    else { g.moveTo(0,Y(E[0].db)); E.forEach(q=>g.lineTo(X(q.t),Y(q.db))); g.lineTo(w,Y(E[E.length-1].db)); g.stroke(); g.fillStyle='#e8c53a'; E.forEach(q=>{ g.beginPath(); g.arc(X(q.t),Y(q.db),3.5,0,7); g.fill(); }); }
   }
+  // 時間の目盛り
+  if(md>0){ g.fillStyle='rgba(20,20,20,.92)'; g.fillRect(0,0,w,top); g.strokeStyle='#444'; g.beginPath(); g.moveTo(0,top-.5); g.lineTo(w,top-.5); g.stroke();
+    const st=rulerStep(V.span,w); g.font='10px -apple-system,sans-serif'; g.fillStyle='#aaa'; g.textBaseline='middle'; g.strokeStyle='#777'; g.lineWidth=1;
+    for(let t=Math.ceil(V.t0/st)*st; t<=V.t0+V.span+1e-6; t+=st){ const x=Math.round(X(t))+.5; g.beginPath(); g.moveTo(x,top-5); g.lineTo(x,top); g.stroke(); g.fillText(fmtTick(t,st),x+3,top/2-.5); } }
 }
 const ENV_MAX=6, ENV_MIN=-60;
 function drawWaveCursor(){ const cv=$('waveCur'); if(!cv) return; const c=find(ibody.dataset.cue); if(!c) return; const w=cv.clientWidth, h=cv.clientHeight; if(!w) return; const dp=Math.max(1,devicePixelRatio||1);
   if(cv.width!==Math.round(w*dp)||cv.height!==Math.round(h*dp)){ cv.width=Math.round(w*dp); cv.height=Math.round(h*dp); }
   const g=cv.getContext('2d'); g.setTransform(dp,0,0,dp,0,0); g.clearRect(0,0,w,h);
-  const r=runsOf(c)[0]; const md=c.mediaDur; if(!r||!r.player||!r.player.el||!(md>0)) return;
-  const x=clamp(r.player.el.currentTime/md,0,1)*w; g.fillStyle='#fff'; g.fillRect(Math.round(x)-.5,0,1.5,h); g.beginPath(); g.moveTo(x-5,0); g.lineTo(x+5,0); g.lineTo(x,6); g.fill(); }
+  const md=c.mediaDur; if(!(md>0)) return; const V=wvOf(c), X=t=>(t-V.t0)/V.span*w;
+  const r=runsOf(c)[0]; if(r&&r.player&&r.player.el){ const x=X(r.player.el.currentTime); if(x>=-6&&x<=w+6){ g.fillStyle='#fff'; g.fillRect(Math.round(x)-.5,W_RULER,1.5,h-W_RULER); g.beginPath(); g.moveTo(x-5,W_RULER); g.lineTo(x+5,W_RULER); g.lineTo(x,W_RULER+6); g.fill(); } }
+  if(wHover!=null&&!wDrag){ const x=wHover, t=V.t0+x/w*V.span; g.fillStyle='rgba(255,255,255,.35)'; g.fillRect(Math.round(x),W_RULER,1,h-W_RULER); const txt=fmt(t); g.font='11px -apple-system,sans-serif'; const tw=g.measureText(txt).width+10, bx=clamp(x+6,0,w-tw); g.fillStyle='rgba(0,0,0,.8)'; g.fillRect(bx,h-18,tw,15); g.fillStyle='#fff'; g.textBaseline='middle'; g.fillText(txt,bx+5,h-10); } }
 
 /* ================= lists & carts ================= */
 function renderTabs(){
@@ -2914,16 +2931,39 @@ ibody.addEventListener('pointermove', e=>{ if(!fDrag) return; const {st,c,k,y0,v
 ibody.addEventListener('pointerup', ()=>{ if(fDrag){ fDrag=null; save(); } });
 let wDrag=null;
 function waveXY(e,cv){ const r=cv.getBoundingClientRect(); return [e.clientX-r.left, e.clientY-r.top, r.width, r.height]; }
+const wYdb=(y,h)=>clamp(ENV_MAX-((y-W_RULER)/(h-W_RULER))*(ENV_MAX-ENV_MIN),ENV_MIN,ENV_MAX);
+function syncTrimInputs(c){ for(const k of ['startOff','endOff']){ const el=ibody.querySelector(`[data-k="${k}"]`); if(el&&document.activeElement!==el) el.value = k==='endOff'&&!c.endOff ? '' : fmt(c[k]); } }
 ibody.addEventListener('pointerdown', e=>{ const cv=e.target.closest('[data-wavecur]'); if(!cv) return; const c=find(ibody.dataset.cue); if(!c||c.locked||!(c.mediaDur>0)) return; e.preventDefault();
-  const [x,y,w,h]=waveXY(e,cv), md=c.mediaDur; const X=t=>t/md*w, Y=db=>(ENV_MAX-db)/(ENV_MAX-ENV_MIN)*h; c.env=c.env||[];
-  let i=c.env.findIndex(p=>Math.hypot(X(p.t)-x,Y(p.db)-y)<9);
-  if(e.detail>=2 && i>=0){ snapshot(); c.env.splice(i,1); save(); drawWave(c); return; }
+  const [x,y,w,h]=waveXY(e,cv), md=c.mediaDur, V=wvOf(c), X=t=>(t-V.t0)/V.span*w, T=xx=>V.t0+xx/w*V.span, Y=db=>W_RULER+(ENV_MAX-db)/(ENV_MAX-ENV_MIN)*(h-W_RULER); c.env=c.env||[];
+  if(y<W_RULER){ if(e.detail>=2){ wView={id:c.id,t0:0,span:md}; drawWave(c); } return; }
+  // トリムの取っ手（頭・お尻）
+  const sx=X(c.startOff||0), ex=X(c.endOff>0?c.endOff:md);
+  const ht = Math.abs(x-sx)<=7 && (Math.abs(x-sx)<=Math.abs(x-ex)) ? 'startOff' : Math.abs(x-ex)<=7 ? 'endOff' : null;
+  let i=c.env.findIndex(q=>Math.hypot(X(q.t)-x,Y(q.db)-y)<9);
+  if(ht && i<0){ snapshot(); wDrag={c,trim:ht,cv}; cv.setPointerCapture(e.pointerId); return; }
+  if((e.detail>=2||e.altKey) && i>=0){ snapshot(); c.env.splice(i,1); if(c.env.length===2&&c.env.every(q=>q.db===0)) c.env=[]; save(); drawWave(c); return; }
   snapshot();
-  if(i<0){ const p={t:clamp(x/w*md,0,md), db:clamp(ENV_MAX-(y/h)*(ENV_MAX-ENV_MIN),ENV_MIN,ENV_MAX)}; if(!c.env.length && p.t>0){ /* keep flat 0 dB start */ c.env.push({t:0,db:0}); } c.env.push(p); c.env.sort((a,b)=>a.t-b.t); i=c.env.indexOf(p); }
+  if(i<0){ const q={t:clamp(T(x),0,md), db:0}; if(!c.env.length){ c.env.push({t:0,db:0},{t:md,db:0}); } q.db=Math.round(envAt(c.env,q.t)*10)/10; /* 書くまでは水平。置いた点は今の高さのまま、ドラッグで動かす */
+    c.env.push(q); c.env.sort((a,b)=>a.t-b.t); i=c.env.indexOf(q); }
   wDrag={c,i,cv}; cv.setPointerCapture(e.pointerId); drawWave(c); });
-ibody.addEventListener('pointermove', e=>{ if(!wDrag) return; const {c,i,cv}=wDrag; const [x,y,w,h]=waveXY(e,cv), md=c.mediaDur; const p=c.env[i]; if(!p) return;
-  const lo=i>0?c.env[i-1].t:0, hi=i<c.env.length-1?c.env[i+1].t:md; p.t=clamp(x/w*md,lo,hi); let db=clamp(ENV_MAX-(y/h)*(ENV_MAX-ENV_MIN),ENV_MIN,ENV_MAX); if(Math.abs(db)<1.2) db=0; p.db=Math.round(db*10)/10; drawWave(c); });
-ibody.addEventListener('pointerup', ()=>{ if(wDrag){ wDrag=null; save(); } });
+ibody.addEventListener('pointermove', e=>{ const cv0=e.target.closest&&e.target.closest('[data-wavecur]');
+  if(cv0&&!wDrag){ wHover=e.clientX-cv0.getBoundingClientRect().left; const c0=find(ibody.dataset.cue); if(c0){ const [x,y,w,h]=waveXY(e,cv0), V=wvOf(c0), md=c0.mediaDur||0, X=t=>(t-V.t0)/V.span*w; const nearTrim=md>0&&(Math.abs(x-X(c0.startOff||0))<=7||Math.abs(x-X(c0.endOff>0?c0.endOff:md))<=7); cv0.style.cursor=y<W_RULER?'default':nearTrim?'ew-resize':'crosshair'; } drawWaveCursor(); }
+  if(!wDrag) return; const {c,i,cv,trim}=wDrag; const [x,y,w,h]=waveXY(e,cv), md=c.mediaDur, V=wvOf(c), T=xx=>V.t0+xx/w*V.span;
+  if(trim){ let t=clamp(T(x),0,md); if(Math.abs(t)<0.02*V.span) t=0; if(trim==='startOff'){ const lim=(c.endOff>0?c.endOff:md)-0.05; c.startOff=Math.round(Math.min(t,lim)*100)/100; } else { const lo=(c.startOff||0)+0.05; t=Math.max(t,lo); c.endOff = t>=md-0.02*V.span ? 0 : Math.round(t*100)/100; } syncTrimInputs(c); drawWave(c); return; }
+  const p=c.env[i]; if(!p) return;
+  const lo=i>0?c.env[i-1].t:0, hi=i<c.env.length-1?c.env[i+1].t:md; p.t=clamp(T(x),lo,hi); let db=wYdb(y,h); if(Math.abs(db)<1.2) db=0; p.db=Math.round(db*10)/10; drawWave(c); });
+ibody.addEventListener('contextmenu', e=>{ const cv=e.target.closest('[data-wavecur]'); if(!cv) return; e.preventDefault(); const c=find(ibody.dataset.cue); if(!c||c.locked||!c.env||!c.env.length) return;
+  const [x,y,w,h]=waveXY(e,cv), V=wvOf(c), X=t=>(t-V.t0)/V.span*w, Y=db=>W_RULER+(ENV_MAX-db)/(ENV_MAX-ENV_MIN)*(h-W_RULER); const i=c.env.findIndex(q=>Math.hypot(X(q.t)-x,Y(q.db)-y)<10);
+  if(i>=0){ snapshot(); c.env.splice(i,1); if(c.env.length===2&&c.env.every(q=>q.db===0)) c.env=[]; save(); drawWave(c); } });
+ibody.addEventListener('pointerleave', ()=>{ wHover=null; drawWaveCursor(); }, true);
+ibody.addEventListener('pointerup', ()=>{ if(wDrag){ const t=wDrag.trim; wDrag=null; save(); if(t) { const c=find(ibody.dataset.cue); if(c) applyTrimChange(c); } } });
+function applyTrimChange(c){ const r=runsOf(c)[0]; if(r&&r.player&&r.player.el){ try{ if(r.player.el.currentTime<c.startOff) r.player.el.currentTime=c.startOff; }catch(e){} } stripKey=''; }
+ibody.addEventListener('wheel', e=>{ const cv=e.target.closest('[data-wavecur]'); if(!cv) return; const c=find(ibody.dataset.cue); if(!c||!(c.mediaDur>0)) return;
+  const [x,y,w]=waveXY(e,cv), V=wvOf(c);
+  if(e.ctrlKey||e.metaKey||e.altKey){ e.preventDefault(); const tAt=V.t0+x/w*V.span; V.span=clamp(V.span*Math.exp(e.deltaY*(e.ctrlKey?0.012:0.004)),Math.min(c.mediaDur,0.2),c.mediaDur); V.t0=clamp(tAt-x/w*V.span,0,Math.max(0,c.mediaDur-V.span)); }
+  else if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){ e.preventDefault(); V.t0=clamp(V.t0+e.deltaX/w*V.span,0,Math.max(0,c.mediaDur-V.span)); }
+  else return;
+  drawWave(c); drawWaveCursor(); }, {passive:false});
 ibody.addEventListener('dblclick', e=>{ const tr=e.target.closest('.ftrack'); if(!tr) return; const st=tr.closest('.fstrip'); const c=find(ibody.dataset.cue); if(!c||st.classList.contains('off')) return; snapshot(); fSet(st,c,tr.dataset.fk,0); save(); });
 function drawFaderMeters(){ const fs=ibody.querySelector('.faders'); if(!fs) return; const c=find(ibody.dataset.cue); if(!c) return;
   const r=runsOf(c).find(x=>x.player&&x.player.ax); const lv=[0,0];
