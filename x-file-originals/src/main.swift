@@ -144,17 +144,12 @@ final class Importer {
         if !vids.isEmpty { say("動画 \(vids.count)本を見つけました") }
     }
 
-    // ZIP を作業用の場所に展開（bsdtar。再圧縮はしない。CSV と動画だけ取り出す）
+    // ZIP を作業用の場所に展開（ditto。再圧縮はしない。中身は変えない）
     static func extractZip(_ zip: URL, to work: URL) -> Bool {
-        var args = ["-xf", zip.path, "-C", work.path]
-        args += ["--include", "*.csv"]
-        for e in videoExts.sorted() { args += ["--include", "*.\(e)", "--include", "*.\(e.uppercased())"] }
-        let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/tar"); p.arguments = args
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/ditto"); p.arguments = ["-x", "-k", zip.path, work.path]
         let err = Pipe(); p.standardError = err; p.standardOutput = FileHandle.nullDevice
-        p.environment = ["LC_ALL": "en_US.UTF-8", "LANG": "en_US.UTF-8", "PATH": "/usr/bin:/bin"]
-        do { try p.run() } catch { log("tar を起動できません: \(error)"); return false }
-        let eh = err.fileHandleForReading
-        let data = eh.readDataToEndOfFile()
+        do { try p.run() } catch { log("ditto を起動できません: \(error)"); return false }
+        let data = err.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
         if p.terminationStatus != 0 { log("ZIP の展開に失敗: \(zip.lastPathComponent) \(String(data: data, encoding: .utf8) ?? "")"); return false }
         return true

@@ -28,7 +28,8 @@ jobs:
           printf 'Video ID,Approx duration,Video title (original)\nAbCdEfGhIjK,10,テスト 動画\n' > "$T/src/Takeout/YouTube/videos.csv"
           head -c 3000000 /dev/urandom > "$T/src/Takeout/YouTube/テスト 動画.mp4"
           (cd "$T/src" && zip -qr "$T/takeout.zip" Takeout)
-          "$X" --import "$T/takeout.zip" | tee out.txt
+          "$X" --import "$T/takeout.zip" | tee out.txt || true
+          cat "$HOME/Library/Logs/X-FILE Originals.log" || true
           grep -q "COUNT 1 STAGED 0" out.txt
           cmp "$XFILE_SUPPORT/files/AbCdEfGhIjK.mp4" "$T/src/Takeout/YouTube/テスト 動画.mp4"
           "$X" --server-only & P=$!; sleep 3
