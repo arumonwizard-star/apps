@@ -83,7 +83,9 @@ if [ "$XONEED" = 1 ]; then
   fi
 fi
 
-SHA=$(curl -fsS -m 15 -H "Accept: application/vnd.github.sha" https://api.github.com/repos/arumonwizard-star/apps/commits/main) || exit 0
+# 最新の版の確認：回数制限のある API ではなく、コミットの一覧（Atom）から読む。取れないときだけ API を使う
+SHA=$(curl -fsS -m 15 https://github.com/arumonwizard-star/apps/commits/main.atom 2>/dev/null | grep -o 'Grit::Commit/[0-9a-f]\{40\}' | head -1 | sed 's#.*/##')
+[ -n "$SHA" ] || SHA=$(curl -fsS -m 15 -H "Accept: application/vnd.github.sha" https://api.github.com/repos/arumonwizard-star/apps/commits/main 2>/dev/null) || { log "最新の版を確認できません"; exit 0; }
 case "$SHA" in *[!0-9a-f]*|"") exit 0;; esac
 [ "$SHA" = "$(cat sha 2>/dev/null)" ] && exit 0
 
