@@ -37,18 +37,28 @@ function chooseUI() {
   } catch {}
   log('UI', uiDir === BUNDLED ? 'bundled' : 'cache', verOf(fs.readFileSync(path.join(uiDir, 'index.html'), 'utf8')));
 }
+const API_RAW = 'https://api.github.com/repos/arumonwizard-star/apps/contents/light-operator/public/alien/';
+let uiEtag = '', uiBusy = false;
+// GitHub API は raw と違って配信キャッシュが無く、ETag で変化なしなら 304（無料）。数秒で最新を拾える
+async function getUIFile(f, etag) {
+  const h = { Accept: 'application/vnd.github.raw+json', 'User-Agent': 'AlienLab' }; if (etag) h['If-None-Match'] = etag;
+  try { const r = await net.fetch(API_RAW + encodeURIComponent(f) + '?ref=main', { headers: h, cache: 'no-store' }); if (r.status === 304) return { same: true }; if (r.ok) return { r, etag: r.headers.get('etag') || '' }; } catch {}
+  const r = await net.fetch(REPO_RAW + encodeURIComponent(f) + '?t=' + Date.now(), { cache: 'no-store' }); return r.ok ? { r, etag: '' } : null;
+}
 async function updateUI() {
+  if (uiBusy) return; uiBusy = true;
   try {
-    const r = await net.fetch(REPO_RAW + 'index.html', { cache: 'no-store' }); if (!r.ok) return;
-    const html = await r.text(); const v = verOf(html);
+    const g = await getUIFile('index.html', uiEtag); if (!g || g.same) return;
+    const html = await g.r.text(); const v = verOf(html);
     const cur = verOf(fs.readFileSync(path.join(uiDir, 'index.html'), 'utf8'));
-    if (!html.includes('</html>') || !newer(v, cur)) return;
+    if (!html.includes('</html>')) return; uiEtag = g.etag;
+    if (!newer(v, cur)) return;
     const tmp = path.join(USER(), 'ui.tmp'); await fsp.rm(tmp, { recursive: true, force: true }); await fsp.mkdir(tmp, { recursive: true });
     await fsp.writeFile(path.join(tmp, 'index.html'), html);
-    for (const f of UI_FILES.slice(1)) { const x = await net.fetch(REPO_RAW + encodeURIComponent(f), { cache: 'no-store' }); if (!x.ok) return; await fsp.writeFile(path.join(tmp, f), Buffer.from(await x.arrayBuffer())); }
+    for (const f of UI_FILES.slice(1)) { const x = await getUIFile(f, ''); if (!x || !x.r) return; await fsp.writeFile(path.join(tmp, f), Buffer.from(await x.r.arrayBuffer())); }
     await fsp.rm(CACHE(), { recursive: true, force: true }); await fsp.rename(tmp, CACHE());
-    uiDir = CACHE(); log('UI を更新', v); // 次に開くウィンドウから新しい版
-  } catch (e) { log('UI 更新できず', e.message); }
+    uiDir = CACHE(); log('UI を更新', v); setTimeout(liveTick, 100); // すぐ開いている窓にも反映
+  } catch (e) { log('UI 更新できず', e.message); } finally { uiBusy = false; }
 }
 
 // ---------- アプリ本体の自動更新（終了したときに入れ替える） ----------
@@ -370,8 +380,8 @@ app.whenReady().then(async () => {
   const argFiles = process.argv.slice(1).filter((a) => /\.(alienlab|json)$/i.test(a) && fs.existsSync(a)); pendingOpen.push(...argFiles);
   await startDocs();
   if (SMOKE) return smokeTest();
-  setInterval(updateUI, 3 * 60 * 1000); setInterval(liveTick, 15 * 1000);
-  setTimeout(updateShell, 20000); setInterval(updateShell, 5 * 60 * 1000);
+  setInterval(updateUI, 8 * 1000); setInterval(liveTick, 3 * 1000); app.on('browser-window-focus', () => { updateUI(); });
+  setTimeout(updateShell, 5000); setInterval(updateShell, 30 * 1000);
 });
 
 // ---------- CI の動作確認 ----------
