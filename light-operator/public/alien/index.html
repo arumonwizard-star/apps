@@ -594,7 +594,7 @@ body.inspOut #insp{display:none}
   <div class="modal hide" id="mSettings"><div class="mbox qset">
     <div class="mhd">設定</div>
     <div class="qsetb"><div class="qside"><button class="sside on" data-spage="general"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg><span>一般</span></button><button class="sside" data-spage="audio"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 6h2.5l3-2.5v9L5 10H2.5z"/><path d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.3 6.3 0 0 1 0 9"/></svg><span>音声</span></button><button class="sside" data-spage="video"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="3" width="13" height="8.5" rx="1"/><path d="M5.5 14h5"/></svg><span>映像</span></button><button class="sside" data-spage="media"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1.5 4.5h4l1.5 1.5h7.5v7h-13z"/></svg><span>素材</span></button><button class="sside" data-spage="camera"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="4.5" width="9" height="7" rx="1"/><path d="M10.5 7l4-2v6l-4-2"/></svg><span>カメラ</span></button><button class="sside" data-spage="midi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6.3"/><circle cx="5" cy="7" r=".7" fill="currentColor"/><circle cx="11" cy="7" r=".7" fill="currentColor"/><circle cx="8" cy="5" r=".7" fill="currentColor"/><circle cx="6" cy="10" r=".7" fill="currentColor"/><circle cx="10" cy="10" r=".7" fill="currentColor"/></svg><span>MIDI</span></button><button class="sside" data-spage="devices"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="1.5" width="6" height="13" rx="1.3"/><path d="M7 12.5h2"/></svg><span>デバイス</span></button></div><div class="qmain"><div class="spage" data-page="general"><div class="sptitle">一般</div>      <div class="f"><label>プロジェクト名</label><input class="in" id="setName" style="width:220px" spellcheck="false"><span class="small">.alienlab</span></div>
-      <div class="f"><label>フォント</label><select class="sel2" id="uiFont" style="flex:1;min-width:0;max-width:260px"></select><button class="btn" id="uiFontReset" title="標準">↺</button></div>
+      <div class="f"><label>フォント</label><select class="sel2" id="uiFont" style="display:none"></select><button class="in" id="uiFontBtn" style="flex:1;min-width:0;max-width:300px;text-align:left;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"></button><button class="btn" id="uiFontReset" title="標準">↺</button></div>
       <div class="f"><label>開演時刻</label><input class="in time" id="setStart" spellcheck="false"></div>
       <div class="f"><label>GO 連打防止</label><input class="in num" id="setGuard" spellcheck="false"><span class="small">秒</span></div>
       <div class="f"><label>RESET</label><span class="small">Esc　1s FO + BLACKOUT ／ Esc×2　■</span></div>
@@ -651,7 +651,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.35.0';
+const VERSION = '0.36.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -975,7 +975,7 @@ function ac(){ if(!actx){ try{ actx=new (window.AudioContext||window.webkitAudio
 let OUTS=[], shownOut=0, stageScale=1, stageOff=[0,0];
 const outCount = () => clamp((settings.outputs||[]).length||1,1,4);
 const DEF_OUTNAME=/^(出力|Output|ディスプレイ)\s*\d*$/;
-const outName = (i) => { const n=(settings.outputs&&settings.outputs[i]&&settings.outputs[i].name)||''; if(n&&!DEF_OUTNAME.test(n)) return n; const ts=(typeof targetScreen==='function')?targetScreen(i):null; return (ts&&ts.label) || `ディスプレイ ${i+1}`; };
+const outName = (i) => { const n=(settings.outputs&&settings.outputs[i]&&settings.outputs[i].name)||''; if(n&&!DEF_OUTNAME.test(n)) return n; const ts=(typeof targetScreen==='function')?targetScreen(i):null; return (ts&&scrName(ts)) || `ディスプレイ ${i+1}`; };
 const outIdx = (c) => clamp((c&&c.output)|0, 0, Math.max(0,OUTS.length-1));
 const outOpen = (i) => !!(OUTS[i] && OUTS[i].win && !OUTS[i].win.closed);
 const anyOutWin = () => OUTS.some((o,i)=>outOpen(i));
@@ -1008,7 +1008,10 @@ function setShown(i){ const win=$('stagewin'); const cur=OUTS[shownOut]; if(cur 
   else win.insertBefore(o.view, win.children[1]||null);
   stageView=o.view; stageCanvas=o.canvas; fitStage(); renderOutSel(); }
 let SCREENS=[];
-async function loadScreens(){ if(!APP||!window.getScreenDetails) return; try{ const sd=await window.getScreenDetails(); const f=()=>{ SCREENS=sd.screens.map(q=>({key:q.left+','+q.top,x:q.left,y:q.top,w:q.width,h:q.height,primary:!!q.isPrimary,label:q.label||''})); try{ renderOutSettings(); }catch(_){} }; f(); sd.addEventListener('screenschange',f); }catch(e){} }
+async function loadScreens(){ if(!APP) return; const f=async()=>{ try{ const ds=APP.displays?await APP.displays():[]; SCREENS=ds.map(q=>({key:q.x+','+q.y,x:q.x,y:q.y,w:q.w,h:q.h,primary:!!q.primary,label:q.label||''})); }catch(e){ SCREENS=[]; } try{ renderOutSettings(); renderInspector(); }catch(_){} }; await f(); if(APP.onDisplays) APP.onDisplays(f); }
+function scrName(q){ return q.label || (q.primary?'メインディスプレイ':`外部ディスプレイ ${q.w}×${q.h}`); }
+function screenToOut(key){ const arr=settings.outputs; let i=arr.findIndex(o=>o.screen===key); if(i>=0) return i; i=arr.findIndex((o,k)=>targetScreen(k)&&targetScreen(k).key===key); if(i>=0) return i; if(arr.length<4){ arr.push({name:'',screen:key}); ensureOutputs(); renderOutSettings(); return arr.length-1; } arr[arr.length-1].screen=key; return arr.length-1; }
+loadScreens();
 function targetScreen(i){ const cfg=(settings.outputs[i]||{}).screen; if(cfg==='win') return null; if(cfg){ const q=SCREENS.find(z=>z.key===cfg); if(q) return q; } const np=SCREENS.filter(z=>!z.primary); return np.length?np[Math.min(i,np.length-1)]:null; }
 function openOutputWindow(i=shownOut){
   const o=OUTS[i]; if(!o) return; if(outOpen(i)){ o.win.focus(); return; }
@@ -1085,6 +1088,7 @@ function beginAction(r, t){
       if(isBroken(c)){ log(`再生できません（${problem(c)}）: ${cueLabel(c)}`); r.actDone=true; finishAction(r); return; }
       r.player = makePlayer(c); break; }
     case 'text': r.player = makeTextPlayer(c); break;
+    case 'mic': r.player = makeMicPlayer(c); break;
     case 'camera': { if(problem(c)){ log(`カメラを表示できません（${problem(c)}）: ${cueLabel(c)}`); break; } r.player = makeCameraLayer(c, false); showStage(outIdx(c)); log(`Camera: ${camOf(c).name} を表示`); break; }
     case 'group': {
       if(!c.children || !c.children.length) break;
@@ -1148,8 +1152,8 @@ function impulse(ctx, sec){ const k=Math.round(sec*2)/2; if(irCache.has(k)) retu
   const n=Math.max(1,Math.floor(ctx.sampleRate*k)), b=ctx.createBuffer(2,n,ctx.sampleRate);
   for(let ch=0;ch<2;ch++){ const d=b.getChannelData(ch); for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3); }
   irCache.set(k,b); return b; }
-function buildAudioGraph(p, el, c){
-  const ctx=ac(), src=ctx.createMediaElementSource(el);
+function buildAudioGraph(p, el, c, node){
+  const ctx=ac(), src=node||ctx.createMediaElementSource(el);
   const chainIn=ctx.createGain(), chainOut=ctx.createGain(), pan=ctx.createStereoPanner(), gain=ctx.createGain(); gain.gain.value=0;
   const sp=ctx.createChannelSplitter(2), gL=ctx.createGain(), gR=ctx.createGain(), mg=ctx.createChannelMerger(2), anL=ctx.createAnalyser(), anR=ctx.createAnalyser();
   anL.fftSize=anR.fftSize=512;
@@ -1617,6 +1621,18 @@ function makeTextPlayer(c){
   addLayer(layer, c); showStage(outIdx(c));
   return {kind:'text', level:0, opacity:1, done:false, el:null, gain:null, layer, lastText:null, typeN:null};
 }
+let micDevs=[];
+async function scanMics(){ try{ if(!navigator.mediaDevices) return; try{ const t=await navigator.mediaDevices.getUserMedia({audio:true}); t.getTracks().forEach(x=>x.stop()); }catch(e){} const ds=await navigator.mediaDevices.enumerateDevices(); micDevs=ds.filter(d=>d.kind==='audioinput'&&d.deviceId!=='communications').map(d=>({id:d.deviceId,name:d.label||'マイク'})); renderInspector(); }catch(e){} }
+function makeMicPlayer(c){
+  const ctx=ac(), p={kind:'audio', mic:true, level:c.volume, opacity:1, loopsLeft:0, done:false, el:null, gain:null, layer:null}, inN=ctx.createGain();
+  try{ buildAudioGraph(p, null, c, inN); }catch(e){ log('音声の接続に失敗: '+e.message); }
+  navigator.mediaDevices.getUserMedia({audio:{deviceId:c.micDevice?{exact:c.micDevice}:undefined, echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:2}}).then(st=>{
+    if(p.stopped){ st.getTracks().forEach(x=>x.stop()); return; } p.stream=st; ctx.createMediaStreamSource(st).connect(inN); log(`マイク入力: ${c.micDevice?(micDevs.find(d=>d.id===c.micDevice)||{}).name||'':'既定'}`);
+    if(c.micRec && APP && window.MediaRecorder){ const ch=[]; const rc=new MediaRecorder(st); rc.ondataavailable=e=>{ if(e.data&&e.data.size) ch.push(e.data); }; rc.onstop=async()=>{ try{ const buf=await new Blob(ch,{type:'audio/webm'}).arrayBuffer(); const d=new Date(), z=n=>String(n).padStart(2,'0'); const fn=await APP.rec(buf, `${(c.name||'Mic').replace(/[^\w\u3040-\u30ff\u4e00-\u9fff-]+/g,'_')}_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.webm`); log(fn?`録音を保存: ${fn}`:'録音の保存に失敗'); }catch(e){ log('録音の保存に失敗: '+e.message); } }; rc.start(1000); p.rec=rc; }
+  }).catch(e=>{ log('マイクを開けません: '+e.message); toast('✕ マイク',true); });
+  return p;
+}
+function micStop(p){ p.stopped=true; try{ if(p.rec&&p.rec.state!=='inactive') p.rec.stop(); }catch(e){} try{ if(p.stream) p.stream.getTracks().forEach(x=>x.stop()); }catch(e){} }
 function onMediaEnd(p, c){
   if(c.loop===0 || --p.loopsLeft>0){ p.el.currentTime=c.startOff||0; p.el.play().catch(()=>{}); }
   else p.done=true;
@@ -1639,7 +1655,7 @@ let lvShowIn=true;
 function applyPlayer(r, a){
   const p=r.player, c=r.cue, m=envelope(r,a);
   const ea = (c.env&&c.env.length) ? dbToGain(envAt(c.env, p.el&&p.el.currentTime!=null ? p.el.currentTime : a, c.envSmooth)) : 1;
-  if(p.gain && actx) p.gain.gain.setTargetAtTime(dbToGain(p.level+(c.trim||0))*m*ea*(c.muM?0:1), actx.currentTime, 0.015);
+  if(p.gain && actx) p.gain.gain.setTargetAtTime(dbToGain(p.level+(c.trim||0))*m*ea*(c.muM?0:1)*(c.type==='mic'&&c.micRelay===false?0:1), actx.currentTime, 0.015);
   if(p.ax) applyFx(p, c);
   const aop = (p.layer && p.kind!=='text' && c.animOn) ? visAnim(p,c,a,r) : 1;
   if(p.layer) renderVisual(p, c, p.opacity*(c.opacity/100)*m*aop);
@@ -1651,7 +1667,7 @@ function isDone(r, a){
   switch(c.type){
     case 'audio': case 'video': return isImage(c) ? true : (r.player ? r.player.done : true);
     case 'text': return c.duration>0 ? a>=c.duration : true;
-    case 'camera': return true;
+    case 'camera': case 'mic': return true;
     case 'timecode': return c.duration>0 && a>=c.duration;
     case 'group': return a>0.02 && !groupBusy(c);
     default: return a >= c.duration;
@@ -1666,7 +1682,7 @@ function finishAction(r){
   r.actDone=true; const c=r.cue;
   if(r.chain && c.cont==='auto-follow' && panicT0==null){ const n=sequenceAfter(c.id); if(n) fire(n,true); }
   if(r.fade){ r.fade.forEach(f=>{ if(c.stopWhenDone) stopRun(f.tr); }); }
-  const holds = r.player && ( (c.type==='video' && (isImage(c) || c.holdLast)) || (c.type==='text' && !(c.duration>0)) || c.type==='camera' );
+  const holds = r.player && ( (c.type==='video' && (isImage(c) || c.holdLast)) || (c.type==='text' && !(c.duration>0)) || c.type==='camera' || c.type==='mic' );
   if(holds){ r.phase='hold'; if(r.player.el && r.player.kind==='video') r.player.el.pause(); }
   else stopRun(r);
 }
@@ -1674,6 +1690,7 @@ function stopRun(r){
   if(!running.has(r.id)) return;
   running.delete(r.id);
   const p=r.player;
+  if(p && p.mic) micStop(p);
   if(p){ if(p.el && p.el.pause){ try{ p.el.pause(); }catch(e){} } if(p.gain){ try{ p.gain.disconnect(); }catch(e){} } if(p.ax) p.ax.blocks.forEach(b=>{ try{ b.dispose(); }catch(e){} }); disposeSvgf(p); if(p.layer) p.layer.remove(); }
   if(r.cue.type==='group') for(const x of [...running.values()]) if(isDesc(r.cue,x.cue)) stopRun(x);
 }
@@ -2044,7 +2061,7 @@ function tabsFor(c){
   switch(c.type){
     case 'audio': return [...base,'I/O','Time & Loops','Audio Levels','Objects','Trim','Effects'];
     case 'phone': return [...base,'Smartphone'];
-    case 'mic': return [...base,'Audio Levels','Effects'];
+    case 'mic': return [...base,'I/O','Audio Levels','Effects'];
     case 'video': return [...base,'I/O','Time & Loops','Geometry','Audio Levels','Effects','Animation'];
     case 'camera': return [...base,'I/O','Camera','Geometry','Effects','Animation'];
     case 'text': return [...base,'I/O','Text','Geometry','Effects','Animation','Time & Loops'];
@@ -2212,7 +2229,12 @@ function tabBody(c, tab){
   }
   if(tab==='I/O'){
     const isV=['video','text','camera'].includes(c.type), oi=outIdx(c), ts=targetScreen(oi), ow=(settings.outputs[oi]||{}).win, res=ts?`${ts.w} × ${ts.h}`:ow?`${ow.w} × ${ow.h}`:'';
-    const vo=isV ? `<div class="f"><label>ディスプレイ</label><select class="sel2" data-k="output" style="flex:1;min-width:0">${OUTS.map((o,i)=>`<option value="${i}"${oi===i?' selected':''}>${esc(outName(i))}</option>`).join('')}</select><span style="margin-left:14px;font-size:15px;white-space:nowrap">${res}</span><button class="btn" id="ioMon" style="margin-left:10px">モニター</button><button class="btn" id="ioEdit" style="margin-left:6px">編集…</button></div>` : '';
+    const prim=SCREENS.find(z=>z.primary), curK=(ts||prim||{}).key, sel=SCREENS.length?`<select class="sel2" data-k="outScreen" style="flex:1;min-width:0">${SCREENS.map(z=>`<option value="${z.key}"${z.key===curK?' selected':''}>${esc(scrName(z))}</option>`).join('')}</select>`:`<select class="sel2" data-k="output" style="flex:1;min-width:0">${OUTS.map((o,i)=>`<option value="${i}"${oi===i?' selected':''}>${esc(outName(i))}</option>`).join('')}</select>`;
+    const vo=isV ? `<div class="f"><label>映像</label>${sel}<span style="margin-left:14px;font-size:15px;white-space:nowrap">${res}</span><button class="btn" id="ioMon" style="margin-left:10px">モニター</button><button class="btn" id="ioEdit" style="margin-left:6px">編集…</button></div>` : '';
+    if(c.type==='mic'){ if(!micDevs.length) setTimeout(scanMics,0); const cd=c.micDevice;
+      return `<div class="grid2"><div>${field('入力', `<select class="sel2" data-k="micDevice" style="flex:1;min-width:0"><option value="">既定のマイク</option>${micDevs.map(x=>`<option value="${esc(x.id)}"${x.id===cd?' selected':''}>${esc(x.name)}</option>`).join('')}${cd&&!micDevs.some(x=>x.id===cd)?`<option value="${esc(cd)}" selected>✕ 未接続</option>`:''}</select>`)}
+      ${field('音声', `<select class="sel2" data-k="outPair">${outPairOptions(c.outPair)}</select>`)}
+      ${field('', chk('micRelay', c.micRelay!==false, '中継')+'<span style="width:14px"></span>'+(APP?chk('micRec', !!c.micRec, '録音'):''))}</div><div></div></div>`; }
     if(c.type==='text'||c.type==='camera') return `<div class="grid2"><div>${vo}</div><div></div></div>`;
     return `<div class="grid2"><div>${vo}<div class="f"><label>${vo?'音声':'音声'}</label><select class="sel2" data-k="outPair">${outPairOptions(c.outPair)}</select></div>
       <div class="f"><label>パン</label><input type="range" min="-1" max="1" step="0.01" data-live="pan" value="${c.pan}">${inp('pan', c.pan, 'in num')}</div></div><div></div></div>`;
@@ -2531,7 +2553,7 @@ document.addEventListener('visibilitychange', keepAwake); addEventListener('poin
 addEventListener('beforeunload', e=>{ if(APP) return; if(running.size || dirty || anyOutWin()){ e.preventDefault(); e.returnValue=''; return ''; } });
 
 /* ================= output settings ================= */
-function renderOutSettings(){ $('outCnt').value=String(outCount()); $('outNamesV').innerHTML=(settings.outputs||[]).map((o,i)=>`<span style="display:inline-flex;gap:4px;align-items:center;margin:0 8px 4px 0"><input class="in" data-outv="${i}" value="${esc(o.name)}" style="width:110px" spellcheck="false">${SCREENS.length?`<select class="sel2" data-outs="${i}"><option value=""${!o.screen?' selected':''}>自動</option><option value="win"${o.screen==='win'?' selected':''}>ウィンドウ</option>${SCREENS.map((z,k)=>`<option value="${z.key}"${o.screen===z.key?' selected':''}>${z.primary?'メイン':'画面 '+(k+1)} ${z.w}×${z.h}</option>`).join('')}</select>`:''}</span>`).join(''); }
+function renderOutSettings(){ $('outCnt').value=String(outCount()); $('outNamesV').innerHTML=(settings.outputs||[]).map((o,i)=>`<span style="display:inline-flex;gap:4px;align-items:center;margin:0 8px 4px 0"><input class="in" data-outv="${i}" value="${esc(o.name)}" style="width:110px" spellcheck="false">${SCREENS.length?`<select class="sel2" data-outs="${i}"><option value=""${!o.screen?' selected':''}>自動</option><option value="win"${o.screen==='win'?' selected':''}>ウィンドウ</option>${SCREENS.map((z,k)=>`<option value="${z.key}"${o.screen===z.key?' selected':''}>${esc(scrName(z))}</option>`).join('')}</select>`:''}</span>`).join(''); }
 $('outCnt').addEventListener('change', e=>{ const n=+e.target.value; const arr=settings.outputs||(settings.outputs=[]); while(arr.length<n) arr.push({name:`ディスプレイ ${arr.length+1}`}); arr.length=n;
   walkAll(c=>{ if((c.output|0)>=n) c.output=0; }); ensureOutputs(); setDirty(true); save(); renderOutSettings(); render(); toast(`▭ ×${n}`); });
 $('outNamesV').addEventListener('focusout', e=>{ const i=e.target.dataset.outv; if(i==null) return; const v=e.target.value.trim()||`ディスプレイ ${+i+1}`; settings.outputs[+i].name=v; setDirty(true); save(); renderOutSel(); render(); });
@@ -2799,6 +2821,9 @@ function buildThumbs(m,d){
     v.addEventListener('seeked', ()=>{ try{ g.drawImage(v, i*tw, 0, tw, H); }catch(e){} i++; if(i%3===0){ d.thumb=cv; stripKey=''; } next(); }); next(); }, {once:true});
   v.addEventListener('error', ()=>{}, {once:true});
 }
+function stripEdited(c,d,md,sa,sb){ if(!(md>0)) return d; const n=d.peaks.length, rr=d.rms||d.peaks, P=new Float32Array(n), R=new Float32Array(n), base=(+c.volume||0)+(+c.trim||0), rate=c.rate||1, env=c.env&&c.env.length?c.env:null;
+  for(let i=0;i<n;i++){ const t=(i+.5)/n*md; if(t<sa||t>sb){ P[i]=d.peaks[i]; R[i]=rr[i]; continue; } let db=base; if(env) db+=envAt(env,t,c.envSmooth); let gn=dbToGain(db); const el=(t-sa)/rate, left=(sb-t)/rate; if(c.fadeIn>0) gn*=clamp(el/c.fadeIn,0,1); if(c.fadeOut>0) gn*=clamp(left/c.fadeOut,0,1); P[i]=Math.min(1,d.peaks[i]*gn); R[i]=Math.min(1,rr[i]*gn); }
+  return {peaks:P,rms:R}; }
 function drawWaveShape(g,d,t0,span,md,w,midY,halfH,col){
   const n=d.peaks.length, P=new Float32Array(w+1), R=new Float32Array(w+1), rr=d.rms||d.peaks;
   for(let x=0;x<=w;x++){ const a0=(t0+x/w*span)/md*n, a1=(t0+(x+1)/w*span)/md*n;
@@ -2825,15 +2850,16 @@ function drawStrip(){
   if(cv.width!==W*dpr||cv.height!==H*dpr){ cv.width=W*dpr; cv.height=H*dpr; stripKey=''; }
   const {c,r}=stripTarget(); const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0);
   const media=c && (c.type==='audio'||c.type==='video') && !isBroken(c); const d=media?stripData(c.file):null;
-  const key=(c?c.id+c.file+c.startOff+c.endOff+c.type+(c.text||'')+(c.type==='video'&&c.vfx?JSON.stringify(c.vfx):''):'none')+'|'+W+'|'+(d&&d.thumb?1:0)+(d&&d.peaks?1:0)+'|'+(c&&problem(c)?1:0);
+  const key=(c?c.id+c.file+c.startOff+c.endOff+c.type+(c.text||'')+(c.type==='video'&&c.vfx?JSON.stringify(c.vfx):'')+'|'+(c.volume||0)+'|'+(c.trim||0)+'|'+(c.fadeIn||0)+'|'+(c.fadeOut||0)+'|'+(c.rate||1)+'|'+(c.env&&c.env.length?JSON.stringify(c.env)+(c.envSmooth?1:0):''):'none')+'|'+W+'|'+(d&&d.thumb?1:0)+(d&&d.peaks?1:0)+'|'+(c&&problem(c)?1:0);
   if(key!==stripKey){ stripKey=key; stripBase=document.createElement('canvas'); stripBase.width=W*dpr; stripBase.height=H*dpr; const b=stripBase.getContext('2d'); b.setTransform(dpr,0,0,dpr,0,0);
     b.fillStyle='#121212'; b.fillRect(0,0,W,H);
     if(!c){ b.fillStyle='#555'; b.font='12px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif'; b.fillText('—',10,H/2+4); }
     else if(media){ const md=c.mediaDur||mediaOf(c)?.dur||0; const img=isImage(c);
-      if(d && d.thumb){ b.save(); if(c.type==='video'&&c.vfx){ const fl=c.vfx.filter(f=>f.on&&VFX[f.type]).map(cssFx).filter(Boolean).join(' '); if(fl) b.filter=fl; } b.drawImage(d.thumb,0,0,W,H); b.restore(); } else if(c.type==='video'){ b.fillStyle='#1d2633'; b.fillRect(0,0,W,H); }
+      if(d && d.thumb){ b.save(); if(c.type==='video'&&c.vfx){ const fl=c.vfx.filter(f=>f.on&&VFX[f.type]).map(cssFx).filter(Boolean).join(' '); if(fl) b.filter=fl; } b.drawImage(d.thumb,0,0,W,H); if(c.type==='video'&&c.vfx){ const vg=c.vfx.find(f=>f.on&&f.type==='vignette'); if(vg){ const q=vg.p||{}, gr=b.createRadialGradient(W/2,H/2,Math.min(W,H)*.1,W/2,H/2,Math.hypot(W,H)/2*(1.05-(+q.size||40)/200)); gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(1,`rgba(0,0,0,${Math.min(1,(+q.amount||50)/100)})`); b.fillStyle=gr; b.fillRect(0,0,W,H); } } b.restore(); } else if(c.type==='video'){ b.fillStyle='#1d2633'; b.fillRect(0,0,W,H); }
       if(d && d.peaks){ const top = c.type==='video' ? H*0.55 : 0, hh=H-top; b.fillStyle = c.type==='video' ? 'rgba(10,10,10,.55)' : '#101a12'; b.fillRect(0,top,W,hh);
         const sa=md>0?(c.startOff||0):0, sb=md>0?(c.endOff>0?c.endOff:md):1;
-        drawWaveShape(b,d,sa,Math.max(0.01,sb-sa),md>0?md:1,W,top+hh/2,hh*.46,c.type==='video'?{peak:'rgba(120,200,140,.4)',rms:'rgba(120,200,140,.9)'}:{peak:'rgba(94,194,122,.4)',rms:'#5ec27a'});
+        const dd=stripEdited(c,d,md,sa,sb);
+        drawWaveShape(b,dd,sa,Math.max(0.01,sb-sa),md>0?md:1,W,top+hh/2,hh*.46,c.type==='video'?{peak:'rgba(120,200,140,.4)',rms:'rgba(120,200,140,.9)'}:{peak:'rgba(94,194,122,.4)',rms:'#5ec27a'});
       }
       if(md>0 && !img){ b.fillStyle='rgba(255,255,255,.18)'; b.font='9px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif'; const sa2=c.startOff||0, sb2=c.endOff>0?c.endOff:md, sp=Math.max(0.01,sb2-sa2), st=sp>120?30:sp>30?10:sp>8?5:1; for(let t=Math.ceil(sa2/st)*st;t<sb2;t+=st){ const x=(t-sa2)/sp*W; b.fillRect(x,H-6,1,6); } } }
     else { const label = c.type==='text' ? (c.text||'').split('\n')[0] : c.type==='camera' ? `● ライブ  ${camOf(c)?.name||''}` : `${TYPE_NAME[c.type]} Cue`;
@@ -3093,6 +3119,7 @@ function commitField(el){
     if(['scale','sx','sy'].includes(path[0])) v=clamp(v,1,2000); if(path[0]==='soft') v = path[1]==='gamma' ? clamp(v,0.3,5) : Math.max(0,v); let o=M; for(let i=0;i<path.length-1;i++) o=o[path[i]]; const last=path[path.length-1];
     if(o[last]!==v){ snapshot(); o[last]=v; save(); } setTimeout(render,0); return; }
   const k=el.dataset.k; if(!k) return;
+  if(k==='outScreen'){ const ni=screenToOut(el.value); if(c.output!==ni){ snapshot(); c.output=ni; runsOf(c).forEach(r=>{ if(r.player&&r.player.layer) addLayer(r.player.layer, c); }); removePreview(); ovlKey='x'; save(); } setTimeout(()=>{ render(); renderInspector(); },0); return; }
   if(k.startsWith('ol:')){ const v=el.type==='checkbox'?el.checked:(el.type==='color'||el.tagName==='SELECT'?el.value:parseFloat(toHalf(el.value))); if(typeof v==='number'&&isNaN(v)){ setTimeout(render,0); return; } snapshot(); olSet(c,k,v); save(); setTimeout(render,0); return; }
   if(k==='kernAt'){ const q=parseFloat(toHalf(el.value)); if(!isNaN(q)){ snapshot(); setKern(c,q); save(); } setTimeout(render,0); return; }
   let v;
@@ -3187,7 +3214,7 @@ if(APP) window.addEventListener('pointerdown', ()=>{ if(!sysFonts.length) loadSy
 const UIF_DEF='Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif';
 const uiFontGet=()=>{ try{ return localStorage.getItem('alienlab.uifont')||''; }catch(e){ return ''; } };
 function applyUIFont(){ const f=uiFontGet().replace(/"/g,''); document.documentElement.style.setProperty('--uif', f?`"${f}", ${UIF_DEF}`:UIF_DEF); }
-function fillUIFont(){ const sel=$('uiFont'); if(!sel) return; const cur=uiFontGet(); const base=['Hiragino Sans','Hiragino Maru Gothic ProN','Hiragino Mincho ProN','Helvetica Neue','Arial','Menlo','Osaka'];
+function fillUIFont(){ const sel=$('uiFont'); if(!sel) return; const cur=uiFontGet(); const ub=$('uiFontBtn'); if(ub){ ub.textContent=cur||'Hiragino Sans'; ub.style.fontFamily=`"${(cur||'Hiragino Sans').replace(/"/g,'')}", sans-serif`; } const base=['Hiragino Sans','Hiragino Maru Gothic ProN','Hiragino Mincho ProN','Helvetica Neue','Arial','Menlo','Osaka'];
   const list=[...new Set([...(sysFonts.length?sysFonts:base), ...(cur?[cur]:[])])];
   sel.innerHTML=`<option value="">Hiragino Sans</option>`+list.map(f=>`<option value="${esc(f)}" style="font-family:'${esc(f).replace(/'/g,'')}',sans-serif;font-size:15px"${f===cur?' selected':''}>${esc(f)}　あいうえお ABC 123</option>`).join(''); }
 applyUIFont();
@@ -3246,7 +3273,7 @@ onIb('contextmenu', e=>{ const cv=e.target.closest('[data-wavecur]'); if(!cv) re
   const [x,y,w,h]=waveXY(e,cv), V=wvOf(c), X=t=>(t-V.t0)/V.span*w, Y=db=>envY(db,h); const i=c.env.findIndex(q=>Math.hypot(X(q.t)-x,Y(q.db)-y)<10);
   if(i>=0){ wSel={id:c.id,q:c.env[i]}; drawWave(c); openEnvMenu(c,c.env[i],cv.ownerDocument,e.clientX,e.clientY); } });
 function closeFontPop(){ document.querySelectorAll('.fontpop').forEach(m=>m.remove()); if(typeof tpWin!=='undefined'&&tpWin&&!tpWin.closed) tpWin.document.querySelectorAll('.fontpop').forEach(m=>m.remove()); }
-function openFontPop(btn){ closeFontPop(); const doc=btn.ownerDocument, sel=btn.parentElement.querySelector('select[data-k="fontFamily"]'); if(!sel) return; const cur=sel.value;
+function openFontPop(btn){ closeFontPop(); const doc=btn.ownerDocument, sel=btn.parentElement.querySelector('select[data-k="fontFamily"], select#uiFont'); if(!sel) return; const cur=sel.value;
   const all=[...Object.keys(FONT_LABEL).map(v=>[v,FONT_LABEL[v]]), ...sysFonts.filter(f=>!FONT_LABEL[f]).map(f=>[f,f])];
   const pop=doc.createElement('div'); pop.className='fontpop'; pop.style.cssText='position:fixed;z-index:99999;background:#242424;border:1px solid #666;border-radius:10px;box-shadow:0 12px 36px rgba(0,0,0,.6);overflow:auto;-webkit-app-region:no-drag;padding:4px';
   pop.innerHTML=all.map(([v,l])=>`<div data-fv="${esc(v)}" style="display:flex;align-items:center;gap:14px;padding:6px 12px;border-radius:6px;cursor:pointer;${v===cur?'background:#2f4f8f;':''}"><span style="width:130px;flex:none;font-size:11px;color:#aaa;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l)}</span><span style="font-size:22px;color:#fff;white-space:nowrap;font-family:${(FONTS[v]||'"'+String(v).replace(/"/g,'')+'"').replace(/"/g,'&quot;')}">あいうえお ABC １２３</span></div>`).join('');
@@ -3258,9 +3285,11 @@ function openFontPop(btn){ closeFontPop(); const doc=btn.ownerDocument, sel=btn.
 function closeEnvMenu(){ document.querySelectorAll('.envmenu').forEach(m=>m.remove()); if(typeof tpWin!=='undefined'&&tpWin&&!tpWin.closed) tpWin.document.querySelectorAll('.envmenu').forEach(m=>m.remove()); }
 function openEnvMenu(c,q,doc,x,y){ closeEnvMenu(); const m=doc.createElement('div'); m.className='envmenu'; m.style.cssText=`position:fixed;z-index:99999;left:${x}px;top:${y}px;background:#2b2b2b;border:1px solid #666;border-radius:8px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.5);-webkit-app-region:no-drag`;
   const cur=q.sm!==undefined?q.sm:!!c.envSmooth;
-  const it=[['sm','滑らか',cur],['co','角',!cur],['del','削除',false]];
-  m.innerHTML=it.map(([k,l,on])=>`<div data-em="${k}" style="padding:6px 22px 6px 20px;font-size:13px;cursor:pointer;border-radius:5px;position:relative;color:${k==='del'?'#ff8a8d':'#eee'}">${on?'<span style="position:absolute;left:6px">✓</span>':''}${l}</div>`).join('');
-  m.addEventListener('pointerdown',e=>e.stopPropagation()); m.addEventListener('mouseover',e=>{ const t=e.target.closest('[data-em]'); m.querySelectorAll('[data-em]').forEach(z=>z.style.background=z===t?'#3d6fd1':''); });
+  const IC={sm:'<svg viewBox="0 0 28 16" width="28" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 13C9 13 9 3 14 3S19 13 26 13"/></svg>',co:'<svg viewBox="0 0 28 16" width="28" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13L14 3L26 13"/></svg>',del:'<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg>'};
+  const it=[['sm',IC.sm,cur],['co',IC.co,!cur],['del',IC.del,false]];
+  m.style.display='flex'; m.style.gap='4px';
+  m.innerHTML=it.map(([k,l,on])=>`<div data-em="${k}" style="padding:8px 12px;cursor:pointer;border-radius:6px;display:flex;align-items:center;${on?'background:#2f4f8f;':''}color:${k==='del'?'#ff8a8d':'#eee'}">${l}</div>`).join('');
+  m.addEventListener('pointerdown',e=>e.stopPropagation()); m.addEventListener('mouseover',e=>{ const t=e.target.closest('[data-em]'); m.querySelectorAll('[data-em]').forEach(z=>{ if(!z.style.background||z.style.background==='rgb(61, 111, 209)'||z.style.background==='') z.style.background=z===t?'#3d6fd1':''; }); });
   m.addEventListener('click',e=>{ const t=e.target.closest('[data-em]'); if(!t) return; closeEnvMenu(); if(c.locked) return; snapshot(); const k=t.dataset.em, i=c.env.indexOf(q); if(i<0) return; if(k==='del'){ c.env.splice(i,1); wSel=null; if(c.env.length===2&&c.env.every(z=>z.db===0)) c.env=[]; } else q.sm=(k==='sm'); save(); drawWave(c); });
   doc.body.appendChild(m); const w=m.offsetWidth,h=m.offsetHeight; m.style.left=Math.min(x,doc.documentElement.clientWidth-w-4)+'px'; m.style.top=Math.min(y,doc.documentElement.clientHeight-h-4)+'px';
   const off=e=>{ if(!m.contains(e.target)){ m.remove(); doc.removeEventListener('pointerdown',off,true); } }; setTimeout(()=>doc.addEventListener('pointerdown',off,true),0); }
@@ -3351,7 +3380,8 @@ $('mode').addEventListener('click', e=>{ const b=e.target.closest('button'); if(
   [...$('mode').children].forEach(x=>x.classList.toggle('on', x===b)); $('win').classList.toggle('show', mode==='show'); renderList(); });
 $('btnSide').addEventListener('click', e=>{ e.currentTarget.blur(); $('side').classList.toggle('hide'); e.currentTarget.classList.toggle('on'); renderSide(); });
 $('btnStage').addEventListener('click', e=>{ e.currentTarget.blur(); const w=$('stagewin'); w.classList.toggle('hide'); stageUserHidden=w.classList.contains('hide'); e.currentTarget.classList.toggle('on', !w.classList.contains('hide')); fitStage(); });
-$('uiFont').addEventListener('change', e=>{ try{ if(e.target.value) localStorage.setItem('alienlab.uifont',e.target.value); else localStorage.removeItem('alienlab.uifont'); }catch(err){} applyUIFont(); });
+$('uiFont').addEventListener('change', e=>{ try{ if(e.target.value) localStorage.setItem('alienlab.uifont',e.target.value); else localStorage.removeItem('alienlab.uifont'); }catch(err){} applyUIFont(); fillUIFont(); });
+$('uiFontBtn').addEventListener('click', async e=>{ e.currentTarget.blur(); if(!sysFonts.length&&window.queryLocalFonts){ try{ const fs=await window.queryLocalFonts(); sysFonts=[...new Set(fs.map(f=>f.family))].sort((a,b)=>a.localeCompare(b,'ja')); }catch(err){} } openFontPop(e.currentTarget); });
 $('uiFontReset').addEventListener('click', e=>{ e.currentTarget.blur(); try{ localStorage.removeItem('alienlab.uifont'); }catch(err){} applyUIFont(); fillUIFont(); });
 $('oseBar').addEventListener('click', e=>{ const b=e.target.closest('[data-oseb]'); if(!b) return; b.blur(); setOse(b.dataset.oseb); });
 $('stagewin').addEventListener('click', e=>{ if(!e.target.closest('#btnStageClose')) return; e.stopPropagation(); stageUserHidden=true; $('stagewin').classList.add('hide'); $('btnStage').classList.remove('on'); ose=null; if(document.activeElement) document.activeElement.blur(); });

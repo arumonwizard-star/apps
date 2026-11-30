@@ -287,6 +287,11 @@ ipcMain.handle('al:folder', async (e) => {
     for (const x of es) { if (x.name.startsWith('.')) continue; const p = path.join(dir, x.name); if (x.isFile()) { count++; if (!out[x.name]) out[x.name] = p; } else if (x.isDirectory() && !x.name.endsWith('.app')) await walk(p, k + 1); } }
   await walk(r.filePaths[0], 0); return out;
 });
+ipcMain.handle('al:displays', () => { const pr = screen.getPrimaryDisplay().id; return screen.getAllDisplays().map((q) => ({ id: q.id, label: q.label || '', x: q.bounds.x, y: q.bounds.y, w: q.bounds.width, h: q.bounds.height, primary: q.id === pr })); });
+ipcMain.handle('al:rec', async (e, buf, name) => {
+  const d = docOf(e); try { const dir = d && d.path ? path.join(path.dirname(d.path), 'Recordings') : path.join(app.getPath('userData'), 'Recordings'); await fsp.mkdir(dir, { recursive: true });
+    const fn = path.join(dir, String(name || 'rec.webm').replace(/[\\/:]/g, '_')); await fsp.writeFile(fn, Buffer.from(buf)); return fn; } catch (err) { log('録音の保存に失敗', err.message); return ''; }
+});
 ipcMain.on('al:dirty', (e, v) => { const d = docOf(e); if (d) { d.dirty = !!v; d.win.setDocumentEdited(!!v); } });
 ipcMain.on('al:recovery', (e, json) => {
   const d = docOf(e); if (!d) return; const f = path.join(RECOVER(), d.id + '.json');
@@ -351,6 +356,8 @@ async function startDocs() {
 }
 
 app.whenReady().then(async () => {
+  const bcDisp = () => { for (const w of BrowserWindow.getAllWindows()) { try { w.webContents.send('al:displays'); } catch {} } };
+  screen.on('display-added', bcDisp); screen.on('display-removed', bcDisp); screen.on('display-metrics-changed', bcDisp);
   log('起動', app.getVersion(), process.argv.slice(1).join(' '));
   chooseUI(); registerProtocol(); buildMenu();
   const ok = new Set(['media', 'midi', 'midiSysex', 'fullscreen', 'local-fonts', 'clipboard-read', 'clipboard-sanitized-write', 'window-management', 'speaker-selection', 'pointerLock', 'keyboardLock']);

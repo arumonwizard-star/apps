@@ -16,6 +16,9 @@ contextBridge.exposeInMainWorld('alienApp', {
   chooseFolder: () => ipcRenderer.invoke('al:folder'),
   setDirty: (v) => ipcRenderer.send('al:dirty', !!v),
   recovery: (json) => ipcRenderer.send('al:recovery', json || ''),
+  displays: () => ipcRenderer.invoke('al:displays'),
+  rec: (buf, name) => ipcRenderer.invoke('al:rec', buf, name),
+  onDisplays: (cb) => ipcRenderer.on('al:displays', () => cb()),
   closeWindow: () => ipcRenderer.send('al:close'),
   onMenu: (cb) => ipcRenderer.on('al:menu', (e, cmd) => cb(cmd)),
   remote: {
