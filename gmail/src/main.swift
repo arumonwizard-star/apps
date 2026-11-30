@@ -48,15 +48,10 @@ let pageScript = """
       const m = location.pathname.match(/\\/mail\\/u\\/(\\d+)/); const u = m ? m[1] : '0';
       const r = await fetch('/mail/u/' + u + '/feed/atom', {credentials:'include', cache:'no-store'});
       if (!r.ok) { post({type:'feed', ok:false, error:'status ' + r.status}); return; }
-      const d = new DOMParser().parseFromString(await r.text(), 'application/xml');
-      const fc = d.querySelector('fullcount');
-      if (!fc) { post({type:'feed', ok:false, error:'no fullcount'}); return; }
-      const tx = (e, s) => { const x = e.querySelector(s); return x ? (x.textContent || '') : ''; };
-      const entries = Array.from(d.querySelectorAll('entry')).slice(0, 20).map(e => {
-        const l = e.querySelector('link');
-        return { id: tx(e,'id'), title: tx(e,'title'), summary: tx(e,'summary'), author: tx(e,'author name'), link: l ? (l.getAttribute('href')||'') : '' };
-      });
-      post({type:'feed', ok:true, count: parseInt(fc.textContent) || 0, entries: entries});
+      const t = await r.text();
+      const m2 = t.match(/<fullcount>\\s*(\\d+)\\s*<\\/fullcount>/);
+      if (!m2) { post({type:'feed', ok:false, error:'no fullcount'}); return; }
+      post({type:'feed', ok:true, count: parseInt(m2[1]) || 0, entries: []});
     } catch(e) { post({type:'feed', ok:false, error:String(e)}); }
   };
 })();
@@ -128,6 +123,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         c.delegate = self
         c.requestAuthorization(options: [.alert, .sound, .badge]) { ok, err in
             log("通知の許可: \(ok)\(err.map { " \($0)" } ?? "")")
+        }
+        c.getNotificationSettings { st in
+            log("通知の設定: 許可=\(st.authorizationStatus.rawValue) バナー=\(st.alertSetting.rawValue) 種類=\(st.alertStyle.rawValue) 通知センター=\(st.notificationCenterSetting.rawValue) ロック画面=\(st.lockScreenSetting.rawValue)")
         }
         installLoginAgent()
 
@@ -434,14 +432,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         c.sound = .default
         c.threadIdentifier = "mail"
         if let l = link { c.userInfo = ["link": l] }
+        log("通知を送信: \(title) / \(subtitle)")
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: c, trigger: nil)) { e in
-            if let e = e { log("通知の失敗: \(e)") }
+            log(e == nil ? "通知を登録" : "通知の失敗: \(e!)")
         }
     }
 
     func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification,
                                 withCompletionHandler h: @escaping (UNNotificationPresentationOptions) -> Void) {
-        h(NSApp.isActive && window.isVisible ? [] : [.banner, .list, .sound])
+        let hide = NSApp.isActive && window.isVisible
+        log(hide ? "通知は出さない（画面を使用中）" : "通知をバナーで表示")
+        h(hide ? [] : [.banner, .list, .sound])
     }
 
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse,

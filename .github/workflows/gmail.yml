@@ -7,13 +7,13 @@ on:
     inputs:
       runner:
         description: 実行する Mac の種類（混んでいるときに変える）
-        default: macos-15
+        default: macos-26
 permissions:
   contents: write
 concurrency: gmail-build
 jobs:
   build:
-    runs-on: ${{ inputs.runner || 'macos-15' }}
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     steps:
       - uses: actions/checkout@v4
       - name: 作成
