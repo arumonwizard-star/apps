@@ -651,7 +651,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.39.0';
+const VERSION = '0.40.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1330,12 +1330,15 @@ function resumeLost(cam){ walkAll(c=>{ if(camLost.has(c.id) && c.camDevice===cam
 const camAPI = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 function guessCamType(label){ label=label||''; if(/iphone|continuity|連係/i.test(label)) return 'iphone'; if(/ndi/i.test(label)) return 'ndi';
   if(/blackmagic|elgato|cam ?link|ultrastudio|decklink|magewell|avermedia|capture|hdmi|sdi|usb video|ezcap|uvc capture/i.test(label)) return 'capture'; return 'usb'; }
+function camMatch(x,devs){ return devs.find(d=>d.deviceId===x.deviceId) || (x.label&&devs.find(d=>d.label===x.label)) || null; }
 async function getCamStream(cam){
   const cur=camStreams.get(cam.id); if(cur && cur.active) return cur;
   if(!camAPI()) throw new Error('この画面ではカメラを使えません');
   const [w,h]=(cam.res||'1920x1080').split('x').map(Number);
-  const st=await navigator.mediaDevices.getUserMedia({audio:false, video:{deviceId: cam.deviceId?{exact:cam.deviceId}:undefined, width:{ideal:w}, height:{ideal:h}, frameRate:{ideal:60}}});
-  camStreams.set(cam.id, st); const tr=st.getVideoTracks()[0]; const sset=tr.getSettings?tr.getSettings():{};
+  const open=()=>navigator.mediaDevices.getUserMedia({audio:false, video:{deviceId: cam.deviceId?{exact:cam.deviceId}:undefined, width:{ideal:w}, height:{ideal:h}, frameRate:{ideal:60}}});
+  let st; try{ st=await open(); }catch(e){ // iPhone の連係カメラなどは繋ぎ直すと deviceId が変わる → 名前で探し直す
+    const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'), dm=camMatch(cam,devs); if(!dm) throw e; cam.deviceId=dm.deviceId; st=await open(); }
+  camStreams.set(cam.id, st); const tr=st.getVideoTracks()[0]; const sset=tr.getSettings?tr.getSettings():{}; if(!cam.label&&tr.label) cam.label=tr.label;
   log(`カメラ接続: ${cam.name}（${sset.width||'?'}×${sset.height||'?'} ${sset.frameRate?Math.round(sset.frameRate)+'fps':''}）`);
   tr.addEventListener('ended', ()=>{ camStreams.delete(cam.id); cam.online=false; log(`カメラ切断: ${cam.name}`); toast(`✕ ${cam.name}`, true);
     walkAll(c=>{ if(c.type==='camera' && c.camDevice===cam.id && runsOf(c).length){ camLost.add(c.id); runsOf(c).forEach(stopRun); } }); render(); });
@@ -1357,7 +1360,7 @@ async function scanCameras(){
 }
 if(camAPI() && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', async ()=>{
   try{ const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'); let ch=false;
-    for(const x of (settings.cameras||[])){ if(x.type==='sim') continue; const on=devs.some(d=>d.deviceId===x.deviceId); if(on!==x.online){ x.online=on; ch=true; log(`カメラ ${x.name}: ${on?'接続':'切断'}`); toast(`${on?'●':'✕'} ${x.name}`, !on); if(on) setTimeout(()=>resumeLost(x), 800); } }
+    for(const x of (settings.cameras||[])){ if(x.type==='sim') continue; const dm=camMatch(x,devs), on=!!dm; if(dm&&dm.deviceId!==x.deviceId){ x.deviceId=dm.deviceId; ch=true; } if(on!==x.online){ x.online=on; ch=true; log(`カメラ ${x.name}: ${on?'接続':'切断'}`); toast(`${on?'●':'✕'} ${x.name}`, !on); if(on) setTimeout(()=>resumeLost(x), 800); } }
     if(ch){ save(); renderCams(); render(); } }catch(e){} });
 function preloadCam(c){ if(!c || c.type!=='camera') return; const cam=camOf(c); if(cam && cam.type!=='sim' && cam.online && !camStreams.get(cam.id)) getCamStream(cam).catch(()=>{}); }
 function drawCam(p, c){
