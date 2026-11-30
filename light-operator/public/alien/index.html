@@ -651,7 +651,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.40.0';
+const VERSION = '0.41.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1028,9 +1028,10 @@ function openOutputWindow(i=shownOut){
   let w=null; try{ w=window.open('', 'alienlab-output-'+(i+1), feat); }catch(e){}
   if(!w){ toast('✕ 出力', true); log('出力ウィンドウ: 開けない環境'); return; }
   o.win=w; const d=w.document;
+  if(APP&&APP.fsBy&&ts){ const tt='Alien Lab — '+outName(i), bb={x:ts.x,y:ts.y,w:ts.w,h:ts.h}; setTimeout(()=>APP.fsBy(tt,bb).catch(()=>{}),350); }
   d.open(); d.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Alien Lab — ${esc(outName(i))}</title>${[...document.querySelectorAll('style')].map(x=>x.outerHTML).join('')}
     <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
-    body.idle{cursor:none}</style></head><body></body></html>`); d.close();
+    body.idle{cursor:none}</style></head><body>${(APP&&ts)?`<script>try{alienApp.fsMe(${JSON.stringify({x:ts.x,y:ts.y,w:ts.w,h:ts.h})})}catch(e){}<\/script>`:''}</body></html>`); d.close();
   if(o.view.parentNode) o.view.remove(); const sv=d.adoptNode(o.view); sv.style.position='fixed'; sv.style.inset='0'; d.body.appendChild(sv);
   sv.querySelectorAll('video').forEach(v=>v.play().catch(()=>{}));
   if(shownOut===i) setShown(i);
