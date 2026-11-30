@@ -62,13 +62,13 @@ async function updateUI() {
 }
 
 // ---------- アプリ本体の自動更新（終了したときに入れ替える） ----------
-let pendingApp = null;
+let pendingApp = null, shellWarned = false;
 function bundlePath() { return path.resolve(app.getPath('exe'), '../../..'); }
 async function updateShell() {
   try {
     const bp = bundlePath();
-    if (!app.isPackaged || bp.includes('/AppTranslocation/') || bp.startsWith('/Volumes/')) return;
-    try { fs.accessSync(path.dirname(bp), fs.constants.W_OK); } catch { return; }
+    if (!app.isPackaged || bp.includes('/AppTranslocation/') || bp.startsWith('/Volumes/')) { if (!shellWarned) { shellWarned = true; log('本体の自動更新できない場所で起動中（~/Applications か /Applications に置いて開き直してください）', bp); } return; }
+    try { fs.accessSync(path.dirname(bp), fs.constants.W_OK); } catch { if (!shellWarned) { shellWarned = true; log('本体の置き場所に書き込めず自動更新できない', bp); } return; }
     const r = await net.fetch(RELEASE + 'latest.json', { cache: 'no-store' }); if (!r.ok) return;
     const j = await r.json(); if (!j.version || !newer(j.version, app.getVersion())) return;
     if (swapping || (pendingApp && !newer(j.version, pendingApp.version))) return;
@@ -382,7 +382,7 @@ async function startDocs() {
 app.whenReady().then(async () => {
   const bcDisp = () => { for (const w of BrowserWindow.getAllWindows()) { try { w.webContents.send('al:displays'); } catch {} } };
   screen.on('display-added', bcDisp); screen.on('display-removed', bcDisp); screen.on('display-metrics-changed', bcDisp);
-  log('起動', app.getVersion(), process.argv.slice(1).join(' '));
+  log('起動', app.getVersion(), bundlePath(), process.argv.slice(1).join(' '));
   chooseUI(); registerProtocol(); buildMenu();
   const ok = new Set(['media', 'midi', 'midiSysex', 'fullscreen', 'local-fonts', 'clipboard-read', 'clipboard-sanitized-write', 'window-management', 'speaker-selection', 'pointerLock', 'keyboardLock']);
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(ok.has(perm)));

@@ -651,7 +651,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.41.0';
+const VERSION = '0.42.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -990,7 +990,22 @@ let stageView=$('stageview'), stageCanvas=$('stagecanvas');
 function fitOut(o){ const w=o.view.clientWidth, h=o.view.clientHeight; if(!w||!h) return; const f=Math.min(w/1920,h/1080), zm=(o.view.id==='stageview'&&o.zoom)||1, sc=f*zm; o.scale=sc; o.off=[(w-1920*sc)/2+(zm!==1?(o.panX||0):0),(h-1080*sc)/2+(zm!==1?(o.panY||0):0)];
   o.canvas.style.transform=`translate(${o.off[0]}px,${o.off[1]}px) scale(${sc})`;
   if(typeof ovl!=='undefined' && ovl.parentNode===o.view){ ovl.style.transform=o.canvas.style.transform; stageScale=sc; stageOff=o.off; ovlKey=''; } }
-function fitStage(){ OUTS.forEach(fitOut); }
+function fitStage(){ OUTS.forEach(o=>{ fitOut(o); if(o.mir&&o.mir.view.isConnected) fitOut(o.mir); }); }
+/* 拡張ディスプレイへ出している内容をそのままプレビュー（別ウィンドウの DOM を写し取る） */
+let mirRaf=0, mirLast=0;
+function mirSync(src,dst,root){
+  if(src.nodeType!==1) return; if(!root){ if(src.style.cssText!==dst.style.cssText) dst.style.cssText=src.style.cssText; if(src.className!==dst.className) dst.className=src.className; }
+  const tag=src.tagName;
+  if(tag==='CANVAS'){ if(src.width&&src.height){ if(dst.width!==src.width) dst.width=src.width; if(dst.height!==src.height) dst.height=src.height; try{ dst.getContext('2d').drawImage(src,0,0); }catch(e){} } return; }
+  if(tag==='VIDEO'){ if(!dst._ms||dst._ms!==src){ dst._ms=src; dst.muted=true; dst.playsInline=true; try{ dst.srcObject=src.captureStream(); dst.play().catch(()=>{}); }catch(e){ dst.src=src.currentSrc; } } return; }
+  if(tag==='IMG'){ if(dst.src!==src.src) dst.src=src.src; return; }
+  const sk=[...src.childNodes].filter(n=>n.nodeType===1), dk=[...dst.childNodes];
+  while(dk.length>sk.length) dst.removeChild(dk.pop());
+  sk.forEach((c,k)=>{ let d=dk[k]; if(!d||d.tagName!==c.tagName||(c.tagName==='VIDEO'&&d._ms!==c)){ const n=(c.tagName==='VIDEO'||c.tagName==='CANVAS'||c.tagName==='IMG'||c.namespaceURI===svgNS)?(c.namespaceURI===svgNS?c.cloneNode(true):document.createElement(c.tagName)):document.createElement(c.tagName); if(d) dst.replaceChild(n,d); else dst.appendChild(n); d=n; } if(c.namespaceURI===svgNS){ if(d.outerHTML!==c.outerHTML&&d.parentNode){ const n=c.cloneNode(true); dst.replaceChild(n,d); } } else mirSync(c,d); });
+}
+function startMirror(){ if(mirRaf) return; const tick=(t)=>{ mirRaf=requestAnimationFrame(tick); if(t-mirLast<33) return; mirLast=t;
+    let any=false; OUTS.forEach(o=>{ if(!o.mir||!o.mir.view.isConnected||!outOpen(o.i)) return; any=true; try{ if(!o.mir.canvas.style.transform) fitOut(o.mir); mirSync(o.canvas,o.mir.canvas,true); o.mir.bo.classList.toggle('on',o.bo.classList.contains('on')); }catch(e){} });
+    if(!any){ cancelAnimationFrame(mirRaf); mirRaf=0; } }; mirRaf=requestAnimationFrame(tick); }
 (function(){ const v=document.getElementById('stageview'); if(!v) return;
   v.addEventListener('wheel', e=>{ const o=OUTS.find(x=>x.view===v); if(!o) return; e.preventDefault();
     const r=v.getBoundingClientRect(), cx=e.clientX-r.left, cy=e.clientY-r.top, w=v.clientWidth, h=v.clientHeight, f=Math.min(w/1920,h/1080);
@@ -1004,7 +1019,7 @@ function renderOutSel(){ const sel=$('outSel'); if(!sel) return; sel.innerHTML=O
   $('outPopNote').textContent = OUTS.length>1 ? '' : '— '+outName(0); }
 function setShown(i){ const win=$('stagewin'); const cur=OUTS[shownOut]; if(cur && cur.view.parentNode===win) cur.view.remove();
   win.querySelectorAll('.popnote').forEach(x=>x.remove()); shownOut=i; const o=OUTS[i];
-  if(outOpen(i)){ const n=document.createElement('div'); n.className='stageview popnote'; n.style.cssText='display:flex;align-items:center;justify-content:center;color:#888;font-size:12px'; n.textContent=`${outName(i)} は別ウィンドウに表示中`; win.insertBefore(n, win.children[1]||null); }
+  if(outOpen(i)){ if(!o.mir){ const v=document.createElement('div'); v.className='stageview popnote'; v.innerHTML='<div class="stagecanvas"></div><div class="blackout"></div>'; o.mir={view:v, canvas:v.firstChild, bo:v.lastChild}; } win.insertBefore(o.mir.view, win.children[1]||null); startMirror(); }
   else win.insertBefore(o.view, win.children[1]||null);
   stageView=o.view; stageCanvas=o.canvas; fitStage(); renderOutSel(); }
 let SCREENS=[];
