@@ -71,23 +71,27 @@ async function updateShell() {
     try { fs.accessSync(path.dirname(bp), fs.constants.W_OK); } catch { return; }
     const r = await net.fetch(RELEASE + 'latest.json', { cache: 'no-store' }); if (!r.ok) return;
     const j = await r.json(); if (!j.version || !newer(j.version, app.getVersion())) return;
-    if (pendingApp && pendingApp.version === j.version) return;
-    const dir = path.join(USER(), 'update'); await fsp.rm(dir, { recursive: true, force: true }); await fsp.mkdir(dir, { recursive: true });
+    if (swapping || (pendingApp && !newer(j.version, pendingApp.version))) return;
+    const dir = path.join(USER(), 'update-' + j.version); await fsp.rm(dir, { recursive: true, force: true }); await fsp.mkdir(dir, { recursive: true });
     const z = await net.fetch(RELEASE + (j.file || 'Alien-Lab.zip')); if (!z.ok) return;
     const zip = path.join(dir, 'app.zip'); await fsp.writeFile(zip, Buffer.from(await z.arrayBuffer()));
     await new Promise((res, rej) => { const p = spawn('/usr/bin/ditto', ['-x', '-k', zip, path.join(dir, 'new')]); p.on('exit', (c) => c === 0 ? res() : rej(new Error('ditto ' + c))); });
     const nb = path.join(dir, 'new', 'Alien Lab.app');
     if (!fs.existsSync(path.join(nb, 'Contents/MacOS'))) return;
-    pendingApp = { version: j.version, path: nb }; log('新しいアプリを用意', j.version);
+    const vr = await new Promise((res) => execFile('/usr/bin/codesign', ['--verify', '--deep', nb], (e) => res(!e)));
+    if (!vr) { log('新しいアプリの署名が不正のため見送り', j.version); return; }
+    const oldP = pendingApp; pendingApp = { version: j.version, path: nb }; log('新しいアプリを用意', j.version);
+    if (oldP) { try { await fsp.rm(path.dirname(path.dirname(oldP.path)), { recursive: true, force: true }); } catch {} }
   } catch (e) { log('アプリ更新を確認できず', e.message); }
 }
-let relaunchAfter = false;
+let relaunchAfter = false, swapping = false;
 function applyShellUpdate() {
-  if (!pendingApp) return;
+  if (!pendingApp || swapping) return; swapping = true;
   const bp = bundlePath(), nb = pendingApp.path, pid = process.pid;
   const sh = `while kill -0 ${pid} 2>/dev/null; do sleep 0.5; done
 B=${JSON.stringify(bp)}; N=${JSON.stringify(nb)}
-rm -rf "$B.old" && mv "$B" "$B.old" && mv "$N" "$B" && rm -rf "$B.old" || { [ -d "$B" ] || mv "$B.old" "$B"; }
+rm -rf "$B.new" "$B.old"
+/usr/bin/ditto "$N" "$B.new" && /usr/bin/codesign --verify --deep "$B.new" 2>/dev/null && mv "$B" "$B.old" && mv "$B.new" "$B" && rm -rf "$B.old" || { rm -rf "$B.new"; [ -d "$B" ] || mv "$B.old" "$B"; }
 xattr -dr com.apple.quarantine "$B" 2>/dev/null
 ${relaunchAfter ? 'sleep 1; open "$B"' : ''}
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$B" 2>/dev/null; true`;

@@ -511,7 +511,7 @@ body.inspOut #insp{display:none}
     <button class="gobtn" id="go" style="display:none">GO</button>
     <div class="mastright">
       <div class="standby" id="standby"></div>
-      <div class="strip" id="stripBox"><canvas id="strip"></canvas><div class="striplbl" id="stripLbl"></div><div class="striptime" id="stripTime"></div></div>
+      <div class="strip" id="stripBox"><div class="layer" id="stripV" style="width:100%;height:100%;display:none"><canvas id="stripVc" style="width:100%;height:100%"></canvas></div><canvas id="strip"></canvas><div class="striplbl" id="stripLbl"></div><div class="striptime" id="stripTime"></div></div>
       <textarea class="notes" id="notes" style="display:none"></textarea>
     </div>
     <div class="rt">
@@ -651,7 +651,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.36.0';
+const VERSION = '0.37.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1008,7 +1008,10 @@ function setShown(i){ const win=$('stagewin'); const cur=OUTS[shownOut]; if(cur 
   else win.insertBefore(o.view, win.children[1]||null);
   stageView=o.view; stageCanvas=o.canvas; fitStage(); renderOutSel(); }
 let SCREENS=[];
-async function loadScreens(){ if(!APP) return; const f=async()=>{ try{ const ds=APP.displays?await APP.displays():[]; SCREENS=ds.map(q=>({key:q.x+','+q.y,x:q.x,y:q.y,w:q.w,h:q.h,primary:!!q.primary,label:q.label||''})); }catch(e){ SCREENS=[]; } try{ renderOutSettings(); renderInspector(); }catch(_){} }; await f(); if(APP.onDisplays) APP.onDisplays(f); }
+async function loadScreens(){ if(!APP) return; const done=()=>{ try{ renderOutSettings(); renderInspector(); }catch(_){} };
+  const f=async()=>{ try{ if(APP.displays){ const ds=await APP.displays(); SCREENS=ds.map(q=>({key:q.x+','+q.y,x:q.x,y:q.y,w:q.w,h:q.h,primary:!!q.primary,label:q.label||''})); done(); return true; } }catch(e){} return false; };
+  if(await f()){ if(APP.onDisplays) APP.onDisplays(f); return; }
+  try{ if(!window.getScreenDetails) return; const sd=await window.getScreenDetails(); const g=()=>{ SCREENS=sd.screens.map(q=>({key:q.left+','+q.top,x:q.left,y:q.top,w:q.width,h:q.height,primary:!!q.isPrimary,label:q.label||''})); done(); }; g(); sd.addEventListener('screenschange',g); }catch(e){} }
 function scrName(q){ return q.label || (q.primary?'メインディスプレイ':`外部ディスプレイ ${q.w}×${q.h}`); }
 function screenToOut(key){ const arr=settings.outputs; let i=arr.findIndex(o=>o.screen===key); if(i>=0) return i; i=arr.findIndex((o,k)=>targetScreen(k)&&targetScreen(k).key===key); if(i>=0) return i; if(arr.length<4){ arr.push({name:'',screen:key}); ensureOutputs(); renderOutSettings(); return arr.length-1; } arr[arr.length-1].screen=key; return arr.length-1; }
 loadScreens();
@@ -2231,13 +2234,23 @@ function tabBody(c, tab){
     const isV=['video','text','camera'].includes(c.type), oi=outIdx(c), ts=targetScreen(oi), ow=(settings.outputs[oi]||{}).win, res=ts?`${ts.w} × ${ts.h}`:ow?`${ow.w} × ${ow.h}`:'';
     const prim=SCREENS.find(z=>z.primary), curK=(ts||prim||{}).key, sel=SCREENS.length?`<select class="sel2" data-k="outScreen" style="flex:1;min-width:0">${SCREENS.map(z=>`<option value="${z.key}"${z.key===curK?' selected':''}>${esc(scrName(z))}</option>`).join('')}</select>`:`<select class="sel2" data-k="output" style="flex:1;min-width:0">${OUTS.map((o,i)=>`<option value="${i}"${oi===i?' selected':''}>${esc(outName(i))}</option>`).join('')}</select>`;
     const vo=isV ? `<div class="f"><label>映像</label>${sel}<span style="margin-left:14px;font-size:15px;white-space:nowrap">${res}</span><button class="btn" id="ioMon" style="margin-left:10px">モニター</button><button class="btn" id="ioEdit" style="margin-left:6px">編集…</button></div>` : '';
+    const ro=(l,t)=>field(l, `<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:${t?'#ddd':'#777'}">${t?esc(t):'—'}</span>`);
+    const H=(t)=>`<div class="sect">${t}</div>`;
+    const au=field('音声出力', `<select class="sel2" data-k="outPair">${outPairOptions(c.outPair)}</select>`);
+    const pan=`<div class="f"><label>パン</label><input type="range" min="-1" max="1" step="0.01" data-live="pan" value="${c.pan}">${inp('pan', c.pan, 'in num')}</div>`;
+    const voV=vo.replace('<label>映像</label>','<label>映像出力</label>');
+    let inH='', outH='';
     if(c.type==='mic'){ if(!micDevs.length) setTimeout(scanMics,0); const cd=c.micDevice;
-      return `<div class="grid2"><div>${field('入力', `<select class="sel2" data-k="micDevice" style="flex:1;min-width:0"><option value="">既定のマイク</option>${micDevs.map(x=>`<option value="${esc(x.id)}"${x.id===cd?' selected':''}>${esc(x.name)}</option>`).join('')}${cd&&!micDevs.some(x=>x.id===cd)?`<option value="${esc(cd)}" selected>✕ 未接続</option>`:''}</select>`)}
-      ${field('音声', `<select class="sel2" data-k="outPair">${outPairOptions(c.outPair)}</select>`)}
-      ${field('', chk('micRelay', c.micRelay!==false, '中継')+'<span style="width:14px"></span>'+(APP?chk('micRec', !!c.micRec, '録音'):''))}</div><div></div></div>`; }
-    if(c.type==='text'||c.type==='camera') return `<div class="grid2"><div>${vo}</div><div></div></div>`;
-    return `<div class="grid2"><div>${vo}<div class="f"><label>${vo?'音声':'音声'}</label><select class="sel2" data-k="outPair">${outPairOptions(c.outPair)}</select></div>
-      <div class="f"><label>パン</label><input type="range" min="-1" max="1" step="0.01" data-live="pan" value="${c.pan}">${inp('pan', c.pan, 'in num')}</div></div><div></div></div>`;
+      inH=field('音声入力', `<select class="sel2" data-k="micDevice" style="flex:1;min-width:0"><option value="">既定のマイク</option>${micDevs.map(x=>`<option value="${esc(x.id)}"${x.id===cd?' selected':''}>${esc(x.name)}</option>`).join('')}${cd&&!micDevs.some(x=>x.id===cd)?`<option value="${esc(cd)}" selected>✕ 未接続</option>`:''}</select>`);
+      outH=au+field('', chk('micRelay', c.micRelay!==false, '中継')+'<span style="width:14px"></span>'+(APP?chk('micRec', !!c.micRec, '録音'):'')); }
+    else if(c.type==='camera'){ const cams=settings.cameras||[], cam=camOf(c);
+      inH=field('映像入力', `<select class="sel2" data-k="camDevice" style="flex:1;min-width:0"><option value="">（選択）</option>${cams.map(x=>`<option value="${x.id}"${x.id===c.camDevice?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`+(cam?`<span class="small" style="margin-left:10px;color:${cam.online?'#3ec36b':'var(--err)'}">${cam.online?'● 接続中':'✕ 未接続'}</span>`:''))+(cam?ro('映像形式',`${CAM_TYPES[cam.type]||cam.type} ・ ${cam.res}`):'');
+      outH=voV; }
+    else if(c.type==='text'){ inH=ro('テキスト',(c.text||'').split('\n')[0]); outH=voV; }
+    else { const m=mediaOf(c), img=isImage(c);
+      inH=ro('ファイル入力', c.file||'')+(img?'':c.type==='video'?ro('映像形式','ビデオクロックに従う'):ro('音声形式', c.mediaDur>0?fmt(c.mediaDur):''));
+      outH=(c.type==='video'?voV:'')+(img?'':au+pan); }
+    return `<div class="grid2"><div>${H('入力')}${inH}${H('出力')}${outH}</div><div></div></div>`;
   }
   if(tab==='Objects') return '';
   if(tab==='Trim') return field('トリム', inp('trim', c.trim||0, 'in num')+'<span class="small">dB</span>');
@@ -2808,7 +2821,7 @@ function paintPgm(cv, W, H, dpr, ui){
 $('pgmBox').addEventListener('click', ()=>{ if(outOpen(shownOut)){ OUTS[shownOut].win.focus(); return; } const w=$('stagewin'); if(w.classList.contains('hide')){ w.classList.remove('hide'); $('btnStage').classList.add('on'); fitStage(); } });
 
 /* ================= masthead preview strip ================= */
-const stripCache=new Map(); let stripBase=null, stripKey='';
+const stripCache=new Map(); let stripBase=null, stripKey='', stripVOn=false;
 function stripData(file){ if(!file) return null; let d=stripCache.get(file); if(d) return d; const m=media.get(file); if(!m) return null;
   d={thumb:null, peaks:null}; stripCache.set(file,d); buildThumbs(m,d); if(m.kind!=='image') buildPeaks(m,d); return d; }
 function buildThumbs(m,d){
@@ -2852,10 +2865,10 @@ function drawStrip(){
   const media=c && (c.type==='audio'||c.type==='video') && !isBroken(c); const d=media?stripData(c.file):null;
   const key=(c?c.id+c.file+c.startOff+c.endOff+c.type+(c.text||'')+(c.type==='video'&&c.vfx?JSON.stringify(c.vfx):'')+'|'+(c.volume||0)+'|'+(c.trim||0)+'|'+(c.fadeIn||0)+'|'+(c.fadeOut||0)+'|'+(c.rate||1)+'|'+(c.env&&c.env.length?JSON.stringify(c.env)+(c.envSmooth?1:0):''):'none')+'|'+W+'|'+(d&&d.thumb?1:0)+(d&&d.peaks?1:0)+'|'+(c&&problem(c)?1:0);
   if(key!==stripKey){ stripKey=key; stripBase=document.createElement('canvas'); stripBase.width=W*dpr; stripBase.height=H*dpr; const b=stripBase.getContext('2d'); b.setTransform(dpr,0,0,dpr,0,0);
-    b.fillStyle='#121212'; b.fillRect(0,0,W,H);
+    let vOn=!!(media&&d&&d.thumb); stripVOn=vOn; b.fillStyle='#121212'; b.fillRect(0, vOn?(d.peaks?H*.55:H):0, W, H);
     if(!c){ b.fillStyle='#555'; b.font='12px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif'; b.fillText('—',10,H/2+4); }
     else if(media){ const md=c.mediaDur||mediaOf(c)?.dur||0; const img=isImage(c);
-      if(d && d.thumb){ b.save(); if(c.type==='video'&&c.vfx){ const fl=c.vfx.filter(f=>f.on&&VFX[f.type]).map(cssFx).filter(Boolean).join(' '); if(fl) b.filter=fl; } b.drawImage(d.thumb,0,0,W,H); if(c.type==='video'&&c.vfx){ const vg=c.vfx.find(f=>f.on&&f.type==='vignette'); if(vg){ const q=vg.p||{}, gr=b.createRadialGradient(W/2,H/2,Math.min(W,H)*.1,W/2,H/2,Math.hypot(W,H)/2*(1.05-(+q.size||40)/200)); gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(1,`rgba(0,0,0,${Math.min(1,(+q.amount||50)/100)})`); b.fillStyle=gr; b.fillRect(0,0,W,H); } } b.restore(); } else if(c.type==='video'){ b.fillStyle='#1d2633'; b.fillRect(0,0,W,H); }
+      if(d && d.thumb){ const vc=$('stripVc'); vc.width=W*dpr; vc.height=H*dpr; const vg=vc.getContext('2d'); vg.drawImage(d.thumb,0,0,vc.width,vc.height); } else if(c.type==='video'){ b.fillStyle='#1d2633'; b.fillRect(0,0,W,H); }
       if(d && d.peaks){ const top = c.type==='video' ? H*0.55 : 0, hh=H-top; b.fillStyle = c.type==='video' ? 'rgba(10,10,10,.55)' : '#101a12'; b.fillRect(0,top,W,hh);
         const sa=md>0?(c.startOff||0):0, sb=md>0?(c.endOff>0?c.endOff:md):1;
         const dd=stripEdited(c,d,md,sa,sb);
@@ -2868,6 +2881,7 @@ function drawStrip(){
       const dur=actDur(c); if(isFinite(dur)&&dur>0){ b.fillStyle='rgba(107,155,224,.35)'; b.fillRect(0,H-5,W,5); } }
     if(c && problem(c)){ b.fillStyle='rgba(120,20,20,.55)'; b.fillRect(0,0,W,H); b.fillStyle='#ff8a8d'; b.font='600 13px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif'; b.textBaseline='middle'; b.fillText('✕ '+problem(c), 90, H/2); }
   }
+  { const sv=$('stripV'); sv.style.display=stripVOn?'block':'none'; if(stripVOn&&c){ if(!window._sp) window._sp={layer:sv,svgf:[]}; window._sp.layer=sv; try{ applyVfx(window._sp,c); }catch(e){} } }
   g.clearRect(0,0,W,H); if(stripBase) g.drawImage(stripBase,0,0,W,H);
   // playhead
   const lbl=$('stripLbl'), tm=$('stripTime');
