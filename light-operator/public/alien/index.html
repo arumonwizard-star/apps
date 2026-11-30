@@ -463,7 +463,7 @@ button,input,select,textarea{font-family:inherit}
 .tph:active{cursor:grabbing}
 .tpx{margin-left:auto;border:0;background:transparent;color:#aaa;font-size:16px;cursor:pointer;line-height:1;padding:0 4px}.tpx:hover{color:#fff}
 .tpanel .tscroll{overflow-y:auto;padding:6px;max-height:none;flex:1}
-.ipop{flex:none;width:30px;border:0;border-left:1px solid var(--line);background:transparent;color:#aaa;cursor:pointer;display:flex;align-items:center;justify-content:center}.ipop:hover{color:#fff;background:#303030}
+.ipop{margin-left:auto;flex:none;width:30px;border:0;border-left:1px solid var(--line);background:transparent;color:#aaa;cursor:pointer;display:flex;align-items:center;justify-content:center}.ipop:hover{color:#fff;background:#303030}
 body.inspOut #split{display:none}
 body.inspOut #insp{display:none}
 .trow input[type=range]::-webkit-slider-runnable-track{height:3px;background:#575757}
@@ -651,7 +651,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.32.0';
+const VERSION = '0.33.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1624,10 +1624,11 @@ function envelope(r, a){
   return m*panicMult;
 }
 function envAt(env, t, sm){ const n=env.length; if(!n) return 0; if(t<=env[0].t) return env[0].db; if(t>=env[n-1].t) return env[n-1].db;
-  let k=1; while(k<n && t>env[k].t) k++; const a=env[k-1], b=env[k], h=Math.max(1e-6,b.t-a.t), u=(t-a.t)/h;
-  if(!sm||n<3) return a.db+(b.db-a.db)*u;
-  const sl=(i)=>{ const d=(j)=>(env[j+1].db-env[j].db)/Math.max(1e-6,env[j+1].t-env[j].t); if(i===0) return d(0); if(i===n-1) return d(n-2); const d0=d(i-1), d1=d(i); if(d0*d1<=0) return 0; const h0=env[i].t-env[i-1].t, h1=env[i+1].t-env[i].t, w1=2*h1+h0, w2=h1+2*h0; return (w1+w2)/(w1/d0+w2/d1); };
-  const m0=sl(k-1), m1=sl(k), u2=u*u, u3=u2*u; return (2*u3-3*u2+1)*a.db+(u3-2*u2+u)*h*m0+(-2*u3+3*u2)*b.db+(u3-u2)*h*m1; }
+  let k=1; while(k<n && t>env[k].t) k++; const a=env[k-1], b=env[k], h=Math.max(1e-6,b.t-a.t), u=(t-a.t)/h, dd=(b.db-a.db)/h;
+  const isS=q=>q.sm!==undefined?!!q.sm:!!sm; const sa=isS(a), sb=isS(b); if(!sa&&!sb) return a.db+dd*h*u;
+  const d=(j)=>(env[j+1].db-env[j].db)/Math.max(1e-6,env[j+1].t-env[j].t);
+  const sl=(i)=>{ if(i===0) return d(0); if(i===n-1) return d(n-2); const d0=d(i-1), d1=d(i); if(d0*d1<=0) return 0; const h0=env[i].t-env[i-1].t, h1=env[i+1].t-env[i].t, w1=2*h1+h0, w2=h1+2*h0; return (w1+w2)/(w1/d0+w2/d1); };
+  const m0=sa?sl(k-1):dd, m1=sb?sl(k):dd, u2=u*u, u3=u2*u; return (2*u3-3*u2+1)*a.db+(u3-2*u2+u)*h*m0+(-2*u3+3*u2)*b.db+(u3-u2)*h*m1; }
 const chOn=(c,s)=> c['mu'+s] ? 0 : ((c.soL||c.soR) && !c['so'+s]) ? 0 : 1;
 let lvShowIn=true;
 function applyPlayer(r, a){
@@ -2117,14 +2118,13 @@ function openWheel(inp){ const doc=inp.ownerDocument; closeWheel(doc);
   hx.value=inp.value; draw(); }
 function fwdKey(e){ if(!(e.metaKey||e.ctrlKey)) return; const t=e.target; if(t&&t.matches&&t.matches('textarea,input[type=text],input:not([type])')&&!t.readOnly&&e.code==='KeyZ') return; if(!['KeyZ','KeyS','KeyN','KeyO'].includes(e.code)) return; e.preventDefault(); document.dispatchEvent(new KeyboardEvent('keydown',{key:e.key,code:e.code,metaKey:e.metaKey,ctrlKey:e.ctrlKey,shiftKey:e.shiftKey,bubbles:true,cancelable:true})); }
 function tpGeo(){ try{ const g=JSON.parse(localStorage.getItem('alienlab.tpwin')||'null'); if(g&&g.w>200&&g.h>200) return g; }catch(_){} return null; }
-function tpSaveGeo(){ try{ if(tpWin&&!tpWin.closed&&tpWin.outerWidth>200){ localStorage.setItem('alienlab.tpwin', JSON.stringify({x:tpWin.screenX,y:tpWin.screenY,w:tpWin.outerWidth,h:tpWin.outerHeight})); } }catch(_){} }
-setInterval(tpSaveGeo, 800);
 function openTpWin(){ if(tpWin&&!tpWin.closed){ try{ tpWin.focus(); }catch(_){} return; }
   let w=null; try{ const G0=tpGeo(); w=window.open('', 'alienlab-textstyle', G0?`left=${G0.x},top=${G0.y},width=${G0.w},height=${G0.h}`:'width=380,height=760'); }catch(e){}
   if(!w){ toast('✕', true); return; }
   const d=w.document; d.open(); d.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Alien Lab — テキストスタイル</title>${[...document.querySelectorAll('style')].map(x=>x.outerHTML).join('')}<style>html,body{margin:0;height:100%;background:#262626;overflow:hidden}#tpscroll{height:100%;overflow-y:auto;padding:6px;box-sizing:border-box}</style></head><body><div id="tpscroll" class="fcp"></div></body></html>`); d.close();
   tpWin=w; installHalf(d); const root=d.getElementById('tpscroll');
   for(const [t,fn,o] of IBH) root.addEventListener(t,fn,o);
+  { let _gt=null; const sv=()=>{ try{ if(w.outerWidth>200) localStorage.setItem('alienlab.tpwin', JSON.stringify({x:w.screenX,y:w.screenY,w:w.outerWidth,h:w.outerHeight})); }catch(_){} }; w.addEventListener('resize', ()=>{ clearTimeout(_gt); _gt=setTimeout(sv,500); }); w.addEventListener('blur', sv); w.addEventListener('pagehide', sv); }
   w.addEventListener('pagehide', ()=>{ if(tpWin===w) tpWin=null; }); w.addEventListener('keydown', e=>{ if(e.key==='Escape'){ w.close(); return; } fwdKey(e); });
   renderTpWin(); }
 function fitLiveText(){ return; const t=$('liveText'); if(!t) return; const lines=String(t.value).split('\n'); const mx=Math.max(1,...lines.map(l=>[...l].reduce((a,ch)=>a+(ch.charCodeAt(0)>0x7f?2:1),0)));
@@ -2422,7 +2422,7 @@ function drawWave(c){
   if(md>0){ const E=c.env||[], Y=db=>envY(db,h);
     g.strokeStyle='rgba(232,197,58,.9)'; g.lineWidth=1.2; g.beginPath();
     if(!E.length){ g.moveTo(0,Y(0)); g.lineTo(w,Y(0)); g.stroke(); }
-    else { g.moveTo(0,Y(E[0].db)); if(c.envSmooth&&E.length>2){ for(let x=0;x<=w;x+=2){ g.lineTo(x,Y(envAt(E,V.t0+x/w*V.span,true))); } } else { E.forEach(q=>g.lineTo(X(q.t),Y(q.db))); g.lineTo(w,Y(E[E.length-1].db)); } g.stroke(); g.fillStyle='#e8c53a'; E.forEach(q=>{ g.beginPath(); g.arc(X(q.t),Y(q.db),3.5,0,7); g.fill(); });
+    else { g.moveTo(0,Y(E[0].db)); if(E.some(q=>q.sm!==undefined?q.sm:c.envSmooth)){ for(let x=0;x<=w;x+=2){ g.lineTo(x,Y(envAt(E,V.t0+x/w*V.span,true))); } } else { E.forEach(q=>g.lineTo(X(q.t),Y(q.db))); g.lineTo(w,Y(E[E.length-1].db)); } g.stroke(); g.fillStyle='#e8c53a'; E.forEach(q=>{ const px=X(q.t), py=Y(q.db); g.beginPath(); if(q.sm!==undefined?q.sm:c.envSmooth) g.arc(px,py,3.8,0,7); else { g.moveTo(px,py-4.6); g.lineTo(px+4.6,py); g.lineTo(px,py+4.6); g.lineTo(px-4.6,py); g.closePath(); } g.fill(); });
       g.font='600 10.5px -apple-system,sans-serif'; g.textBaseline='middle'; E.forEach(q=>{ const x=X(q.t); if(x<-30||x>w+30) return; const y=Y(q.db), txt=(q.db>-0.05?'0.0':q.db.toFixed(1))+' dB', tw=g.measureText(txt).width, lx=clamp(x-tw/2,2,w-tw-2), ly=y<top+22?y+13:y-11; g.fillStyle='rgba(0,0,0,.7)'; g.fillRect(lx-3,ly-7,tw+6,14); g.fillStyle='#ffe27a'; g.fillText(txt,lx,ly); }); }
     // dB の目盛り（左端）
     g.font='9.5px -apple-system,sans-serif'; g.textBaseline='middle'; g.fillStyle='rgba(255,255,255,.4)'; for(const db of [0,-6,-12,-24,-48]){ const y=Y(db); g.fillText(db===0?'0':String(db),3,Math.max(top+6,y+(db===0?7:0))); }
@@ -3111,7 +3111,7 @@ onIb('keydown', e=>{ if(e.isComposing) return;
   if(e.key==='Enter' && e.target.matches('input.in')){ e.preventDefault(); e.target.blur(); }
   if(e.key==='Escape'){ e.stopPropagation(); e.preventDefault(); const el=e.target; el.blur(); } });
 onIb('pointerdown', e=>{ if(e.target.matches('input[type=range]')) snapshot(); });
-onIb('click', e=>{ const b=e.target.closest&&e.target.closest('[data-envsm]'); if(!b) return; b.blur(); const c=find(ibody.dataset.cue); if(!c||c.locked) return; snapshot(); c.envSmooth=!c.envSmooth; save(); b.classList.toggle('on',!!c.envSmooth); drawWave(c); });
+onIb('click', e=>{ const b=e.target.closest&&e.target.closest('[data-envsm]'); if(!b) return; b.blur(); const c=find(ibody.dataset.cue); if(!c||c.locked) return; snapshot(); c.envSmooth=!c.envSmooth; (c.env||[]).forEach(q=>q.sm=c.envSmooth); save(); b.classList.toggle('on',!!c.envSmooth); drawWave(c); });
 onIb('wheel', e=>{ const v=e.target.closest&&e.target.closest('.tpv'); if(!v) return; e.preventDefault(); const r=v.getBoundingClientRect(), cx=e.clientX-(r.left+r.width/2), cy=e.clientY-(r.top+r.height/2);
   if(e.ctrlKey){ const z0=tpvZ.z, z1=clamp(z0*Math.exp(-e.deltaY*0.006),1,12); if(z1===z0) return; tpvZ.x=cx-(cx-tpvZ.x)*z1/z0; tpvZ.y=cy-(cy-tpvZ.y)*z1/z0; tpvZ.z=z1; if(z1<=1.001){ tpvZ.z=1; tpvZ.x=tpvZ.y=0; } }
   else if(tpvZ.z>1){ tpvZ.x-=e.deltaX; tpvZ.y-=e.deltaY; } else return; updTpv(); }, {passive:false});
@@ -3212,9 +3212,10 @@ onIb('pointerdown', e=>{ const cv=e.target.closest('[data-wavecur]'); if(!cv) re
   let i=c.env.findIndex(q=>Math.hypot(X(q.t)-x,Y(q.db)-y)<9);
   if(ht && e.detail>=2){ snapshot(); c[ht]=0; syncTrimInputs(c); drawWave(c); save(); applyTrimChange(c); return; }
   if(ht && (i<0 || Math.abs(x-(ht==='startOff'?sx:ex))<=4)){ snapshot(); wDrag={c,trim:ht,cv}; cv.setPointerCapture(e.pointerId); return; }
+  if(e.shiftKey && i>=0){ snapshot(); const q0=c.env[i]; q0.sm=!(q0.sm!==undefined?q0.sm:!!c.envSmooth); save(); drawWave(c); return; }
   if((e.detail>=2||e.altKey) && i>=0){ snapshot(); c.env.splice(i,1); if(c.env.length===2&&c.env.every(q=>q.db===0)) c.env=[]; save(); drawWave(c); return; }
   snapshot();
-  if(i<0){ const q={t:clamp(T(x),0,md), db:0}; if(!c.env.length){ c.env.push({t:0,db:0},{t:md,db:0}); } q.db=Math.round(envAt(c.env,q.t,c.envSmooth)*10)/10; /* 書くまでは水平。置いた点は今の高さのまま、ドラッグで動かす */
+  if(i<0){ const q={t:clamp(T(x),0,md), db:0, sm:!!c.envSmooth}; if(!c.env.length){ c.env.push({t:0,db:0,sm:!!c.envSmooth},{t:md,db:0,sm:!!c.envSmooth}); } q.db=Math.round(envAt(c.env,q.t,c.envSmooth)*10)/10; /* 書くまでは水平。置いた点は今の高さのまま、ドラッグで動かす */
     c.env.push(q); c.env.sort((a,b)=>a.t-b.t); i=c.env.indexOf(q); }
   wDrag={c,i,cv}; cv.setPointerCapture(e.pointerId); drawWave(c); });
 onIb('pointermove', e=>{ const cv0=e.target.closest&&e.target.closest('[data-wavecur]');
