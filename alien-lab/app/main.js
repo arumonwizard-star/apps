@@ -219,7 +219,7 @@ function createWindow(initial) {
   win.webContents.setWindowOpenHandler((det) => { const o = { backgroundColor: '#000000', autoHideMenuBar: true }; const ft = String((det && det.features) || ''); if (/alfs=1/.test(ft)) { const g = (k) => { const m = new RegExp(k + '=(-?\\d+)').exec(ft); return m ? +m[1] : null; }; const x = g('left'), y = g('top'), w = g('width'), h = g('height'); if (x != null && y != null && w && h) { Object.assign(o, { x, y, width: w, height: h, frame: false, hasShadow: false }); fsNext = { x, y, w, h }; } } if (det && det.frameName === 'alienlab-textstyle') { o.parent = win; o.backgroundColor = '#262626'; o.minimizable = false; o.fullscreenable = false; } return { action: 'allow', overrideBrowserWindowOptions: o }; });
   win.webContents.on('did-create-window', (child, det) => { child.webContents.on('will-prevent-unload', (e) => e.preventDefault());
     try { const fb = child.getBounds(); log('子ウィンドウ', (det && det.frameName) || '', JSON.stringify(fb), 'fs=' + (fsNext ? 1 : 0)); if (!fsNext && det && /^alienlab-output-/.test(det.frameName || '')) { const dp = screen.getDisplayNearestPoint({ x: fb.x + Math.round(fb.width / 2), y: fb.y + Math.round(fb.height / 2) }); if (dp.id !== screen.getPrimaryDisplay().id) fsNext = { x: dp.bounds.x, y: dp.bounds.y, w: dp.bounds.width, h: dp.bounds.height }; } } catch {}
-    if (fsNext) { const fn = fsNext; fsNext = null; try { const disp = screen.getDisplayNearestPoint({ x: fn.x + Math.round(fn.w / 2), y: fn.y + Math.round(fn.h / 2) }); const fit = () => { try { if (child.isDestroyed()) return; child.setAlwaysOnTop(true, 'screen-saver'); child.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); child.setBounds(disp.bounds); child.setSimpleFullScreen(true); child.setBounds(disp.bounds); child.moveTop(); } catch {} }; fit(); child.once('ready-to-show', fit); setTimeout(fit, 400); setTimeout(fit, 1500); child.show(); } catch (e) { log('出力の全画面化に失敗', e.message); } } d.kids.add(child); child.on('closed', () => d.kids.delete(child)); });
+    if (fsNext) { const fn = fsNext; fsNext = null; try { const disp = screen.getDisplayNearestPoint({ x: fn.x + Math.round(fn.w / 2), y: fn.y + Math.round(fn.h / 2) }); const fit = () => { try { if (child.isDestroyed()) return; child.setAlwaysOnTop(true, 'screen-saver'); child.setBounds(disp.bounds); child.setSimpleFullScreen(true); child.setBounds(disp.bounds); child.moveTop(); } catch {} }; fit(); child.once('ready-to-show', fit); setTimeout(fit, 400); setTimeout(fit, 1500); child.show(); } catch (e) { log('出力の全画面化に失敗', e.message); } } d.kids.add(child); child.on('closed', () => d.kids.delete(child)); });
   win.on('focus', () => { lastActive = d; });
   win.once('ready-to-show', () => { if (!SMOKE) win.show(); });
   win.on('close', (e) => {
@@ -305,7 +305,7 @@ ipcMain.handle('al:folder', async (e) => {
 function fitFs(win, b) {
   try { if (!win || win.isDestroyed()) return false;
     const disp = screen.getDisplayNearestPoint({ x: Math.round(b.x + b.w / 2), y: Math.round(b.y + b.h / 2) });
-    const fit = () => { try { if (win.isDestroyed()) return; win.setAlwaysOnTop(true, 'screen-saver'); win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); if (win.isSimpleFullScreen()) win.setSimpleFullScreen(false); win.setBounds(disp.bounds); win.setSimpleFullScreen(true); win.setBounds(disp.bounds); win.moveTop(); } catch (err) { log('全画面化に失敗', err.message); } };
+    const fit = () => { try { if (win.isDestroyed()) return; win.setAlwaysOnTop(true, 'screen-saver'); if (win.isSimpleFullScreen()) win.setSimpleFullScreen(false); win.setBounds(disp.bounds); win.setSimpleFullScreen(true); win.setBounds(disp.bounds); win.moveTop(); } catch (err) { log('全画面化に失敗', err.message); } };
     fit(); setTimeout(fit, 500); log('出力窓を全画面化', disp.label || '', JSON.stringify(disp.bounds)); return true;
   } catch (err) { log('fitFs', err.message); return false; }
 }
@@ -357,6 +357,7 @@ app.on('open-file', (e, file) => { e.preventDefault(); if (ready) openPath(file)
 app.on('activate', () => { if (!docs.size && ready) startDocs(); });
 app.on('before-quit', () => {
   quitting = true; clearTimeout(quitTimer);
+  for (const d of docs.values()) for (const k of d.kids) { try { if (!k.isDestroyed()) { k.setAlwaysOnTop(false); k.destroy(); } } catch {} }
   // 何かが閉じるのを邪魔しても、確認待ち（未保存）がなければ数秒で必ず終了する
   quitTimer = setTimeout(() => { if (quitting && ![...docs.values()].some((x) => x.dirty && !x.force)) { log('強制終了（閉じ待ち）'); try { applyShellUpdate(); remote.close(); } catch {} app.exit(0); } }, 4000);
 });
