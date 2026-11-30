@@ -1,7 +1,7 @@
 // Alien Lab（Mac アプリ）
 //  画面は ui/index.html（Light Operator と同じもの）。新しい版は GitHub から自動で取り込む。
 //  プロジェクトは .alienlab ファイル。ダブルクリックでそのプロジェクトのオペ画面が開く。
-const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, session, shell, net } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, session, shell, net, screen } = require('electron');
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
@@ -203,7 +203,8 @@ function createWindow(initial) {
   if (d.path) { win.setRepresentedFilename(d.path); app.addRecentDocument(d.path); writeState({ last: d.path }); }
   win.webContents.on('will-prevent-unload', (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler((det) => { const o = { backgroundColor: '#000000', autoHideMenuBar: true }; if (det && det.frameName === 'alienlab-textstyle') { o.parent = win; o.backgroundColor = '#262626'; o.minimizable = false; o.fullscreenable = false; } return { action: 'allow', overrideBrowserWindowOptions: o }; });
-  win.webContents.on('did-create-window', (child) => { child.webContents.on('will-prevent-unload', (e) => e.preventDefault()); d.kids.add(child); child.on('closed', () => d.kids.delete(child)); });
+  win.webContents.on('did-create-window', (child, det) => { child.webContents.on('will-prevent-unload', (e) => e.preventDefault());
+    if (det && /alfs=1/.test(String(det.features || ''))) { try { const b = child.getBounds(); const disp = screen.getDisplayNearestPoint({ x: b.x + Math.round(b.width / 2), y: b.y + Math.round(b.height / 2) }); child.setBounds(disp.bounds); child.setSimpleFullScreen(true); } catch (e) { log('出力の全画面化に失敗', e.message); } } d.kids.add(child); child.on('closed', () => d.kids.delete(child)); });
   win.on('focus', () => { lastActive = d; });
   win.once('ready-to-show', () => { if (!SMOKE) win.show(); });
   win.on('close', (e) => {
