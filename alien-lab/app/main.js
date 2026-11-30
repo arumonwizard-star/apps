@@ -84,7 +84,7 @@ async function updateShell() {
     if (oldP) { try { await fsp.rm(path.dirname(path.dirname(oldP.path)), { recursive: true, force: true }); } catch {} }
   } catch (e) { log('アプリ更新を確認できず', e.message); }
 }
-let relaunchAfter = false, swapping = false;
+let relaunchAfter = false, swapping = false, fsNext = null;
 function applyShellUpdate() {
   if (!pendingApp || swapping) return; swapping = true;
   const bp = bundlePath(), nb = pendingApp.path, pid = process.pid;
@@ -216,9 +216,9 @@ function createWindow(initial) {
   docs.set(wcId, d); lastActive = d;
   if (d.path) { win.setRepresentedFilename(d.path); app.addRecentDocument(d.path); writeState({ last: d.path }); }
   win.webContents.on('will-prevent-unload', (e) => e.preventDefault());
-  win.webContents.setWindowOpenHandler((det) => { const o = { backgroundColor: '#000000', autoHideMenuBar: true }; if (det && det.frameName === 'alienlab-textstyle') { o.parent = win; o.backgroundColor = '#262626'; o.minimizable = false; o.fullscreenable = false; } return { action: 'allow', overrideBrowserWindowOptions: o }; });
+  win.webContents.setWindowOpenHandler((det) => { const o = { backgroundColor: '#000000', autoHideMenuBar: true }; const ft = String((det && det.features) || ''); if (/alfs=1/.test(ft)) { const g = (k) => { const m = new RegExp(k + '=(-?\\d+)').exec(ft); return m ? +m[1] : null; }; const x = g('left'), y = g('top'), w = g('width'), h = g('height'); if (x != null && y != null && w && h) { Object.assign(o, { x, y, width: w, height: h, frame: false, hasShadow: false }); fsNext = { x, y, w, h }; } } if (det && det.frameName === 'alienlab-textstyle') { o.parent = win; o.backgroundColor = '#262626'; o.minimizable = false; o.fullscreenable = false; } return { action: 'allow', overrideBrowserWindowOptions: o }; });
   win.webContents.on('did-create-window', (child, det) => { child.webContents.on('will-prevent-unload', (e) => e.preventDefault());
-    if (det && /alfs=1/.test(String(det.features || ''))) { try { const b = child.getBounds(); const disp = screen.getDisplayNearestPoint({ x: b.x + Math.round(b.width / 2), y: b.y + Math.round(b.height / 2) }); child.setBounds(disp.bounds); child.setSimpleFullScreen(true); } catch (e) { log('出力の全画面化に失敗', e.message); } } d.kids.add(child); child.on('closed', () => d.kids.delete(child)); });
+    if (fsNext) { const fn = fsNext; fsNext = null; try { const disp = screen.getDisplayNearestPoint({ x: fn.x + Math.round(fn.w / 2), y: fn.y + Math.round(fn.h / 2) }); child.setBounds(disp.bounds); child.setSimpleFullScreen(true); child.show(); } catch (e) { log('出力の全画面化に失敗', e.message); } } d.kids.add(child); child.on('closed', () => d.kids.delete(child)); });
   win.on('focus', () => { lastActive = d; });
   win.once('ready-to-show', () => { if (!SMOKE) win.show(); });
   win.on('close', (e) => {

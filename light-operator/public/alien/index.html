@@ -651,7 +651,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.37.0';
+const VERSION = '0.38.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1009,9 +1009,15 @@ function setShown(i){ const win=$('stagewin'); const cur=OUTS[shownOut]; if(cur 
   stageView=o.view; stageCanvas=o.canvas; fitStage(); renderOutSel(); }
 let SCREENS=[];
 async function loadScreens(){ if(!APP) return; const done=()=>{ try{ renderOutSettings(); renderInspector(); }catch(_){} };
-  const f=async()=>{ try{ if(APP.displays){ const ds=await APP.displays(); SCREENS=ds.map(q=>({key:q.x+','+q.y,x:q.x,y:q.y,w:q.w,h:q.h,primary:!!q.primary,label:q.label||''})); done(); return true; } }catch(e){} return false; };
+  const f=async()=>{ try{ if(APP.displays){ const ds=await APP.displays(); SCREENS=ds.map(q=>({key:q.x+','+q.y,x:q.x,y:q.y,w:q.w,h:q.h,primary:!!q.primary,label:q.label||''})); done(); autoOutputs(); return true; } }catch(e){} return false; };
   if(await f()){ if(APP.onDisplays) APP.onDisplays(f); return; }
   try{ if(!window.getScreenDetails) return; const sd=await window.getScreenDetails(); const g=()=>{ SCREENS=sd.screens.map(q=>({key:q.left+','+q.top,x:q.left,y:q.top,w:q.width,h:q.height,primary:!!q.isPrimary,label:q.label||''})); done(); }; g(); sd.addEventListener('screenschange',g); }catch(e){} }
+function autoOutputs(){ if(!APP) return; try{ const ext=SCREENS.filter(z=>!z.primary);
+  while((settings.outputs||[]).length<Math.min(4,ext.length)) settings.outputs.push({name:''}); ensureOutputs();
+  OUTS.forEach((o,i)=>{ const ts=targetScreen(i); const open=outOpen(i);
+    if(open && o.autoKey && !SCREENS.some(z=>z.key===o.autoKey)){ closeOutputWindow(i); o.autoKey=''; return; }
+    if(ts && !ts.primary && !open && !o.autoKey){ openOutputWindow(i); if(outOpen(i)) o.autoKey=ts.key; } else if(!open) o.autoKey=''; });
+  renderOutSettings(); }catch(e){} }
 function scrName(q){ return q.label || (q.primary?'メインディスプレイ':`外部ディスプレイ ${q.w}×${q.h}`); }
 function screenToOut(key){ const arr=settings.outputs; let i=arr.findIndex(o=>o.screen===key); if(i>=0) return i; i=arr.findIndex((o,k)=>targetScreen(k)&&targetScreen(k).key===key); if(i>=0) return i; if(arr.length<4){ arr.push({name:'',screen:key}); ensureOutputs(); renderOutSettings(); return arr.length-1; } arr[arr.length-1].screen=key; return arr.length-1; }
 loadScreens();
