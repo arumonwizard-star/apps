@@ -1004,7 +1004,7 @@ APP_KEYS = ("font", "fontFace", "bold", "italic", "fontColor", "strokeColor", "s
 def list_appearances():
     """Text appearances / formats (font, colour, outline, shadow ...) used in the finished Final Cut projects, kept in presets/appearances.json
     and looked at again once a day."""
-    cache = HERE / "presets" / "appearances.json"
+    cache = HERE / "presets" / "appearances2.json"
     try:
         if cache.exists() and time.time() - cache.stat().st_mtime < 86400:
             return json.loads(cache.read_text(encoding="utf-8"))
@@ -1014,7 +1014,7 @@ def list_appearances():
     import re as _re
     cnt = collections.Counter()
     files = []
-    for root in (Path("/Volumes/編集用/外出CH"), Path.home() / "Desktop", HERE / "presets"):
+    for root in (Path("/Volumes/編集用/外出CH"),):
         try:
             files += list(root.glob("*.fcpxmld/Info.fcpxml")) + list(root.glob("*/*.fcpxmld/Info.fcpxml")) + list(root.glob("*.fcpxml"))
         except Exception:   # noqa: BLE001
@@ -1029,8 +1029,8 @@ def list_appearances():
             if "ref" in at or "font" not in at:
                 continue
             d = {k: at[k] for k in APP_KEYS if k in at}
-            if d.get("font") == "Helvetica":
-                continue
+            if d.get("font") in ("Helvetica", "Hiragino Sans") or (d.get("font") == "LightNovelPopV2" and d.get("fontColor") == "0 0 0 1") or "マティス" in d.get("font", ""):
+                continue                                       # the base looks of the templates are not appearances
             cnt[json.dumps(d, ensure_ascii=False, sort_keys=True)] += 1
     out = [{"attrs": json.loads(k), "n": n} for k, n in cnt.most_common(60)]
     if out:
@@ -1818,21 +1818,30 @@ def self_update_watch():
 
 
 def prune_projects(keep=3):
-    """Only the newest `keep` projects stay.  What was learned from the others (edit logs, hand-set sizes) is kept in a small folder first."""
+    """Projects of the newest `keep` videos stay (every project of those videos); the rest go.  What was learned from the others
+    (edit logs, hand-set sizes) is kept in a small folder first."""
     import shutil
     try:
-        ds = [d for d in PROJECTS.iterdir() if d.is_dir() and (d / "project.json").exists()]
-        def _t(x):
-            t = 0.0
-            for f in ("project.json", "telops_edited.json"):
+        ds = []
+        for d in PROJECTS.iterdir():
+            if d.is_dir() and (d / "project.json").exists():
+                t = 0.0
+                for f in ("project.json", "telops_edited.json"):
+                    try:
+                        t = max(t, (d / f).stat().st_mtime)
+                    except OSError:
+                        pass
                 try:
-                    t = max(t, (x / f).stat().st_mtime)
-                except OSError:
-                    pass
-            return t
-        ds.sort(key=_t, reverse=True)
+                    v = Path(read_json(d / "project.json", {}).get("video") or "").name
+                except Exception:   # noqa: BLE001
+                    v = ""
+                ds.append((t, d, v or d.name))
+        newest = {}
+        for t, d, v in sorted(ds, key=lambda x: x[0], reverse=True):
+            newest.setdefault(v, t)
+        keepv = set(sorted(newest, key=lambda v: newest[v], reverse=True)[:keep])
         cur = (STATE.get("project") or {}).get("name")
-        old = [d for d in ds[keep:] if d.name != cur and safe_name(d.name) != cur]
+        old = [d for t, d, v in ds if v not in keepv and d.name != cur and safe_name(d.name) != cur]
         if not old:
             return
         try:
@@ -2409,7 +2418,10 @@ function kernPos(line,fs,mode){/* x of every letter (px) and the line's width, t
  else if(mode==='和文等幅'){for(let q=0;q<n;q++)k[q]=base+Math.max(0,1-adv[q])}
  const xs=[];let x=0;for(let q=0;q<n;q++){xs.push(x);x+=(adv[q]+(q<n-1?k[q]:0))*fs}return {xs,w:x}}
 function wnorm(t){const c=[],ix=[];for(let i=0;i<t.length;i++){let ch=t[i];if('ーっッ\n \u3000、。，．,.！？!?…~〜'.includes(ch))continue;if(ch>='ァ'&&ch<='ヶ')ch=String.fromCharCode(ch.charCodeAt(0)-0x60);c.push(ch);ix.push(i)}return {s:c.join(''),ix}}
-function wspans(text){const out=[];if(!WCOL.length||!text)return out;const n=wnorm(text),tk=new Array(text.length).fill(false);for(const r of WCOL)for(const w0 of [r.w].concat(r.v||[])){const w=wnorm(w0).s;if(!w)continue;let k=n.s.indexOf(w);while(k>=0){const a=n.ix[k];let b=n.ix[k+w.length-1]+1;while(b<text.length&&'ーっッ~〜'.includes(text[b]))b++;let free=true;for(let j=a;j<b;j++)if(tk[j])free=false;if(free){for(let j=a;j<b;j++)tk[j]=true;out.push([a,b,r])}k=n.s.indexOf(w,k+w.length)}}return out.sort((x,y)=>x[0]-y[0])}
+function wspans(text){const out=[];if(!WCOL.length||!text)return out;const tk=new Array(text.length).fill(false),toks=wsplit(text).map(o=>[o.i,o.e]);const put=(x,y,r)=>{while(y<text.length&&'ーっッ~〜'.includes(text[y]))y++;let free=true;for(let j=x;j<y;j++)if(tk[j])free=false;if(free){for(let j=x;j<y;j++)tk[j]=true;out.push([x,y,r])}};
+ for(const r of WCOL)for(const w0 of [r.w].concat(r.v||[])){const w=wnorm(w0).s;if(!w)continue;for(const [x,y] of toks){const tn=wnorm(text.slice(x,y)).s;if(tn&&(tn===w||lev1(tn,w)||(w.length>=3&&tn.length>=3&&(tn.startsWith(w)||w.startsWith(tn)))))put(x,y,r)}
+  const n=wnorm(text);let k=n.s.indexOf(w);while(k>=0){let x=n.ix[k],y=n.ix[k+w.length-1]+1;for(const [ta,tb] of toks){if(ta<=x&&x<tb)x=ta;if(ta<y&&y<=tb)y=tb}put(x,y,r);k=n.s.indexOf(w,k+w.length)}}
+ return out.sort((p,q)=>p[0]-q[0])}
 function hexMix(c1,c2,f){const g=(c,i)=>parseInt(c.slice(1+i*2,3+i*2),16),h=i=>Math.round(g(c1,i)+(g(c2,i)-g(c1,i))*f).toString(16).padStart(2,'0');return '#'+h(0)+h(1)+h(2)}
 function wcAttr(w){if(!w)return '';const r=w.r,t=r.ap||{};let s='';if(t.font)s+=' font-family="\''+t.font+'\',sans-serif" font-weight="'+(t.bold?'900':'400')+'"';const c=r.c||(t.fontColor?rgbHex(t.fontColor):'');if(c)s+=' fill="'+c+'"';if(t.strokeColor)s+=' stroke="'+rgbHex(t.strokeColor)+'" stroke-width="3" paint-order="stroke"';else if(t.shadowColor)s+=' stroke="'+rgbHex(t.shadowColor)+'" stroke-opacity=".55" stroke-width="7" paint-order="stroke"';return s}
 function capSvg(txt,sp,u,vf){const C=sp===1?['#2f6bff','#0b2a8f']:['#ff2d3d','#7d0014'];const T0=String(txt).replace(/[…⋯]/g,'...').replace(/‥/g,'..'),L=T0.split('\n'),fs=44,lh=fs*1.1,md=kernMode();const WS=wspans(T0),WC={};WS.forEach(([a,b,r])=>{for(let j=a;j<b;j++)WC[j]={r,f:(j-a)/Math.max(b-a-1,1)}});const LS=[];{let o=0;L.forEach(x=>{LS.push(o);o+=x.length+1})}const KP=L.map(x=>kernPos(x,fs,md));const W=Math.max(40,Math.max(...KP.map(k=>k.w))+24),H=L.length*lh+34;

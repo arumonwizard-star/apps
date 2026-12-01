@@ -650,6 +650,22 @@ def build_plan(e, blocks, segs, takes, chosen, args):
                 alts = [x for x in alts if x["alt_no"] in sel]
             r["alts"] = alts
     plan = [r for _, r in plan]
+    # a stage direction such as （叩）: the noise that sits after the block (before the next one starts) is laid again, as its own
+    # clip, where the direction stands (the end of the block)
+    for k, r in enumerate(plan):
+        try:
+            dl_ = [l for l in r["block"]["lines"] if l["kind"] != "laugh"]
+            if not (dl_ and dl_[-1]["kind"] == "direction" and re.search(r"叩|拍手|パン|はたく|ビンタ|ドン|バン|ガチャ|音", dl_[-1]["raw"])):
+                continue
+            nx_ = plan[k + 1]["a0"] if k + 1 < len(plan) else r["a1"] + 8.0
+            if nx_ < r["a1"]:
+                continue
+            cl_ = [c_ for c_ in claps if r["a1"] + 0.05 < c_ < nx_ - 0.3]
+            if cl_:
+                r["noise"] = (cl_[0] - 0.02, 0.22)
+                print("  %s: ト書き「%s」の音を %.1f 秒の位置から重ねます" % (r["block"]["id"], dl_[-1]["raw"].strip(), cl_[0]))
+        except Exception:   # noqa: BLE001
+            pass
 
     return plan
 
@@ -1291,6 +1307,11 @@ def main():
                                start=mf.t(a_start), duration=mf.t(a_len), tcFormat="NDF", audioRole="dialogue")
             audio_extra.append(ac)
         pp = c["p"]
+        if pp.get("noise") and pp.get("alt_no") is None and a_len > 0:       # the noise of the stage direction, laid on its own
+            n0, nd = pp["noise"]
+            nd = Fraction(nd).limit_denominator(1000)
+            nc = ET.SubElement(vc, "asset-clip", ref="r3", lane="-4", offset=mf.t(c["start"] + c["dur"] - nd), name=apath.stem,
+                               start=mf.t(Fraction(n0).limit_denominator(1000)), duration=mf.t(nd), tcFormat="NDF", audioRole="dialogue")
         is_main = pp.get("alt_no") is None
         bid = pp["block"]["id"]
         if is_main and not se_done:                              # the first block gets no sound effect at its cut

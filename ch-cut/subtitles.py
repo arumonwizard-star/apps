@@ -3089,30 +3089,75 @@ def _wnorm(text):
     return "".join(ch), ix
 
 
+def _lev1(a, b):
+    if a == b:
+        return True
+    if min(len(a), len(b)) < 3 or abs(len(a) - len(b)) > 1:
+        return False
+    k = 0
+    while k < len(a) and k < len(b) and a[k] == b[k]:
+        k += 1
+    if len(a) == len(b):
+        return a[k + 1:] == b[k + 1:]
+    s_, t_ = (a, b) if len(a) > len(b) else (b, a)
+    return s_[k + 1:] == t_[k:]
+
+
+def _word_tokens(text):
+    """[(start, end)] of the words of a telop text (line breaks kept out)."""
+    try:
+        import jp_seg
+    except ImportError:
+        return []
+    out, off = [], 0
+    for ln in text.split("\n"):
+        if ln.strip():
+            try:
+                out += [(a + off, b + off) for a, b, _p in jp_seg.tokens(ln)]
+            except Exception:   # noqa: BLE001
+                pass
+        off += len(ln) + 1
+    return out
+
+
 def word_color_spans(text, rules=None):
-    """[(start, end, "#rrggbb")] in `text` for the words that have a colour (earlier rules win)."""
+    """[(start, end, rule)] in `text` for the words that have a colour / appearance.  A word is coloured as a whole: the rule word,
+    its spelling variants and its derived forms (フォロー -> フォロワー) all count, and a part of a word is widened to the whole word."""
     rules = WORD_COLORS if rules is None else rules
     if not rules or not text:
         return []
-    nt, ix = _wnorm(text)
+    toks = _word_tokens(text)
     taken = [False] * len(text)
     out = []
+
+    def put(a, b, r):
+        while b < len(text) and text[b] in "ーっッ~〜":
+            b += 1
+        if not any(taken[a:b]):
+            for j in range(a, b):
+                taken[j] = True
+            out.append((a, b, r))
     for r in rules:
-      for w0 in [r.get("w") or ""] + list(r.get("v") or []):
-        w, _ = _wnorm(w0)
-        if len(w) < 1:
-            continue
-        k = nt.find(w)
-        while k >= 0:
-            a, b = ix[k], ix[k + len(w) - 1] + 1
-            while b < len(text) and text[b] in "ーっッ~〜":
-                b += 1
-            if not any(taken[a:b]):
-                for j in range(a, b):
-                    taken[j] = True
-                out.append((a, b, r))
-            k = nt.find(w, k + len(w))
-    return sorted(out)
+        for w0 in [r.get("w") or ""] + list(r.get("v") or []):
+            w, _ = _wnorm(w0)
+            if len(w) < 1:
+                continue
+            for a, b in toks:                                   # a whole word that is the rule word or close to it
+                tn, _i = _wnorm(text[a:b])
+                if tn and (tn == w or _lev1(tn, w) or (len(w) >= 3 and len(tn) >= 3 and (tn.startswith(w) or w.startswith(tn)))):
+                    put(a, b, r)
+            nt, ix = _wnorm(text)
+            k = nt.find(w)
+            while k >= 0:                                       # the rule word inside a longer run: widen to the words it touches
+                a, b = ix[k], ix[k + len(w) - 1] + 1
+                for ta, tb in toks:
+                    if ta <= a < tb:
+                        a = ta
+                    if ta < b <= tb:
+                        b = tb
+                put(a, b, r)
+                k = nt.find(w, k + len(w))
+    return sorted(out, key=lambda x: x[0])
 
 
 def _rgb_hex(v):
