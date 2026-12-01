@@ -391,6 +391,8 @@ app.whenReady().then(async () => {
   const bcDisp = () => { for (const w of BrowserWindow.getAllWindows()) { try { w.webContents.send('al:displays'); } catch {} } };
   screen.on('display-added', bcDisp); screen.on('display-removed', bcDisp); screen.on('display-metrics-changed', bcDisp);
   log('起動', app.getVersion(), bundlePath(), process.argv.slice(1).join(' '));
+  // アイコン（アプリ・プロジェクトファイル）が古いまま残るのを防ぐ：版が変わったら Launch Services に登録し直す
+  try { if (app.isPackaged) { const mk = path.join(USER(), 'icon-ver'); let old = ''; try { old = fs.readFileSync(mk, 'utf8'); } catch {} if (old !== app.getVersion()) { const bp = bundlePath(); const ls = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'; try { fs.utimesSync(bp, new Date(), new Date()); } catch {} execFile(ls, ['-f', '-R', bp], () => { try { fs.writeFileSync(mk, app.getVersion()); } catch {} log('アイコン情報を更新'); }); } } } catch {}
   chooseUI(); registerProtocol(); buildMenu();
   const ok = new Set(['media', 'midi', 'midiSysex', 'fullscreen', 'local-fonts', 'clipboard-read', 'clipboard-sanitized-write', 'window-management', 'speaker-selection', 'pointerLock', 'keyboardLock']);
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(ok.has(perm)));
