@@ -19,6 +19,7 @@
       "preload.js",
       "home.html",
       "home-preload.js",
+      "home-icon.png",
       "remote.js",
       "ui/**"
     ],
@@ -47,6 +48,7 @@
         "CFBundleDocumentTypes": [
           {
             "CFBundleTypeName": "Alien Lab Project",
+            "LSTypeIsPackage": true,
             "CFBundleTypeRole": "Editor",
             "LSHandlerRank": "Owner",
             "CFBundleTypeIconFile": "alienlab.icns",
@@ -60,8 +62,7 @@
             "UTTypeIdentifier": "jp.yuito.alienlab.project",
             "UTTypeDescription": "Alien Lab Project",
             "UTTypeConformsTo": [
-              "public.json",
-              "public.data"
+              "com.apple.package"
             ],
             "UTTypeIconFile": "alienlab.icns",
             "UTTypeTagSpecification": {

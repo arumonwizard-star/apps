@@ -183,11 +183,13 @@ async function resolveMedia(file, data) {
 async function openPath(file) {
   file = path.resolve(file);
   for (const d of docs.values()) if (d.path === file) { d.win.show(); d.win.focus(); return; }
-  let text; try { text = await fsp.readFile(file, 'utf8'); } catch (e) { log('開けない', file, e.message); return; }
+  let text, legacy = false; try { const st = await fsp.stat(file); if (st.isDirectory()) text = await fsp.readFile(path.join(file, 'project.json'), 'utf8'); else { text = await fsp.readFile(file, 'utf8'); legacy = true; } } catch (e) { log('開けない', file, e.message); return; }
   let data = null; try { data = JSON.parse(text); } catch {}
   const media = await resolveMedia(file, data);
   stampIcon(file); if (path.basename(path.dirname(file)) !== 'Backup' && fs.existsSync(path.join(path.dirname(file), 'Backup'))) stampFolder(path.dirname(file));
-  createWindow({ path: file, text, media, name: nameOf(file) });
+  const w = createWindow({ path: file, text, media, name: nameOf(file) });
+  // 古い単一ファイルは、開いたらパッケージ（スペースキーで中身が見える形）に変換する
+  if (legacy) setTimeout(() => { try { if (!w.isDestroyed()) w.webContents.executeJavaScript('saveProject(false)').catch(() => {}); } catch {} }, 6000);
 }
 // プロジェクトファイルにだけ「書類」アイコンを直接つける（Finder がアプリのアイコンのままにしないため）
 function stampIcon(file) {
@@ -247,6 +249,23 @@ function withRelative(json, file) {
   for (const m of Object.values(data.media || {})) if (m && m.path) m.rel = path.relative(dir, m.path).split(path.sep).join('/');
   return data;
 }
+// プロジェクトは「パッケージ」（Logic の .logicx と同じ）：project.json と、スペースキー用の画面写真(QuickLook)が入る
+async function writeProject(file, text, win) {
+  let st = null; try { st = await fsp.stat(file); } catch {}
+  let legacyTmp = null;
+  if (st && !st.isDirectory()) { legacyTmp = file + '.legacy'; await fsp.rename(file, legacyTmp); }
+  try {
+    await fsp.mkdir(path.join(file, 'QuickLook'), { recursive: true });
+    await writeAtomic(path.join(file, 'project.json'), text);
+  } catch (e) { if (legacyTmp) { try { await fsp.rm(file, { recursive: true, force: true }); await fsp.rename(legacyTmp, file); } catch {} } throw e; }
+  if (legacyTmp) { try { await fsp.rm(legacyTmp, { force: true }); } catch {} }
+  try {
+    if (win && !win.isDestroyed() && !SMOKE) {
+      const img = await win.webContents.capturePage(); const sz = img.getSize();
+      if (sz.width > 10) { await fsp.writeFile(path.join(file, 'QuickLook', 'Preview.png'), img.resize({ width: Math.min(1600, sz.width) }).toPNG()); await fsp.writeFile(path.join(file, 'QuickLook', 'Thumbnail.png'), img.resize({ width: 512 }).toPNG()); }
+    }
+  } catch (e) { log('プレビュー写真を作れない', e.message); }
+}
 async function writeAtomic(file, text) { const tmp = file + '.saving'; await fsp.writeFile(tmp, text); await fsp.rename(tmp, file); }
 async function doSave(d, json, saveAs, name) {
   let file = d.path;
@@ -261,7 +280,7 @@ async function doSave(d, json, saveAs, name) {
     file = path.join(dir, base + '.' + EXT);
   }
   const data = withRelative(json, file); data.name = nameOf(file);
-  await writeAtomic(file, JSON.stringify(data, null, 1));
+  await writeProject(file, JSON.stringify(data, null, 1), d.win);
   stampIcon(file);
   d.path = file; d.dirty = false; d.win.setDocumentEdited(false); d.win.setRepresentedFilename(file); app.addRecentDocument(file); writeState({ last: file }); addRecent(file); clearRecovery(d);
   log('保存', file);
@@ -281,14 +300,14 @@ ipcMain.handle('al:backup', async (e, json, name) => {
   try {
     if (!d.path) { const s = await doSave(d, json, false, name); if (!s.ok) return s; }
     const stamp = new Date(); const pad = (n) => String(n).padStart(2, '0');
-    const nm = nameOf(d.path), folder = path.join(path.dirname(d.path), 'Backup', `${nm} ${stamp.getFullYear()}-${pad(stamp.getMonth() + 1)}-${pad(stamp.getDate())} ${pad(stamp.getHours())}${pad(stamp.getMinutes())}${pad(stamp.getSeconds())}`);
-    await fsp.mkdir(folder, { recursive: true });
-    // 素材は複製しない（容量がかさばるため）。元の場所を指したままにする
+    const nm = nameOf(d.path), folder = path.join(path.dirname(d.path), 'Backup', `${nm} ${stamp.getFullYear()}-${pad(stamp.getMonth() + 1)}-${pad(stamp.getDate())} ${pad(stamp.getHours())}${pad(stamp.getMinutes())}${pad(stamp.getSeconds())}.${EXT}`);
+    await fsp.mkdir(path.dirname(folder), { recursive: true });
+    // 素材は複製しない（容量がかさばるため）。元の場所を指したままにする。バックアップ自体も開けるプロジェクト
     const data = JSON.parse(json); let n = 0;
-    for (const m of Object.values(data.media || {})) if (m && m.path) { m.rel = path.relative(folder, m.path).split(path.sep).join('/'); n++; }
-    data.name = nm; await writeAtomic(path.join(folder, `${nm}.${EXT}`), JSON.stringify(data, null, 1));
+    for (const m of Object.values(data.media || {})) if (m && m.path) { m.rel = path.relative(path.dirname(folder), m.path).split(path.sep).join('/'); n++; }
+    data.name = nameOf(folder); await writeProject(folder, JSON.stringify(data, null, 1), d.win);
+    stampIcon(folder);
     // 本体も保存しておく
-    stampIcon(path.join(folder, `${nm}.${EXT}`)); stampFolder(folder);
     await doSave(d, json, false, name);
     log('バックアップ', folder, `素材 ${n}`);
     return { ok: true, path: folder, name: nm };
@@ -388,7 +407,7 @@ ipcMain.handle('home:recent', () => {
   const out = []; const seen = new Set(); const st = readState();
   for (const p of [...(st.recent || []), ...(st.last ? [st.last] : [])]) {
     if (seen.has(p)) continue; seen.add(p);
-    try { const s = fs.statSync(p); if (s.isFile()) out.push({ path: p, name: nameOf(p), dir: path.dirname(p).replace(app.getPath('home'), '~'), mtime: s.mtimeMs }); } catch {}
+    try { const s = fs.statSync(p); if (s.isFile() || s.isDirectory()) out.push({ path: p, name: nameOf(p), dir: path.dirname(p).replace(app.getPath('home'), '~'), mtime: s.mtimeMs }); } catch {}
   }
   return out;
 });
@@ -448,7 +467,7 @@ async function smokeTest() {
     const tmp = path.join(app.getPath('temp'), 'smoke-' + Date.now() + '.' + EXT);
     d.path = tmp;
     const s = await wc.executeJavaScript('saveProject(false)');
-    out('save', { ok: s, exists: fs.existsSync(tmp), bytes: fs.existsSync(tmp) ? fs.statSync(tmp).size : 0 });
+    out('save', { ok: s, exists: fs.existsSync(path.join(tmp, 'project.json')), bytes: fs.existsSync(path.join(tmp, 'project.json')) ? fs.statSync(path.join(tmp, 'project.json')).size : 0 });
     const media = await wc.executeJavaScript(`(async()=>{ const r=await fetch(APP.mediaURL(${JSON.stringify(tmp)}),{headers:{Range:'bytes=0-9'}}); return {status:r.status, len:(await r.arrayBuffer()).byteLength}; })()`);
     out('media-range', media);
     out('remote', remote.srv);
@@ -465,8 +484,8 @@ async function smokeTest() {
     await wc.executeJavaScript('doBackup()'); await new Promise((r) => setTimeout(r, 500));
     const bdir = path.join(path.dirname(tmp), 'Backup'); let bk = { ok: false };
     try { const f = fs.readdirSync(bdir).filter((x) => x.startsWith(nameOf(tmp))).sort().pop(); const folder = path.join(bdir, f);
-      const hasMedia = !fs.existsSync(path.join(folder, 'media'));
-      const pj = path.join(folder, nameOf(tmp) + '.' + EXT); const data = JSON.parse(fs.readFileSync(pj, 'utf8'));
+      const hasMedia = !fs.existsSync(path.join(folder, 'media')) && fs.statSync(folder).isDirectory();
+      const pj = folder; const data = JSON.parse(fs.readFileSync(path.join(folder, 'project.json'), 'utf8'));
       const resolved = await resolveMedia(pj, data);
       bk = { ok: hasMedia && resolved['smoke-tone.wav'] === data.media['smoke-tone.wav'].path, rel: data.media['smoke-tone.wav'] && data.media['smoke-tone.wav'].rel };
     } catch (e) { bk.error = e.message; }
