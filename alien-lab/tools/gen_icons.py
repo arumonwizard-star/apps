@@ -1,31 +1,29 @@
-# Alien Lab アイコン生成（細い線画のエイリアン）。python3 gen_icons.py で build/ 配下を更新する
-import subprocess, os
+# Alien Lab アイコン生成。python3 gen_icons.py [A|B|C|D] で build/ 配下を更新（元の配色: 緑の顔＋黒い目＋暗い背景）
+import subprocess, os, sys
 from PIL import Image
 B = os.path.join(os.path.dirname(__file__), '..', 'app', 'build')
-G1, G2 = '#7dffa8', '#3fcf7a'
-def alien(cx, cy, s, sw=13):
-    # 顔: 縦長で顎が細い。目: 細くつり上がった切れ長
-    t = f'translate({cx} {cy}) scale({s}) translate(-512 -520)'
-    return f'''<g transform="{t}" fill="none" stroke="url(#g)" stroke-linecap="round" stroke-linejoin="round">
-<path d="M512 200 C650 200 735 330 718 480 C706 610 610 790 512 850 C414 790 318 610 306 480 C289 330 374 200 512 200 Z" stroke-width="{sw}"/>
-<path d="M352 452 C392 432 468 478 486 548 C436 560 372 516 352 452 Z" fill="url(#g)" stroke-width="4"/>
-<path d="M672 452 C632 432 556 478 538 548 C588 560 652 516 672 452 Z" fill="url(#g)" stroke-width="4"/>
-<path d="M492 640 L496 650 M532 640 L528 650" stroke-width="7"/>
-<path d="M486 726 C504 736 520 736 538 726" stroke-width="7"/></g>'''
-DEFS = f'<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{G1}"/><stop offset="1" stop-color="{G2}"/></linearGradient><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f2a25"/><stop offset="1" stop-color="#0e1512"/></linearGradient></defs>'
+# 顔の形: (幅, 高さ, 顎のとがり 1=丸い〜0.3=とがる, 最大幅の位置)
+SHAPES = {'A': (500, 570, 1.00, .50), 'B': (495, 580, .78, .48), 'C': (490, 590, .62, .46), 'D': (510, 580, .70, .44)}
+DEFS = '''<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#62e48c"/><stop offset="1" stop-color="#32a95c"/></linearGradient>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#222d28"/><stop offset="1" stop-color="#131a17"/></linearGradient></defs>'''
+def face(key):
+    w, h, c, wp = SHAPES[key]; cx, cy = 512, 512; y0 = cy - h/2; y1 = cy + h/2; yw = y0 + wp*h; r = w/2
+    k = .5523; a = yw - y0; b = y1 - yw
+    R = f'C{cx+k*r:.1f} {y0:.1f} {cx+r:.1f} {yw-k*a:.1f} {cx+r:.1f} {yw:.1f} C{cx+r:.1f} {yw+k*b*(1.0 if c>=1 else .95):.1f} {cx+k*r*c:.1f} {y1:.1f} {cx} {y1:.1f}'
+    L = f'C{cx-k*r*c:.1f} {y1:.1f} {cx-r:.1f} {yw+k*b*(1.0 if c>=1 else .95):.1f} {cx-r:.1f} {yw:.1f} C{cx-r:.1f} {yw-k*a:.1f} {cx-k*r:.1f} {y0:.1f} {cx} {y0:.1f}'
+    return f'<path d="M{cx} {y0:.1f} {R} {L} Z" fill="url(#g)"/>'
+def alien(key, cx=512, cy=512, s=1.0):
+    eyes = '<ellipse cx="396" cy="474" rx="72" ry="112" transform="rotate(-22 396 474)" fill="#0d1210"/><ellipse cx="628" cy="474" rx="72" ry="112" transform="rotate(22 628 474)" fill="#0d1210"/>'
+    return f'<g transform="translate({cx} {cy}) scale({s}) translate(-512 -512)">{face(key)}{eyes}</g>'
 def svg(body): return f'<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">{DEFS}{body}</svg>'
-app = svg('<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>' + alien(512, 512, 0.98))
-# 書類: 角の折れていない縦長の紙
-doc = svg('<rect x="212" y="92" width="600" height="840" rx="34" fill="url(#bg)" stroke="url(#g)" stroke-width="12"/>' + alien(512, 430, 0.5, 20) +
-          ''.join(f'<rect x="{x}" y="{y}" width="{w}" height="14" rx="7" fill="url(#g)" opacity=".75"/>' for x, y, w in [(312, 700, 400), (312, 760, 400), (312, 820, 250)]))
-# フォルダ
-fol = svg('<path d="M110 250 C110 210 135 190 170 190 H380 C410 190 425 200 440 220 L470 262 H860 C895 262 914 285 914 320 V790 C914 830 890 850 855 850 H170 C135 850 110 830 110 790 Z" fill="url(#bg)" stroke="url(#g)" stroke-width="10"/>' + alien(512, 580, 0.5, 20))
-def png(name, s):
-    p = os.path.join('/tmp', name + '.svg'); open(p, 'w').write(s)
-    out = os.path.join('/tmp', name + '.png'); subprocess.check_call(['rsvg-convert', '-w', '1024', '-h', '1024', p, '-o', out]); return out
-def icns(png_path, dst):
-    im = Image.open(png_path).convert('RGBA'); im.save(dst, sizes=[(16, 16), (32, 32), (64, 64), (128, 128), (256, 256), (512, 512), (1024, 1024)])
-a = png('al_app', app); d = png('al_doc', doc); f = png('al_fol', fol)
-Image.open(a).save(os.path.join(B, 'icon.png'))
-Image.open(d).save(os.path.join(B, 'doc.png')); icns(d, os.path.join(B, 'alienlab.icns')); icns(f, os.path.join(B, 'folder.icns'))
-print('ok')
+def app(k): return svg('<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>' + alien(k, s=.92))
+def doc(k): return svg('<rect x="212" y="92" width="600" height="840" rx="30" fill="url(#bg)"/>' + alien(k, 512, 470, .62) + ''.join(f'<rect x="{x}" y="{y}" width="{w}" height="16" rx="8" fill="#62e48c" opacity=".55"/>' for x, y, w in [(312, 760, 400), (312, 810, 400), (312, 860, 250)]))
+def fol(k): return svg('<path d="M110 250 C110 210 135 190 170 190 H380 C410 190 425 200 440 220 L470 262 H860 C895 262 914 285 914 320 V790 C914 830 890 850 855 850 H170 C135 850 110 830 110 790 Z" fill="url(#bg)"/>' + alien(k, 512, 560, .62))
+def png(name, s, size=1024):
+    p = os.path.join('/tmp', name + '.svg'); open(p, 'w').write(s); out = os.path.join('/tmp', name + '.png')
+    subprocess.check_call(['rsvg-convert', '-w', str(size), '-h', str(size), p, '-o', out]); return out
+def icns(src, dst): Image.open(src).convert('RGBA').save(dst, sizes=[(16,16),(32,32),(64,64),(128,128),(256,256),(512,512),(1024,1024)])
+if __name__ == '__main__':
+    k = sys.argv[1] if len(sys.argv) > 1 else 'D'
+    Image.open(png('al_app', app(k))).save(os.path.join(B, 'icon.png'))
+    d = png('al_doc', doc(k)); Image.open(d).save(os.path.join(B, 'doc.png')); icns(d, os.path.join(B, 'alienlab.icns')); icns(png('al_fol', fol(k)), os.path.join(B, 'folder.icns')); print('ok', k)
