@@ -2295,7 +2295,7 @@ setInterval(()=>{drawWave();drawDetail()},50);
  c.onpointermove=e=>{if(!drag)return;const t=Math.round(tAt(e)*100)/100;TE[drag.bid].pieces[drag.i].start=t;drag.t=t;au.paused&&(au.currentTime=t)};
  c.onpointerup=()=>{if(drag){dirty();renderTelops();seek(drag.t);WC=drag.t;drag=null}}})();
 let TGEN='',AUTOAN=false;async function loadTelops(){const r=await api('/api/telops');TGEN=r.gen||'';if(!r.auto){TE=null;document.getElementById('telopCard').style.display='none';return}
- EDIT=false;TN=r.names;STY=r.styles;FR=r.frame||[1920,1080];OFF=r.offset||0;HEARD=r.heard||[];UNDO=[];TE=JSON.parse(JSON.stringify(r.auto));
+ EDIT=false;TN=r.names;STY=r.styles;FR=r.frame||[1920,1080];OFF=r.offset||0;HEARD=r.heard||[];UNDO=[];TE=JSON.parse(JSON.stringify(r.auto));for(const k in TE)(TE[k].pieces||[]).forEach(p=>{if(p.text==='www')p.speaker=-1});
  for(const k in (r.edited||{}))if(TE[k]&&Math.abs(r.edited[k].a0-TE[k].a0)<0.3)TE[k]=r.edited[k];
  for(const k in TE){const A=r.auto[k],kp=TE[k].pm&&TE[k].parts;delete TE[k].v0;delete TE[k].v1;delete TE[k].parts;if(A&&A.v0!==undefined&&Math.abs((A.a0||0)-(TE[k].a0||0))<0.3){TE[k].v0=A.v0;TE[k].v1=A.v1;if(kp)TE[k].parts=kp;else if(A.parts)TE[k].parts=A.parts}else if(kp)TE[k].parts=kp}
  for(const k in TE)tlNorm(k);document.getElementById('telopCard').style.display='block';renderTelops();loadPeaks();if(!TLCL)tlOpen();attachAlt()}

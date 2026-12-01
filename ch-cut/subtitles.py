@@ -3093,6 +3093,9 @@ def add_titles(parent, pieces, effect_ids, speakers_cfg, to_video, fps, counter,
     fdur = 1 / F
     if not pieces:
         return
+    for p in pieces:                          # laughter is always the 笑 telop, whatever speaker a hand edit left on it
+        if p.get("text") == "www":
+            p["speaker"] = -1
     sp_idx = [i for i, p in enumerate(pieces) if p["speaker"] >= 0 and not p.get("ov")]
     starts = [round(to_video(p["start"]) * F) for p in pieces]
     ends = [round(to_video(p["end"]) * F) for p in pieces]
