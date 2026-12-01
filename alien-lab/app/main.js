@@ -205,6 +205,7 @@ function stampFolder(dir) {
   try { execFile('osascript', ['-l', 'JavaScript', '-e', js, icns, dir], { timeout: 8000 }, () => {}); } catch {}
 }
 function createWindow(initial) {
+  closeHome();
   const id = ++docSeq;
   const win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 980, minHeight: 620, show: false, backgroundColor: '#1e1e1e',
@@ -214,7 +215,7 @@ function createWindow(initial) {
   const d = { win, id, path: initial.path || null, dirty: false, initial, kids: new Set() };
   const wcId = win.webContents.id;
   docs.set(wcId, d); lastActive = d;
-  if (d.path) { win.setRepresentedFilename(d.path); app.addRecentDocument(d.path); writeState({ last: d.path }); }
+  if (d.path) { win.setRepresentedFilename(d.path); app.addRecentDocument(d.path); writeState({ last: d.path }); addRecent(d.path); closeHome(); }
   win.webContents.on('will-prevent-unload', (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler((det) => { const o = { backgroundColor: '#000000', autoHideMenuBar: true }; const ft = String((det && det.features) || ''); if (/alfs=1/.test(ft)) { const g = (k) => { const m = new RegExp(k + '=(-?\\d+)').exec(ft); return m ? +m[1] : null; }; const x = g('left'), y = g('top'), w = g('width'), h = g('height'); if (x != null && y != null && w && h) { Object.assign(o, { x, y, width: w, height: h, frame: false, hasShadow: false }); fsNext = { x, y, w, h }; } } if (det && det.frameName === 'alienlab-textstyle') { o.parent = win; o.backgroundColor = '#262626'; o.minimizable = false; o.fullscreenable = false; } return { action: 'allow', overrideBrowserWindowOptions: o }; });
   win.webContents.on('did-create-window', (child, det) => { child.webContents.on('will-prevent-unload', (e) => e.preventDefault());
@@ -231,7 +232,7 @@ function createWindow(initial) {
       else { quitting = false; clearTimeout(quitTimer); }
     }
   });
-  win.on('closed', () => { for (const k of d.kids) { try { k.close(); } catch {} } docs.delete(wcId); clearRecovery(d); if (lastActive === d) lastActive = [...docs.values()].filter((x) => !x.win.isDestroyed()).pop() || null; });
+  win.on('closed', () => { for (const k of d.kids) { try { k.close(); } catch {} } docs.delete(wcId); clearRecovery(d); if (lastActive === d) lastActive = [...docs.values()].filter((x) => !x.win.isDestroyed()).pop() || null; if (!docs.size && ready && !quitting && !SMOKE) setTimeout(() => { if (!docs.size && !quitting) showHome(); }, 200); });
   win.webContents.on('render-process-gone', (e, det) => log('画面が落ちた', det.reason));
   win.webContents.on('console-message', (e) => { const m = e.message || ''; if (SMOKE || /error/i.test(m)) log('console', m); });
   win.webContents.on('did-finish-load', () => win.webContents.executeJavaScript('VERSION').then((v) => { d.ver = v; log('画面の版', v, 'UI元', uiDir === BUNDLED ? 'bundled' : 'cache'); }).catch(() => {}));
@@ -262,7 +263,7 @@ async function doSave(d, json, saveAs, name) {
   const data = withRelative(json, file); data.name = nameOf(file);
   await writeAtomic(file, JSON.stringify(data, null, 1));
   stampIcon(file);
-  d.path = file; d.dirty = false; d.win.setDocumentEdited(false); d.win.setRepresentedFilename(file); app.addRecentDocument(file); writeState({ last: file }); clearRecovery(d);
+  d.path = file; d.dirty = false; d.win.setDocumentEdited(false); d.win.setRepresentedFilename(file); app.addRecentDocument(file); writeState({ last: file }); addRecent(file); clearRecovery(d);
   log('保存', file);
   return { ok: true, path: file, name: nameOf(file) };
 }
@@ -341,7 +342,7 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'Alien Lab', submenu: [{ role: 'about', label: 'Alien Lab について' }, { type: 'separator' }, { label: '設定…', accelerator: 'Cmd+,', click: () => send('settings') }, { type: 'separator' }, { role: 'hide', label: 'Alien Lab を隠す' }, { role: 'hideOthers', label: 'ほかを隠す' }, { role: 'unhide', label: 'すべてを表示' }, { type: 'separator' }, { role: 'quit', label: 'Alien Lab を終了' }] },
     { label: 'ファイル', submenu: [
-      { label: '新規', accelerator: 'Cmd+N', click: () => createWindow({}) },
+      { label: '新規', accelerator: 'Cmd+N', click: () => { createWindow({}); closeHome(); } },
       { label: '開く…', accelerator: 'Cmd+O', click: async () => { const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: [{ name: 'Alien Lab', extensions: [EXT, 'json'] }] }); if (!r.canceled) for (const f of r.filePaths) await openPath(f); } },
       { role: 'recentDocuments', label: '最近使った項目', submenu: [{ role: 'clearRecentDocuments', label: 'メニューを消去' }] },
       { type: 'separator' },
@@ -371,6 +372,32 @@ app.on('before-quit', () => {
 app.on('window-all-closed', () => { if (SMOKE) app.quit(); });
 app.on('will-quit', () => { applyShellUpdate(); remote.close(); });
 
+
+// ---------- ホーム画面（何も開かれていないときだけ） ----------
+let homeWin = null;
+const addRecent = (p) => { try { const l = (readState().recent || []).filter((x) => x !== p); l.unshift(p); writeState({ recent: l.slice(0, 30) }); } catch {} };
+function closeHome() { try { if (homeWin && !homeWin.isDestroyed()) homeWin.close(); } catch {} }
+function showHome() {
+  if (homeWin && !homeWin.isDestroyed()) { homeWin.show(); homeWin.focus(); return; }
+  homeWin = new BrowserWindow({ width: 720, height: 520, minWidth: 560, minHeight: 380, show: false, backgroundColor: '#1e1e1e', title: 'Alien Lab', titleBarStyle: 'hiddenInset', fullscreenable: false,
+    webPreferences: { preload: path.join(__dirname, 'home-preload.js'), contextIsolation: true, sandbox: true, spellcheck: false } });
+  homeWin.once('ready-to-show', () => { if (!SMOKE) homeWin.show(); });
+  homeWin.on('closed', () => { homeWin = null; });
+  homeWin.loadFile(path.join(__dirname, 'home.html'));
+}
+ipcMain.handle('home:recent', () => {
+  const out = []; const seen = new Set(); const st = readState();
+  for (const p of [...(st.recent || []), ...(st.last ? [st.last] : [])]) {
+    if (seen.has(p)) continue; seen.add(p);
+    try { const s = fs.statSync(p); if (s.isFile()) out.push({ path: p, name: nameOf(p), dir: path.dirname(p).replace(app.getPath('home'), '~'), mtime: s.mtimeMs }); } catch {}
+  }
+  return out;
+});
+ipcMain.handle('home:open', async (e, p) => { await openPath(p); });
+ipcMain.handle('home:new', () => { createWindow({}); closeHome(); });
+ipcMain.handle('home:dialog', async () => { const r = await dialog.showOpenDialog(homeWin, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Alien Lab', extensions: [EXT, 'json'] }] }); if (!r.canceled) for (const f of r.filePaths) await openPath(f); });
+ipcMain.handle('home:version', () => app.getVersion());
+
 async function startDocs() {
   if (pendingOpen.length) { for (const f of pendingOpen.splice(0)) await openPath(f); return; }
   // 落ちたときの続き
@@ -382,9 +409,8 @@ async function startDocs() {
     } catch {}
   }
   if (docs.size) return;
-  const st = readState();
-  if (st.last && fs.existsSync(st.last)) { await openPath(st.last); return; }
-  createWindow({ sample: !st.launched }); writeState({ launched: true });
+  if (SMOKE) { createWindow({ sample: true }); return; }
+  showHome(); writeState({ launched: true });
 }
 
 app.whenReady().then(async () => {

@@ -17,6 +17,8 @@
     "files": [
       "main.js",
       "preload.js",
+      "home.html",
+      "home-preload.js",
       "remote.js",
       "ui/**"
     ],
