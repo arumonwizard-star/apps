@@ -271,9 +271,17 @@ def apply_sizes(pieces, path=SIZE_FILE):
     try:
         m = json.loads(Path(path).read_text(encoding="utf-8"))
     except Exception:   # noqa: BLE001
-        return
+        m = {}
+    try:
+        rule = json.loads((Path(path).parent / "size_rule.json").read_text(encoding="utf-8"))
+    except Exception:   # noqa: BLE001
+        rule = {}
     for p in pieces:
-        if not p.get("sc") and p.get("speaker", 0) >= 0 and p.get("text") != "www":
+        if not p.get("sc") and p.get("speaker", 0) >= 0 and p.get("text") != "www" and not (p.get("text") or "").startswith("※"):
             v = m.get(size_key(p))
+            if not v:
+                t = (p.get("text") or "").replace("、", "").replace("。", "")
+                n = max((len(x) for x in t.split("\n")), default=0)
+                v = rule.get(str(n)) if n < 8 else None
             if v and abs(v - 1) > 0.02:
                 p["sc"] = v
