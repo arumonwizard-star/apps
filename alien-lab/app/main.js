@@ -117,7 +117,8 @@ async function liveTick() {
       }
     }
     // 2) アプリ本体の更新 … 全部のウィンドウが静かなときに入れ替えて開き直す
-    if (pendingApp && list.length) {
+    if (pendingApp && !list.length && !swapping) { log('ウィンドウなし（ホーム画面のみ）のため本体を入れ替えて開き直し', pendingApp.version); relaunchAfter = true; app.quit(); }
+    else if (pendingApp && list.length) {
       const sts = []; for (const d of list) { const st = await snapDoc(d); if (!st) { sts.length = 0; break; } sts.push([d, st]); }
       if (sts.length === list.length) {
         for (const [d, st] of sts) { if (st.dirty) { try { fs.mkdirSync(RECOVER(), { recursive: true }); fs.writeFileSync(path.join(RECOVER(), d.id + '.json'), JSON.stringify({ path: d.path, json: st.text })); } catch {} } d.force = true; }
