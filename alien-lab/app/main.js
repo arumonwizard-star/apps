@@ -288,6 +288,7 @@ ipcMain.handle('al:backup', async (e, json, name) => {
     for (const m of Object.values(data.media || {})) if (m && m.path) { m.rel = path.relative(folder, m.path).split(path.sep).join('/'); n++; }
     data.name = nm; await writeAtomic(path.join(folder, `${nm}.${EXT}`), JSON.stringify(data, null, 1));
     // 本体も保存しておく
+    stampIcon(path.join(folder, `${nm}.${EXT}`)); stampFolder(folder);
     await doSave(d, json, false, name);
     log('バックアップ', folder, `素材 ${n}`);
     return { ok: true, path: folder, name: nm };
@@ -416,7 +417,7 @@ app.whenReady().then(async () => {
   screen.on('display-added', bcDisp); screen.on('display-removed', bcDisp); screen.on('display-metrics-changed', bcDisp);
   log('起動', app.getVersion(), bundlePath(), process.argv.slice(1).join(' '));
   // アイコン（アプリ・プロジェクトファイル）が古いまま残るのを防ぐ：版が変わったら Launch Services に登録し直す
-  try { if (app.isPackaged) { const mk = path.join(USER(), 'icon-ver'); let old = ''; try { old = fs.readFileSync(mk, 'utf8'); } catch {} if (old !== app.getVersion()) { const bp = bundlePath(); const ls = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'; try { fs.utimesSync(bp, new Date(), new Date()); } catch {} execFile(ls, ['-f', '-R', bp], () => { try { fs.writeFileSync(mk, app.getVersion()); } catch {} log('アイコン情報を更新'); try { for (const p of (readState().recent || [])) if (fs.existsSync(p)) { stampIcon(p); const dd = path.dirname(p); if (fs.existsSync(path.join(dd, 'Backup'))) stampFolder(dd); } } catch {} }); } } } catch {}
+  try { if (app.isPackaged) { const mk = path.join(USER(), 'icon-ver'); let old = ''; try { old = fs.readFileSync(mk, 'utf8'); } catch {} if (old !== app.getVersion()) { const bp = bundlePath(); const ls = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'; try { fs.utimesSync(bp, new Date(), new Date()); } catch {} execFile(ls, ['-f', '-R', bp], () => { try { fs.writeFileSync(mk, app.getVersion()); } catch {} log('アイコン情報を更新'); try { for (const p of [...(readState().recent || []), readState().last].filter(Boolean)) if (fs.existsSync(p)) { stampIcon(p); const dd = path.dirname(p); if (fs.existsSync(path.join(dd, 'Backup'))) stampFolder(dd); } } catch {} }); } } } catch {}
   chooseUI(); registerProtocol(); buildMenu();
   const ok = new Set(['media', 'midi', 'midiSysex', 'fullscreen', 'local-fonts', 'clipboard-read', 'clipboard-sanitized-write', 'window-management', 'speaker-selection', 'pointerLock', 'keyboardLock']);
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(ok.has(perm)));
