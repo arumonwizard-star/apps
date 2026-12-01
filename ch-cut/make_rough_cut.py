@@ -923,6 +923,8 @@ def main():
     label = {"OK": "成功", "CHECK": "要確認", "NG-only": "要確認(成功テイク無し)", "MANUAL": "手動指定", "NG": "失敗候補"}
     print()
     print("%-5s %-19s %-19s %-7s %s" % ("block", "Whisper range", "cut range", "length", "status"))
+    vspan = {}
+
     def frames_for(p):
         v0 = Fraction(p["a0"]).limit_denominator(1000) + offset
         v1 = Fraction(p["a1"]).limit_denominator(1000) + offset
@@ -930,10 +932,14 @@ def main():
         v1 = min(v1, vdur)
         f0 = math.floor(v0 * fps)
         f1 = math.ceil(v1 * fps)
+        if p.get("_man0"):          # a cut set by hand in the timeline (on a frame): exactly there
+            f0 = max(0, round(v0 * fps))
+        if p.get("_man1"):
+            f1 = min(int(vdur * fps), round(v1 * fps))
         if not args.no_snap:
-            if p.get("_snap0", True):
+            if p.get("_snap0", True) and not p.get("_man0"):
                 f0 = max(0, snap_start_frame(e, offset, float(fps), f0))
-            if p.get("_snap1", True):
+            if p.get("_snap1", True) and not p.get("_man1"):
                 f1 = min(int(vdur * fps), snap_end_frame(e, offset, float(fps), f1, args.end_margin_frames))
         return f0, f1
 
@@ -953,7 +959,7 @@ def main():
         a0_o = p["a0"]
         p = dict(p, a0_orig=a0_o)
         if t_ and abs(t_.get("a0", -9) - a0_o) < 0.3 and ("c0" in t_ or "c1" in t_):      # the length of the block was changed in the timeline
-            p = dict(p, a0=t_.get("c0", p["a0"]), a1=t_.get("c1", p["a1"]))
+            p = dict(p, a0=t_.get("c0", p["a0"]), a1=t_.get("c1", p["a1"]), _man0="c0" in t_, _man1="c1" in t_)
         if t_ and abs(t_.get("a0", -9) - a0_o) < 0.3:       # telops pulled out beyond the block: the clip follows them
             live_ = [x for x in t_["pieces"] if not x.get("deleted") and not x.get("cut") and x.get("speaker", 0) >= 0]
             if live_:
@@ -985,7 +991,7 @@ def main():
             pre_out[bid] = {"a0": t_["a0"], "a1": t_["a1"], "pieces": t_["pieces"], "notes": t_.get("notes", [])}
             for k_, (r0, r1) in enumerate(keep):
                 p2 = dict(p)
-                p2.update(a0=r0, a1=r1, _sub=True, _snap0=(k_ == 0 and r0 == p["a0"]), _snap1=(k_ == len(keep) - 1 and r1 == p["a1"]),
+                p2.update(a0=r0, a1=r1, _sub=True, _man0=p.get("_man0") and k_ == 0 and r0 == p["a0"], _man1=p.get("_man1") and k_ == len(keep) - 1 and r1 == p["a1"], _snap0=(k_ == 0 and r0 == p["a0"]), _snap1=(k_ == len(keep) - 1 and r1 == p["a1"]),
                           _pieces=[dict(x) for x in pcs if not x.get("deleted") and x["start"] < r1 and x["end"] > r0 - 0.05])
                 if k_:
                     p2["alts"] = []
@@ -1009,6 +1015,8 @@ def main():
             if g1 > g0:
                 alt_clips.append({"p": a, "start": g0 * fdur, "dur": (g1 - g0) * fdur})
         clips.append({"p": p, "start": start, "dur": dur, "at": total, "alts": alt_clips})
+        _vb = vspan.setdefault(p["block"]["id"], [f0, f1])          # what the block really is in the video (for the app's timeline)
+        _vb[0], _vb[1] = min(_vb[0], f0), max(_vb[1], f1)
         total += dur
         print("%-5s %7s - %-9s %7s - %-9s %5.1fs  %s%s" % (
             p["block"]["id"], ft.mmss(p["take"]["start"]), ft.mmss(p["take"]["end"]),
@@ -1443,6 +1451,10 @@ def main():
         for b_ in rep["blocks"]:
             b_["unheard"] = unheard_out.get(b_["id"], [])
         Path(args.report_json).write_text(_json3.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+    for _bid, (_f0, _f1) in vspan.items():         # the block's range as written (frames), in audio seconds
+        for _d in (telops_out, edited_out):
+            if _bid in _d:
+                _d[_bid] = dict(_d[_bid], v0=round(float(_f0 * fdur - offset), 6), v1=round(float(_f1 * fdur - offset), 6))
     if args.edited_out and telops_in:
         import json as _json5
         keep_ = {k_: v_ for k_, v_ in telops_in.items() if k_ not in merged_blocks}
