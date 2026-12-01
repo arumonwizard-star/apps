@@ -3132,7 +3132,7 @@ def add_titles(parent, pieces, effect_ids, speakers_cfg, to_video, fps, counter,
         if _row3:          # rows 1-2 are the telop (centred on 0, 189 px a row: 200 pt LightNovelPOP, line spacing -90)
             ET.SubElement(t, "param", name="位置", key="9999/10003/10043/1/100/101", value=RULES.get("laugh_row_pos", "0 -283.5"))
         te = ET.SubElement(t, "text")
-        txt = p["text"]
+        txt = p["text"].replace("…", "...").replace("⋯", "...").replace("‥", "..")     # the font puts … in the middle of the line: dots on the line
         kern = bool(cfg.get("style") and cfg["style"].get("kerning"))
         # Letter spacing as in the finished projects: on every letter except the line breaks and the very last letter
         # (so the text stays exactly centred); with kerning_even each gap is evened out by the shape of the letters.

@@ -1039,6 +1039,9 @@ def main():
             if t_ and any(x.get("deleted") and p["a0"] - 0.3 <= x["start"] < p["a1"] + 0.1 for x in t_.get("pieces", [])):
                 print("  %s: 別撮りの頭は消されたので外しました" % bid)
                 continue
+            if t_ and t_.get("pm") and t_.get("parts"):        # its head and tail were set by hand in the timeline
+                r_ = t_["parts"][0]
+                p = dict(p, a0=float(r_[0]), a1=float(r_[1]), a0_orig=float(r_[0]), _man0=True, _man1=True)
             new_plan.append(p)
             continue
         _parts = (t_ or {}).get("parts") or []
@@ -1572,6 +1575,8 @@ def main():
                 if _bid in hspan:
                     _h0, _h1 = hspan[_bid]
                     _d[_bid]["parts"] = [[round(float(_h0 * fdur - offset), 6), round(float(_h1 * fdur - offset), 6)]]
+                    if (telops_in.get(_bid) or {}).get("pm"):
+                        _d[_bid]["pm"] = 1
                     _hp = [x for x in head_pcs.get(_bid, []) if not any(abs(x["start"] - y["start"]) < 0.05 for y in _d[_bid]["pieces"])]
                     _d[_bid]["pieces"] = [dict({"start": round(x["start"], 3), "end": round(x["end"], 3), "text": x["text"], "speaker": int(x["speaker"])},
                                                **({"_u": x["_u"]} if x.get("_u") else {})) for x in _hp] + list(_d[_bid]["pieces"])
