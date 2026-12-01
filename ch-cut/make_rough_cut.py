@@ -342,6 +342,79 @@ def refine(take, runs, claps, cue_chars, cap_after, pad_before, pad_after,
     return start, max(end, start + 0.2), True
 
 
+def _voice_span(e, t0, t1):
+    """Where the voice really is between t0 and t1 (10 ms steps): (start, end) or None."""
+    SR = sa.SR
+    a, b = int(max(t0, 0) * SR), int(max(t1, 0) * SR)
+    seg = e[a:min(b, e.size)]
+    w = max(1, int(0.01 * SR))
+    m_ = len(seg) // w
+    if m_ < 5:
+        return None
+    r = 20 * np.log10(np.sqrt((seg[:m_ * w].reshape(m_, w) ** 2).mean(axis=1)) + 1e-9)
+    thr = max(float(np.percentile(r, 15)) + 15.0, float(r.max()) - 30.0)
+    idx = np.where(r >= thr)[0]
+    if not len(idx):
+        return None
+    return (a + int(idx[0]) * w) / SR, (a + (int(idx[-1]) + 1) * w) / SR
+
+
+def split_heads(plan, segs, tokens, e):
+    """A block shot in two parts: its first sentence said on its own somewhere else ("結果は！" alone, then the take
+    from "あ！俺のほうが近い！").  The head is taken from where it was said and put in front of the take; the take's
+    telops start at the rest of the line."""
+    import re as _re
+    taken = [(p["a0"], p["a1"]) for p in plan]
+    out = []
+    for p in plan:
+        b = p["block"]
+        sp = [l for l in b["lines"] if l["kind"] == "speech" and l["norm"]]
+        if not sp or p.get("alt_no") is not None:
+            out.append(p)
+            continue
+        L0 = sp[0]
+        units = [u for u in _re.findall(r"[^！？!?。]+[！？!?。]*", L0["text"]) if ps.normalize(u)]
+        first = [s for s in segs if not s["skip"] and s["end"] > p["a0"] + 0.15 and s["start"] < p["a0"] + 4.0]
+        if len(units) < 2 or not first:
+            out.append(p)
+            continue
+        ftxt = "".join(s["norm"] for s in first[:2])
+        hit = None
+        for k in range(1, len(units)):
+            head = "".join(units[:k])
+            hn, rn = ps.normalize(head), ps.normalize("".join(units[k:]))
+            if len(hn) < 2 or len(rn) < 2:
+                continue
+            if hn in ftxt[:len(hn) + 3] or ft.ratio(hn, ftxt[:len(hn)]) >= 0.6:
+                break                                  # the take does start with the head
+            if ft.ratio(rn[:len(ftxt)], ftxt[:len(rn)]) < 0.6:
+                continue                               # nor does it start with the rest: not this case
+            cands = [s for s in segs if not s["skip"] and s["end"] <= p["a0"] - 0.2 and len(s["norm"]) <= len(hn) + 3
+                     and ft.ratio(hn, s["norm"]) >= 0.8
+                     and not any(a_ - 0.05 < s["start"] < b_ - 0.05 for a_, b_ in taken)]
+            if not cands:
+                continue
+            src = cands[-1]                            # the last time it was said before the take
+            tk = [t for t in tokens if src["start"] - 0.1 <= t.get("start", -1) < src["end"] and (t.get("text") or "").strip()]
+            t0 = tk[0]["start"] if tk else src["start"]
+            t1 = max(t["end"] for t in tk) if tk else src["end"]
+            vs = _voice_span(e, max(src["start"] - 0.1, t0 - 0.3), min(src["end"] + 0.3, t1 + 0.3))
+            if vs:
+                t0, t1 = vs
+            hit = (head, "".join(units[k:]), max(t0 - 0.06, 0), t1 + 0.12)
+            break
+        if not hit:
+            out.append(p)
+            continue
+        head, rest, h0, h1 = hit
+        print("  %s: 「%s」だけ別に撮った部分 %s〜%s を頭に付けます" % (b["id"], head, ft.mmss(h0), ft.mmss(h1)))
+        L0b = dict(L0, text=rest, norm=ps.norm_script(rest), raw=rest)
+        b2 = dict(b, lines=[L0b if l is L0 else l for l in b["lines"]])
+        out.append(dict(p, a0=h0, a1=h1, a0_orig=h0, _head=True, _sub=True, _head_text=head, alts=[], runs=None, cap=None))
+        out.append(dict(p, block=b2, _has_head=True))
+    return out
+
+
 def frame_peak_db(e, offset, fps, k):
     """Peak 5 ms-bin RMS (dB) of the audio that plays during video frame k."""
     t0 = k / fps - offset
@@ -901,6 +974,12 @@ def main():
         with open(args.report_json, "w", encoding="utf-8") as f:
             _json.dump(rep, f, ensure_ascii=False, indent=1)
 
+    if not os.environ.get("CHCUT_NO_HEADS"):       # a block shot in two parts
+        try:
+            plan = split_heads(plan, segs, json.loads(Path(args.transcript).read_text(encoding="utf-8")).get("tokens") or [], e)
+        except Exception as ex_:   # noqa: BLE001
+            print("split_heads:", ex_, file=sys.stderr)
+
     # 4. media info ---------------------------------------------------------
     vinfo, ainfo = mf.probe(vpath), mf.probe(apath)
     vs, as_ = mf.first_stream(vinfo, "video"), mf.first_stream(ainfo, "audio")
@@ -923,7 +1002,7 @@ def main():
     label = {"OK": "成功", "CHECK": "要確認", "NG-only": "要確認(成功テイク無し)", "MANUAL": "手動指定", "NG": "失敗候補"}
     print()
     print("%-5s %-19s %-19s %-7s %s" % ("block", "Whisper range", "cut range", "length", "status"))
-    vspan = {}
+    vspan, hspan = {}, {}
 
     def frames_for(p):
         v0 = Fraction(p["a0"]).limit_denominator(1000) + offset
@@ -956,12 +1035,20 @@ def main():
             print("  %s: 使わないブロックなので外しました" % bid)
             continue
         t_ = tin0.get(bid)
+        if p.get("_head"):
+            if t_ and any(x.get("deleted") and p["a0"] - 0.3 <= x["start"] < p["a1"] + 0.1 for x in t_.get("pieces", [])):
+                print("  %s: 別撮りの頭は消されたので外しました" % bid)
+                continue
+            new_plan.append(p)
+            continue
+        _parts = (t_ or {}).get("parts") or []
+        _inpart = lambda x_: any(r_[0] - 0.3 <= x_["start"] < r_[1] + 0.1 for r_ in _parts)
         a0_o = p["a0"]
         p = dict(p, a0_orig=a0_o)
         if t_ and abs(t_.get("a0", -9) - a0_o) < 0.3 and ("c0" in t_ or "c1" in t_):      # the length of the block was changed in the timeline
             p = dict(p, a0=t_.get("c0", p["a0"]), a1=t_.get("c1", p["a1"]), _man0="c0" in t_, _man1="c1" in t_)
         if t_ and abs(t_.get("a0", -9) - a0_o) < 0.3:       # telops pulled out beyond the block: the clip follows them
-            live_ = [x for x in t_["pieces"] if not x.get("deleted") and not x.get("cut") and x.get("speaker", 0) >= 0]
+            live_ = [x for x in t_["pieces"] if not x.get("deleted") and not x.get("cut") and x.get("speaker", 0) >= 0 and not _inpart(x)]
             if live_:
                 hi_ = max(x.get("end", 0) for x in live_)
                 lo_ = min(x["start"] for x in live_)
@@ -970,7 +1057,7 @@ def main():
                 if lo_ < p["a0"] - 0.05 and "c0" not in t_:
                     p = dict(p, a0=lo_)
         if t_ and abs(t_.get("a0", -9) - a0_o) < 0.3 and any(x.get("deleted") for x in t_["pieces"]):
-            pcs = sorted(t_["pieces"], key=lambda x: x["start"])
+            pcs = sorted((x for x in t_["pieces"] if not _inpart(x)), key=lambda x: x["start"])
             cuts = []
             for i_, x in enumerate(pcs):
                 if not x.get("deleted"):
@@ -989,6 +1076,8 @@ def main():
                 keep.append((cur, p["a1"]))
             keep = [(a_, b_) for a_, b_ in keep if b_ - a_ >= 0.2]
             pre_out[bid] = {"a0": t_["a0"], "a1": t_["a1"], "pieces": t_["pieces"], "notes": t_.get("notes", [])}
+            if _parts:
+                pre_out[bid]["parts"] = _parts
             for k_, (r0, r1) in enumerate(keep):
                 p2 = dict(p)
                 p2.update(a0=r0, a1=r1, _sub=True, _man0=p.get("_man0") and k_ == 0 and r0 == p["a0"], _man1=p.get("_man1") and k_ == len(keep) - 1 and r1 == p["a1"], _snap0=(k_ == 0 and r0 == p["a0"]), _snap1=(k_ == len(keep) - 1 and r1 == p["a1"]),
@@ -1015,8 +1104,11 @@ def main():
             if g1 > g0:
                 alt_clips.append({"p": a, "start": g0 * fdur, "dur": (g1 - g0) * fdur})
         clips.append({"p": p, "start": start, "dur": dur, "at": total, "alts": alt_clips})
-        _vb = vspan.setdefault(p["block"]["id"], [f0, f1])          # what the block really is in the video (for the app's timeline)
-        _vb[0], _vb[1] = min(_vb[0], f0), max(_vb[1], f1)
+        if p.get("_head"):
+            hspan[p["block"]["id"]] = (f0, f1)
+        else:
+            _vb = vspan.setdefault(p["block"]["id"], [f0, f1])          # what the block really is in the video (for the app's timeline)
+            _vb[0], _vb[1] = min(_vb[0], f0), max(_vb[1], f1)
         total += dur
         print("%-5s %7s - %-9s %7s - %-9s %5.1fs  %s%s" % (
             p["block"]["id"], ft.mmss(p["take"]["start"]), ft.mmss(p["take"]["end"]),
@@ -1098,6 +1190,7 @@ def main():
     audio_extra = []
     unheard_out, telops_out = {}, dict(pre_out)
     auto_keep, merged_blocks, edited_out = {}, set(), {}
+    head_pcs = {}
     telops_in = {}
     onsets_ = []
     if getattr(args, "onsets", None) and Path(args.onsets).exists():
@@ -1201,10 +1294,21 @@ def main():
                                     start=mf.t(b_st), duration=mf.t(b_dur), audioRole="music")
                 ET.SubElement(bg_, "adjust-volume", amount="%.4fdB" % float(b_.get("volume_dB", "-15")))
         if sub_ctx:
-            if pp.get("_pieces") is not None:
+            if pp.get("_head"):          # the head shot on its own: its sentence, or the telop as it was set by hand
+                _hin = [dict(x) for x in (telops_in.get(bid) or {}).get("pieces", []) if not x.get("deleted") and (x.get("text") or "").strip()
+                        and pp["a0"] - 0.3 <= x["start"] < pp["a1"] + 0.1]
+                if _hin:
+                    pieces = _hin
+                else:
+                    _h0 = float(pp["a0"]) + 0.04
+                    pieces = [{"start": _h0, "end": float(pp["a1"]), "s0": _h0, "s1": float(pp["a1"]), "text": sub_ctx["sb"]._split_two_lines(pp["_head_text"]),
+                               "speaker": int(sub_ctx["spk"].who(_h0, float(pp["a1"])))}]
+                head_pcs[bid] = pieces
+            elif pp.get("_pieces") is not None:
                 pieces = pp["_pieces"]
             elif is_main and bid in telops_in and abs(telops_in[bid].get("a0", -9) - pp.get("a0_orig", pp["a0"])) < 0.3 and not _has_u(telops_in[bid]):   # edited in the app
-                pieces = [dict(x) for x in telops_in[bid]["pieces"] if not x.get("deleted") and not x.get("cut") and (x.get("text") or "").strip()]
+                pieces = [dict(x) for x in telops_in[bid]["pieces"] if not x.get("deleted") and not x.get("cut") and (x.get("text") or "").strip()
+                          and not any(r_[0] - 0.3 <= x["start"] < r_[1] + 0.1 for r_ in telops_in[bid].get("parts") or [])]
             else:
                 if os.environ.get("CHCUT_DUMP") and is_main:
                     _dump = json.load(open(os.environ["CHCUT_DUMP"])) if os.path.exists(os.environ["CHCUT_DUMP"]) else {}
@@ -1455,6 +1559,14 @@ def main():
         for _d in (telops_out, edited_out):
             if _bid in _d:
                 _d[_bid] = dict(_d[_bid], v0=round(float(_f0 * fdur - offset), 6), v1=round(float(_f1 * fdur - offset), 6))
+                if _bid in hspan:
+                    _h0, _h1 = hspan[_bid]
+                    _d[_bid]["parts"] = [[round(float(_h0 * fdur - offset), 6), round(float(_h1 * fdur - offset), 6)]]
+                    _hp = [x for x in head_pcs.get(_bid, []) if not any(abs(x["start"] - y["start"]) < 0.05 for y in _d[_bid]["pieces"])]
+                    _d[_bid]["pieces"] = [dict({"start": round(x["start"], 3), "end": round(x["end"], 3), "text": x["text"], "speaker": int(x["speaker"])},
+                                               **({"_u": x["_u"]} if x.get("_u") else {})) for x in _hp] + list(_d[_bid]["pieces"])
+                else:
+                    _d[_bid].pop("parts", None)
     if args.edited_out and telops_in:
         import json as _json5
         keep_ = {k_: v_ for k_, v_ in telops_in.items() if k_ not in merged_blocks}
