@@ -803,6 +803,12 @@ def merge_user_edits(auto, edited):
                 a["s1"] = e["end"]
         if "s" in fl:
             a["speaker"] = e["speaker"]
+        if "y" in fl:                                   # the look / size chosen by hand
+            for k_ in ("style", "sc"):
+                if e.get(k_):
+                    a[k_] = e[k_]
+                else:
+                    a.pop(k_, None)
         a["_u"] = fl
     for a in auto:                                      # a new piece that sits on one the person made by hand gives way to it
         if any(ov(a, e) > 0.3 and (a.get("speaker", 0) < 0) == (e.get("speaker", 0) < 0) for e in extra):
@@ -868,6 +874,7 @@ def main():
     ap.add_argument("--no-audio-preset", action="store_true", help="do not apply the voice preset")
     ap.add_argument("--telops-out", help="write the telops of every block to this JSON file (for the editor)")
     ap.add_argument("--title", help="name of the Final Cut project (same as the export file name)")
+    ap.add_argument("--word-colors", help="JSON list of {w, c}: words (and similar spellings) written in a colour")
     ap.add_argument("--onsets", help="JSON list of seconds: where a mountain of the waveform starts (telop heads are put there)")
     ap.add_argument("--edited-out", help="write the hand-changed blocks (merged with the fresh analysis) here")
     ap.add_argument("--telops-in", help="use the telops from this (edited) JSON file instead of the automatic ones")
@@ -1171,6 +1178,16 @@ def main():
     if args.subtitles:
         import subtitles as sb
         cfg = sb.load_speakers_config(args.speakers_config)
+        try:
+            if getattr(args, "word_colors", None) and Path(args.word_colors).exists():
+                sb.WORD_COLORS[:] = [r for r in json.loads(Path(args.word_colors).read_text(encoding="utf-8")) if r.get("w") and r.get("c")]
+        except Exception:   # noqa: BLE001
+            pass
+        try:                                  # the looks chosen by hand that are not in the preset (picked from the library)
+            _ti = json.loads(Path(args.telops_in).read_text(encoding="utf-8")) if getattr(args, "telops_in", None) else {}
+            cfg = sb.with_looks(cfg, [x.get("style") for b_ in _ti.values() for x in b_.get("pieces", []) if x.get("style")])
+        except Exception:   # noqa: BLE001
+            pass
         stereo = sb.load_stereo(str(apath))
         spk = sb.Speakers(stereo, segs, swap=args.swap_speakers, enabled=not args.no_diarize)
         spk.audio_path = str(apath)
@@ -1418,7 +1435,7 @@ def main():
                 edited_out[bid] = {"a0": pp["a0"], "a1": pp["a1"],
                                    "pieces": [dict({"start": round(x["start"], 3), "end": round(x["end"], 3), "text": x["text"], "speaker": int(x["speaker"])},
                                                   **({"alt": x["alt"], "src": x.get("src", "s")} if x.get("alt") and x.get("src") in ("s", "h") else {}),
-                                                  **({"_u": x["_u"]} if x.get("_u") else {})) for x in _pm] if bid not in verbatim_ else verbatim_[bid],
+                                                  **({"_u": x["_u"]} if x.get("_u") else {}), **{k_: x[k_] for k_ in ("style", "sc") if x.get(k_)}) for x in _pm] if bid not in verbatim_ else verbatim_[bid],
                                    "notes": telops_in[bid].get("notes", [])}
                 for k_ in ("c0", "c1"):
                     if k_ in telops_in[bid]:
@@ -1431,10 +1448,15 @@ def main():
                     dict({"start": round(x["start"], 3), "end": round(x["end"], 3), "text": x["text"],
                           "speaker": int(x["speaker"])},
                          **({"alt": x["alt"], "src": x.get("src", "s")} if x.get("alt") and x.get("src") in ("s", "h") else {}),
-                         **({"_u": x["_u"]} if x.get("_u") else {}))
+                         **({"_u": x["_u"]} if x.get("_u") else {}), **{k_: x[k_] for k_ in ("style", "sc") if x.get(k_)})
                     for x in pieces],
                     "notes": [{"start": round(n_["start"], 3), "end": round(n_["end"], 3), "text": n_["text"],
                                "with_telop": n_["with_telop"]} for n_ in sub_ctx["sb"].place_notes(pieces, pp["block"])]}
+            try:
+                import learn_edits as _le
+                _le.apply_sizes(pieces_for_titles if pieces_for_titles is not None else pieces)
+            except Exception:   # noqa: BLE001
+                pass
             sub_ctx["sb"].add_titles(vc, (pieces_for_titles if pieces_for_titles is not None else pieces), sub_ctx["ids"], sub_ctx["cfg"],
                                      lambda t: Fraction(t).limit_denominator(1000) + offset, fps,
                                      sub_ctx["n"], lo=c["start"], hi=c["start"] + c["dur"], block=pp["block"],
@@ -1584,7 +1606,7 @@ def main():
                         _d[_bid]["pm"] = 1
                     _hp = [x for x in head_pcs.get(_bid, []) if not any(abs(x["start"] - y["start"]) < 0.05 for y in _d[_bid]["pieces"])]
                     _d[_bid]["pieces"] = [dict({"start": round(x["start"], 3), "end": round(x["end"], 3), "text": x["text"], "speaker": int(x["speaker"])},
-                                               **({"_u": x["_u"]} if x.get("_u") else {})) for x in _hp] + list(_d[_bid]["pieces"])
+                                               **({"_u": x["_u"]} if x.get("_u") else {}), **{k_: x[k_] for k_ in ("style", "sc") if x.get(k_)}) for x in _hp] + list(_d[_bid]["pieces"])
                 else:
                     _d[_bid].pop("parts", None)
     if args.edited_out and telops_in:

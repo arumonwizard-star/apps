@@ -237,3 +237,43 @@ def apply(pieces, a0, path=BIAS_FILE):
                     live[k - 1]["end"] = round(new, 3)
         prev_start = p["start"]
     return pieces
+
+
+SIZE_FILE = Path(__file__).resolve().parent / "presets" / "size_learned.json"
+
+
+def size_key(p):
+    t = (p.get("text") or "").replace("、", "").replace("。", "")
+    ls = t.split("\n")
+    return "%s|%d|%d" % (p.get("style") or ("s%d" % p.get("speaker", 0)), min(len(ls), 3), min(max(len(x) for x in ls) if ls else 0, 12))
+
+
+def update_sizes(projects_root, out=SIZE_FILE):
+    """Sizes (調整) set by hand in telops_edited.json, grouped by look / lines / longest line."""
+    by = {}
+    for f in Path(projects_root).glob("*/telops_edited.json"):
+        try:
+            for b in json.loads(f.read_text(encoding="utf-8")).values():
+                for p in (b.get("pieces") or []) if isinstance(b, dict) else []:
+                    if p.get("sc") and p.get("speaker", 0) >= 0 and p.get("text") != "www":
+                        by.setdefault(size_key(p), []).append(float(p["sc"]))
+        except Exception:   # noqa: BLE001
+            continue
+    res = {k: round(statistics.median(v), 2) for k, v in by.items() if len(v) >= 2}
+    try:
+        Path(out).write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    except Exception:   # noqa: BLE001
+        pass
+    return res
+
+
+def apply_sizes(pieces, path=SIZE_FILE):
+    try:
+        m = json.loads(Path(path).read_text(encoding="utf-8"))
+    except Exception:   # noqa: BLE001
+        return
+    for p in pieces:
+        if not p.get("sc") and p.get("speaker", 0) >= 0 and p.get("text") != "www":
+            v = m.get(size_key(p))
+            if v and abs(v - 1) > 0.02:
+                p["sc"] = v

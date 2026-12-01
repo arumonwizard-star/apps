@@ -18,6 +18,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 import re
 import webbrowser
 import timetree
@@ -545,6 +546,8 @@ def job_main(stage):
                "--out", str(out), "--title", out_title(p), "--report-json", str(report), "--telops-out", str(d / "telops.json")]
         if onsets_f.exists():
             cmd += ["--onsets", str(onsets_f)]
+        if (d / "wordcolors.json").exists():
+            cmd += ["--word-colors", str(d / "wordcolors.json")]
         if (d / "telops_edited.json").exists():                # keep only what was changed by hand (older versions saved every block)
             try:
                 _ed = read_json(d / "telops_edited.json", {}) or {}
@@ -914,6 +917,7 @@ def start_job(stage):
         import learn_edits
         learn_edits.update(PROJECTS)
         learn_edits.update_cuts(PROJECTS)
+        learn_edits.update_sizes(PROJECTS)
         try:
             import learn_voice
             threading.Thread(target=lambda: learn_voice.update(PROJECTS), daemon=True).start()
@@ -946,10 +950,40 @@ def speaker_names(p):
         import subtitles as sb
         cfg = p.get("speakers_config") or (str(DEFAULT_SPEAKERS) if DEFAULT_SPEAKERS.exists() else "")
         cfgs = sb.load_speakers_config(cfg or None)
-        names = [c["name"].replace("【CH】", "") for c in cfgs if not c.get("laugh") and not c.get("note")]
+        names = [c["name"].replace("【CH】", "") for c in cfgs if not c.get("laugh") and not c.get("note") and not c.get("variant")]
         return names + ["笑"]
     except Exception:   # noqa: BLE001
         return ["話者1", "話者2", "笑"]
+
+
+LOOK_GROUPS = ["【CH】", "【CH】ツッコミ"]
+
+
+def look_root():
+    try:
+        import fcp_ids
+        return Path(fcp_ids.LIB) / "Motion Templates.localized" / "Titles.localized"
+    except Exception:   # noqa: BLE001
+        return Path("/nonexistent")
+
+
+def list_looks():
+    """Every telop look in the Final Cut library (the folders that are not copies), with its thumbnail (large.png) as Final Cut shows it."""
+    out = []
+    root = look_root()
+    for g in LOOK_GROUPS:
+        gd = root / g
+        try:
+            names = sorted(x.name for x in gd.iterdir() if x.is_dir() and " コ" not in x.name)
+        except Exception:   # noqa: BLE001
+            continue
+        for n in names:
+            d = gd / n
+            motis = sorted(d.glob("*.moti"))
+            if not motis or not (d / "large.png").exists():
+                continue
+            out.append({"group": g, "folder": n, "moti": motis[0].stem, "img": "/api/look_img?g=%s&f=%s" % (urllib.parse.quote(g), urllib.parse.quote(n))})
+    return out
 
 
 def telop_styles(p):
@@ -964,7 +998,10 @@ def telop_styles(p):
             pos = next((x["value"] for x in c.get("params", []) if x.get("name") == "位置"), None)
             d = {"size": float(st.get("fontSize", c.get("size", 100))), "color": st.get("fontColor", c.get("color", "1 1 1 1")),
                  "font": st.get("font", ""), "pos": pos}
-            if c.get("note"):
+            if c.get("variant"):
+                d["name"] = c["variant"]
+                out.setdefault("variants", []).append(d)
+            elif c.get("note"):
                 out["note"] = d
             elif c.get("laugh"):
                 out["laugh"] = d
@@ -1000,7 +1037,7 @@ def frame_size(p):
 
 
 def _block_sig(b, ends):
-    ps = [(round(q.get("start", 0), 2), q.get("text", ""), q.get("speaker"), bool(q.get("deleted")), bool(q.get("ov")), q.get("src", "s"))
+    ps = [(round(q.get("start", 0), 2), q.get("text", ""), q.get("speaker"), bool(q.get("deleted")), bool(q.get("ov")), q.get("src", "s"), q.get("style"), q.get("sc"))
           for q in sorted(b.get("pieces", []), key=lambda q: (q.get("start", 0), q.get("text", "")))]
     nt = [(round(n.get("start", 0), 2), n.get("text", ""), bool(n.get("deleted"))) for n in b.get("notes", [])]
     return (ps, nt, (round(b.get("a0", 0), 2), round(b.get("a1", 0), 2), b.get("c0"), b.get("c1")) if ends else (b.get("c0"), b.get("c1")))
@@ -1034,6 +1071,8 @@ def flag_user(edited, auto):
                     fl += "x"
                 if q.get("speaker") != p.get("speaker"):
                     fl += "s"
+                if (q.get("style") or None) != (p.get("style") or None) or (q.get("sc") or None) != (p.get("sc") or None):
+                    fl += "y"
             if p.get("deleted"):
                 fl += "d"
             if fl:
@@ -1220,6 +1259,21 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:   # noqa: BLE001
                 return self._send(404, "no font", "text/plain")
             return self._send(200, data, "font/ttf" if f.suffix.lower() != ".otf" else "font/otf")
+        elif self.path.startswith("/api/look_img"):
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            g, f = (q.get("g") or [""])[0], (q.get("f") or [""])[0]
+            if g not in LOOK_GROUPS or "/" in f or ".." in f:
+                return self._send(404, "no", "text/plain")
+            try:
+                data = (look_root() / g / f / "large.png").read_bytes()
+            except Exception:   # noqa: BLE001
+                return self._send(404, "no", "text/plain")
+            return self._send(200, data, "image/png")
+        elif self.path == "/api/wordcolors":
+            p = STATE["project"]
+            return self._json(read_json(project_dir(p) / "wordcolors.json", []) if p else [])
+        elif self.path == "/api/looks":
+            return self._json(list_looks())
         elif self.path == "/api/state":
             LAST_SEEN[0] = time.time()
             p_ = STATE["project"]
@@ -1436,6 +1490,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"groups": _w.groups()})
         if path == "/api/breaktest":
             return self._json(breaktest_save(body))
+        if path == "/api/wordcolors":
+            p = STATE["project"]
+            if not p:
+                return self._json({"error": "プロジェクトがありません"})
+            rows = [{"w": str(r.get("w", ""))[:40], "c": str(r.get("c", ""))[:9]} for r in (body.get("rows") or []) if r.get("w") and r.get("c")]
+            (project_dir(p) / "wordcolors.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
+            return self._json({"ok": True})
         if path == "/api/telops":
             p = STATE["project"]
             if not p:
@@ -1853,7 +1914,7 @@ th{color:var(--mute);font-size:12px;font-weight:600}tr:last-child td{border-bott
 .sidein .r input{padding:5px 8px;font-size:12px}.sidein .r button{padding:5px 10px}
 .tlov{position:fixed;left:0;right:0;bottom:0;height:320px;background:#101014;border-top:1px solid #2a2b33;z-index:40;display:none;flex-direction:column}.tlov.on{display:flex}
 .tlon #wave{display:none}.vctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.srcsel{margin-top:4px;width:auto;font-size:11px;padding:2px 6px}#capsrc{width:auto;margin:4px 0 0 auto;font-size:12px;padding:3px 8px}#capte{width:100%;box-sizing:border-box;font:700 26px/1.25 'Hiragino Maru Gothic ProN','Hiragino Sans',sans-serif;text-align:center;background:#000;color:#fff;border:1px solid var(--acc);border-radius:8px;padding:8px;resize:none;height:auto}
+.wcr{display:flex;align-items:center;gap:10px;margin:4px 0}.wcr input[type=color]{width:44px;height:26px;padding:0;border:0;background:none}.lkr{display:flex;gap:6px;align-items:center;margin-top:4px}.lkr select{width:auto;font-size:11px;padding:2px 6px}.szin{width:64px;font-size:11px;padding:2px 6px}.lkg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.lkc{border:2px solid transparent;border-radius:8px;background:#111318;padding:6px;text-align:center;font-size:12px;cursor:pointer}.lkc.on{border-color:#6c8cff}.lkc img{width:100%;border-radius:4px;display:block;margin-bottom:4px}.srcsel{margin-top:4px;width:auto;font-size:11px;padding:2px 6px}#capsrc{width:auto;margin:4px 0 0 auto;font-size:12px;padding:3px 8px}#capte{width:100%;box-sizing:border-box;font:700 26px/1.25 'Hiragino Maru Gothic ProN','Hiragino Sans',sans-serif;text-align:center;background:#000;color:#fff;border:1px solid var(--acc);border-radius:8px;padding:8px;resize:none;height:auto}
 .tlbar{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid #2a2b33}.tlscroll{flex:1 1 auto;min-height:0;overflow-x:auto;overflow-y:auto;position:relative}#tlgrip input{position:absolute;right:14px;top:-1px;width:110px;height:12px;accent-color:#6b7aa8;opacity:.8}#tlgrip{position:relative;flex:0 0 12px;cursor:ns-resize;background:#1c1d24;border-bottom:1px solid #2a2b33;touch-action:none}#tlgrip:hover{background:#3a3f55}#tlspc{position:absolute;left:0;top:0}
 .tlscroll canvas{display:block;cursor:default;touch-action:none}.tled{padding:8px 12px;border-top:1px solid #2a2b33}.tled textarea{width:100%;font-size:18px;background:#15161a;color:#fff;border:1px solid #2a2b33;border-radius:8px;padding:8px}
 .btov{position:fixed;inset:0;background:rgba(10,10,14,.92);z-index:50;display:none;flex-direction:column;align-items:center;padding:28px 24px;overflow:auto}
@@ -1883,7 +1944,7 @@ body.intake .sidein textarea{height:clamp(90px,16vh,220px)}
 <button onclick="newProj()">＋ 新規</button>
 <button class="p" id="exp" onclick="doExport()" style="background:#2f9e6e">書き出し</button><span id="label" class="small" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span></header>
 <div class="wrap">
-<div id="dock" style="display:none"><div class="vwrap" id="vwrap"><video id="vid" muted playsinline preload="auto"></video><div id="vov"></div><div id="vmsg" class="small"></div></div><div id="cap"></div><div class="kernrow"><label>カーニング <select id="kerning" onchange="setKern(this.value)"><option>メトリクス</option><option>オプティカル</option><option>和文等幅</option></select></label></div>
+<div id="dock" style="display:none"><div class="vwrap" id="vwrap"><video id="vid" muted playsinline preload="auto"></video><div id="vov"></div><div id="vmsg" class="small"></div></div><div id="cap"></div><div class="kernrow"><button class="ib" onclick="showLooks()">見た目一覧</button> <button class="ib" onclick="showWordColors()">単語の色</button> <label>カーニング <select id="kerning" onchange="setKern(this.value)"><option>メトリクス</option><option>オプティカル</option><option>和文等幅</option></select></label></div>
    <div class="vctl"><button class="p" id="pp" onclick="togglePlay()">▶ 再生</button> <span id="tcur" class="small">0:00.00</span>
     <button onclick="undo()">↶ 復元</button>
     <label class="small" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="fx" checked onchange="fxToggle()">整音プレビュー</label>
@@ -2057,7 +2118,7 @@ let LV=null;async function refresh(force){const S0=await api('/api/state');if(S0
  ['s1','s2','s3'].forEach((id,i)=>{const e=document.getElementById(id);e.className='st'+(stage>i+1||j.state==='done'?' done':(stage===i+1?' on':''))});
  document.body.classList.toggle('busyjob',!!run_);document.getElementById('busytx').textContent=run_?'処理中':'読み込み中';
  document.getElementById('label').textContent=run_?('実行中… '+j.label):(j.state==='done'?'完了':(j.state==='error'?'失敗しました（ログを見てください）':''));
- const l=document.getElementById('log');if(j.log.length){l.style.display='block';l.textContent=lg.replace(/\bb(\d\d)(?![\d-])/g,(m,d)=>bname('b'+d));l.scrollTop=l.scrollHeight}
+ const l=document.getElementById('log');if(j.log.length&&j.state==='error'){l.style.display='block';l.textContent=lg.replace(/\bb(\d\d)(?![\d-])/g,(m,d)=>bname('b'+d));l.scrollTop=l.scrollHeight}else l.style.display='none'
  document.getElementById('result').innerHTML=(j.state==='done'&&j.result)?'<div class="res"><b>書き出し完了</b><div class="small" style="word-break:break-all;margin:4px 0 8px">'+esc(j.result)+'</div><button id="rev">Finderで表示</button></div>':'';
  const rv=document.getElementById('rev');if(rv)rv.onclick=()=>api('/api/reveal',{path:j.result});
  const key=(p.name||'')+'|'+(j.tick||'')+'|'+(S.boot||'');if(key!==TKEY&&!run_){TKEY=key;loadTelops()}vidSrc();
@@ -2099,7 +2160,7 @@ async function stretchR(buf,R){const sr=buf.sampleRate,nc=buf.numberOfChannels,N
  ensureAC();if(!AC)return null;const ab=AC.createBuffer(nc,outLen,sr);for(let c=0;c<nc;c++)ab.copyToChannel(out[c],c);return ab}
 const stretch2=b=>stretchR(b,2);let ABST={};
 async function loadAB(k){ABLOAD=k;AB=null;try{ensureAC();if(!AC)return;const r=await fetch('/media/audio?'+Date.now());const sz=+r.headers.get('content-length')||0;if(sz>80e6)return;const buf=await AC.decodeAudioData(await r.arrayBuffer());if(ABLOAD===k){AB=buf;AB2=null;ABST={};(async()=>{for(const R of [2,4,8]){try{const b=await stretchR(buf,R);if(ABLOAD!==k)return;if(b){ABST[R]=b;if(R===2)AB2=b}}catch(e){}}})()}}catch(e){AB=null}}
-let stopAt=0,TE=null,TN=['チ','ホ','笑'],TKEY='',OFF=0,VSET='',ACT=null,saveT=null,EDIT=false,STY=null,FR=[1920,1080],UNDO=[];
+let WCOL=[],LOOKS=[],stopAt=0,TE=null,TN=['チ','ホ','笑'],TKEY='',OFF=0,VSET='',ACT=null,saveT=null,EDIT=false,STY=null,FR=[1920,1080],UNDO=[];
 const vid=()=>document.getElementById('vid');
 function tcf(t){const f=Math.round(t*30),ff=f%30,sec=Math.floor(f/30);return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+':'+String(ff).padStart(2,'0')}
 function fmt(t){const m=Math.floor(t/60);return m+':'+(t-m*60).toFixed(2).padStart(5,'0')}
@@ -2167,6 +2228,28 @@ function ovItem(txt,st,kind,sp){const w=document.getElementById('vov').clientWid
  const px=w/2+x*w/FR[0],py=kind==='speaker'?h*0.78:h/2+y*h/FR[1];
  if(kind==='note')return '<div style="position:absolute;left:'+px+'px;top:'+py+'px;transform:translate(-50%,-50%);font-size:'+fs+'px;line-height:1.05;font-weight:900;color:#fff;-webkit-text-stroke:'+(fs*0.14)+'px #000;paint-order:stroke fill;text-align:center;white-space:pre;font-family:\'マティスEB(偽)\',\'Hiragino Sans\'">'+esc(txt)+'</div>';
  return '<div style="position:absolute;left:'+px+'px;top:'+py+'px;transform:translate(-50%,-50%)">'+capSvg(txt,sp,fs/44*0.9)+'</div>'}
+
+function lookCtl(bid,i,p){if(p.speaker<0||p.deleted)return '';const o='<option value="">標準</option>'+LOOKS.filter(l=>l.group==='【CH】ツッコミ').map(l=>'<option value="'+esc(l.moti)+'"'+(p.style===l.moti?' selected':'')+'>'+esc(l.moti)+'</option>').join('');
+ return '<div class="lkr"><select onchange="setLook(\''+bid+'\','+i+',this.value)">'+o+'</select><input class="szin" type="text" inputmode="decimal" placeholder="サイズ" value="'+(p.sc||'')+'" onchange="setSize(\''+bid+'\','+i+',this.value)"><button class="ib" onclick="showLooks(\''+bid+'\','+i+')">見た目</button></div>'}
+function setLook(bid,i,v){snap();const p=TE[bid].pieces[i];if(v)p.style=v;else delete p.style;p.m=1;dirty();renderTelops()}
+function setSize(bid,i,v){snap();const p=TE[bid].pieces[i];const n=parseFloat(String(v).replace(/[０-９．]/g,c=>c==='．'?'.':String.fromCharCode(c.charCodeAt(0)-65248)));if(n>0&&Math.abs(n-1)>0.004)p.sc=Math.round(n*100)/100;else delete p.sc;p.m=1;dirty();renderTelops()}
+function showLooks(bid,i){let m=document.getElementById('lkm');if(m)m.remove();m=document.createElement('div');m.id='lkm';m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center';m.onclick=e=>{if(e.target===m)m.remove()};
+ const tgt=bid!==undefined?TE[bid].pieces[i]:null;const cur=tgt?(tgt.style||''):'';
+ const card=l=>'<div class="lkc'+(l.moti===cur?' on':'')+'" '+(tgt&&l.group==='【CH】ツッコミ'?'onclick="setLook(\''+bid+'\','+i+',\''+esc(l.moti)+'\');document.getElementById(\'lkm\').remove()"':'')+'><img src="'+l.img+'"><div>'+esc(l.moti)+'</div></div>';
+ m.innerHTML='<div style="background:var(--panel);border:1px solid var(--line);border-radius:14px;width:900px;max-width:94vw;max-height:84vh;overflow:auto;padding:18px"><div style="display:flex;align-items:center;margin-bottom:10px"><b style="flex:1">テロップの見た目</b>'+(tgt?'<button class="ib" onclick="setLook(\''+bid+'\','+i+',\'\');document.getElementById(\'lkm\').remove()">標準</button> ':'')+'<button class="ib" onclick="document.getElementById(\'lkm\').remove()">閉じる</button></div><div class="lkg">'+(LOOKS.length?LOOKS.map(card).join(''):'<span class="small">ライブラリを読み込めません</span>')+'</div></div>';document.body.appendChild(m)}
+
+function wcSave(){api('/api/wordcolors',{rows:WCOL});CAPH='';const c=document.getElementById('cap');if(c)c.dataset.h='';caption(au.currentTime)}
+function wcCands(){const cnt={};for(const b of Object.values(TE||{}))for(const p of b.pieces){if(p.deleted||p.speaker<0||!p.text)continue;const t=wnorm(p.text.replace(/\n/g,'')).s,seen=new Set();for(let n=2;n<=6;n++)for(let i=0;i+n<=t.length;i++)seen.add(t.substr(i,n));seen.forEach(s=>{cnt[s]=(cnt[s]||0)+1})}
+ const rows=Object.entries(cnt).filter(([s,c])=>c>=2&&(s.length>=3||/[^ぁ-ん]/.test(s))&&!WCOL.some(r=>wnorm(r.w).s===s)).map(([s,c])=>({s,c,v:c*s.length}));rows.sort((a,b)=>b.v-a.v);const out=[];for(const r of rows){if(out.some(o=>(o.s.includes(r.s)&&o.c>=r.c)||(r.s.includes(o.s)&&r.c>=o.c)))continue;out.push(r);if(out.length>=20)break}return out}
+function showWordColors(){let m=document.getElementById('wcm');if(m)m.remove();m=document.createElement('div');m.id='wcm';m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center';m.onclick=e=>{if(e.target===m)m.remove()};
+ const row=(w,c,n,i)=>'<div class="wcr"><b>'+esc(w)+'</b><span class="small">'+n+'</span><input type="color" value="'+c+'" onchange="wcSet('+i+',this.value)"></div>';
+ const cur=WCOL.map((r,i)=>'<div class="wcr"><b>'+esc(r.w)+'</b><input type="color" value="'+r.c+'" onchange="WCOL['+i+'].c=this.value;wcSave();showWordColors()"><button class="ib" onclick="WCOL.splice('+i+',1);wcSave();showWordColors()">削除</button></div>').join('');
+ const cs=wcCands();window.WCC=cs;const cand=cs.map((r,i)=>'<div class="wcr"><b>'+esc(r.s)+'</b><span class="small">'+r.c+'回</span><input type="color" value="#ffd400" onchange="wcAdd('+i+',this.value)"></div>').join('');
+ m.innerHTML='<div style="background:var(--panel);border:1px solid var(--line);border-radius:14px;width:560px;max-width:94vw;max-height:84vh;overflow:auto;padding:18px"><div style="display:flex;align-items:center;margin-bottom:10px"><b style="flex:1">単語の色</b><button class="ib" onclick="document.getElementById(\'wcm\').remove()">閉じる</button></div>'
+  +'<div class="wcr"><input id="wcw" type="text" placeholder="単語" style="flex:1"><input id="wcc" type="color" value="#ffd400"><button class="ib" onclick="wcNew()">追加</button></div>'
+  +(cur?'<div class="small" style="margin:10px 0 4px">設定中</div>'+cur:'')+'<div class="small" style="margin:10px 0 4px">よく出る単語</div>'+(cand||'<span class="small">なし</span>')+'</div>';document.body.appendChild(m)}
+function wcNew(){const w=document.getElementById('wcw').value.trim(),c=document.getElementById('wcc').value;if(!w)return;WCOL.push({w,c});wcSave();showWordColors()}
+function wcAdd(i,c){const r=window.WCC[i];if(!r)return;WCOL.push({w:r.s,c});wcSave();showWordColors()}
 function hasAlt(p){return p.alt!==undefined&&p.speaker>=0&&String(p.alt).replace(/\s/g,'')!==String(p.text||'').replace(/\s/g,'')}
 let CAPED=false;
 function capTarget(){if(!TE)return null;const ac=findAct(au.currentTime);if(ac)return TE[ac[0]].pieces[ac[1]];return tlSel()}
@@ -2190,10 +2273,12 @@ function kernPos(line,fs,mode){/* x of every letter (px) and the line's width, t
  if(mode==='オプティカル'&&n>1){const g=[];for(let q=0;q<n-1;q++)g.push((adv[q]-ir[q])+il[q+1]);const ref=[...g].sort((p,q)=>p-q)[g.length>>1];for(let q=0;q<n-1;q++)k[q]=base+Math.max('、。，．'.includes(L[q])?-0.42:-0.075,Math.min(0.075,(ref-g[q])*0.8))}
  else if(mode==='和文等幅'){for(let q=0;q<n;q++)k[q]=base+Math.max(0,1-adv[q])}
  const xs=[];let x=0;for(let q=0;q<n;q++){xs.push(x);x+=(adv[q]+(q<n-1?k[q]:0))*fs}return {xs,w:x}}
-function capSvg(txt,sp,u){const C=sp===1?['#2f6bff','#0b2a8f']:['#ff2d3d','#7d0014'];const L=String(txt).replace(/[…⋯]/g,'...').replace(/‥/g,'..').split('\n'),fs=44,lh=fs*1.1,md=kernMode();const KP=L.map(x=>kernPos(x,fs,md));const W=Math.max(40,Math.max(...KP.map(k=>k.w))+24),H=L.length*lh+34;
- const tx=(att,dx,dy)=>'<text x="0" y="0" text-anchor="start" font-family="'+KFONT.replace(/'/g,"&quot;")+'" font-size="'+fs+'" font-weight="400" stroke-linejoin="round" stroke-linecap="round" '+att+'>'+L.map((x,k)=>'<tspan x="'+KP[k].xs.map(v=>(W-KP[k].w)/2+v+dx).join(' ')+'" y="'+(fs+14+k*lh+dy)+'">'+esc(x)+'</tspan>').join('')+'</text>';
+function wnorm(t){const c=[],ix=[];for(let i=0;i<t.length;i++){let ch=t[i];if('ーっッ\n \u3000、。，．,.！？!?…~〜'.includes(ch))continue;if(ch>='ァ'&&ch<='ヶ')ch=String.fromCharCode(ch.charCodeAt(0)-0x60);c.push(ch);ix.push(i)}return {s:c.join(''),ix}}
+function wspans(text){const out=[];if(!WCOL.length||!text)return out;const n=wnorm(text),tk=new Array(text.length).fill(false);for(const r of WCOL){const w=wnorm(r.w).s;if(!w)continue;let k=n.s.indexOf(w);while(k>=0){const a=n.ix[k],b=n.ix[k+w.length-1]+1;let free=true;for(let j=a;j<b;j++)if(tk[j])free=false;if(free){for(let j=a;j<b;j++)tk[j]=true;out.push([a,b,r.c])}k=n.s.indexOf(w,k+w.length)}}return out.sort((x,y)=>x[0]-y[0])}
+function capSvg(txt,sp,u){const C=sp===1?['#2f6bff','#0b2a8f']:['#ff2d3d','#7d0014'];const T0=String(txt).replace(/[…⋯]/g,'...').replace(/‥/g,'..'),L=T0.split('\n'),fs=44,lh=fs*1.1,md=kernMode();const WS=wspans(T0),WC={};WS.forEach(([a,b,c])=>{for(let j=a;j<b;j++)WC[j]=c});const LS=[];{let o=0;L.forEach(x=>{LS.push(o);o+=x.length+1})}const KP=L.map(x=>kernPos(x,fs,md));const W=Math.max(40,Math.max(...KP.map(k=>k.w))+24),H=L.length*lh+34;
+ const tx=(att,dx,dy,cc)=>'<text x="0" y="0" text-anchor="start" font-family="'+KFONT.replace(/'/g,"&quot;")+'" font-size="'+fs+'" font-weight="400" stroke-linejoin="round" stroke-linecap="round" '+att+'>'+L.map((x,k)=>{if(cc&&WS.length){return [...x].map((ch,q)=>'<tspan x="'+((W-KP[k].w)/2+KP[k].xs[q]+dx)+'" y="'+(fs+14+k*lh+dy)+'"'+(WC[LS[k]+q]?' fill="'+WC[LS[k]+q]+'"':'')+'>'+esc(ch)+'</tspan>').join('')}return '<tspan x="'+KP[k].xs.map(v=>(W-KP[k].w)/2+v+dx).join(' ')+'" y="'+(fs+14+k*lh+dy)+'">'+esc(x)+'</tspan>'}).join('')+'</text>';
  return '<svg viewBox="0 0 '+W+' '+H+'" style="height:'+Math.round(H*u)+'px;width:auto;overflow:visible;display:block">'
-  +tx('fill="'+C[0]+'" stroke="'+C[0]+'" stroke-width="8"',3,4)+tx('fill="#fff" stroke="#fff" stroke-width="6"',0,0)+tx('fill="#000" stroke="'+C[1]+'" stroke-width="1.4" paint-order="stroke"',0,0)+'</svg>'}
+  +tx('fill="'+C[0]+'" stroke="'+C[0]+'" stroke-width="8"',3,4)+tx('fill="#fff" stroke="#fff" stroke-width="6"',0,0)+tx('fill="#000" stroke="'+C[1]+'" stroke-width="1.4" paint-order="stroke"',0,0,true)+'</svg>'}
 function capItem(txt,st,kind,sp){if(kind==='note'){return '<div class="capi" style="font-family:\'マティスEB(偽)\',\'Hiragino Sans\';color:#fff;-webkit-text-stroke:6px #000;paint-order:stroke fill">'+esc(txt)+'</div>'}
  return '<div class="capi" style="max-width:100%;display:flex;justify-content:center">'+capSvg(txt,sp,0.62)+'</div>'}
 function caption(t){const el=document.getElementById('cap');if(!el||CAPED)return;if(!TE||!STY){el.innerHTML='';return}let h='';
@@ -2295,7 +2380,7 @@ setInterval(()=>{drawWave();drawDetail()},50);
  c.onpointermove=e=>{if(!drag)return;const t=Math.round(tAt(e)*100)/100;TE[drag.bid].pieces[drag.i].start=t;drag.t=t;au.paused&&(au.currentTime=t)};
  c.onpointerup=()=>{if(drag){dirty();renderTelops();seek(drag.t);WC=drag.t;drag=null}}})();
 let TGEN='',AUTOAN=false;async function loadTelops(){const r=await api('/api/telops');TGEN=r.gen||'';if(!r.auto){TE=null;document.getElementById('telopCard').style.display='none';return}
- EDIT=false;TN=r.names;STY=r.styles;FR=r.frame||[1920,1080];OFF=r.offset||0;HEARD=r.heard||[];UNDO=[];TE=JSON.parse(JSON.stringify(r.auto));for(const k in TE)(TE[k].pieces||[]).forEach(p=>{if(p.text==='www')p.speaker=-1});
+ EDIT=false;TN=r.names;STY=r.styles;FR=r.frame||[1920,1080];OFF=r.offset||0;HEARD=r.heard||[];UNDO=[];TE=JSON.parse(JSON.stringify(r.auto));fetch('/api/wordcolors').then(x=>x.json()).then(x=>{WCOL=Array.isArray(x)?x:[];CAPH='';const c=document.getElementById('cap');if(c)c.dataset.h=''}).catch(()=>{});if(!LOOKS.length)fetch('/api/looks').then(x=>x.json()).then(x=>{LOOKS=x||[]}).catch(()=>{});
  for(const k in (r.edited||{}))if(TE[k]&&Math.abs(r.edited[k].a0-TE[k].a0)<0.3)TE[k]=r.edited[k];
  for(const k in TE){const A=r.auto[k],kp=TE[k].pm&&TE[k].parts;delete TE[k].v0;delete TE[k].v1;delete TE[k].parts;if(A&&A.v0!==undefined&&Math.abs((A.a0||0)-(TE[k].a0||0))<0.3){TE[k].v0=A.v0;TE[k].v1=A.v1;if(kp)TE[k].parts=kp;else if(A.parts)TE[k].parts=A.parts}else if(kp)TE[k].parts=kp}
  for(const k in TE)tlNorm(k);document.getElementById('telopCard').style.display='block';renderTelops();loadPeaks();if(!TLCL)tlOpen();attachAlt()}
@@ -2442,7 +2527,7 @@ const unh={};((S&&S.report)?S.report.blocks:[]).forEach(b=>unh[b.id]=b.unheard||
   let sub=-1;b.pieces.forEach((p,i)=>{if(p.cut)return;if(b.parts&&b.parts.length){const ip=b.parts.findIndex(q=>p.start>=q[0]-0.3&&p.start<q[1]+0.1),sk=ip>=0?ip:b.parts.length;if(sk!==sub){sub=sk;h+='<div class="subh">'+esc(bname(bid))+'-'+zn(sk+1)+'</div>'}}const e=pend(bid,i);
    const ov=ovInfo(bid,i,p);
    h+='<div class="trow sp'+p.speaker+(ov?' lane2':'')+(EDTROW===bid+'_'+i?' edt':'')+(p.deleted?' del':'')+(SEL.has(bid+'_'+i)?' sel':'')+'" id="row_'+bid+'_'+i+'"><div class="ttime" onclick="selRow(event,\''+bid+'\','+i+')"><b>'+fmt(p.start)+'</b>'+(e-p.start).toFixed(1)+'秒'+fastBadge(p,e)+(p.deleted?'<button class="ib" onclick="event.stopPropagation();tdel(\''+bid+'\','+i+')">復元</button>':'')+'</div>'+(ov?'<div class="l2b">2列目 ↳ '+esc(ov)+'</div>':'')
-    +'<div class="vc"><div class="heardrow"><span class="hl">聞き取り</span>'+heardHtml(bid,i,p,e)+'</div><textarea rows="1" id="ta_'+bid+'_'+i+'" oninput="TE[\''+bid+'\'].pieces['+i+'].text=this.value;TE[\''+bid+'\'].pieces['+i+'].m=1;dirty();fit(this)" onkeydown="tkey(event,\''+bid+'\','+i+')" onchange="reline(\''+bid+'\',[TE[\''+bid+'\'].pieces['+i+']])" onfocus="seekRow(\''+bid+'\','+i+')" onbeforeinput="snapOnce()">'+esc(p.text)+'</textarea>'+srcSel(bid,i,p)+'</div>'
+    +'<div class="vc"><div class="heardrow"><span class="hl">聞き取り</span>'+heardHtml(bid,i,p,e)+'</div><textarea rows="1" id="ta_'+bid+'_'+i+'" oninput="TE[\''+bid+'\'].pieces['+i+'].text=this.value;TE[\''+bid+'\'].pieces['+i+'].m=1;dirty();fit(this)" onkeydown="tkey(event,\''+bid+'\','+i+')" onchange="reline(\''+bid+'\',[TE[\''+bid+'\'].pieces['+i+']])" onfocus="seekRow(\''+bid+'\','+i+')" onbeforeinput="snapOnce()">'+esc(p.text)+'</textarea>'+srcSel(bid,i,p)+lookCtl(bid,i,p)+'</div>'
     +'<select onchange="snap();TE[\''+bid+'\'].pieces['+i+'].speaker=parseInt(this.value);TE[\''+bid+'\'].pieces['+i+'].m=1;dirty();renderTelops()">'+TN.map((n,k)=>{const v=(k===TN.length-1)?-1:k;return '<option value="'+v+'"'+(p.speaker===v?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select>'
     +laneCell(bid,i,p)+'</div>'+((DSEL&&DSEL[0]===bid&&DSEL[1]===i)?d2html():'')});
   h+='</div>'}

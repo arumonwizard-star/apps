@@ -1307,6 +1307,34 @@ def _script_first(gsegs, block, speakers, a0, a1):
     return pieces, laughs
 
 
+def _laugh_peak_cut(speakers, a, b, n=5, gap=0.12, prom=5.0):
+    """End of the n-th wave of laughter in [a,b] when it has n waves or more, else None."""
+    env = getattr(speakers, "env", None)
+    if env is None:
+        return None
+    i0, i1 = max(int(a * 100), 0), min(int(b * 100), len(env))
+    if i1 - i0 < 30:
+        return None
+    sm = np.convolve(env, np.ones(3) / 3.0, mode="same")
+    w = sm[i0:i1]
+    pk = []
+    for k in range(2, len(w) - 2):
+        if w[k] >= w[k - 1] and w[k] > w[k + 1] and w[k] - w[max(k - 15, 0):k + 1].min() >= prom:
+            if pk and k - pk[-1] < gap * 100:
+                if w[k] > w[pk[-1]]:
+                    pk[-1] = k
+                continue
+            pk.append(k)
+    if len(pk) < n:
+        return None
+    k5 = pk[n - 1]
+    end = k5
+    while end + 1 < len(w) and w[end + 1] < w[end] and end - k5 < 25:
+        end += 1
+    e = (i0 + end) / 100.0 + 0.05
+    return e if e < b - 0.15 else None
+
+
 def _rise_onset(speakers, t, back=0.3, fwd=0.2, rise_db=7.0, deepest=False):
     """The sound gets quiet (a pause, or the end of a word) and then rises again: the moment of the rise
     that lies closest to t, or None."""
@@ -2601,6 +2629,10 @@ def make_pieces(a0, a1, segs, tokens, block, speakers, runs=None, until=None, ma
         else:
             merged.append(l)
     for s_, e_ in merged:
+        if not any(p["start"] >= e_ - 0.3 and (p.get("text") or "").strip() for p in pieces):
+            e5 = _laugh_peak_cut(speakers, s_, e_)     # laughter of five waves or more is cut after the fifth when nobody speaks next
+            if e5 is not None:
+                e_ = e5
         pieces.append({"start": s_, "end": e_, "text": "www"})
     pieces.sort(key=lambda p: p["start"])
 
@@ -3039,6 +3071,57 @@ def ps_norm(text):
 
 
 # ------------------------------------------------------------------ FCPXML
+
+WORD_COLORS = []          # [{"w": word, "c": "#rrggbb"}] set by hand in the app (単語の色)
+
+
+def _wnorm(text):
+    """(folded text, index map): katakana read as hiragana, the long dash / small tsu / spaces / marks ignored, so that
+    similar spellings of the same word match (ドーム / どーむ / ドム)."""
+    ch, ix = [], []
+    for i, c in enumerate(text):
+        if c in "ーっッ\n \u3000、。，．,.！？!?…~〜":
+            continue
+        if "ァ" <= c <= "ヶ":
+            c = chr(ord(c) - 0x60)
+        ch.append(c)
+        ix.append(i)
+    return "".join(ch), ix
+
+
+def word_color_spans(text, rules=None):
+    """[(start, end, "#rrggbb")] in `text` for the words that have a colour (earlier rules win)."""
+    rules = WORD_COLORS if rules is None else rules
+    if not rules or not text:
+        return []
+    nt, ix = _wnorm(text)
+    taken = [False] * len(text)
+    out = []
+    for r in rules:
+        w, _ = _wnorm(r.get("w") or "")
+        if len(w) < 1:
+            continue
+        k = nt.find(w)
+        while k >= 0:
+            a, b = ix[k], ix[k + len(w) - 1] + 1
+            if not any(taken[a:b]):
+                for j in range(a, b):
+                    taken[j] = True
+                out.append((a, b, r["c"]))
+            k = nt.find(w, k + len(w))
+    return sorted(out)
+
+
+def _hex_fcp(c):
+    c = c.lstrip("#")
+    try:
+        return "%.6g %.6g %.6g 1" % tuple(int(c[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
+    except Exception:   # noqa: BLE001
+        return None
+
+_FX_DONE = {}
+
+
 def add_effects(res, speakers_cfg, first_id=100):
     """Write one <effect> per speaker into <resources>; returns the effect ids."""
     ids = []
@@ -3050,6 +3133,19 @@ def add_effects(res, speakers_cfg, first_id=100):
         import xml.etree.ElementTree as ET
         ET.SubElement(res, "effect", **attrs)
         ids.append(rid)
+    nx = first_id + len(speakers_cfg)
+    for sp in speakers_cfg:                                  # effects used by a look's filters (地震, ドロップシャドウ ...)
+        for fl in sp.get("filters") or []:
+            e_ = fl["effect"]
+            key = (e_["name"], e_["uid"])
+            if key not in _FX_DONE:
+                _FX_DONE[key] = None
+            at_ = {"id": "r%d" % nx, "name": e_["name"], "uid": e_["uid"]}
+            if e_.get("src"):
+                at_["src"] = e_["src"]
+            ET.SubElement(res, "effect", **at_)
+            fl["_id"] = "r%d" % nx
+            nx += 1
     return ids
 
 
@@ -3093,10 +3189,7 @@ def add_titles(parent, pieces, effect_ids, speakers_cfg, to_video, fps, counter,
     fdur = 1 / F
     if not pieces:
         return
-    for p in pieces:                          # laughter is always the 笑 telop, whatever speaker a hand edit left on it
-        if p.get("text") == "www":
-            p["speaker"] = -1
-    sp_idx = [i for i, p in enumerate(pieces) if p["speaker"] >= 0 and not p.get("ov")]
+    sp_idx = [i for i, p in enumerate(pieces) if p["speaker"] >= 0 and not p.get("ov") and p.get("text") != "www"]   # a "www" never ends the title before it
     starts = [round(to_video(p["start"]) * F) for p in pieces]
     ends = [round(to_video(p["end"]) * F) for p in pieces]
     if sp_idx:
@@ -3125,7 +3218,9 @@ def add_titles(parent, pieces, effect_ids, speakers_cfg, to_video, fps, counter,
         elif p["speaker"] < 0:                                   # laughter: the "笑" template
             k = next((j for j, c in enumerate(speakers_cfg) if c.get("laugh")), 0)
         else:
-            k = min(p["speaker"], len([c for c in speakers_cfg if not c.get("laugh") and not c.get("note")]) - 1)
+            k = min(p["speaker"], len([c for c in speakers_cfg if not c.get("laugh") and not c.get("note") and not c.get("variant")]) - 1)
+            if p.get("style"):                                   # another ツッコミ look chosen for this telop
+                k = next((j for j, c in enumerate(speakers_cfg) if c.get("variant") == p["style"]), k)
         cfg = speakers_cfg[k]
         counter[0] += 1
         ts = "ts%d" % counter[0]
@@ -3141,6 +3236,8 @@ def add_titles(parent, pieces, effect_ids, speakers_cfg, to_video, fps, counter,
             ET.SubElement(t, "param", **prm)
         if _row3:          # rows 1-2 are the telop (centred on 0, 189 px a row: 200 pt LightNovelPOP, line spacing -90)
             ET.SubElement(t, "param", name="位置", key="9999/10003/10043/1/100/101", value=RULES.get("laugh_row_pos", "0 -283.5"))
+        if p.get("sc") and abs(float(p["sc"]) - 1.0) > 0.005:     # the size set by eye (調整 > スケール)
+            ET.SubElement(t, "param", name="調整", key="9999/10003/10043/1/100/105", value="%g %g" % (float(p["sc"]), float(p["sc"])))
         te = ET.SubElement(t, "text")
         txt = p["text"].replace("…", "...").replace("⋯", "...").replace("‥", "..")     # the font puts … in the middle of the line: dots on the line
         kern = bool(cfg.get("style") and cfg["style"].get("kerning"))
@@ -3175,27 +3272,53 @@ def add_titles(parent, pieces, effect_ids, speakers_cfg, to_video, fps, counter,
                         runs.append((ch_, k_))
         else:
             runs = [(txt, cfg["style"].get("kerning") if cfg.get("style") else None)]
+        spans = word_color_spans(txt)
+        if spans:                                              # words with a colour: split the runs there
+            cols = {}
+            for a_, b_, c_ in spans:
+                for j in range(a_, b_):
+                    cols[j] = _hex_fcp(c_)
+            nr, pos = [], 0
+            for rt, kv in runs:
+                for ch_ in rt:
+                    nr.append((ch_, kv, cols.get(pos) if ch_ != "\n" else None))
+                    pos += 1
+            runs = []
+            for ch_, kv, co_ in nr:
+                if runs and runs[-1][1] == kv and runs[-1][2] == co_ and ch_ != "\n" and runs[-1][0][-1:] != "\n":
+                    runs[-1] = (runs[-1][0] + ch_, kv, co_)
+                else:
+                    runs.append((ch_, kv, co_))
+        else:
+            runs = [(rt, kv, None) for rt, kv in runs]
         defs_ = {}
-        for rt, kv in runs:
-            if kv not in defs_:
-                defs_[kv] = ts if not defs_ else "%sk%d" % (ts, len(defs_))
-            st = ET.SubElement(te, "text-style", ref=defs_[kv])
+        for rt, kv, co_ in runs:
+            if (kv, co_) not in defs_:
+                defs_[(kv, co_)] = ts if not defs_ else "%sk%d" % (ts, len(defs_))
+            st = ET.SubElement(te, "text-style", ref=defs_[(kv, co_)])
             st.text = rt
-        for kv, rid in defs_.items():
+        for (kv, co_), rid in defs_.items():
             d = ET.SubElement(t, "text-style-def", id=rid)
             if cfg.get("style"):                                # copied from a finished project
                 sty = {k_: v_ for k_, v_ in cfg["style"].items() if k_ != "kerning"}
                 if kv is not None:
                     sty["kerning"] = ("%g" % kv)
+                if co_:
+                    sty["fontColor"] = co_
                 e = ET.SubElement(d, "text-style", **sty)
                 if kv is not None:
                     pm = ET.SubElement(e, "param", name="MotionSimpleValues", key="MotionTextStyle:SimpleValues")
                     ET.SubElement(pm, "param", name="motionTextTracking", key="tracking", value="%g" % kv)
             elif cfg.get("plain"):                              # the template decides the look
-                ET.SubElement(d, "text-style", alignment="center")
+                ET.SubElement(d, "text-style", alignment="center", **({"fontColor": co_} if co_ else {}))
             else:
                 ET.SubElement(d, "text-style", font=cfg.get("font", "Hiragino Sans"), fontSize=str(cfg.get("size", 70)),
                               fontFace=cfg.get("face", "W6"), fontColor=cfg.get("color", "1 1 1 1"), alignment="center")
+        for fl in cfg.get("filters") or []:                       # the look's own filters
+            if fl.get("_id"):
+                fx = ET.fromstring(fl["xml"])
+                fx.set("ref", fl["_id"])
+                t.append(fx)
     if notes_in is not None:                       # notes as set by hand in the app (range = start..end in time)
         notes = []
         for n in notes_in:
@@ -3257,11 +3380,51 @@ def _note_titles(parent, pieces, notes, effect_ids, speakers_cfg, starts, ends, 
                           fontFace=cfg.get("face", "W6"), fontColor=cfg.get("color", "1 1 1 1"), alignment="center")
 
 
+def _variants():
+    """The other ツッコミ looks (冷静 / 怒り / 注意 / 的確 ...), taken from a finished project: chosen per telop."""
+    f = Path(__file__).resolve().parent / "presets" / "ツッコミ変種.json"
+    try:
+        return json.loads(f.read_text(encoding="utf-8"))
+    except Exception:   # noqa: BLE001
+        return []
+
+
+def look_cfg(stem, base):
+    """A look that is only in the Final Cut library (chosen by name in the app): the folder is found there, the layout is that of ホ."""
+    try:
+        import fcp_ids
+        root = Path(fcp_ids.LIB) / "Motion Templates.localized" / "Titles.localized"
+        for g in ("【CH】ツッコミ", "【CH】"):
+            gd = root / g
+            for d in sorted(gd.iterdir()):
+                if d.is_dir() and " コ" not in d.name and (d / (stem + ".moti")).exists():
+                    return {"name": "【CH】ツッコミ・" + stem, "variant": stem, "effect": stem,
+                            "uid": "~/Titles.localized/%s/%s/%s.moti" % (g, d.name, stem),
+                            "params": [dict(p) for p in base.get("params", []) if p.get("name") != "位置"], "plain": True, "filters": []}
+    except Exception:   # noqa: BLE001
+        pass
+    return None
+
+
+def with_looks(cfg, styles):
+    """cfg plus the looks named in `styles` that are not in it yet."""
+    have = {c.get("variant") for c in cfg if c.get("variant")}
+    base = next((c for c in cfg if not c.get("laugh") and not c.get("note") and not c.get("variant") and "ホ" in c.get("name", "")), cfg[0])
+    out = list(cfg)
+    for st in sorted(set(styles) - have):
+        c = look_cfg(st, base)
+        if c:
+            out.append(c)
+    return out
+
+
 def load_speakers_config(path):
     if not path:
-        return list(DEFAULT_SPEAKERS) + [NOTE_FALLBACK]
+        return list(DEFAULT_SPEAKERS) + [NOTE_FALLBACK] + _variants()
     with open(path, encoding="utf-8") as f:
         cfg = json.load(f)
     if not any(c.get("note") for c in cfg):
         cfg = list(cfg) + [NOTE_FALLBACK]
+    if not any(c.get("variant") for c in cfg):
+        cfg = list(cfg) + _variants()
     return cfg
