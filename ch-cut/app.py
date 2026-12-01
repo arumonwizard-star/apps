@@ -1883,7 +1883,7 @@ body.intake .sidein textarea{height:clamp(90px,16vh,220px)}
 <button onclick="newProj()">＋ 新規</button>
 <button class="p" id="exp" onclick="doExport()" style="background:#2f9e6e">書き出し</button><span id="label" class="small" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span></header>
 <div class="wrap">
-<div id="dock" style="display:none"><div class="vwrap" id="vwrap"><video id="vid" muted playsinline preload="auto"></video><div id="vov"></div><div id="vmsg" class="small"></div></div><div id="cap"></div><div class="kernrow"><label>カーニング <select id="kerning" onchange="setKern(this.value)"><option>メトリクス</option><option>オプティカル</option><option>和文等幅</option></select></label></div><select id="capsrc" style="display:none" onchange="capSrc(this.value);this.blur()"><option value="s">台本</option><option value="h">聞き取り</option></select>
+<div id="dock" style="display:none"><div class="vwrap" id="vwrap"><video id="vid" muted playsinline preload="auto"></video><div id="vov"></div><div id="vmsg" class="small"></div></div><div id="cap"></div><div class="kernrow"><label>カーニング <select id="kerning" onchange="setKern(this.value)"><option>メトリクス</option><option>オプティカル</option><option>和文等幅</option></select></label></div>
    <div class="vctl"><button class="p" id="pp" onclick="togglePlay()">▶ 再生</button> <span id="tcur" class="small">0:00.00</span>
     <button onclick="undo()">↶ 復元</button>
     <label class="small" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="fx" checked onchange="fxToggle()">整音プレビュー</label>
