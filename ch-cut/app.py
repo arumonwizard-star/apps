@@ -1483,6 +1483,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"alts": ex_.align_alts(body.get("pieces", []), blocks_[bid_])})
             except Exception as e_:   # noqa: BLE001
                 return self._json({"error": str(e_)})
+        if path == "/api/linebreak":                   # the telop line-break rule (10 letters a line), as in the analysis
+            out = []
+            try:
+                import subtitles as sb_
+                for t_ in body.get("texts") or []:
+                    t_ = str(t_).replace("\n", "")
+                    sb_._PREV_BOTTOM[0] = False
+                    out.append(sb_._split_two_lines(t_) if len(t_) > 0 else t_)
+            except Exception as ex_:   # noqa: BLE001
+                return self._json({"texts": None, "error": str(ex_)})
+            return self._json({"texts": out})
         if path == "/api/gap":
             p = STATE["project"]
             if not p:
@@ -2419,7 +2430,7 @@ const unh={};((S&&S.report)?S.report.blocks:[]).forEach(b=>unh[b.id]=b.unheard||
   b.pieces.forEach((p,i)=>{if(p.cut)return;const e=pend(bid,i);
    const ov=ovInfo(bid,i,p);
    h+='<div class="trow sp'+p.speaker+(ov?' lane2':'')+(EDTROW===bid+'_'+i?' edt':'')+(p.deleted?' del':'')+(SEL.has(bid+'_'+i)?' sel':'')+'" id="row_'+bid+'_'+i+'"><div class="ttime" onclick="selRow(event,\''+bid+'\','+i+')"><b>'+fmt(p.start)+'</b>'+(e-p.start).toFixed(1)+'秒'+fastBadge(p,e)+(p.deleted?'<button class="ib" onclick="event.stopPropagation();tdel(\''+bid+'\','+i+')">復元</button>':'')+'</div>'+(ov?'<div class="l2b">2列目 ↳ '+esc(ov)+'</div>':'')
-    +'<div class="vc"><div class="heardrow"><span class="hl">聞き取り</span>'+heardHtml(bid,i,p,e)+'</div><textarea rows="1" id="ta_'+bid+'_'+i+'" oninput="TE[\''+bid+'\'].pieces['+i+'].text=this.value;TE[\''+bid+'\'].pieces['+i+'].m=1;dirty();fit(this)" onkeydown="tkey(event,\''+bid+'\','+i+')" onfocus="seekRow(\''+bid+'\','+i+')" onbeforeinput="snapOnce()">'+esc(p.text)+'</textarea>'+srcSel(bid,i,p)+'</div>'
+    +'<div class="vc"><div class="heardrow"><span class="hl">聞き取り</span>'+heardHtml(bid,i,p,e)+'</div><textarea rows="1" id="ta_'+bid+'_'+i+'" oninput="TE[\''+bid+'\'].pieces['+i+'].text=this.value;TE[\''+bid+'\'].pieces['+i+'].m=1;dirty();fit(this)" onkeydown="tkey(event,\''+bid+'\','+i+')" onchange="reline(\''+bid+'\',[TE[\''+bid+'\'].pieces['+i+']])" onfocus="seekRow(\''+bid+'\','+i+')" onbeforeinput="snapOnce()">'+esc(p.text)+'</textarea>'+srcSel(bid,i,p)+'</div>'
     +'<select onchange="snap();TE[\''+bid+'\'].pieces['+i+'].speaker=parseInt(this.value);TE[\''+bid+'\'].pieces['+i+'].m=1;dirty();renderTelops()">'+TN.map((n,k)=>{const v=(k===TN.length-1)?-1:k;return '<option value="'+v+'"'+(p.speaker===v?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select>'
     +laneCell(bid,i,p)+'</div>'+((DSEL&&DSEL[0]===bid&&DSEL[1]===i)?d2html():'')});
   h+='</div>'}
@@ -2442,7 +2453,7 @@ function doSplit(bid,i,k,tt){snap();const p=TE[bid].pieces[i],t=p.text;
 let ts=(tt!=null&&tt>p.start&&tt<e)?tt:p.start+(e-p.start)*frac;const win=(tt!=null&&tt>p.start&&tt<e)?0.15:0.35;   /* where the second half starts: by the sounds said, then to the nearest place where the voice starts again */
  if(PK){let best=null;for(const o of tlOnsets()){if(o<ts-win)continue;if(o>ts+win)break;if(o<=p.start+0.12||o>=e-0.12)continue;if(best===null||Math.abs(o-ts)<Math.abs(best-ts))best=o}if(best!==null)ts=best-0.01}ts=fr30(ts);if(ts<=p.start+0.03||ts>=e-0.03)ts=Math.min(Math.max(ts,p.start+0.04),e-0.04);
  const q={start:r3(ts),end:p.end,text:t.slice(k).replace(/^\n/,''),speaker:p.speaker};
- p.text=t.slice(0,k).replace(/\n$/,'');TE[bid].pieces.splice(i+1,0,q);reAlt(bid);dirty();renderTelops([bid,i+1,0]);return true}
+ p.text=t.slice(0,k).replace(/\n$/,'');TE[bid].pieces.splice(i+1,0,q);reAlt(bid);dirty();renderTelops([bid,i+1,0]);reline(bid,[p,q]);return true}
 function tsplit(bid,i){const ta=document.getElementById('ta_'+bid+'_'+i);if(!doSplit(bid,i,ta.selectionStart))alert('分けたい文字の間をクリックしてから「分割」を押してください')}
 function tkey(e,bid,i){const ta=e.target;
  if(e.key==='Enter'&&e.shiftKey&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.isComposing){e.preventDefault();const P=TE[bid].pieces[i],k=ta.selectionStart;P.text=ta.value;let c=0;for(let q=0;q<k;q++)if(ta.value[q]!=='\n')c++;let tt=null;try{const T=charTimes(bid,i);if(T&&T[c]!=null)tt=T[c]}catch(er){}if(!doSplit(bid,i,k,tt))document.getElementById('tmsg').textContent='文字と文字の間で分割できます'}
@@ -2483,9 +2494,15 @@ function splitHere(){const ta=document.activeElement;
   /* only where the sounds really say so: the nearest word boundary within a quarter second */
   if(best&&best[0]<=0.25)k=best[1]}
  const nt=r3(fr30(tt)>p.start?fr30(tt):tt);const q={start:nt,end:p.end,text:k?L.slice(k).join(''):'',speaker:p.speaker,m:1};if(k)p.text=L.slice(0,k).join('');
- TE[bid].pieces.splice(i+1,0,q);reAlt(bid);dirty();renderTelops([bid,k?i:i+1,k||0]);if(!k)document.getElementById('tmsg').textContent='切れ目が分からないため、文字は左に残しました';return true}
+ TE[bid].pieces.splice(i+1,0,q);reAlt(bid);dirty();renderTelops([bid,k?i:i+1,k||0]);reline(bid,[p,q]);if(!k)document.getElementById('tmsg').textContent='切れ目が分からないため、文字は左に残しました';return true}
+async function reline(bid,list,force){/* the line-break rule (no line over 10 letters) on telops changed by merging / cutting / typing */
+ const ps=TE[bid]&&TE[bid].pieces;if(!ps)return;const go=list.filter(p=>p&&ps.includes(p)&&(p.text||'').trim()&&(force||(p.text||'').split('\n').some(l=>[...l].length>10)));if(!go.length)return;
+ const was=go.map(p=>p.text);let r=null;try{r=await api('/api/linebreak',{texts:was.map(t=>t.replace(/\n/g,''))})}catch(e){return}if(!r||!r.texts)return;
+ let ch=false;const ae=document.activeElement,fid=ae&&ae.tagName==='TEXTAREA'?ae.id:'',fpos=fid?ae.selectionStart:0,fval=fid?ae.value:'';
+ go.forEach((p,k)=>{const nt=r.texts[k];if(typeof nt!=='string'||p.text!==was[k]||nt===p.text)return;p.text=nt;p.m=1;ch=true});
+ if(!ch)return;dirty();let focus;if(fid){const m=fid.match(/^ta_(.+)_(\d+)$/);if(m&&TE[m[1]]){const q=TE[m[1]].pieces[+m[2]];if(q){let c=0;for(let j=0;j<fpos;j++)if(fval[j]!=='\n')c++;let k=0,n=0;while(k<q.text.length&&n<c){if(q.text[k]!=='\n')n++;k++}focus=[m[1],+m[2],k]}}}renderTelops(focus);if(TLON)tlDraw()}
 function tnext(ps,i,d){for(let j=i+d;j>=0&&j<ps.length;j+=d){const q=ps[j];if(q.speaker>=0&&!q.ov&&!q.deleted&&!q.cut&&!(q.text||'').startsWith('※'))return j}return -1}
-function tmerge(bid,i,focus,jj){const ps=TE[bid].pieces,j=jj!==undefined?jj:tnext(ps,i,1);if(j<0)return;snap();const a=ps[i],b=ps[j];a.text=a.text.replace(/\n/g,'')+b.text.replace(/\n/g,'');a.end=Math.max(a.end||0,b.end||0);a.m=1;delete a.alt;delete a.src;ps.splice(j,1);reAlt(bid);dirty();renderTelops(focus)}
+function tmerge(bid,i,focus,jj){const ps=TE[bid].pieces,j=jj!==undefined?jj:tnext(ps,i,1);if(j<0)return;snap();const a=ps[i],b=ps[j];a.text=a.text.replace(/\n/g,'')+b.text.replace(/\n/g,'');a.end=Math.max(a.end||0,b.end||0);a.m=1;delete a.alt;delete a.src;ps.splice(j,1);reAlt(bid);dirty();renderTelops(focus);reline(bid,[a],true)}
 function tdel(bid,i){snap();const p=TE[bid].pieces[i];if(p.deleted){p.deleted=false}else{TE[bid].pieces.splice(i,1)}dirty();renderTelops()}
 async function fillGap(bid,at){const ps=TE[bid].pieces,p=ps[at];if(!p||(p.text||'')!=='（？）')return;try{const src=ps.map(q=>{const o=Object.assign({},q);delete o.m;return o});const r=await api('/api/gap',{bid:bid,k:at,pieces:src});if(r&&r.text&&ps[at]===p&&p.text==='（？）'){snap();p.text=r.text;p.m=1;reAlt(bid);dirty();renderTelops([bid,at,0]);tlDraw()}}catch(e){}}
 function tghost(bid,a,b){snap();const ps=TE[bid].pieces;let at=0;for(let i=0;i<ps.length;i++)if(ps[i].start<=a)at=i+1;ps.splice(at,0,{start:r3(fr30(a)),end:r3(fr30(b)),text:'（？）',speaker:0,m:1});dirty();renderTelops([bid,at,0]);fillGap(bid,at)}
@@ -2572,7 +2589,7 @@ function tlDraw(follow){const c=document.getElementById('tlc'),sc=document.getEl
   TE[s.bid].pieces.forEach((p,i)=>{if(p.deleted||p.cut)return;const e=Math.min(pend(s.bid,i),tlSegOf(p.start,s,Lo).a1);const x1=tlXB(p.start,s,Lo),x2=Math.max(tlXB(e,s,Lo),x1+3);if(x2<sx-5||x1>sx+cw+5)return;const ln=tlLane(p),y=laneY(ln);
    const col=ln===2&&!p.ov?'#a08e4c':(p.speaker===1?'#3f7fd0':'#d85f86');const lh=tlLH(ln);g.fillStyle=col;g.fillRect(x1,y,x2-x1-1,lh);
    const sel=TLSEL&&TLSEL[0]===s.bid&&TLSEL[1]===i;if(sel){g.strokeStyle='#fff';g.lineWidth=2;g.strokeRect(x1+1,y+1,x2-x1-3,lh-2)}
-   g.save();g.beginPath();g.rect(x1,y,x2-x1-1,lh);g.clip();g.fillStyle='#fff';g.font='600 13px -apple-system,"Hiragino Sans",sans-serif';const tx=(p.text||'').split('\n');{const two=!!tx[1]&&ln!==2&&lh>=36;g.fillText(two?tx[0]:tx.join(''),x1+6,two?y+lh/2-3:y+lh/2+5);if(two)g.fillText(tx[1],x1+6,y+lh/2+14)}g.restore()});
+   g.save();g.beginPath();g.rect(x1,y,x2-x1-1,lh);g.clip();g.fillStyle='#fff';g.font='600 13px -apple-system,"Hiragino Sans",sans-serif';const tx=(p.text||'').split('\n');{const two=!!tx[1];if(two){const fs=Math.max(8,Math.min(13,Math.floor((lh-6)/2.1)));g.font='600 '+fs+'px -apple-system,"Hiragino Sans",sans-serif';g.fillText(tx[0],x1+6,y+lh/2-2);g.fillText(tx[1],x1+6,y+lh/2+fs-1)}else g.fillText(tx[0],x1+6,y+lh/2+5)}g.restore()});
   {const y=laneY(2),lh=tlLH(2);g.save();g.setLineDash([4,3]);g.strokeStyle='#d8c46a';g.lineWidth=1;g.font='600 11px -apple-system,"Hiragino Sans",sans-serif';for(const [ga,gb] of tlGhosts(s.bid)){const x1=tlXB(ga,s,Lo),x2=Math.max(tlXB(gb,s,Lo),x1+4);if(x2<sx-5||x1>sx+cw+5)continue;g.fillStyle='rgba(216,196,106,.16)';g.fillRect(x1,y,x2-x1-1,lh);g.strokeRect(x1+.5,y+.5,x2-x1-2,lh-1);g.fillStyle='#d8c46a';if(x2-x1>26)g.fillText('（？）',x1+4,y+lh/2+4)}g.restore()}
   lv.forEach(([p,i],k)=>{const x=tlXB(p.start,s,Lo),hot=(TLHOV&&TLHOV[0]===s.bid&&TLHOV[1]===i)||(TLDRAG&&TLDRAG.bid===s.bid&&TLDRAG.i===i)||(TLSEL&&TLSEL[0]===s.bid&&TLSEL[1]===i);
    g.fillStyle=hot?'#ffd60a':'rgba(255,255,255,.55)';g.fillRect(Math.round(x),TLH.ruler,hot?3:1,H-TLH.ruler);

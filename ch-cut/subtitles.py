@@ -554,6 +554,8 @@ def _split_two_lines(text):
             prev, nxt = text[i - 1], text[i]
             if i in banned or (restrict and i not in bset):
                 continue
+            if (prev in ",.，．" and nxt.isdigit()) or (prev.isdigit() and (nxt in ",.，．" or nxt.isdigit())):
+                continue                         # never inside a number ("50,|000")
             if nxt in "ぁぃぅぇぉゃゅょん" or prev == "っ" or (i + 1 < len(text) and text[i + 1] in "ゃゅょ"):
                 continue                         # never inside a word's ending ("なっ|ちゃ", "もん|じゃ")
             if text[i - 2:i] in ("ちゃ", "じゃ", "しゃ", "きゃ", "ひゃ", "にゃ", "みゃ") and nxt in "うえおいんっあ":
@@ -2060,7 +2062,8 @@ def _limit_lines(p, speakers=None):
             return _limit_lines(a, speakers) + _limit_lines(b, speakers)
     if not p.get("_nocomma"):
         # a long phrase with a comma inside is cut at the comma first (both parts at least 3 characters)
-        cs = [i for i, ch in enumerate(t[:-1]) if ch in "、，" and len(t[:i].strip("、，")) >= 3 and len(t[i + 1:].strip("、，")) >= 3]
+        cs = [i for i, ch in enumerate(t[:-1]) if ch in "、，" and len(t[:i].strip("、，")) >= 3 and len(t[i + 1:].strip("、，")) >= 3
+              and not (ch == "，" and i > 0 and t[i - 1].isdigit() and t[i + 1].isdigit())]
         if cs:
             i = min(cs, key=lambda i: abs(i + 1 - len(t) / 2.0))
             n = len(t)
@@ -2085,7 +2088,8 @@ def _limit_lines(p, speakers=None):
             k = t.find(w, k + 1)
     ok = [i for i in range(2, len(t) - 1) if len(t) - LINE_LIMIT <= i <= LINE_LIMIT and i not in banned
           and not (_char_class(t[i - 1]) == _char_class(t[i]) and _char_class(t[i - 1]) in "ka")
-          and t[i] not in "ぁぃぅぇぉっゃゅょんー！？!?、。"]
+          and t[i] not in "ぁぃぅぇぉっゃゅょんー！？!?、。"
+          and not ((t[i - 1] in ",.，．" and t[i].isdigit()) or (t[i - 1].isdigit() and (t[i] in ",.，．" or t[i].isdigit())))]
     if ok and not _LEAD_WORD_RE.match(t) and len(t) <= _telop_max():
         return [p]                  # _split_two_lines can break it within the limit
     cut = None
@@ -3106,7 +3110,9 @@ def add_titles(parent, pieces, effect_ids, speakers_cfg, to_video, fps, counter,
                 f0 = round(lo * F)
         if f1 <= f0:
             continue
-        if p["speaker"] < 0:                                     # laughter: the "笑" template
+        if p["speaker"] < 0 and RULES.get("laugh_as_chi", True):   # laughter: a red telop in チ's colour, on the 3rd row
+            k = 0
+        elif p["speaker"] < 0:                                   # laughter: the "笑" template
             k = next((j for j, c in enumerate(speakers_cfg) if c.get("laugh")), 0)
         else:
             k = min(p["speaker"], len([c for c in speakers_cfg if not c.get("laugh") and not c.get("note")]) - 1)
@@ -3118,8 +3124,13 @@ def add_titles(parent, pieces, effect_ids, speakers_cfg, to_video, fps, counter,
         if cfg.get("role"):
             tattrs["role"] = cfg["role"]
         t = ET.SubElement(parent, "title", **tattrs)
+        _row3 = p["speaker"] < 0 and RULES.get("laugh_as_chi", True)
         for prm in cfg.get("params", []):                        # the template's own settings
+            if _row3 and prm.get("name") == "位置":
+                continue
             ET.SubElement(t, "param", **prm)
+        if _row3:          # rows 1-2 are the telop (centred on 0, 189 px a row: 200 pt LightNovelPOP, line spacing -90)
+            ET.SubElement(t, "param", name="位置", key="9999/10003/10043/1/100/101", value=RULES.get("laugh_row_pos", "0 -283.5"))
         te = ET.SubElement(t, "text")
         txt = p["text"]
         kern = bool(cfg.get("style") and cfg["style"].get("kerning"))
@@ -3210,7 +3221,7 @@ def _note_titles(parent, pieces, notes, effect_ids, speakers_cfg, starts, ends, 
             prm = dict(prm)
             if prm.get("name") == "位置":       # a telop under the note: a little lower so it can be read; else centre
                 if n.get("with_telop"):
-                    prm["value"] = RULES.get("note_pos_with_telop", "0 -450")
+                    prm["value"] = RULES.get("note_row_pos", "0 -472.5")      # the 4th row, under the telop and the www
             ET.SubElement(t, "param", **prm)
         if not any(q.get("name") == "調整" for q in cfg.get("params", [])):
             # size learned from finished edits (learn_note_size.py): a line over the text length, per group
