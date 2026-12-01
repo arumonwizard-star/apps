@@ -3107,9 +3107,34 @@ def word_color_spans(text, rules=None):
             if not any(taken[a:b]):
                 for j in range(a, b):
                     taken[j] = True
-                out.append((a, b, r["c"]))
+                out.append((a, b, r))
             k = nt.find(w, k + len(w))
     return sorted(out)
+
+
+def _mix(c1, c2, f):
+    try:
+        a = [int(c1.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
+        b = [int(c2.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
+        return "#%02x%02x%02x" % tuple(int(round(x + (y - x) * f)) for x, y in zip(a, b))
+    except Exception:   # noqa: BLE001
+        return c1
+
+
+def _word_style(r, f):
+    """The text-style attributes of one character of a coloured word: gradient (c -> c2), outline (o), glow (g)."""
+    d = {}
+    c = r.get("c")
+    if c:
+        d["fontColor"] = _hex_fcp(_mix(c, r["c2"], f) if r.get("c2") else c)
+    if r.get("o"):
+        d["strokeColor"] = _hex_fcp(r["o"])
+        d["strokeWidth"] = "-3"
+    if r.get("g"):
+        d["shadowColor"] = _hex_fcp(r["g"])
+        d["shadowOffset"] = "0 0"
+        d["shadowBlurRadius"] = "8"
+    return tuple(sorted(d.items())) or None
 
 
 def _hex_fcp(c):
@@ -3277,7 +3302,7 @@ def add_titles(parent, pieces, effect_ids, speakers_cfg, to_video, fps, counter,
             cols = {}
             for a_, b_, c_ in spans:
                 for j in range(a_, b_):
-                    cols[j] = _hex_fcp(c_)
+                    cols[j] = _word_style(c_, (j - a_) / max(b_ - a_ - 1, 1))
             nr, pos = [], 0
             for rt, kv in runs:
                 for ch_ in rt:
@@ -3304,16 +3329,16 @@ def add_titles(parent, pieces, effect_ids, speakers_cfg, to_video, fps, counter,
                 if kv is not None:
                     sty["kerning"] = ("%g" % kv)
                 if co_:
-                    sty["fontColor"] = co_
+                    sty.update(dict(co_))
                 e = ET.SubElement(d, "text-style", **sty)
                 if kv is not None:
                     pm = ET.SubElement(e, "param", name="MotionSimpleValues", key="MotionTextStyle:SimpleValues")
                     ET.SubElement(pm, "param", name="motionTextTracking", key="tracking", value="%g" % kv)
             elif cfg.get("plain"):                              # the template decides the look
-                ET.SubElement(d, "text-style", alignment="center", **({"fontColor": co_} if co_ else {}))
+                ET.SubElement(d, "text-style", alignment="center", **(dict(co_) if co_ else {}))
             else:
                 ET.SubElement(d, "text-style", font=cfg.get("font", "Hiragino Sans"), fontSize=str(cfg.get("size", 70)),
-                              fontFace=cfg.get("face", "W6"), fontColor=cfg.get("color", "1 1 1 1"), alignment="center")
+                              fontFace=cfg.get("face", "W6"), **dict({"fontColor": cfg.get("color", "1 1 1 1")}, **(dict(co_) if co_ else {})), alignment="center")
         for fl in cfg.get("filters") or []:                       # the look's own filters
             if fl.get("_id"):
                 fx = ET.fromstring(fl["xml"])

@@ -968,21 +968,33 @@ def look_root():
 
 
 def list_looks():
-    """Every telop look in the Final Cut library (the folders that are not copies), with its thumbnail (large.png) as Final Cut shows it."""
+    """Every telop look in the Final Cut library (the folders that are not copies), grouped as Final Cut groups them, with the thumbnail (large.png)."""
     out = []
     root = look_root()
-    for g in LOOK_GROUPS:
+    try:
+        groups = sorted(x.name for x in root.iterdir() if x.is_dir() and " コ" not in x.name)
+    except Exception:   # noqa: BLE001
+        return out
+    for g in groups:
         gd = root / g
-        try:
-            names = sorted(x.name for x in gd.iterdir() if x.is_dir() and " コ" not in x.name)
-        except Exception:   # noqa: BLE001
-            continue
-        for n in names:
-            d = gd / n
-            motis = sorted(d.glob("*.moti"))
-            if not motis or not (d / "large.png").exists():
+        stack = [(gd, 0)]
+        found = []
+        while stack:
+            d, dep = stack.pop()
+            try:
+                subs = sorted(x for x in d.iterdir() if x.is_dir() and " コ" not in x.name)
+            except Exception:   # noqa: BLE001
                 continue
-            out.append({"group": g, "folder": n, "moti": motis[0].stem, "img": "/api/look_img?g=%s&f=%s" % (urllib.parse.quote(g), urllib.parse.quote(n))})
+            for x in subs:
+                png = x / "large.png"
+                motis = sorted(x.glob("*.moti")) if png.exists() else []
+                if motis:
+                    found.append({"group": g, "folder": str(x.relative_to(gd)), "moti": motis[0].stem,
+                                  "img": "/api/look_img?g=%s&f=%s" % (urllib.parse.quote(g), urllib.parse.quote(str(x.relative_to(gd)))),
+                                  "v": int(png.stat().st_mtime)})
+                elif dep < 2:
+                    stack.append((x, dep + 1))
+        out += sorted(found, key=lambda e: e["folder"])
     return out
 
 
@@ -1262,7 +1274,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path.startswith("/api/look_img"):
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             g, f = (q.get("g") or [""])[0], (q.get("f") or [""])[0]
-            if g not in LOOK_GROUPS or "/" in f or ".." in f:
+            if "/" in g or ".." in g or ".." in f or g.startswith("."):
                 return self._send(404, "no", "text/plain")
             try:
                 data = (look_root() / g / f / "large.png").read_bytes()
@@ -1914,7 +1926,7 @@ th{color:var(--mute);font-size:12px;font-weight:600}tr:last-child td{border-bott
 .sidein .r input{padding:5px 8px;font-size:12px}.sidein .r button{padding:5px 10px}
 .tlov{position:fixed;left:0;right:0;bottom:0;height:320px;background:#101014;border-top:1px solid #2a2b33;z-index:40;display:none;flex-direction:column}.tlov.on{display:flex}
 .tlon #wave{display:none}.vctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.wcr{display:flex;align-items:center;gap:10px;margin:4px 0}.wcr input[type=color]{width:44px;height:26px;padding:0;border:0;background:none}.lkr{display:flex;gap:6px;align-items:center;margin-top:4px}.lkr select{width:auto;font-size:11px;padding:2px 6px}.szin{width:64px;font-size:11px;padding:2px 6px}.lkg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.lkc{border:2px solid transparent;border-radius:8px;background:#111318;padding:6px;text-align:center;font-size:12px;cursor:pointer}.lkc.on{border-color:#6c8cff}.lkc img{width:100%;border-radius:4px;display:block;margin-bottom:4px}.srcsel{margin-top:4px;width:auto;font-size:11px;padding:2px 6px}#capsrc{width:auto;margin:4px 0 0 auto;font-size:12px;padding:3px 8px}#capte{width:100%;box-sizing:border-box;font:700 26px/1.25 'Hiragino Maru Gothic ProN','Hiragino Sans',sans-serif;text-align:center;background:#000;color:#fff;border:1px solid var(--acc);border-radius:8px;padding:8px;resize:none;height:auto}
+.wcr{display:flex;align-items:center;gap:10px;margin:4px 0}.wcr input[type=color]{width:44px;height:26px;padding:0;border:0;background:none}.lkr{display:flex;gap:6px;align-items:center;margin-top:4px}.lkr select{width:auto;font-size:11px;padding:2px 6px}.szin{width:64px;font-size:11px;padding:2px 6px}.lkg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.lkc{border:2px solid transparent;border-radius:8px;background:#111318;padding:6px;text-align:center;font-size:12px;cursor:pointer}.lkc.on{border-color:#6c8cff}.lkc img{max-width:100%;max-height:70px;border-radius:4px;display:block;margin:0 auto}.lki{display:flex;align-items:center;justify-content:center;height:80px;margin-bottom:4px;background:#000;border-radius:6px}.lkh{font-weight:700;margin:14px 0 6px;color:#9aa0ae}.lkg{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.srcsel{margin-top:4px;width:auto;font-size:11px;padding:2px 6px}#capsrc{width:auto;margin:4px 0 0 auto;font-size:12px;padding:3px 8px}#capte{width:100%;box-sizing:border-box;font:700 26px/1.25 'Hiragino Maru Gothic ProN','Hiragino Sans',sans-serif;text-align:center;background:#000;color:#fff;border:1px solid var(--acc);border-radius:8px;padding:8px;resize:none;height:auto}
 .tlbar{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid #2a2b33}.tlscroll{flex:1 1 auto;min-height:0;overflow-x:auto;overflow-y:auto;position:relative}#tlgrip input{position:absolute;right:14px;top:-1px;width:110px;height:12px;accent-color:#6b7aa8;opacity:.8}#tlgrip{position:relative;flex:0 0 12px;cursor:ns-resize;background:#1c1d24;border-bottom:1px solid #2a2b33;touch-action:none}#tlgrip:hover{background:#3a3f55}#tlspc{position:absolute;left:0;top:0}
 .tlscroll canvas{display:block;cursor:default;touch-action:none}.tled{padding:8px 12px;border-top:1px solid #2a2b33}.tled textarea{width:100%;font-size:18px;background:#15161a;color:#fff;border:1px solid #2a2b33;border-radius:8px;padding:8px}
 .btov{position:fixed;inset:0;background:rgba(10,10,14,.92);z-index:50;display:none;flex-direction:column;align-items:center;padding:28px 24px;overflow:auto}
@@ -1936,7 +1948,7 @@ body.intake .sidein textarea{height:clamp(90px,16vh,220px)}
 .busy #busypill,.busyjob #busypill{display:flex}#busypill i{width:18px;height:18px;border-radius:50%;border:3px solid #fff4;border-top-color:var(--acc);animation:bs .7s linear infinite}@keyframes bs{to{transform:rotate(360deg)}}
 #tcur,#d2info{font-family:ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;display:inline-block;min-width:8ch;white-space:nowrap}#dock{overflow-x:hidden}#vov{display:none!important}#cap{height:118px;min-height:118px;overflow:hidden}#capin{display:flex;flex-direction:column;align-items:center;gap:2px;transform-origin:center center}#capin>.capi{flex-shrink:0}
 .subh{font-size:12px;font-weight:700;color:#9aa0ae;margin:8px 0 2px}.vwrap{width:min(100%,calc(var(--vwh,230px)*var(--ar,.5625)))}.hc.sel{outline:2px solid #ffd60a;border-radius:3px}#dock{padding:8px 10px}#dock .vctl{margin-top:6px;gap:8px}#dock .vctl button{padding:6px 12px}.hc:empty{display:inline-block;min-width:40px;height:16px;border:1px dashed #666;border-radius:3px;vertical-align:middle}
-</style></head><body>
+header{padding:5px 16px!important}header .logo{transform:scale(.8);margin:-4px}header h1{font-size:15px!important}header .sub{display:none}</style></head><body>
 <div id="busybar"></div><div id="busypill"><i></i><span id="busytx">読み込み中</span></div><div id="ver" style="position:fixed;left:8px;bottom:3px;font-size:10px;opacity:.45;z-index:5;pointer-events:none">版 __VER__</div><div id="conn" style="display:none;position:fixed;left:0;right:0;top:0;z-index:9999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;text-align:center">接続が切れています</div>
 <header><div class="logo">CH</div><div><h1>CH Cut</h1><div class="sub"></div></div>
 <input type="text" id="name" placeholder="プロジェクト名" onchange="setf('name',this.value)" style="width:240px;margin-left:14px"><span class="sp"></span>
@@ -1944,7 +1956,7 @@ body.intake .sidein textarea{height:clamp(90px,16vh,220px)}
 <button onclick="newProj()">＋ 新規</button>
 <button class="p" id="exp" onclick="doExport()" style="background:#2f9e6e">書き出し</button><span id="label" class="small" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span></header>
 <div class="wrap">
-<div id="dock" style="display:none"><div class="vwrap" id="vwrap"><video id="vid" muted playsinline preload="auto"></video><div id="vov"></div><div id="vmsg" class="small"></div></div><div id="cap"></div><div class="kernrow"><button class="ib" onclick="showLooks()">見た目一覧</button> <button class="ib" onclick="showWordColors()">単語の色</button> <label>カーニング <select id="kerning" onchange="setKern(this.value)"><option>メトリクス</option><option>オプティカル</option><option>和文等幅</option></select></label></div>
+<div id="dock" style="display:none"><div class="vwrap" id="vwrap"><video id="vid" muted playsinline preload="auto"></video><div id="vov"></div><div id="vmsg" class="small"></div></div><div id="cap"></div><div class="kernrow"><button class="ib" onclick="showLooks()">テロップ一覧</button> <button class="ib" onclick="showWordColors()">単語の色</button> <span id="capctl" class="lkr"></span><label>カーニング <select id="kerning" onchange="setKern(this.value)"><option>メトリクス</option><option>オプティカル</option><option>和文等幅</option></select></label></div>
    <div class="vctl"><button class="p" id="pp" onclick="togglePlay()">▶ 再生</button> <span id="tcur" class="small">0:00.00</span>
     <button onclick="undo()">↶ 復元</button>
     <label class="small" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="fx" checked onchange="fxToggle()">整音プレビュー</label>
@@ -2179,7 +2191,7 @@ function ensureAC(){if(AC)return;try{AC=new (window.AudioContext||window.webkitA
  const comp=AC.createDynamicsCompressor();comp.threshold.value=-30;comp.knee.value=12;comp.ratio.value=5;comp.attack.value=0.004;comp.release.value=0.18;
  const mk=AC.createGain();mk.gain.value=1.6;const lim=AC.createDynamicsCompressor();lim.threshold.value=-3;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.001;lim.release.value=0.08;
  const wet=AC.createGain(),dry=AC.createGain();
- hp.connect(pr);pr.connect(lp);lp.connect(pre);pre.connect(comp);comp.connect(mk);mk.connect(lim);lim.connect(wet);wet.connect(AC.destination);dry.connect(AC.destination);fxSrc=n=>{n.connect(hp);n.connect(dry)};
+ hp.connect(pr);pr.connect(lp);lp.connect(pre);pre.connect(comp);comp.connect(mk);mk.connect(lim);lim.connect(wet);wet.connect(AC.destination);dry.connect(AC.destination);const mono=AC.createGain();mono.channelCount=1;mono.channelCountMode='explicit';mono.channelInterpretation='speakers';mono.connect(hp);mono.connect(dry);fxSrc=n=>{n.connect(mono)};
  FXN={wet,dry,pre};AC.onstatechange=()=>cl('AC '+AC.state);fxToggle();fxLevel()}catch(e){AC=null}}
 function fxInit(){ensureAC()}
 function fxToggle(){const on=document.getElementById('fx').checked;if(FXN){FXN.wet.gain.value=on?1:0;FXN.dry.gain.value=on?0:1}}
@@ -2229,21 +2241,30 @@ function ovItem(txt,st,kind,sp){const w=document.getElementById('vov').clientWid
  if(kind==='note')return '<div style="position:absolute;left:'+px+'px;top:'+py+'px;transform:translate(-50%,-50%);font-size:'+fs+'px;line-height:1.05;font-weight:900;color:#fff;-webkit-text-stroke:'+(fs*0.14)+'px #000;paint-order:stroke fill;text-align:center;white-space:pre;font-family:\'マティスEB(偽)\',\'Hiragino Sans\'">'+esc(txt)+'</div>';
  return '<div style="position:absolute;left:'+px+'px;top:'+py+'px;transform:translate(-50%,-50%)">'+capSvg(txt,sp,fs/44*0.9)+'</div>'}
 
-function lookCtl(bid,i,p){if(p.speaker<0||p.deleted)return '';const o='<option value="">標準</option>'+LOOKS.filter(l=>l.group==='【CH】ツッコミ').map(l=>'<option value="'+esc(l.moti)+'"'+(p.style===l.moti?' selected':'')+'>'+esc(l.moti)+'</option>').join('');
- return '<div class="lkr"><select onchange="setLook(\''+bid+'\','+i+',this.value)">'+o+'</select><input class="szin" type="text" inputmode="decimal" placeholder="サイズ" value="'+(p.sc||'')+'" onchange="setSize(\''+bid+'\','+i+',this.value)"><button class="ib" onclick="showLooks(\''+bid+'\','+i+')">見た目</button></div>'}
-function setLook(bid,i,v){snap();const p=TE[bid].pieces[i];if(v)p.style=v;else delete p.style;p.m=1;dirty();renderTelops()}
-function setSize(bid,i,v){snap();const p=TE[bid].pieces[i];const n=parseFloat(String(v).replace(/[０-９．]/g,c=>c==='．'?'.':String.fromCharCode(c.charCodeAt(0)-65248)));if(n>0&&Math.abs(n-1)>0.004)p.sc=Math.round(n*100)/100;else delete p.sc;p.m=1;dirty();renderTelops()}
-function showLooks(bid,i){let m=document.getElementById('lkm');if(m)m.remove();m=document.createElement('div');m.id='lkm';m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center';m.onclick=e=>{if(e.target===m)m.remove()};
- const tgt=bid!==undefined?TE[bid].pieces[i]:null;const cur=tgt?(tgt.style||''):'';
- const card=l=>'<div class="lkc'+(l.moti===cur?' on':'')+'" '+(tgt&&l.group==='【CH】ツッコミ'?'onclick="setLook(\''+bid+'\','+i+',\''+esc(l.moti)+'\');document.getElementById(\'lkm\').remove()"':'')+'><img src="'+l.img+'"><div>'+esc(l.moti)+'</div></div>';
- m.innerHTML='<div style="background:var(--panel);border:1px solid var(--line);border-radius:14px;width:900px;max-width:94vw;max-height:84vh;overflow:auto;padding:18px"><div style="display:flex;align-items:center;margin-bottom:10px"><b style="flex:1">テロップの見た目</b>'+(tgt?'<button class="ib" onclick="setLook(\''+bid+'\','+i+',\'\');document.getElementById(\'lkm\').remove()">標準</button> ':'')+'<button class="ib" onclick="document.getElementById(\'lkm\').remove()">閉じる</button></div><div class="lkg">'+(LOOKS.length?LOOKS.map(card).join(''):'<span class="small">ライブラリを読み込めません</span>')+'</div></div>';document.body.appendChild(m)}
+function capLoc(p){for(const b in TE){const i=TE[b].pieces.indexOf(p);if(i>=0)return [b,i]}return null}
+let CCSIG='';
+function capCtl(){const el=document.getElementById('capctl');if(!el)return;const p=capTarget();const sig=p&&p.speaker>=0&&!p.deleted?(capLoc(p)||[]).join('_')+'|'+(p.style||'')+'|'+(p.sc||'')+'|'+LOOKS.length:'';if(sig===CCSIG)return;if(el.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;CCSIG=sig;
+ if(!sig){el.innerHTML='';return}
+ const o='<option value="">標準</option>'+LOOKS.filter(l=>l.group==='【CH】ツッコミ').map(l=>'<option value="'+esc(l.moti)+'"'+(p.style===l.moti?' selected':'')+'>'+esc(l.moti)+'</option>').join('');
+ el.innerHTML='<select onchange="setLook(this.value)">'+o+'</select><input class="szin" type="text" inputmode="decimal" placeholder="サイズ" value="'+(p.sc||'')+'" onchange="setSize(this.value)">'}
+function setLook(v){const p=capTarget();if(!p)return;snap();if(v)p.style=v;else delete p.style;p.m=1;dirty();CCSIG='';renderTelops();caption(au.currentTime)}
+function setSize(v){const p=capTarget();if(!p)return;snap();const n=parseFloat(String(v).replace(/[０-９．]/g,c=>c==='．'?'.':String.fromCharCode(c.charCodeAt(0)-65248)));if(n>0&&Math.abs(n-1)>0.004)p.sc=Math.round(n*100)/100;else delete p.sc;p.m=1;dirty();CCSIG='';renderTelops();caption(au.currentTime)}
+function cropImg(im){try{const c=document.createElement('canvas'),w=c.width=im.naturalWidth,h=c.height=im.naturalHeight,x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,w,h).data;let x0=w,y0=h,x1=-1,y1=-1;for(let y=0;y<h;y++)for(let q=0;q<w;q++){const k=(y*w+q)*4;if(d[k+3]>12&&d[k]+d[k+1]+d[k+2]>45){if(q<x0)x0=q;if(q>x1)x1=q;if(y<y0)y0=y;if(y>y1)y1=y}}if(x1<0)return;const c2=document.createElement('canvas');c2.width=x1-x0+1;c2.height=y1-y0+1;c2.getContext('2d').drawImage(c,x0,y0,c2.width,c2.height,0,0,c2.width,c2.height);im.src=c2.toDataURL();im.onload=null}catch(e){}}
+function showLooks(){let m=document.getElementById('lkm');if(m)m.remove();m=document.createElement('div');m.id='lkm';m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center';m.onclick=e=>{if(e.target===m)m.remove()};
+ const tgt=capTarget(),cur=tgt&&tgt.speaker>=0?(tgt.style||''):'';
+ const card=l=>'<div class="lkc'+(l.moti===cur?' on':'')+'" '+(tgt&&tgt.speaker>=0&&l.group==='【CH】ツッコミ'?'onclick="setLook(\''+esc(l.moti)+'\');document.getElementById(\'lkm\').remove()"':'')+'><div class="lki"><img crossorigin="anonymous" src="'+l.img+'" onload="cropImg(this)"></div><div>'+esc(l.folder)+'</div></div>';
+ const gs=[];LOOKS.forEach(l=>{let g=gs.find(x=>x[0]===l.group);if(!g)gs.push(g=[l.group,[]]);g[1].push(l)});
+ m.innerHTML='<div style="background:var(--panel);border:1px solid var(--line);border-radius:14px;width:900px;max-width:94vw;max-height:84vh;overflow:auto;padding:18px"><div style="display:flex;align-items:center;margin-bottom:10px"><b style="flex:1">テロップ一覧</b><button class="ib" onclick="document.getElementById(\'lkm\').remove()">閉じる</button></div>'+(gs.length?gs.map(g=>'<div class="lkh">'+esc(g[0])+'</div><div class="lkg">'+g[1].map(card).join('')+'</div>').join(''):'<span class="small">ライブラリを読み込めません</span>')+'</div>';document.body.appendChild(m)}
+let LKSIG='';function lookPoll(){fetch('/api/looks').then(x=>x.json()).then(x=>{if(!Array.isArray(x))return;const s=x.map(l=>l.group+'/'+l.folder+'/'+l.v).join('|');if(s===LKSIG)return;LKSIG=s;LOOKS=x;CCSIG='';if(document.getElementById('lkm'))showLooks()}).catch(()=>{})}
+setInterval(lookPoll,15000);lookPoll();
 
 function wcSave(){api('/api/wordcolors',{rows:WCOL});CAPH='';const c=document.getElementById('cap');if(c)c.dataset.h='';caption(au.currentTime)}
 function wcCands(){const cnt={};for(const b of Object.values(TE||{}))for(const p of b.pieces){if(p.deleted||p.speaker<0||!p.text)continue;const t=wnorm(p.text.replace(/\n/g,'')).s,seen=new Set();for(let n=2;n<=6;n++)for(let i=0;i+n<=t.length;i++)seen.add(t.substr(i,n));seen.forEach(s=>{cnt[s]=(cnt[s]||0)+1})}
  const rows=Object.entries(cnt).filter(([s,c])=>c>=2&&(s.length>=3||/[^ぁ-ん]/.test(s))&&!WCOL.some(r=>wnorm(r.w).s===s)).map(([s,c])=>({s,c,v:c*s.length}));rows.sort((a,b)=>b.v-a.v);const out=[];for(const r of rows){if(out.some(o=>(o.s.includes(r.s)&&o.c>=r.c)||(r.s.includes(o.s)&&r.c>=o.c)))continue;out.push(r);if(out.length>=20)break}return out}
 function showWordColors(){let m=document.getElementById('wcm');if(m)m.remove();m=document.createElement('div');m.id='wcm';m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center';m.onclick=e=>{if(e.target===m)m.remove()};
  const row=(w,c,n,i)=>'<div class="wcr"><b>'+esc(w)+'</b><span class="small">'+n+'</span><input type="color" value="'+c+'" onchange="wcSet('+i+',this.value)"></div>';
- const cur=WCOL.map((r,i)=>'<div class="wcr"><b>'+esc(r.w)+'</b><input type="color" value="'+r.c+'" onchange="WCOL['+i+'].c=this.value;wcSave();showWordColors()"><button class="ib" onclick="WCOL.splice('+i+',1);wcSave();showWordColors()">削除</button></div>').join('');
+ const opt=(i,k,lab,def)=>WCOL[i][k]?'<input type="color" value="'+WCOL[i][k]+'" onchange="WCOL['+i+'].'+k+'=this.value;wcSave()"><button class="ib" onclick="delete WCOL['+i+'].'+k+';wcSave();showWordColors()">'+lab+'解除</button>':'<button class="ib" onclick="WCOL['+i+'].'+k+'=\''+def+'\';wcSave();showWordColors()">'+lab+'</button>';
+ const cur=WCOL.map((r,i)=>'<div class="wcr" style="flex-wrap:wrap"><b>'+esc(r.w)+'</b><input type="color" value="'+r.c+'" onchange="WCOL['+i+'].c=this.value;wcSave()">'+opt(i,'c2','グラデーション','#ffffff')+opt(i,'o','縁取り','#000000')+opt(i,'g','グロー','#ffffff')+'<button class="ib" onclick="WCOL.splice('+i+',1);wcSave();showWordColors()">削除</button></div>').join('');
  const cs=wcCands();window.WCC=cs;const cand=cs.map((r,i)=>'<div class="wcr"><b>'+esc(r.s)+'</b><span class="small">'+r.c+'回</span><input type="color" value="#ffd400" onchange="wcAdd('+i+',this.value)"></div>').join('');
  m.innerHTML='<div style="background:var(--panel);border:1px solid var(--line);border-radius:14px;width:560px;max-width:94vw;max-height:84vh;overflow:auto;padding:18px"><div style="display:flex;align-items:center;margin-bottom:10px"><b style="flex:1">単語の色</b><button class="ib" onclick="document.getElementById(\'wcm\').remove()">閉じる</button></div>'
   +'<div class="wcr"><input id="wcw" type="text" placeholder="単語" style="flex:1"><input id="wcc" type="color" value="#ffd400"><button class="ib" onclick="wcNew()">追加</button></div>'
@@ -2274,14 +2295,16 @@ function kernPos(line,fs,mode){/* x of every letter (px) and the line's width, t
  else if(mode==='和文等幅'){for(let q=0;q<n;q++)k[q]=base+Math.max(0,1-adv[q])}
  const xs=[];let x=0;for(let q=0;q<n;q++){xs.push(x);x+=(adv[q]+(q<n-1?k[q]:0))*fs}return {xs,w:x}}
 function wnorm(t){const c=[],ix=[];for(let i=0;i<t.length;i++){let ch=t[i];if('ーっッ\n \u3000、。，．,.！？!?…~〜'.includes(ch))continue;if(ch>='ァ'&&ch<='ヶ')ch=String.fromCharCode(ch.charCodeAt(0)-0x60);c.push(ch);ix.push(i)}return {s:c.join(''),ix}}
-function wspans(text){const out=[];if(!WCOL.length||!text)return out;const n=wnorm(text),tk=new Array(text.length).fill(false);for(const r of WCOL){const w=wnorm(r.w).s;if(!w)continue;let k=n.s.indexOf(w);while(k>=0){const a=n.ix[k],b=n.ix[k+w.length-1]+1;let free=true;for(let j=a;j<b;j++)if(tk[j])free=false;if(free){for(let j=a;j<b;j++)tk[j]=true;out.push([a,b,r.c])}k=n.s.indexOf(w,k+w.length)}}return out.sort((x,y)=>x[0]-y[0])}
-function capSvg(txt,sp,u){const C=sp===1?['#2f6bff','#0b2a8f']:['#ff2d3d','#7d0014'];const T0=String(txt).replace(/[…⋯]/g,'...').replace(/‥/g,'..'),L=T0.split('\n'),fs=44,lh=fs*1.1,md=kernMode();const WS=wspans(T0),WC={};WS.forEach(([a,b,c])=>{for(let j=a;j<b;j++)WC[j]=c});const LS=[];{let o=0;L.forEach(x=>{LS.push(o);o+=x.length+1})}const KP=L.map(x=>kernPos(x,fs,md));const W=Math.max(40,Math.max(...KP.map(k=>k.w))+24),H=L.length*lh+34;
- const tx=(att,dx,dy,cc)=>'<text x="0" y="0" text-anchor="start" font-family="'+KFONT.replace(/'/g,"&quot;")+'" font-size="'+fs+'" font-weight="400" stroke-linejoin="round" stroke-linecap="round" '+att+'>'+L.map((x,k)=>{if(cc&&WS.length){return [...x].map((ch,q)=>'<tspan x="'+((W-KP[k].w)/2+KP[k].xs[q]+dx)+'" y="'+(fs+14+k*lh+dy)+'"'+(WC[LS[k]+q]?' fill="'+WC[LS[k]+q]+'"':'')+'>'+esc(ch)+'</tspan>').join('')}return '<tspan x="'+KP[k].xs.map(v=>(W-KP[k].w)/2+v+dx).join(' ')+'" y="'+(fs+14+k*lh+dy)+'">'+esc(x)+'</tspan>'}).join('')+'</text>';
+function wspans(text){const out=[];if(!WCOL.length||!text)return out;const n=wnorm(text),tk=new Array(text.length).fill(false);for(const r of WCOL){const w=wnorm(r.w).s;if(!w)continue;let k=n.s.indexOf(w);while(k>=0){const a=n.ix[k],b=n.ix[k+w.length-1]+1;let free=true;for(let j=a;j<b;j++)if(tk[j])free=false;if(free){for(let j=a;j<b;j++)tk[j]=true;out.push([a,b,r])}k=n.s.indexOf(w,k+w.length)}}return out.sort((x,y)=>x[0]-y[0])}
+function hexMix(c1,c2,f){const g=(c,i)=>parseInt(c.slice(1+i*2,3+i*2),16),h=i=>Math.round(g(c1,i)+(g(c2,i)-g(c1,i))*f).toString(16).padStart(2,'0');return '#'+h(0)+h(1)+h(2)}
+function wcAttr(w){if(!w)return '';const r=w.r;let s='';if(r.c)s+=' fill="'+(r.c2?hexMix(r.c,r.c2,w.f):r.c)+'"';if(r.o)s+=' stroke="'+r.o+'" stroke-width="3" paint-order="stroke"';else if(r.g)s+=' stroke="'+r.g+'" stroke-opacity=".55" stroke-width="7" paint-order="stroke"';return s}
+function capSvg(txt,sp,u){const C=sp===1?['#2f6bff','#0b2a8f']:['#ff2d3d','#7d0014'];const T0=String(txt).replace(/[…⋯]/g,'...').replace(/‥/g,'..'),L=T0.split('\n'),fs=44,lh=fs*1.1,md=kernMode();const WS=wspans(T0),WC={};WS.forEach(([a,b,r])=>{for(let j=a;j<b;j++)WC[j]={r,f:(j-a)/Math.max(b-a-1,1)}});const LS=[];{let o=0;L.forEach(x=>{LS.push(o);o+=x.length+1})}const KP=L.map(x=>kernPos(x,fs,md));const W=Math.max(40,Math.max(...KP.map(k=>k.w))+24),H=L.length*lh+34;
+ const tx=(att,dx,dy,cc)=>'<text x="0" y="0" text-anchor="start" font-family="'+KFONT.replace(/'/g,"&quot;")+'" font-size="'+fs+'" font-weight="400" stroke-linejoin="round" stroke-linecap="round" '+att+'>'+L.map((x,k)=>{if(cc&&WS.length){return [...x].map((ch,q)=>'<tspan x="'+((W-KP[k].w)/2+KP[k].xs[q]+dx)+'" y="'+(fs+14+k*lh+dy)+'"'+wcAttr(WC[LS[k]+q])+'>'+esc(ch)+'</tspan>').join('')}return '<tspan x="'+KP[k].xs.map(v=>(W-KP[k].w)/2+v+dx).join(' ')+'" y="'+(fs+14+k*lh+dy)+'">'+esc(x)+'</tspan>'}).join('')+'</text>';
  return '<svg viewBox="0 0 '+W+' '+H+'" style="height:'+Math.round(H*u)+'px;width:auto;overflow:visible;display:block">'
   +tx('fill="'+C[0]+'" stroke="'+C[0]+'" stroke-width="8"',3,4)+tx('fill="#fff" stroke="#fff" stroke-width="6"',0,0)+tx('fill="#000" stroke="'+C[1]+'" stroke-width="1.4" paint-order="stroke"',0,0,true)+'</svg>'}
 function capItem(txt,st,kind,sp){if(kind==='note'){return '<div class="capi" style="font-family:\'マティスEB(偽)\',\'Hiragino Sans\';color:#fff;-webkit-text-stroke:6px #000;paint-order:stroke fill">'+esc(txt)+'</div>'}
  return '<div class="capi" style="max-width:100%;display:flex;justify-content:center">'+capSvg(txt,sp,0.62)+'</div>'}
-function caption(t){const el=document.getElementById('cap');if(!el||CAPED)return;if(!TE||!STY){el.innerHTML='';return}let h='';
+function caption(t){const el=document.getElementById('cap');if(!el||CAPED)return;try{capCtl()}catch(e){}if(!TE||!STY){el.innerHTML='';return}let h='';
  let ac=findAct(t);if(!ac&&!au.paused){const a2=findAct(t+0.07);if(a2)ac=a2}if(ac&&!isDel(ac[0],ac[1])){const p=TE[ac[0]].pieces[ac[1]];h+=capItem(p.text,STY.speakers[Math.min(Math.max(p.speaker,0),STY.speakers.length-1)],'speaker',p.speaker)}
  for(const bid in TE){const b=TE[bid];b.pieces.forEach((p,i)=>{if(!p.deleted&&p.speaker<0&&t>=p.start&&t<pend(bid,i))h+=capItem(p.text,STY.speakers[0],'speaker',0);if(!p.deleted&&p.ov&&p.speaker>=0&&t>=p.start&&t<pend(bid,i))h+=capItem(p.text,STY.speakers[Math.min(p.speaker,STY.speakers.length-1)],'speaker',p.speaker)});
   (b.notes||[]).forEach(n=>{if(!n.deleted&&t>=n.start&&t<n.end)h+=capItem('※'+n.text,STY.note,'note',0)})}
@@ -2380,7 +2403,7 @@ setInterval(()=>{drawWave();drawDetail()},50);
  c.onpointermove=e=>{if(!drag)return;const t=Math.round(tAt(e)*100)/100;TE[drag.bid].pieces[drag.i].start=t;drag.t=t;au.paused&&(au.currentTime=t)};
  c.onpointerup=()=>{if(drag){dirty();renderTelops();seek(drag.t);WC=drag.t;drag=null}}})();
 let TGEN='',AUTOAN=false;async function loadTelops(){const r=await api('/api/telops');TGEN=r.gen||'';if(!r.auto){TE=null;document.getElementById('telopCard').style.display='none';return}
- EDIT=false;TN=r.names;STY=r.styles;FR=r.frame||[1920,1080];OFF=r.offset||0;HEARD=r.heard||[];UNDO=[];TE=JSON.parse(JSON.stringify(r.auto));fetch('/api/wordcolors').then(x=>x.json()).then(x=>{WCOL=Array.isArray(x)?x:[];CAPH='';const c=document.getElementById('cap');if(c)c.dataset.h=''}).catch(()=>{});if(!LOOKS.length)fetch('/api/looks').then(x=>x.json()).then(x=>{LOOKS=x||[]}).catch(()=>{});
+ EDIT=false;TN=r.names;STY=r.styles;FR=r.frame||[1920,1080];OFF=r.offset||0;HEARD=r.heard||[];UNDO=[];TE=JSON.parse(JSON.stringify(r.auto));fetch('/api/wordcolors').then(x=>x.json()).then(x=>{WCOL=Array.isArray(x)?x:[];CAPH='';const c=document.getElementById('cap');if(c)c.dataset.h=''}).catch(()=>{});
  for(const k in (r.edited||{}))if(TE[k]&&Math.abs(r.edited[k].a0-TE[k].a0)<0.3)TE[k]=r.edited[k];
  for(const k in TE){const A=r.auto[k],kp=TE[k].pm&&TE[k].parts;delete TE[k].v0;delete TE[k].v1;delete TE[k].parts;if(A&&A.v0!==undefined&&Math.abs((A.a0||0)-(TE[k].a0||0))<0.3){TE[k].v0=A.v0;TE[k].v1=A.v1;if(kp)TE[k].parts=kp;else if(A.parts)TE[k].parts=A.parts}else if(kp)TE[k].parts=kp}
  for(const k in TE)tlNorm(k);document.getElementById('telopCard').style.display='block';renderTelops();loadPeaks();if(!TLCL)tlOpen();attachAlt()}
@@ -2428,7 +2451,7 @@ function voiceMap(s0,s1){const V=vmask();if(!V)return null;const{M,CS,n,r}=V;con
  return f=>{const T=Math.min(Math.max(f,0),1)*tot;let lo=a,hi=b;while(lo<hi){const m=(lo+hi)>>1;if(CS[m+1]-CS[a]>=T&&(f>0||M[m]))hi=m;else lo=m+1}if(f<=0){while(lo<b&&!M[lo])lo++;return lo/r}return (lo+1)/r}}
 function pieceChips(bid){if(HC[bid])return HC[bid];const b=TE[bid],ps=b.pieces;const skipc=c=>/[、。,.！？!?「」『』（）()\s・…～~"]/.test(c);
  const ok=ps.filter(p=>p.speaker>=0);const R=segs().filter(g=>g.bid===bid);const lo=R.length?Math.min(...R.map(g=>g.a0)):(ok.length?Math.min(...ok.map(p=>p.start)):0),hi=R.length?Math.max(...R.map(g=>g.a1)):b.a1;const inR=t=>!R.length||R.some(g=>t>=g.a0-0.3&&t<=g.a1+0.3);
- const H=[];for(const s of HEARD){const s0=s[0],s1=s[1];if(s1<=lo-0.8||s0>=hi||s1<=s0)continue;const tx=(s[2]||'').replace(/\s+/g,'');const L=tx.length;const W=[];let WT=0;for(let k=0;k<L;k++){const w=skipc(tx[k])?0:moraW(tx[k]);W.push(w);WT+=w}let wc=0;const vm=voiceMap(s0,s1);for(let k=0;k<L;k++){if(skipc(tx[k]))continue;let cs,ce;if(vm){cs=vm(wc/(WT||1));ce=vm((wc+W[k])/(WT||1))}else{cs=s0+k/L*(s1-s0);ce=s0+(k+1)/L*(s1-s0)}wc+=W[k];if(ce<=lo-0.8||cs>=hi||!inR((cs+ce)/2))continue;H.push({c:tx[k],cs,ce})}}
+ const H=[];for(const s of HEARD){const s0=s[0],s1=s[1];if(s1<=lo-0.8||s0>=hi||s1<=s0)continue;const tx=(s[2]||'').replace(/\s+/g,'');const L=tx.length;const W=[];let WT=0;for(let k=0;k<L;k++){const w=skipc(tx[k])?0:moraW(tx[k]);W.push(w);WT+=w}let wc=0;const vm=voiceMap(s0,s1);for(let k=0;k<L;k++){if(skipc(tx[k]))continue;let cs,ce;if(vm){cs=vm(wc/(WT||1));ce=vm((wc+W[k])/(WT||1))}else{cs=s0+k/L*(s1-s0);ce=s0+(k+1)/L*(s1-s0)}wc+=W[k];if(cs>=hi)continue;if((cs+ce)/2<lo-0.3){if(ce<=lo-1.5)continue;const dd=Math.max(ce-cs,0.02);cs=lo;ce=lo+dd}else if(ce<=lo-0.8||!inR((cs+ce)/2))continue;H.push({c:tx[k],cs,ce})}}
  const D=[];ps.forEach((p,i)=>{if(p.speaker<0||(p.text||'').startsWith('※'))return;for(const c of (p.text||'').replace(/\n/g,''))if(!skipc(c))D.push({c,i})});
  const res=ps.map(()=>[]);if(!H.length||!D.length){return HC[bid]=res}
  const n=H.length,m=D.length,W=m+1,T=new Uint16Array((n+1)*W);
@@ -2527,7 +2550,7 @@ const unh={};((S&&S.report)?S.report.blocks:[]).forEach(b=>unh[b.id]=b.unheard||
   let sub=-1;b.pieces.forEach((p,i)=>{if(p.cut)return;if(b.parts&&b.parts.length){const ip=b.parts.findIndex(q=>p.start>=q[0]-0.3&&p.start<q[1]+0.1),sk=ip>=0?ip:b.parts.length;if(sk!==sub){sub=sk;h+='<div class="subh">'+esc(bname(bid))+'-'+zn(sk+1)+'</div>'}}const e=pend(bid,i);
    const ov=ovInfo(bid,i,p);
    h+='<div class="trow sp'+p.speaker+(ov?' lane2':'')+(EDTROW===bid+'_'+i?' edt':'')+(p.deleted?' del':'')+(SEL.has(bid+'_'+i)?' sel':'')+'" id="row_'+bid+'_'+i+'"><div class="ttime" onclick="selRow(event,\''+bid+'\','+i+')"><b>'+fmt(p.start)+'</b>'+(e-p.start).toFixed(1)+'秒'+fastBadge(p,e)+(p.deleted?'<button class="ib" onclick="event.stopPropagation();tdel(\''+bid+'\','+i+')">復元</button>':'')+'</div>'+(ov?'<div class="l2b">2列目 ↳ '+esc(ov)+'</div>':'')
-    +'<div class="vc"><div class="heardrow"><span class="hl">聞き取り</span>'+heardHtml(bid,i,p,e)+'</div><textarea rows="1" id="ta_'+bid+'_'+i+'" oninput="TE[\''+bid+'\'].pieces['+i+'].text=this.value;TE[\''+bid+'\'].pieces['+i+'].m=1;dirty();fit(this)" onkeydown="tkey(event,\''+bid+'\','+i+')" onchange="reline(\''+bid+'\',[TE[\''+bid+'\'].pieces['+i+']])" onfocus="seekRow(\''+bid+'\','+i+')" onbeforeinput="snapOnce()">'+esc(p.text)+'</textarea>'+srcSel(bid,i,p)+lookCtl(bid,i,p)+'</div>'
+    +'<div class="vc"><div class="heardrow"><span class="hl">聞き取り</span>'+heardHtml(bid,i,p,e)+'</div><textarea rows="1" id="ta_'+bid+'_'+i+'" oninput="TE[\''+bid+'\'].pieces['+i+'].text=this.value;TE[\''+bid+'\'].pieces['+i+'].m=1;dirty();fit(this)" onkeydown="tkey(event,\''+bid+'\','+i+')" onchange="reline(\''+bid+'\',[TE[\''+bid+'\'].pieces['+i+']])" onfocus="seekRow(\''+bid+'\','+i+')" onbeforeinput="snapOnce()">'+esc(p.text)+'</textarea>'+srcSel(bid,i,p)+'</div>'
     +'<select onchange="snap();TE[\''+bid+'\'].pieces['+i+'].speaker=parseInt(this.value);TE[\''+bid+'\'].pieces['+i+'].m=1;dirty();renderTelops()">'+TN.map((n,k)=>{const v=(k===TN.length-1)?-1:k;return '<option value="'+v+'"'+(p.speaker===v?' selected':'')+'>'+esc(n)+'</option>'}).join('')+'</select>'
     +laneCell(bid,i,p)+'</div>'+((DSEL&&DSEL[0]===bid&&DSEL[1]===i)?d2html():'')});
   h+='</div>'}
@@ -2611,7 +2634,8 @@ au.addEventListener('ended',pauseNow);
 refresh();setInterval(()=>refresh(),1200);
 let TLUH=0;try{TLUH=parseInt(localStorage.getItem('tluh')||'0')||0}catch(e){}
 let TLMX=null,TLSK=0,TLZ=90,TLSEL=null,TLDRAG=null,TLON=false,TLRAF=0,TLHOV=null,TLONS=null,TLH={ruler:22,wave:52,lane:40,lane2:22,gap:4};try{const q=parseInt(localStorage.getItem('tllane')||'0');if(q>=26&&q<=76){TLH.lane=q;TLH.lane2=Math.round(q*0.55)}}catch(e){}
-let FITK='';function fitDock(){const dk=document.getElementById('dock'),vw=document.getElementById('vwrap');if(!dk||!vw||dk.style.display==='none')return;const tlh=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--tlh'))||0,k=window.innerHeight+'_'+tlh;if(k===FITK)return;FITK=k;const av=Math.max(200,window.innerHeight-100-tlh);const rest=Math.max(dk.scrollHeight-vw.offsetHeight,120);const h=Math.max(70,Math.min(640,av-rest-14));document.documentElement.style.setProperty('--vwh',h+'px')}
+let FITK='';function fitDock(){const dk=document.getElementById('dock'),vw=document.getElementById('vwrap');if(!dk||!vw||dk.style.display==='none')return;const hd=document.querySelector('header'),top=(hd?hd.offsetHeight:50)+6,tlh=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--tlh'))||0,ar=parseFloat(vw.style.getPropertyValue('--ar'))||0.5625;dk.style.top=top+'px';const mh=Math.max(200,window.innerHeight-top-tlh-8);dk.style.maxHeight=mh+'px';const rest=Math.max(dk.scrollHeight-vw.offsetHeight,60);const k=[window.innerHeight,window.innerWidth,tlh,top,rest,ar].join('_');if(k===FITK)return;FITK=k;const h0=Math.max(70,mh-rest-26);const w=Math.round(Math.min(Math.max(h0*ar+26,360),window.innerWidth*0.5));const h=Math.max(70,Math.min(h0,(w-26)/ar));dk.style.width=w+'px';document.documentElement.style.setProperty('--vwh',Math.round(h)+'px')}
+setInterval(()=>{try{fitDock()}catch(e){}},300);
 window.addEventListener('resize',()=>fitDock());
 function tlLH(ln){return ln===2?TLH.lane2:TLH.lane}
 function tlWaveTop(){return TLH.ruler+8+2*(TLH.lane+TLH.gap)+2*(TLH.lane2+TLH.gap)+8}
