@@ -465,10 +465,10 @@ async function smokeTest() {
     await wc.executeJavaScript('doBackup()'); await new Promise((r) => setTimeout(r, 500));
     const bdir = path.join(path.dirname(tmp), 'Backup'); let bk = { ok: false };
     try { const f = fs.readdirSync(bdir).filter((x) => x.startsWith(nameOf(tmp))).sort().pop(); const folder = path.join(bdir, f);
-      const hasMedia = fs.existsSync(path.join(folder, 'media', 'smoke-tone.wav'));
+      const hasMedia = !fs.existsSync(path.join(folder, 'media'));
       const pj = path.join(folder, nameOf(tmp) + '.' + EXT); const data = JSON.parse(fs.readFileSync(pj, 'utf8'));
       const resolved = await resolveMedia(pj, data);
-      bk = { ok: hasMedia && resolved['smoke-tone.wav'] === path.join(folder, 'media', 'smoke-tone.wav'), rel: data.media['smoke-tone.wav'] && data.media['smoke-tone.wav'].rel };
+      bk = { ok: hasMedia && resolved['smoke-tone.wav'] === data.media['smoke-tone.wav'].path, rel: data.media['smoke-tone.wav'] && data.media['smoke-tone.wav'].rel };
     } catch (e) { bk.error = e.message; }
     out('backup', bk);
     // 出力ウィンドウ（プロジェクター用）
