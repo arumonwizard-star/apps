@@ -1191,6 +1191,7 @@ def main():
     unheard_out, telops_out = {}, dict(pre_out)
     auto_keep, merged_blocks, edited_out = {}, set(), {}
     head_pcs = {}
+    verbatim_ = {}
     telops_in = {}
     onsets_ = []
     if getattr(args, "onsets", None) and Path(args.onsets).exists():
@@ -1373,7 +1374,16 @@ def main():
                     pieces = _from_reference(ref_titles, c, at, offset, sub_ctx["spk"], pieces)
             if is_main and pp.get("_pieces") is None and bid in telops_in and abs(telops_in[bid].get("a0", -9) - pp.get("a0_orig", pp["a0"])) < 0.3 and _has_u(telops_in[bid]):
                 auto_keep[bid] = [dict(x) for x in pieces]
-                pieces = merge_user_edits(pieces, telops_in[bid]["pieces"])
+                if pp.get("_has_head") and not telops_in[bid].get("parts"):     # a head shot apart was just found: lay the edits over the new telops
+                    pieces = merge_user_edits(pieces, telops_in[bid]["pieces"])
+                else:           # a block changed by hand stays exactly as it was made (a new analysis never undoes it)
+                    _pr = telops_in[bid].get("parts") or []
+                    pieces = [dict(x) for x in telops_in[bid]["pieces"] if not x.get("deleted") and not x.get("cut") and (x.get("text") or "").strip()
+                              and not any(r_[0] - 0.3 <= x["start"] < r_[1] + 0.1 for r_ in _pr)]
+                    for x in pieces:
+                        x.setdefault("s0", x["start"])
+                        x.setdefault("s1", x["end"])
+                    verbatim_[bid] = [dict(x) for x in telops_in[bid]["pieces"] if not any(r_[0] - 0.3 <= x["start"] < r_[1] + 0.1 for r_ in _pr)]
                 merged_blocks.add(bid)
             if is_main:
                 try:        # no telop starts with 、。; a doubled phrase that does not fit the time is written once
@@ -1402,7 +1412,7 @@ def main():
                 edited_out[bid] = {"a0": pp["a0"], "a1": pp["a1"],
                                    "pieces": [dict({"start": round(x["start"], 3), "end": round(x["end"], 3), "text": x["text"], "speaker": int(x["speaker"])},
                                                   **({"alt": x["alt"], "src": x.get("src", "s")} if x.get("alt") and x.get("src") in ("s", "h") else {}),
-                                                  **({"_u": x["_u"]} if x.get("_u") else {})) for x in _pm],
+                                                  **({"_u": x["_u"]} if x.get("_u") else {})) for x in _pm] if bid not in verbatim_ else verbatim_[bid],
                                    "notes": telops_in[bid].get("notes", [])}
                 for k_ in ("c0", "c1"):
                     if k_ in telops_in[bid]:
@@ -1570,7 +1580,7 @@ def main():
     if args.edited_out and telops_in:
         import json as _json5
         keep_ = {k_: v_ for k_, v_ in telops_in.items() if k_ not in merged_blocks}
-        keep_ = {k_: v_ for k_, v_ in keep_.items() if k_ not in telops_out or not _has_u(v_)}
+        keep_ = {k_: v_ for k_, v_ in keep_.items() if k_ not in telops_out or abs(telops_out[k_].get("a0", -9) - v_.get("a0", -99)) < 0.3}
         keep_.update(edited_out)
         Path(args.edited_out).write_text(_json5.dumps(keep_, ensure_ascii=False, indent=1), encoding="utf-8")
     if args.telops_out:

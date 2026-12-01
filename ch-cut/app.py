@@ -1003,7 +1003,7 @@ def _block_sig(b, ends):
     ps = [(round(q.get("start", 0), 2), q.get("text", ""), q.get("speaker"), bool(q.get("deleted")), bool(q.get("ov")), q.get("src", "s"))
           for q in sorted(b.get("pieces", []), key=lambda q: (q.get("start", 0), q.get("text", "")))]
     nt = [(round(n.get("start", 0), 2), n.get("text", ""), bool(n.get("deleted"))) for n in b.get("notes", [])]
-    return (ps, nt, (round(b.get("a0", 0), 2), round(b.get("a1", 0), 2), b.get("c0"), b.get("c1")) if ends else None)
+    return (ps, nt, (round(b.get("a0", 0), 2), round(b.get("a1", 0), 2), b.get("c0"), b.get("c1")) if ends else (b.get("c0"), b.get("c1")))
 
 
 def flag_user(edited, auto):
