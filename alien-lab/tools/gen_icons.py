@@ -13,7 +13,7 @@ def face(key):
     L = f'C{cx-k*r*c:.1f} {y1:.1f} {cx-r:.1f} {yw+k*b*(1.0 if c>=1 else .95):.1f} {cx-r:.1f} {yw:.1f} C{cx-r:.1f} {yw-k*a:.1f} {cx-k*r:.1f} {y0:.1f} {cx} {y0:.1f}'
     return f'<path d="M{cx} {y0:.1f} {R} {L} Z" fill="url(#g)"/>'
 def alien(key, cx=512, cy=512, s=1.0):
-    eyes = '<ellipse cx="396" cy="474" rx="72" ry="112" transform="rotate(-22 396 474)" fill="#0d1210"/><ellipse cx="628" cy="474" rx="72" ry="112" transform="rotate(22 628 474)" fill="#0d1210"/>'
+    eyes = '<ellipse cx="402" cy="480" rx="74" ry="120" transform="rotate(-24 402 480)" fill="#0d1210"/><ellipse cx="622" cy="480" rx="74" ry="120" transform="rotate(24 622 480)" fill="#0d1210"/>'
     return f'<g transform="translate({cx} {cy}) scale({s}) translate(-512 -512)">{face(key)}{eyes}</g>'
 def svg(body): return f'<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">{DEFS}{body}</svg>'
 def app(k): return svg('<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>' + alien(k, s=.92))
