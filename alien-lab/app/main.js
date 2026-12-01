@@ -186,7 +186,7 @@ async function openPath(file) {
   let text; try { text = await fsp.readFile(file, 'utf8'); } catch (e) { log('開けない', file, e.message); return; }
   let data = null; try { data = JSON.parse(text); } catch {}
   const media = await resolveMedia(file, data);
-  stampIcon(file);
+  stampIcon(file); if (path.basename(path.dirname(file)) !== 'Backup' && fs.existsSync(path.join(path.dirname(file), 'Backup'))) stampFolder(path.dirname(file));
   createWindow({ path: file, text, media, name: nameOf(file) });
 }
 // プロジェクトファイルにだけ「書類」アイコンを直接つける（Finder がアプリのアイコンのままにしないため）
@@ -282,12 +282,10 @@ ipcMain.handle('al:backup', async (e, json, name) => {
     if (!d.path) { const s = await doSave(d, json, false, name); if (!s.ok) return s; }
     const stamp = new Date(); const pad = (n) => String(n).padStart(2, '0');
     const nm = nameOf(d.path), folder = path.join(path.dirname(d.path), 'Backup', `${nm} ${stamp.getFullYear()}-${pad(stamp.getMonth() + 1)}-${pad(stamp.getDate())} ${pad(stamp.getHours())}${pad(stamp.getMinutes())}${pad(stamp.getSeconds())}`);
-    await fsp.mkdir(path.join(folder, 'media'), { recursive: true });
+    await fsp.mkdir(folder, { recursive: true });
+    // 素材は複製しない（容量がかさばるため）。元の場所を指したままにする
     const data = JSON.parse(json); let n = 0;
-    for (const [mname, m] of Object.entries(data.media || {})) {
-      if (!m || !m.path) continue;
-      try { await fsp.copyFile(m.path, path.join(folder, 'media', mname)); m.rel = 'media/' + mname; n++; } catch (err) { log('バックアップ: コピーできない', m.path, err.message); }
-    }
+    for (const m of Object.values(data.media || {})) if (m && m.path) { m.rel = path.relative(folder, m.path).split(path.sep).join('/'); n++; }
     data.name = nm; await writeAtomic(path.join(folder, `${nm}.${EXT}`), JSON.stringify(data, null, 1));
     // 本体も保存しておく
     await doSave(d, json, false, name);
@@ -418,7 +416,7 @@ app.whenReady().then(async () => {
   screen.on('display-added', bcDisp); screen.on('display-removed', bcDisp); screen.on('display-metrics-changed', bcDisp);
   log('起動', app.getVersion(), bundlePath(), process.argv.slice(1).join(' '));
   // アイコン（アプリ・プロジェクトファイル）が古いまま残るのを防ぐ：版が変わったら Launch Services に登録し直す
-  try { if (app.isPackaged) { const mk = path.join(USER(), 'icon-ver'); let old = ''; try { old = fs.readFileSync(mk, 'utf8'); } catch {} if (old !== app.getVersion()) { const bp = bundlePath(); const ls = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'; try { fs.utimesSync(bp, new Date(), new Date()); } catch {} execFile(ls, ['-f', '-R', bp], () => { try { fs.writeFileSync(mk, app.getVersion()); } catch {} log('アイコン情報を更新'); }); } } } catch {}
+  try { if (app.isPackaged) { const mk = path.join(USER(), 'icon-ver'); let old = ''; try { old = fs.readFileSync(mk, 'utf8'); } catch {} if (old !== app.getVersion()) { const bp = bundlePath(); const ls = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'; try { fs.utimesSync(bp, new Date(), new Date()); } catch {} execFile(ls, ['-f', '-R', bp], () => { try { fs.writeFileSync(mk, app.getVersion()); } catch {} log('アイコン情報を更新'); try { for (const p of (readState().recent || [])) if (fs.existsSync(p)) { stampIcon(p); const dd = path.dirname(p); if (fs.existsSync(path.join(dd, 'Backup'))) stampFolder(dd); } } catch {} }); } } } catch {}
   chooseUI(); registerProtocol(); buildMenu();
   const ok = new Set(['media', 'midi', 'midiSysex', 'fullscreen', 'local-fonts', 'clipboard-read', 'clipboard-sanitized-write', 'window-management', 'speaker-selection', 'pointerLock', 'keyboardLock']);
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(ok.has(perm)));
