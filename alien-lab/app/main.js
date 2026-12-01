@@ -1,7 +1,7 @@
 // Alien Lab（Mac アプリ）
 //  画面は ui/index.html（Light Operator と同じもの）。新しい版は GitHub から自動で取り込む。
 //  プロジェクトは .alienlab ファイル。ダブルクリックでそのプロジェクトのオペ画面が開く。
-const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, session, shell, net, screen } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, session, shell, net, screen, clipboard } = require('electron');
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
@@ -330,6 +330,12 @@ ipcMain.handle('al:rstate', async (e, body) => { const d = docOf(e); if (d !== l
 ipcMain.on('al:rframe', (e, buf) => { const d = docOf(e); if (d === lastActive) remote.frame(Buffer.from(buf)); });
 
 // ---------- メニュー ----------
+async function copyDiag() {
+  let tail = ''; try { tail = fs.readFileSync(LOGF(), 'utf8').split('\n').slice(-150).join('\n'); } catch {}
+  let ui = ''; try { const d = lastActive; if (d && !d.win.isDestroyed()) ui = await d.win.webContents.executeJavaScript('JSON.stringify({ver:typeof VERSION!=="undefined"?VERSION:"",cams:(settings.cameras||[]).map(c=>({n:c.name,on:c.online,t:c.type})),outs:(settings.outputs||[]).map(o=>({n:o.name,s:o.screen||""})),screens:typeof SCREENS!=="undefined"?SCREENS:[],cues:(function(){let n=0;try{walkAll(()=>n++)}catch(e){}return n})(),logs:(LOG||[]).slice(-60)})'); } catch (e) { ui = 'UI取得失敗 ' + e.message; }
+  const txt = ['=== Alien Lab 診断情報 ===', `本体 ${app.getVersion()} / Electron ${process.versions.electron} / macOS ${os.release()} ${process.arch}`, `場所 ${bundlePath()}`, `ディスプレイ ${JSON.stringify(screen.getAllDisplays().map((q) => ({ l: q.label, b: q.bounds, s: q.scaleFactor })))}`, `UI ${ui}`, '--- ログ(末尾150行) ---', tail].join('\n');
+  clipboard.writeText(txt); log('診断情報をコピー');
+}
 const send = (cmd) => { const w = BrowserWindow.getFocusedWindow(); const d = (w && !w.isDestroyed() && docs.get(w.webContents.id)) || lastActive; if (d && !d.win.isDestroyed()) d.win.webContents.send('al:menu', cmd); };
 function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
@@ -347,6 +353,7 @@ function buildMenu() {
     { label: '編集', submenu: [{ role: 'undo', label: '取り消す' }, { role: 'redo', label: 'やり直す' }, { type: 'separator' }, { role: 'cut', label: 'カット' }, { role: 'copy', label: 'コピー' }, { role: 'paste', label: 'ペースト' }, { role: 'selectAll', label: 'すべてを選択' }] },
     { label: '表示', submenu: [{ role: 'togglefullscreen', label: 'フルスクリーン' }, { type: 'separator' }, { role: 'toggleDevTools', label: '開発者ツール' }] },
     { role: 'windowMenu', label: 'ウインドウ' },
+    { label: 'ヘルプ', submenu: [{ label: '診断情報をコピー', accelerator: 'Alt+Cmd+D', click: () => copyDiag() }] },
   ]));
 }
 
