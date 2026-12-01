@@ -998,6 +998,49 @@ def list_looks():
     return out
 
 
+APP_KEYS = ("font", "fontFace", "bold", "italic", "fontColor", "strokeColor", "strokeWidth", "shadowColor", "shadowOffset", "shadowBlurRadius")
+
+
+def list_appearances():
+    """Text appearances / formats (font, colour, outline, shadow ...) used in the finished Final Cut projects, kept in presets/appearances.json
+    and looked at again once a day."""
+    cache = HERE / "presets" / "appearances.json"
+    try:
+        if cache.exists() and time.time() - cache.stat().st_mtime < 86400:
+            return json.loads(cache.read_text(encoding="utf-8"))
+    except Exception:   # noqa: BLE001
+        pass
+    import collections
+    import re as _re
+    cnt = collections.Counter()
+    files = []
+    for root in (Path("/Volumes/編集用/外出CH"), Path.home() / "Desktop", HERE / "presets"):
+        try:
+            files += list(root.glob("*.fcpxmld/Info.fcpxml")) + list(root.glob("*/*.fcpxmld/Info.fcpxml")) + list(root.glob("*.fcpxml"))
+        except Exception:   # noqa: BLE001
+            continue
+    for f in files:
+        try:
+            txt = f.read_text(encoding="utf-8", errors="ignore")
+        except Exception:   # noqa: BLE001
+            continue
+        for m in _re.finditer(r"<text-style\s([^>]*?)/?>", txt):
+            at = dict(_re.findall(r'([A-Za-z]+)="([^"]*)"', m.group(1)))
+            if "ref" in at or "font" not in at:
+                continue
+            d = {k: at[k] for k in APP_KEYS if k in at}
+            if d.get("font") == "Helvetica":
+                continue
+            cnt[json.dumps(d, ensure_ascii=False, sort_keys=True)] += 1
+    out = [{"attrs": json.loads(k), "n": n} for k, n in cnt.most_common(60)]
+    if out:
+        try:
+            cache.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+        except Exception:   # noqa: BLE001
+            pass
+    return out
+
+
 def telop_styles(p):
     """What the telop templates look like, for the preview in the editor."""
     out = {"speakers": [], "laugh": None, "note": None}
@@ -1284,6 +1327,8 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/wordcolors":
             p = STATE["project"]
             return self._json(read_json(project_dir(p) / "wordcolors.json", []) if p else [])
+        elif self.path == "/api/appearances":
+            return self._json(list_appearances())
         elif self.path == "/api/looks":
             return self._json(list_looks())
         elif self.path == "/api/state":
@@ -1872,8 +1917,8 @@ th{color:var(--mute);font-size:12px;font-weight:600}tr:last-child td{border-bott
 .warnbox{background:rgba(240,179,74,.12);border:1px solid rgba(240,179,74,.45);border-radius:10px;padding:10px 14px;margin-bottom:16px}
 .empty{color:var(--mute);padding:30px;text-align:center}
 .thead{padding:14px 16px 6px}.thead h3{margin:0 0 4px}
-#dock{position:fixed;right:14px;top:84px;width:420px;max-height:calc(100vh - 100px - var(--tlh,0px));overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;z-index:30;padding:12px;box-shadow:0 8px 30px #0008}
-.main.docked{padding-right:456px}
+#dock{position:fixed;right:0;top:84px;border-radius:0 0 0 14px!important;width:420px;max-height:calc(100vh - 100px - var(--tlh,0px));overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;z-index:30;padding:12px;box-shadow:0 8px 30px #0008}
+.main.docked{padding-right:var(--dkw,436px)}.lpanel{position:fixed;left:0;top:var(--hdh,50px);bottom:var(--tlh,0px);width:calc(100vw - var(--dkw,436px));z-index:35;background:var(--bg,#16171c);overflow:auto;padding:18px 24px;border-right:1px solid var(--line)}.apgrid{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}.apchip{font-size:22px;font-weight:900;background:#000;border-radius:6px;padding:2px 10px}
 .vwrap{width:fit-content;max-width:100%;margin:0 auto}
 #vid{max-height:38vh;max-width:100%;min-height:80px;min-width:140px}
 .trow.del{opacity:.45}.trow.del textarea{text-decoration:line-through}.trow.sel{background:#33384a;outline:1px solid #6b7dff}
@@ -2250,27 +2295,36 @@ function capCtl(){const el=document.getElementById('capctl');if(!el)return;const
 function setLook(v){const p=capTarget();if(!p)return;snap();if(v)p.style=v;else delete p.style;p.m=1;dirty();CCSIG='';renderTelops();caption(au.currentTime)}
 function setSize(v){const p=capTarget();if(!p)return;snap();const n=parseFloat(String(v).replace(/[０-９．]/g,c=>c==='．'?'.':String.fromCharCode(c.charCodeAt(0)-65248)));if(n>0&&Math.abs(n-1)>0.004)p.sc=Math.round(n*100)/100;else delete p.sc;p.m=1;dirty();CCSIG='';renderTelops();caption(au.currentTime)}
 function cropImg(im){try{const c=document.createElement('canvas'),w=c.width=im.naturalWidth,h=c.height=im.naturalHeight,x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,w,h).data;let x0=w,y0=h,x1=-1,y1=-1;for(let y=0;y<h;y++)for(let q=0;q<w;q++){const k=(y*w+q)*4;if(d[k+3]>12&&d[k]+d[k+1]+d[k+2]>45){if(q<x0)x0=q;if(q>x1)x1=q;if(y<y0)y0=y;if(y>y1)y1=y}}if(x1<0)return;const c2=document.createElement('canvas');c2.width=x1-x0+1;c2.height=y1-y0+1;c2.getContext('2d').drawImage(c,x0,y0,c2.width,c2.height,0,0,c2.width,c2.height);im.src=c2.toDataURL();im.onload=null}catch(e){}}
-function showLooks(){let m=document.getElementById('lkm');if(m)m.remove();m=document.createElement('div');m.id='lkm';m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center';m.onclick=e=>{if(e.target===m)m.remove()};
+function showLooks(){let m=document.getElementById('lkm');if(m)m.remove();{const o=document.getElementById('wcm');if(o)o.remove()}m=document.createElement('div');m.id='lkm';m.className='lpanel';
  const tgt=capTarget(),cur=tgt&&tgt.speaker>=0?(tgt.style||''):'';
  const card=l=>'<div class="lkc'+(l.moti===cur?' on':'')+'" '+(tgt&&tgt.speaker>=0&&l.group==='【CH】ツッコミ'?'onclick="setLook(\''+esc(l.moti)+'\');document.getElementById(\'lkm\').remove()"':'')+'><div class="lki"><img crossorigin="anonymous" src="'+l.img+'" onload="cropImg(this)"></div><div>'+esc(l.folder)+'</div></div>';
  const gs=[];LOOKS.forEach(l=>{let g=gs.find(x=>x[0]===l.group);if(!g)gs.push(g=[l.group,[]]);g[1].push(l)});
- m.innerHTML='<div style="background:var(--panel);border:1px solid var(--line);border-radius:14px;width:900px;max-width:94vw;max-height:84vh;overflow:auto;padding:18px"><div style="display:flex;align-items:center;margin-bottom:10px"><b style="flex:1">テロップ一覧</b><button class="ib" onclick="document.getElementById(\'lkm\').remove()">閉じる</button></div>'+(gs.length?gs.map(g=>'<div class="lkh">'+esc(g[0])+'</div><div class="lkg">'+g[1].map(card).join('')+'</div>').join(''):'<span class="small">ライブラリを読み込めません</span>')+'</div>';document.body.appendChild(m)}
+ m.innerHTML='<div style="display:flex;align-items:center;margin-bottom:10px"><b style="flex:1">テロップ一覧</b><button class="ib" onclick="document.getElementById(\'lkm\').remove()">閉じる</button></div>'+(gs.length?gs.map(g=>'<div class="lkh">'+esc(g[0])+'</div><div class="lkg">'+g[1].map(card).join('')+'</div>').join(''):'<span class="small">ライブラリを読み込めません</span>');document.body.appendChild(m)}
 let LKSIG='';function lookPoll(){fetch('/api/looks').then(x=>x.json()).then(x=>{if(!Array.isArray(x))return;const s=x.map(l=>l.group+'/'+l.folder+'/'+l.v).join('|');if(s===LKSIG)return;LKSIG=s;LOOKS=x;CCSIG='';if(document.getElementById('lkm'))showLooks()}).catch(()=>{})}
-setInterval(lookPoll,15000);lookPoll();
+setInterval(lookPoll,86400000);lookPoll();loadApps();
 
 function wcSave(){api('/api/wordcolors',{rows:WCOL});CAPH='';const c=document.getElementById('cap');if(c)c.dataset.h='';caption(au.currentTime)}
-function wcCands(){const cnt={};for(const b of Object.values(TE||{}))for(const p of b.pieces){if(p.deleted||p.speaker<0||!p.text)continue;const t=wnorm(p.text.replace(/\n/g,'')).s,seen=new Set();for(let n=2;n<=6;n++)for(let i=0;i+n<=t.length;i++)seen.add(t.substr(i,n));seen.forEach(s=>{cnt[s]=(cnt[s]||0)+1})}
- const rows=Object.entries(cnt).filter(([s,c])=>c>=2&&(s.length>=3||/[^ぁ-ん]/.test(s))&&!WCOL.some(r=>wnorm(r.w).s===s)).map(([s,c])=>({s,c,v:c*s.length}));rows.sort((a,b)=>b.v-a.v);const out=[];for(const r of rows){if(out.some(o=>(o.s.includes(r.s)&&o.c>=r.c)||(r.s.includes(o.s)&&r.c>=o.c)))continue;out.push(r);if(out.length>=20)break}return out}
-function showWordColors(){let m=document.getElementById('wcm');if(m)m.remove();m=document.createElement('div');m.id='wcm';m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center';m.onclick=e=>{if(e.target===m)m.remove()};
- const row=(w,c,n,i)=>'<div class="wcr"><b>'+esc(w)+'</b><span class="small">'+n+'</span><input type="color" value="'+c+'" onchange="wcSet('+i+',this.value)"></div>';
- const opt=(i,k,lab,def)=>WCOL[i][k]?'<input type="color" value="'+WCOL[i][k]+'" onchange="WCOL['+i+'].'+k+'=this.value;wcSave()"><button class="ib" onclick="delete WCOL['+i+'].'+k+';wcSave();showWordColors()">'+lab+'解除</button>':'<button class="ib" onclick="WCOL['+i+'].'+k+'=\''+def+'\';wcSave();showWordColors()">'+lab+'</button>';
- const cur=WCOL.map((r,i)=>'<div class="wcr" style="flex-wrap:wrap"><b>'+esc(r.w)+'</b><input type="color" value="'+r.c+'" onchange="WCOL['+i+'].c=this.value;wcSave()">'+opt(i,'c2','グラデーション','#ffffff')+opt(i,'o','縁取り','#000000')+opt(i,'g','グロー','#ffffff')+'<button class="ib" onclick="WCOL.splice('+i+',1);wcSave();showWordColors()">削除</button></div>').join('');
- const cs=wcCands();window.WCC=cs;const cand=cs.map((r,i)=>'<div class="wcr"><b>'+esc(r.s)+'</b><span class="small">'+r.c+'回</span><input type="color" value="#ffd400" onchange="wcAdd('+i+',this.value)"></div>').join('');
- m.innerHTML='<div style="background:var(--panel);border:1px solid var(--line);border-radius:14px;width:560px;max-width:94vw;max-height:84vh;overflow:auto;padding:18px"><div style="display:flex;align-items:center;margin-bottom:10px"><b style="flex:1">単語の色</b><button class="ib" onclick="document.getElementById(\'wcm\').remove()">閉じる</button></div>'
+let APPS=[];function loadApps(){fetch('/api/appearances').then(x=>x.json()).then(x=>{if(Array.isArray(x))APPS=x}).catch(()=>{})}
+function rgbHex(s){const v=String(s||'1 1 1 1').split(/\s+/).map(Number);return '#'+[0,1,2].map(k=>Math.round(Math.max(0,Math.min(1,v[k]||0))*255).toString(16).padStart(2,'0')).join('')}
+function apLabel(a){return (a.font||'')+' '+(a.fontFace||'')+' '+rgbHex(a.fontColor)+(a.shadowColor?' 影':'')+(a.strokeColor?' 縁':'')}
+function apSel(cur,fn){return '<select onchange="'+fn+'">'+'<option value="">アピアランス</option>'+APPS.map((a,k)=>'<option value="'+k+'"'+(cur&&JSON.stringify(cur)===JSON.stringify(a.attrs)?' selected':'')+'>'+esc(apLabel(a.attrs))+'</option>').join('')+'</select>'}
+function lev1(a,b){if(a===b)return true;if(Math.abs(a.length-b.length)>1||Math.min(a.length,b.length)<3)return false;let i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;if(a.length===b.length)return a.slice(i+1)===b.slice(i+1);const s=a.length>b.length?a:b,t=a.length>b.length?b:a;return s.slice(i+1)===t.slice(i)}
+function wcCands(){const cnt={};for(const b of Object.values(TE||{})){for(const p of b.pieces){if(p.deleted||p.speaker<0||!p.text)continue;const seen=new Set();for(const o of wsplit(p.text.replace(/\n/g,''))){const s=wnorm(o.w).s;if(s.length<2||seen.has(s+o.w))continue;seen.add(s+o.w);(cnt[s]=cnt[s]||{s,n:0,f:{}}).n++;cnt[s].f[o.w]=(cnt[s].f[o.w]||0)+1}}
+  for(const n of (b.notes||[])){if(n.deleted||!n.text)continue;const s=wnorm(n.text).s;if(s.length>=2)(cnt[s]=cnt[s]||{s,n:0,f:{}}).n++}}
+ const have=new Set();WCOL.forEach(r=>[r.w].concat(r.v||[]).forEach(w=>have.add(wnorm(w).s)));
+ const arr=Object.values(cnt).sort((a,b)=>b.n-a.n);const cl=[];for(const x of arr){const g=cl.find(c=>lev1(c.s,x.s));if(g){g.n+=x.n;for(const k in x.f)g.f[k]=(g.f[k]||0)+x.f[k]}else cl.push({s:x.s,n:x.n,f:Object.assign({},x.f)})}
+ return cl.filter(c=>c.n>=2&&![...have].some(h=>lev1(h,c.s))).map(c=>{const ws=Object.entries(c.f).sort((a,b)=>b[1]-a[1]).map(e=>e[0]);return {w:ws[0]||c.s,v:ws.slice(1),n:c.n,v_:c.n*c.s.length}}).sort((a,b)=>b.v_-a.v_).slice(0,24)}
+function showWordColors(){let m=document.getElementById('wcm');if(!m){m=document.createElement('div');m.id='wcm';m.className='lpanel';document.body.appendChild(m)}if(!APPS.length)loadApps();{const o=document.getElementById('lkm');if(o)o.remove()}
+ const chips=APPS.map(a=>{const t=a.attrs,sh=t.shadowColor?'text-shadow:0 0 6px '+rgbHex(t.shadowColor)+',0 0 2px '+rgbHex(t.shadowColor):'';return '<span class="apchip" title="'+esc(apLabel(t))+'" style="color:'+rgbHex(t.fontColor)+';'+sh+(t.strokeColor?';-webkit-text-stroke:1px '+rgbHex(t.strokeColor):'')+'">あア漢</span>'}).join('');
+ const cur=WCOL.map((r,i)=>'<div class="wcr" style="flex-wrap:wrap"><b>'+esc(r.w)+'</b>'+((r.v||[]).length?'<span class="small">他'+r.v.length+'</span>':'')+'<input type="color" value="'+(r.c||'#ffd400')+'" onchange="WCOL['+i+'].c=this.value;wcSave()">'+apSel(r.ap,'wcAp('+i+',this.value)')+'<button class="ib" onclick="WCOL.splice('+i+',1);wcSave();showWordColors()">削除</button></div>').join('');
+ const cs=wcCands();window.WCC=cs;const cand=cs.map((r,i)=>'<div class="wcr"><b>'+esc(r.w)+'</b>'+(r.v.length?'<span class="small">'+esc(r.v.join('・'))+'</span>':'')+'<span class="small">'+r.n+'回</span><input type="color" value="#ffd400" id="wcc'+i+'">'+apSel(null,'wcAdd('+i+',this.value)')+'<button class="ib" onclick="wcAdd('+i+',\'\')">追加</button></div>').join('');
+ m.innerHTML='<div style="display:flex;align-items:center;margin-bottom:10px"><b style="flex:1">単語の色</b><button class="ib" onclick="document.getElementById(\'wcm\').remove()">閉じる</button></div>'
+  +'<div class="apgrid">'+(chips||'<span class="small">保存されたアピアランスがありません</span>')+'</div>'
   +'<div class="wcr"><input id="wcw" type="text" placeholder="単語" style="flex:1"><input id="wcc" type="color" value="#ffd400"><button class="ib" onclick="wcNew()">追加</button></div>'
-  +(cur?'<div class="small" style="margin:10px 0 4px">設定中</div>'+cur:'')+'<div class="small" style="margin:10px 0 4px">よく出る単語</div>'+(cand||'<span class="small">なし</span>')+'</div>';document.body.appendChild(m)}
+  +(cur?'<div class="subh">設定中</div>'+cur:'')+'<div class="subh">テロップに出る単語</div>'+(cand||'<span class="small">なし</span>')}
+function wcAp(i,k){const r=WCOL[i];if(k==='')delete r.ap;else{r.ap=APPS[+k].attrs;r.c=rgbHex(r.ap.fontColor)}wcSave();showWordColors()}
 function wcNew(){const w=document.getElementById('wcw').value.trim(),c=document.getElementById('wcc').value;if(!w)return;WCOL.push({w,c});wcSave();showWordColors()}
-function wcAdd(i,c){const r=window.WCC[i];if(!r)return;WCOL.push({w:r.s,c});wcSave();showWordColors()}
+function wcAdd(i,k){const r=window.WCC[i];if(!r)return;const o={w:r.w,c:document.getElementById('wcc'+i).value};if(r.v.length)o.v=r.v;if(k!==''&&APPS[+k]){o.ap=APPS[+k].attrs;o.c=rgbHex(o.ap.fontColor)}WCOL.push(o);wcSave();showWordColors()}
 function hasAlt(p){return p.alt!==undefined&&p.speaker>=0&&String(p.alt).replace(/\s/g,'')!==String(p.text||'').replace(/\s/g,'')}
 let CAPED=false;
 function capTarget(){if(!TE)return null;const ac=findAct(au.currentTime);if(ac)return TE[ac[0]].pieces[ac[1]];return tlSel()}
@@ -2295,9 +2349,9 @@ function kernPos(line,fs,mode){/* x of every letter (px) and the line's width, t
  else if(mode==='和文等幅'){for(let q=0;q<n;q++)k[q]=base+Math.max(0,1-adv[q])}
  const xs=[];let x=0;for(let q=0;q<n;q++){xs.push(x);x+=(adv[q]+(q<n-1?k[q]:0))*fs}return {xs,w:x}}
 function wnorm(t){const c=[],ix=[];for(let i=0;i<t.length;i++){let ch=t[i];if('ーっッ\n \u3000、。，．,.！？!?…~〜'.includes(ch))continue;if(ch>='ァ'&&ch<='ヶ')ch=String.fromCharCode(ch.charCodeAt(0)-0x60);c.push(ch);ix.push(i)}return {s:c.join(''),ix}}
-function wspans(text){const out=[];if(!WCOL.length||!text)return out;const n=wnorm(text),tk=new Array(text.length).fill(false);for(const r of WCOL){const w=wnorm(r.w).s;if(!w)continue;let k=n.s.indexOf(w);while(k>=0){const a=n.ix[k],b=n.ix[k+w.length-1]+1;let free=true;for(let j=a;j<b;j++)if(tk[j])free=false;if(free){for(let j=a;j<b;j++)tk[j]=true;out.push([a,b,r])}k=n.s.indexOf(w,k+w.length)}}return out.sort((x,y)=>x[0]-y[0])}
+function wspans(text){const out=[];if(!WCOL.length||!text)return out;const n=wnorm(text),tk=new Array(text.length).fill(false);for(const r of WCOL)for(const w0 of [r.w].concat(r.v||[])){const w=wnorm(w0).s;if(!w)continue;let k=n.s.indexOf(w);while(k>=0){const a=n.ix[k],b=n.ix[k+w.length-1]+1;let free=true;for(let j=a;j<b;j++)if(tk[j])free=false;if(free){for(let j=a;j<b;j++)tk[j]=true;out.push([a,b,r])}k=n.s.indexOf(w,k+w.length)}}return out.sort((x,y)=>x[0]-y[0])}
 function hexMix(c1,c2,f){const g=(c,i)=>parseInt(c.slice(1+i*2,3+i*2),16),h=i=>Math.round(g(c1,i)+(g(c2,i)-g(c1,i))*f).toString(16).padStart(2,'0');return '#'+h(0)+h(1)+h(2)}
-function wcAttr(w){if(!w)return '';const r=w.r;let s='';if(r.c)s+=' fill="'+(r.c2?hexMix(r.c,r.c2,w.f):r.c)+'"';if(r.o)s+=' stroke="'+r.o+'" stroke-width="3" paint-order="stroke"';else if(r.g)s+=' stroke="'+r.g+'" stroke-opacity=".55" stroke-width="7" paint-order="stroke"';return s}
+function wcAttr(w){if(!w)return '';const r=w.r,t=r.ap||{};let s='';const c=r.c||(t.fontColor?rgbHex(t.fontColor):'');if(c)s+=' fill="'+c+'"';if(t.strokeColor)s+=' stroke="'+rgbHex(t.strokeColor)+'" stroke-width="3" paint-order="stroke"';else if(t.shadowColor)s+=' stroke="'+rgbHex(t.shadowColor)+'" stroke-opacity=".55" stroke-width="7" paint-order="stroke"';return s}
 function capSvg(txt,sp,u){const C=sp===1?['#2f6bff','#0b2a8f']:['#ff2d3d','#7d0014'];const T0=String(txt).replace(/[…⋯]/g,'...').replace(/‥/g,'..'),L=T0.split('\n'),fs=44,lh=fs*1.1,md=kernMode();const WS=wspans(T0),WC={};WS.forEach(([a,b,r])=>{for(let j=a;j<b;j++)WC[j]={r,f:(j-a)/Math.max(b-a-1,1)}});const LS=[];{let o=0;L.forEach(x=>{LS.push(o);o+=x.length+1})}const KP=L.map(x=>kernPos(x,fs,md));const W=Math.max(40,Math.max(...KP.map(k=>k.w))+24),H=L.length*lh+34;
  const tx=(att,dx,dy,cc)=>'<text x="0" y="0" text-anchor="start" font-family="'+KFONT.replace(/'/g,"&quot;")+'" font-size="'+fs+'" font-weight="400" stroke-linejoin="round" stroke-linecap="round" '+att+'>'+L.map((x,k)=>{if(cc&&WS.length){return [...x].map((ch,q)=>'<tspan x="'+((W-KP[k].w)/2+KP[k].xs[q]+dx)+'" y="'+(fs+14+k*lh+dy)+'"'+wcAttr(WC[LS[k]+q])+'>'+esc(ch)+'</tspan>').join('')}return '<tspan x="'+KP[k].xs.map(v=>(W-KP[k].w)/2+v+dx).join(' ')+'" y="'+(fs+14+k*lh+dy)+'">'+esc(x)+'</tspan>'}).join('')+'</text>';
  return '<svg viewBox="0 0 '+W+' '+H+'" style="height:'+Math.round(H*u)+'px;width:auto;overflow:visible;display:block">'
@@ -2451,15 +2505,15 @@ function voiceMap(s0,s1){const V=vmask();if(!V)return null;const{M,CS,n,r}=V;con
  return f=>{const T=Math.min(Math.max(f,0),1)*tot;let lo=a,hi=b;while(lo<hi){const m=(lo+hi)>>1;if(CS[m+1]-CS[a]>=T&&(f>0||M[m]))hi=m;else lo=m+1}if(f<=0){while(lo<b&&!M[lo])lo++;return lo/r}return (lo+1)/r}}
 function pieceChips(bid){if(HC[bid])return HC[bid];const b=TE[bid],ps=b.pieces;const skipc=c=>/[、。,.！？!?「」『』（）()\s・…～~"]/.test(c);
  const ok=ps.filter(p=>p.speaker>=0);const R=segs().filter(g=>g.bid===bid);const lo=R.length?Math.min(...R.map(g=>g.a0)):(ok.length?Math.min(...ok.map(p=>p.start)):0),hi=R.length?Math.max(...R.map(g=>g.a1)):b.a1;const inR=t=>!R.length||R.some(g=>t>=g.a0-0.3&&t<=g.a1+0.3);
- const H=[];for(const s of HEARD){const s0=s[0],s1=s[1];if(s1<=lo-0.8||s0>=hi||s1<=s0)continue;const tx=(s[2]||'').replace(/\s+/g,'');const L=tx.length;const W=[];let WT=0;for(let k=0;k<L;k++){const w=skipc(tx[k])?0:moraW(tx[k]);W.push(w);WT+=w}let wc=0;const vm=voiceMap(s0,s1);for(let k=0;k<L;k++){if(skipc(tx[k]))continue;let cs,ce;if(vm){cs=vm(wc/(WT||1));ce=vm((wc+W[k])/(WT||1))}else{cs=s0+k/L*(s1-s0);ce=s0+(k+1)/L*(s1-s0)}wc+=W[k];if(cs>=hi)continue;if((cs+ce)/2<lo-0.3){if(ce<=lo-1.5)continue;const dd=Math.max(ce-cs,0.02);cs=lo;ce=lo+dd}else if(ce<=lo-0.8||!inR((cs+ce)/2))continue;H.push({c:tx[k],cs,ce})}}
+ const H=[];for(const s of HEARD){const s0=s[0],s1=s[1];if(s1<=lo-0.8||s0>=hi||s1<=s0)continue;const tx=(s[2]||'').replace(/\s+/g,'');const L=tx.length;const W=[];let WT=0;for(let k=0;k<L;k++){const w=skipc(tx[k])?0:moraW(tx[k]);W.push(w);WT+=w}let wc=0;const vm=voiceMap(s0,s1);for(let k=0;k<L;k++){if(skipc(tx[k]))continue;let cs,ce;if(vm){cs=vm(wc/(WT||1));ce=vm((wc+W[k])/(WT||1))}else{cs=s0+k/L*(s1-s0);ce=s0+(k+1)/L*(s1-s0)}wc+=W[k];let early=false;if(cs>=hi)continue;if((cs+ce)/2<lo-0.3){early=ce<=lo-1.5;if(early&&s1<=lo)continue;const dd=Math.max(ce-cs,0.02);cs=lo;ce=lo+dd}else if(ce<=lo-0.8||!inR((cs+ce)/2))continue;H.push({c:tx[k],cs,ce,early})}}
  const D=[];ps.forEach((p,i)=>{if(p.speaker<0||(p.text||'').startsWith('※'))return;for(const c of (p.text||'').replace(/\n/g,''))if(!skipc(c))D.push({c,i})});
  const res=ps.map(()=>[]);if(!H.length||!D.length){return HC[bid]=res}
  const n=H.length,m=D.length,W=m+1,T=new Uint16Array((n+1)*W);
  for(let x=n-1;x>=0;x--)for(let y=m-1;y>=0;y--)T[x*W+y]=H[x].c===D[y].c?T[(x+1)*W+y+1]+1:Math.max(T[(x+1)*W+y],T[x*W+y+1]);
  const own=new Array(n).fill(-1);{let x=0,y=0;while(x<n&&y<m){if(H[x].c===D[y].c){own[x]=D[y].i;x++;y++}else if(T[(x+1)*W+y]>=T[x*W+y+1])x++;else y++}}
  let cur=-1;for(let x=0;x<n;x++){const tm=(H[x].cs+H[x].ce)/2;let tp=-1;for(let q=0;q<ps.length;q++)if(ps[q].speaker>=0&&!(ps[q].text||'').startsWith('※')&&ps[q].start<=tm+0.02)tp=q;
- if(own[x]>=0){cur=Math.max(cur,own[x]);own[x]=cur}else{if(tp<0)tp=D[0].i;cur=Math.max(cur,tp);own[x]=cur}}
- H.forEach((h,x)=>res[own[x]].push(h));return HC[bid]=res}
+ if(own[x]>=0){cur=Math.max(cur,own[x]);own[x]=cur}else if(H[x].early){own[x]=-1}else{if(tp<0)tp=D[0].i;cur=Math.max(cur,tp);own[x]=cur}}
+ H.forEach((h,x)=>{if(own[x]>=0)res[own[x]].push(h)});return HC[bid]=res}
 function heardHtml(bid,i,p,e){const cs=(pieceChips(bid)[i])||[];if(!cs.length&&(p.text||'').replace(/\s/g,'').length>0)return chipsHtml(bid,i,p,e);if(!cs.length)return '<span class="hc" style="cursor:pointer" title="クリックでこの位置へ（そのまま再生で聞けます）" onclick="nochipSel(event,\''+bid+'\','+i+')"></span>';
  const sub=cs.map(c=>c.c).join('');return wsplit(sub).map(o=>{const a=cs[o.i],z=cs[Math.min(cs.length-1,o.e-1)];return '<span class="wc" data-t0="'+a.cs.toFixed(3)+'" data-t1="'+z.ce.toFixed(3)+'" onclick="chipClick(event,\''+bid+'\','+i+')" ondblclick="chipDbl(\''+bid+'\','+i+')">'+esc(o.w)+'<b class="wx" onclick="chipDel(event,\''+bid+'\','+i+',this)">×</b></span>'}).join('')}
 let CHIPCUR=null;
@@ -2634,7 +2688,7 @@ au.addEventListener('ended',pauseNow);
 refresh();setInterval(()=>refresh(),1200);
 let TLUH=0;try{TLUH=parseInt(localStorage.getItem('tluh')||'0')||0}catch(e){}
 let TLMX=null,TLSK=0,TLZ=90,TLSEL=null,TLDRAG=null,TLON=false,TLRAF=0,TLHOV=null,TLONS=null,TLH={ruler:22,wave:52,lane:40,lane2:22,gap:4};try{const q=parseInt(localStorage.getItem('tllane')||'0');if(q>=26&&q<=76){TLH.lane=q;TLH.lane2=Math.round(q*0.55)}}catch(e){}
-let FITK='';function fitDock(){const dk=document.getElementById('dock'),vw=document.getElementById('vwrap');if(!dk||!vw||dk.style.display==='none')return;const hd=document.querySelector('header'),top=(hd?hd.offsetHeight:50)+6,tlh=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--tlh'))||0,ar=parseFloat(vw.style.getPropertyValue('--ar'))||0.5625;dk.style.top=top+'px';const mh=Math.max(200,window.innerHeight-top-tlh-8);dk.style.maxHeight=mh+'px';const rest=Math.max(dk.scrollHeight-vw.offsetHeight,60);const k=[window.innerHeight,window.innerWidth,tlh,top,rest,ar].join('_');if(k===FITK)return;FITK=k;const h0=Math.max(70,mh-rest-26);const w=Math.round(Math.min(Math.max(h0*ar+26,360),window.innerWidth*0.5));const h=Math.max(70,Math.min(h0,(w-26)/ar));dk.style.width=w+'px';document.documentElement.style.setProperty('--vwh',Math.round(h)+'px')}
+let FITK='';function fitDock(){const dk=document.getElementById('dock'),vw=document.getElementById('vwrap');if(!dk||!vw||dk.style.display==='none')return;const hd=document.querySelector('header'),top=(hd?hd.offsetHeight:50)+6,tlh=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--tlh'))||0,ar=parseFloat(vw.style.getPropertyValue('--ar'))||0.5625;dk.style.top=top+'px';const mh=Math.max(200,window.innerHeight-top-tlh-8);dk.style.maxHeight=mh+'px';const rest=Math.max(dk.scrollHeight-vw.offsetHeight,60);const k=[window.innerHeight,window.innerWidth,tlh,top,rest,ar].join('_');if(k===FITK)return;FITK=k;const h0=Math.max(70,mh-rest-26);const w=Math.round(Math.min(Math.max(h0*ar+26,360),window.innerWidth*0.5));const h=Math.max(70,Math.min(h0,(w-26)/ar));dk.style.width=w+'px';document.documentElement.style.setProperty('--dkw',w+'px');document.documentElement.style.setProperty('--hdh',(top-6)+'px');document.documentElement.style.setProperty('--vwh',Math.round(h)+'px')}
 setInterval(()=>{try{fitDock()}catch(e){}},300);
 window.addEventListener('resize',()=>fitDock());
 function tlLH(ln){return ln===2?TLH.lane2:TLH.lane}

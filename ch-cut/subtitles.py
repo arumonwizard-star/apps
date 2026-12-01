@@ -3098,7 +3098,8 @@ def word_color_spans(text, rules=None):
     taken = [False] * len(text)
     out = []
     for r in rules:
-        w, _ = _wnorm(r.get("w") or "")
+      for w0 in [r.get("w") or ""] + list(r.get("v") or []):
+        w, _ = _wnorm(w0)
         if len(w) < 1:
             continue
         k = nt.find(w)
@@ -3110,6 +3111,14 @@ def word_color_spans(text, rules=None):
                 out.append((a, b, r))
             k = nt.find(w, k + len(w))
     return sorted(out)
+
+
+def _rgb_hex(v):
+    try:
+        p = [float(x) for x in v.split()[:3]]
+        return "#%02x%02x%02x" % tuple(int(round(max(0, min(1, x)) * 255)) for x in p)
+    except Exception:   # noqa: BLE001
+        return "#000000"
 
 
 def _mix(c1, c2, f):
@@ -3124,8 +3133,11 @@ def _mix(c1, c2, f):
 def _word_style(r, f):
     """The text-style attributes of one character of a coloured word: gradient (c -> c2), outline (o), glow (g)."""
     d = {}
+    for k_, v_ in (r.get("ap") or {}).items():       # an appearance saved from Final Cut
+        if k_ in ("font", "fontFace", "bold", "italic", "fontColor", "strokeColor", "strokeWidth", "shadowColor", "shadowOffset", "shadowBlurRadius"):
+            d[k_] = str(v_)
     c = r.get("c")
-    if c:
+    if c and not (r.get("ap") and r["ap"].get("fontColor") and _hex_fcp(c) == _hex_fcp(_rgb_hex(r["ap"]["fontColor"]))):
         d["fontColor"] = _hex_fcp(_mix(c, r["c2"], f) if r.get("c2") else c)
     if r.get("o"):
         d["strokeColor"] = _hex_fcp(r["o"])
@@ -3337,8 +3349,8 @@ def add_titles(parent, pieces, effect_ids, speakers_cfg, to_video, fps, counter,
             elif cfg.get("plain"):                              # the template decides the look
                 ET.SubElement(d, "text-style", alignment="center", **(dict(co_) if co_ else {}))
             else:
-                ET.SubElement(d, "text-style", font=cfg.get("font", "Hiragino Sans"), fontSize=str(cfg.get("size", 70)),
-                              fontFace=cfg.get("face", "W6"), **dict({"fontColor": cfg.get("color", "1 1 1 1")}, **(dict(co_) if co_ else {})), alignment="center")
+                ET.SubElement(d, "text-style", **dict({"font": cfg.get("font", "Hiragino Sans"), "fontSize": str(cfg.get("size", 70)),
+                              "fontFace": cfg.get("face", "W6"), "fontColor": cfg.get("color", "1 1 1 1"), "alignment": "center"}, **(dict(co_) if co_ else {})))
         for fl in cfg.get("filters") or []:                       # the look's own filters
             if fl.get("_id"):
                 fx = ET.fromstring(fl["xml"])
