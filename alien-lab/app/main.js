@@ -468,7 +468,7 @@ async function smokeTest() {
     d.path = tmp;
     const s = await wc.executeJavaScript('saveProject(false)');
     out('save', { ok: s, exists: fs.existsSync(path.join(tmp, 'project.json')), bytes: fs.existsSync(path.join(tmp, 'project.json')) ? fs.statSync(path.join(tmp, 'project.json')).size : 0 });
-    const media = await wc.executeJavaScript(`(async()=>{ const r=await fetch(APP.mediaURL(${JSON.stringify(tmp)}),{headers:{Range:'bytes=0-9'}}); return {status:r.status, len:(await r.arrayBuffer()).byteLength}; })()`);
+    const media = await wc.executeJavaScript(`(async()=>{ const r=await fetch(APP.mediaURL(${JSON.stringify(path.join(tmp, "project.json"))}),{headers:{Range:'bytes=0-9'}}); return {status:r.status, len:(await r.arrayBuffer()).byteLength}; })()`);
     out('media-range', media);
     out('remote', remote.srv);
     // 素材ファイルの音が Web Audio に流れるか（alien:// が同じ出どころとして扱われるか）
