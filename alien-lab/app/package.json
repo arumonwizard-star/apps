@@ -27,6 +27,18 @@
       "output": "dist",
       "buildResources": "build"
     },
+    "win": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "Alien-Lab-win.zip"
+    },
     "mac": {
       "target": [
         {
@@ -80,6 +92,10 @@
         {
           "from": "build/alienlab.icns",
           "to": "alienlab.icns"
+        },
+        {
+          "from": "build/backup.icns",
+          "to": "backup.icns"
         },
         {
           "from": "build/folder.icns",

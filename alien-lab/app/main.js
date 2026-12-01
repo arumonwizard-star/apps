@@ -19,6 +19,9 @@ const EXT = 'alienlab';
 protocol.registerSchemesAsPrivileged([{ scheme: 'alien', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true, codeCache: true } }]);
 app.setName('Alien Lab');
 
+const IS_MAC = process.platform === 'darwin', IS_WIN = process.platform === 'win32';
+const sfs = (w, on) => IS_MAC ? sfs(w, on) : w.setFullScreen(on);
+const isSfs = (w) => IS_MAC ? isSfs(w) : w.isFullScreen();
 const USER = () => app.getPath('userData');
 const LOGF = () => path.join(USER(), 'alienlab.log');
 function log(...a) { const line = `[${new Date().toISOString()}] ${a.join(' ')}\n`; try { fs.appendFileSync(LOGF(), line); } catch {} try { fs.appendFileSync(path.join(os.homedir(), 'Applications/.apps-updater/alienlab.log'), line); } catch {} if (SMOKE) process.stdout.write(line); }
@@ -62,32 +65,63 @@ async function updateUI() {
 }
 
 // ---------- アプリ本体の自動更新（終了したときに入れ替える） ----------
-let pendingApp = null, shellWarned = false;
-function bundlePath() { return path.resolve(app.getPath('exe'), '../../..'); }
+let pendingApp = null, shellWarned = false, shellBusy = false;
+function bundlePath() { return IS_WIN ? path.dirname(app.getPath('exe')) : path.resolve(app.getPath('exe'), '../../..'); }
+// 大きい配布ファイルが途中で切れても、続きから取り直す
+async function download(url, file) {
+  let got = 0; await fsp.writeFile(file, Buffer.alloc(0));
+  for (let t = 0; t < 12; t++) {
+    try {
+      const r = await net.fetch(url, { headers: got ? { Range: `bytes=${got}-` } : {}, cache: 'no-store' });
+      if (!(r.ok || r.status === 206)) throw new Error('HTTP ' + r.status);
+      if (got && r.status !== 206) { got = 0; await fsp.writeFile(file, Buffer.alloc(0)); }
+      const total = got + (+r.headers.get('content-length') || 0);
+      const rd = r.body.getReader(); const fh = await fsp.open(file, 'a');
+      try { for (;;) { const { done, value } = await rd.read(); if (done) break; await fh.write(value); got += value.length; } } finally { await fh.close(); }
+      if (!total || got >= total) return got;
+    } catch (e) { log('ダウンロード中断、続きから', got, e.message); await new Promise((r) => setTimeout(r, 1500)); }
+  }
+  throw new Error('ダウンロードを完了できず');
+}
 async function updateShell() {
   try {
     const bp = bundlePath();
     if (!app.isPackaged || bp.includes('/AppTranslocation/') || bp.startsWith('/Volumes/')) { if (!shellWarned) { shellWarned = true; log('本体の自動更新できない場所で起動中（~/Applications か /Applications に置いて開き直してください）', bp); } return; }
-    try { fs.accessSync(path.dirname(bp), fs.constants.W_OK); } catch { if (!shellWarned) { shellWarned = true; log('本体の置き場所に書き込めず自動更新できない', bp); } return; }
-    const r = await net.fetch(RELEASE + 'latest.json', { cache: 'no-store' }); if (!r.ok) return;
+    try { fs.accessSync(IS_WIN ? bp : path.dirname(bp), fs.constants.W_OK); } catch { if (!shellWarned) { shellWarned = true; log('本体の置き場所に書き込めず自動更新できない', bp); } return; }
+    const r = await net.fetch(RELEASE + (IS_WIN ? 'latest-win.json' : 'latest.json'), { cache: 'no-store' }); if (!r.ok) return;
     const j = await r.json(); if (!j.version || !newer(j.version, app.getVersion())) return;
-    if (swapping || (pendingApp && !newer(j.version, pendingApp.version))) return;
-    const dir = path.join(USER(), 'update-' + j.version); await fsp.rm(dir, { recursive: true, force: true }); await fsp.mkdir(dir, { recursive: true });
-    const z = await net.fetch(RELEASE + (j.file || 'Alien-Lab.zip')); if (!z.ok) return;
-    const zip = path.join(dir, 'app.zip'); await fsp.writeFile(zip, Buffer.from(await z.arrayBuffer()));
-    await new Promise((res, rej) => { const p = spawn('/usr/bin/ditto', ['-x', '-k', zip, path.join(dir, 'new')]); p.on('exit', (c) => c === 0 ? res() : rej(new Error('ditto ' + c))); });
-    const nb = path.join(dir, 'new', 'Alien Lab.app');
-    if (!fs.existsSync(path.join(nb, 'Contents/MacOS'))) return;
-    const vr = await new Promise((res) => execFile('/usr/bin/codesign', ['--verify', '--deep', nb], (e) => res(!e)));
-    if (!vr) { log('新しいアプリの署名が不正のため見送り', j.version); return; }
-    const oldP = pendingApp; pendingApp = { version: j.version, path: nb }; log('新しいアプリを用意', j.version);
-    if (oldP) { try { await fsp.rm(path.dirname(path.dirname(oldP.path)), { recursive: true, force: true }); } catch {} }
+    if (swapping || shellBusy || (pendingApp && !newer(j.version, pendingApp.version))) return;
+    shellBusy = true;
+    try {
+      const dir = path.join(USER(), 'update-' + j.version); await fsp.rm(dir, { recursive: true, force: true }); await fsp.mkdir(dir, { recursive: true });
+      const zip = path.join(dir, 'app.zip'); await download(RELEASE + (j.file || (IS_WIN ? 'Alien-Lab-win.zip' : 'Alien-Lab.zip')), zip);
+      let nb;
+      if (IS_WIN) {
+        fs.mkdirSync(path.join(dir, 'new'), { recursive: true });
+        await new Promise((res, rej) => { const p = spawn('tar.exe', ['-xf', zip, '-C', path.join(dir, 'new')], { windowsHide: true }); p.on('exit', (c) => c === 0 ? res() : rej(new Error('tar ' + c))); p.on('error', rej); });
+        nb = path.join(dir, 'new'); if (!fs.existsSync(path.join(nb, 'Alien Lab.exe'))) { log('新しいアプリが壊れているため見送り', j.version); return; }
+      } else {
+        await new Promise((res, rej) => { const p = spawn('/usr/bin/ditto', ['-x', '-k', zip, path.join(dir, 'new')]); p.on('exit', (c) => c === 0 ? res() : rej(new Error('ditto ' + c))); });
+        nb = path.join(dir, 'new', 'Alien Lab.app');
+        if (!fs.existsSync(path.join(nb, 'Contents/MacOS'))) return;
+        const vr = await new Promise((res) => execFile('/usr/bin/codesign', ['--verify', '--deep', nb], (e) => res(!e)));
+        if (!vr) { log('新しいアプリの署名が不正のため見送り', j.version); return; }
+      }
+      try { await fsp.rm(zip, { force: true }); } catch {}
+      const oldP = pendingApp; pendingApp = { version: j.version, path: nb }; log('新しいアプリを用意', j.version);
+      if (oldP) { try { await fsp.rm(IS_WIN ? path.dirname(oldP.path) : path.dirname(path.dirname(oldP.path)), { recursive: true, force: true }); } catch {} }
+    } finally { shellBusy = false; }
   } catch (e) { log('アプリ更新を確認できず', e.message); }
 }
 let relaunchAfter = false, swapping = false, fsNext = null;
 function applyShellUpdate() {
   if (!pendingApp || swapping) return; swapping = true;
   const bp = bundlePath(), nb = pendingApp.path, pid = process.pid;
+  if (IS_WIN) {
+    const ps = `$ErrorActionPreference='SilentlyContinue'; while (Get-Process -Id ${pid}) { Start-Sleep -Milliseconds 500 }; Start-Sleep -Seconds 1; robocopy '${nb}' '${bp}' /E /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null; ${relaunchAfter ? `Start-Process -FilePath '${path.join(bp, 'Alien Lab.exe')}'` : ''}`;
+    spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    log('終了後にアプリを入れ替え', pendingApp.version); return;
+  }
   const sh = `while kill -0 ${pid} 2>/dev/null; do sleep 0.5; done
 B=${JSON.stringify(bp)}; N=${JSON.stringify(nb)}
 rm -rf "$B.new" "$B.old"
@@ -187,15 +221,19 @@ async function openPath(file) {
   let text, legacy = false; try { const st = await fsp.stat(file); if (st.isDirectory()) text = await fsp.readFile(path.join(file, 'project.json'), 'utf8'); else { text = await fsp.readFile(file, 'utf8'); legacy = true; } } catch (e) { log('開けない', file, e.message); return; }
   let data = null; try { data = JSON.parse(text); } catch {}
   const media = await resolveMedia(file, data);
-  stampIcon(file); if (path.basename(path.dirname(file)) !== 'Backup' && fs.existsSync(path.join(path.dirname(file), 'Backup'))) stampFolder(path.dirname(file));
+  stampIcon(file); if (isProjectFolder(file)) stampFolder(path.dirname(file));
   const w = createWindow({ path: file, text, media, name: nameOf(file) });
   // 古い単一ファイルは、開いたらパッケージ（スペースキーで中身が見える形）に変換する
   if (legacy) setTimeout(() => { try { if (!w.isDestroyed()) w.webContents.executeJavaScript('saveProject(false)').catch(() => {}); } catch {} }, 6000);
 }
 // プロジェクトファイルにだけ「書類」アイコンを直接つける（Finder がアプリのアイコンのままにしないため）
+const BK_MARK = ' バックアップ ';
+const isBackup = (f) => path.basename(f).includes(BK_MARK);
+const isProjectFolder = (f) => !isBackup(f) && path.basename(path.dirname(f)) === nameOf(f);
 function stampIcon(file) {
   if (process.platform !== 'darwin' || SMOKE) return;
-  const icns = app.isPackaged ? path.join(process.resourcesPath, 'alienlab.icns') : path.join(__dirname, 'build', 'alienlab.icns');
+  const kind = isBackup(file) ? 'backup.icns' : 'alienlab.icns';
+  const icns = app.isPackaged ? path.join(process.resourcesPath, kind) : path.join(__dirname, 'build', kind);
   if (!fs.existsSync(icns)) return;
   const js = 'function run(a){ ObjC.import("AppKit"); var i=$.NSImage.alloc.initWithContentsOfFile(a[0]); return $.NSWorkspace.sharedWorkspace.setIconForFileOptions(i,a[1],0); }';
   try { execFile('osascript', ['-l', 'JavaScript', '-e', js, icns, file], { timeout: 8000 }, () => {}); } catch {}
@@ -212,7 +250,7 @@ function createWindow(initial) {
   const id = ++docSeq;
   const win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 980, minHeight: 620, show: false, backgroundColor: '#1e1e1e',
-    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 12, y: 8 },
+    ...(IS_MAC ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 12, y: 8 } } : { autoHideMenuBar: true }),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false, spellcheck: false },
   });
   const d = { win, id, path: initial.path || null, dirty: false, initial, kids: new Set() };
@@ -223,7 +261,7 @@ function createWindow(initial) {
   win.webContents.setWindowOpenHandler((det) => { const o = { backgroundColor: '#000000', autoHideMenuBar: true }; const ft = String((det && det.features) || ''); if (/alfs=1/.test(ft)) { const g = (k) => { const m = new RegExp(k + '=(-?\\d+)').exec(ft); return m ? +m[1] : null; }; const x = g('left'), y = g('top'), w = g('width'), h = g('height'); if (x != null && y != null && w && h) { Object.assign(o, { x, y, width: w, height: h, frame: false, hasShadow: false }); fsNext = { x, y, w, h }; } } if (det && det.frameName === 'alienlab-textstyle') { o.parent = win; o.backgroundColor = '#262626'; o.minimizable = false; o.fullscreenable = false; } return { action: 'allow', overrideBrowserWindowOptions: o }; });
   win.webContents.on('did-create-window', (child, det) => { child.webContents.on('will-prevent-unload', (e) => e.preventDefault());
     try { const fb = child.getBounds(); log('子ウィンドウ', (det && det.frameName) || '', JSON.stringify(fb), 'fs=' + (fsNext ? 1 : 0)); if (!fsNext && det && /^alienlab-output-/.test(det.frameName || '')) { const dp = screen.getDisplayNearestPoint({ x: fb.x + Math.round(fb.width / 2), y: fb.y + Math.round(fb.height / 2) }); if (dp.id !== screen.getPrimaryDisplay().id) fsNext = { x: dp.bounds.x, y: dp.bounds.y, w: dp.bounds.width, h: dp.bounds.height }; } } catch {}
-    if (fsNext) { const fn = fsNext; fsNext = null; try { const disp = screen.getDisplayNearestPoint({ x: fn.x + Math.round(fn.w / 2), y: fn.y + Math.round(fn.h / 2) }); const fit = () => { try { if (child.isDestroyed()) return; child.setAlwaysOnTop(true, 'screen-saver'); child.setBounds(disp.bounds); child.setSimpleFullScreen(true); child.setBounds(disp.bounds); child.moveTop(); } catch {} }; fit(); child.once('ready-to-show', fit); setTimeout(fit, 400); setTimeout(fit, 1500); child.show(); } catch (e) { log('出力の全画面化に失敗', e.message); } } d.kids.add(child); child.on('closed', () => d.kids.delete(child)); });
+    if (fsNext) { const fn = fsNext; fsNext = null; try { const disp = screen.getDisplayNearestPoint({ x: fn.x + Math.round(fn.w / 2), y: fn.y + Math.round(fn.h / 2) }); const fit = () => { try { if (child.isDestroyed()) return; child.setAlwaysOnTop(true, 'screen-saver'); child.setBounds(disp.bounds); sfs(child, true); child.setBounds(disp.bounds); child.moveTop(); } catch {} }; fit(); child.once('ready-to-show', fit); setTimeout(fit, 400); setTimeout(fit, 1500); child.show(); } catch (e) { log('出力の全画面化に失敗', e.message); } } d.kids.add(child); child.on('closed', () => d.kids.delete(child)); });
   win.on('focus', () => { lastActive = d; });
   win.once('ready-to-show', () => { if (!SMOKE) win.show(); });
   win.on('close', (e) => {
@@ -235,7 +273,7 @@ function createWindow(initial) {
       else { quitting = false; clearTimeout(quitTimer); }
     }
   });
-  win.on('closed', () => { for (const k of d.kids) { try { k.close(); } catch {} } docs.delete(wcId); clearRecovery(d); if (lastActive === d) lastActive = [...docs.values()].filter((x) => !x.win.isDestroyed()).pop() || null; if (!docs.size && ready && !quitting && !SMOKE) setTimeout(() => { if (!docs.size && !quitting) showHome(); }, 200); });
+  win.on('closed', () => { for (const k of d.kids) { try { k.close(); } catch {} } docs.delete(wcId); clearRecovery(d); if (lastActive === d) lastActive = [...docs.values()].filter((x) => !x.win.isDestroyed()).pop() || null; if (!docs.size && ready && !quitting && !SMOKE) { if (IS_MAC) setTimeout(() => { if (!docs.size && !quitting) showHome(); }, 200); else showHome(); } });
   win.webContents.on('render-process-gone', (e, det) => log('画面が落ちた', det.reason));
   win.webContents.on('console-message', (e) => { const m = e.message || ''; if (SMOKE || /error/i.test(m)) log('console', m); });
   win.webContents.on('did-finish-load', () => win.webContents.executeJavaScript('VERSION').then((v) => { d.ver = v; log('画面の版', v, 'UI元', uiDir === BUNDLED ? 'bundled' : 'cache'); }).catch(() => {}));
@@ -275,8 +313,8 @@ async function doSave(d, json, saveAs, name) {
     if (r.canceled || !r.filePath) return { ok: false };
     const base = path.basename(r.filePath).replace(/\.alienlab(\.json)?$/i, '');
     let dir = path.dirname(r.filePath);
-    if (path.basename(dir) !== base) { dir = path.join(dir, base); } // 名前のフォルダを作り、その中にプロジェクトと Backup を入れる
-    await fsp.mkdir(path.join(dir, 'Backup'), { recursive: true });
+    if (path.basename(dir) !== base) { dir = path.join(dir, base); } // 名前のフォルダを作り、その中にプロジェクトを入れる（バックアップも同じ場所に並ぶ）
+    await fsp.mkdir(dir, { recursive: true });
     stampFolder(dir);
     file = path.join(dir, base + '.' + EXT);
   }
@@ -292,7 +330,7 @@ ipcMain.on('al:initial', (e) => { const d = docOf(e); e.returnValue = d ? d.init
 ipcMain.on('al:version', (e) => { e.returnValue = app.getVersion(); });
 ipcMain.handle('al:save', async (e, json, saveAs, name) => { const d = docOf(e); if (!d) return { ok: false }; try { return await doSave(d, json, saveAs, name); } catch (err) { log('保存失敗', err.message); return { ok: false, error: err.message }; } });
 ipcMain.handle('al:open', async (e) => {
-  const d = docOf(e); const r = await dialog.showOpenDialog(d ? d.win : undefined, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Alien Lab', extensions: [EXT, 'json'] }] });
+  const d = docOf(e); const r = await dialog.showOpenDialog(d ? d.win : undefined, { properties: IS_MAC ? ['openFile', 'multiSelections'] : ['openDirectory', 'multiSelections'], filters: [{ name: 'Alien Lab', extensions: [EXT, 'json'] }] });
   if (!r.canceled) for (const f of r.filePaths) await openPath(f);
 });
 ipcMain.handle('al:new', () => { createWindow({}); });
@@ -301,7 +339,7 @@ ipcMain.handle('al:backup', async (e, json, name) => {
   try {
     if (!d.path) { const s = await doSave(d, json, false, name); if (!s.ok) return s; }
     const stamp = new Date(); const pad = (n) => String(n).padStart(2, '0');
-    const nm = nameOf(d.path), folder = path.join(path.dirname(d.path), 'Backup', `${nm} ${stamp.getFullYear()}-${pad(stamp.getMonth() + 1)}-${pad(stamp.getDate())} ${pad(stamp.getHours())}${pad(stamp.getMinutes())}${pad(stamp.getSeconds())}.${EXT}`);
+    const nm = nameOf(d.path), folder = path.join(path.dirname(d.path), `${nm}${BK_MARK}${stamp.getFullYear()}-${pad(stamp.getMonth() + 1)}-${pad(stamp.getDate())} ${pad(stamp.getHours())}${pad(stamp.getMinutes())}${pad(stamp.getSeconds())}.${EXT}`);
     await fsp.mkdir(path.dirname(folder), { recursive: true });
     // 素材は複製しない（容量がかさばるため）。元の場所を指したままにする。バックアップ自体も開けるプロジェクト
     const data = JSON.parse(json); let n = 0;
@@ -325,7 +363,7 @@ ipcMain.handle('al:folder', async (e) => {
 function fitFs(win, b) {
   try { if (!win || win.isDestroyed()) return false;
     const disp = screen.getDisplayNearestPoint({ x: Math.round(b.x + b.w / 2), y: Math.round(b.y + b.h / 2) });
-    const fit = () => { try { if (win.isDestroyed()) return; win.setAlwaysOnTop(true, 'screen-saver'); if (win.isSimpleFullScreen()) win.setSimpleFullScreen(false); win.setBounds(disp.bounds); win.setSimpleFullScreen(true); win.setBounds(disp.bounds); win.moveTop(); } catch (err) { log('全画面化に失敗', err.message); } };
+    const fit = () => { try { if (win.isDestroyed()) return; win.setAlwaysOnTop(true, 'screen-saver'); if (isSfs(win)) sfs(win, false); win.setBounds(disp.bounds); sfs(win, true); win.setBounds(disp.bounds); win.moveTop(); } catch (err) { log('全画面化に失敗', err.message); } };
     fit(); setTimeout(fit, 500); log('出力窓を全画面化', disp.label || '', JSON.stringify(disp.bounds)); return true;
   } catch (err) { log('fitFs', err.message); return false; }
 }
@@ -359,21 +397,21 @@ async function copyDiag() {
 const send = (cmd) => { const w = BrowserWindow.getFocusedWindow(); const d = (w && !w.isDestroyed() && docs.get(w.webContents.id)) || lastActive; if (d && !d.win.isDestroyed()) d.win.webContents.send('al:menu', cmd); };
 function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'Alien Lab', submenu: [{ role: 'about', label: 'Alien Lab について' }, { type: 'separator' }, { label: '設定…', accelerator: 'Cmd+,', click: () => send('settings') }, { type: 'separator' }, { role: 'hide', label: 'Alien Lab を隠す' }, { role: 'hideOthers', label: 'ほかを隠す' }, { role: 'unhide', label: 'すべてを表示' }, { type: 'separator' }, { role: 'quit', label: 'Alien Lab を終了' }] },
+    { label: 'Alien Lab', submenu: [{ role: 'about', label: 'Alien Lab について' }, { type: 'separator' }, { label: '設定…', accelerator: 'CmdOrCtrl+,', click: () => send('settings') }, { type: 'separator' }, { role: 'hide', label: 'Alien Lab を隠す' }, { role: 'hideOthers', label: 'ほかを隠す' }, { role: 'unhide', label: 'すべてを表示' }, { type: 'separator' }, { role: 'quit', label: 'Alien Lab を終了' }] },
     { label: 'ファイル', submenu: [
-      { label: '新規', accelerator: 'Cmd+N', click: () => { createWindow({}); closeHome(); } },
-      { label: '開く…', accelerator: 'Cmd+O', click: async () => { const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: [{ name: 'Alien Lab', extensions: [EXT, 'json'] }] }); if (!r.canceled) for (const f of r.filePaths) await openPath(f); } },
+      { label: '新規', accelerator: 'CmdOrCtrl+N', click: () => { createWindow({}); closeHome(); } },
+      { label: '開く…', accelerator: 'CmdOrCtrl+O', click: async () => { const r = await dialog.showOpenDialog({ properties: IS_MAC ? ['openFile', 'multiSelections'] : ['openDirectory', 'multiSelections'], filters: [{ name: 'Alien Lab', extensions: [EXT, 'json'] }] }); if (!r.canceled) for (const f of r.filePaths) await openPath(f); } },
       { role: 'recentDocuments', label: '最近使った項目', submenu: [{ role: 'clearRecentDocuments', label: 'メニューを消去' }] },
       { type: 'separator' },
       { role: 'close', label: '閉じる' },
-      { label: '保存', accelerator: 'Cmd+S', click: () => send('save') },
-      { label: '別名で保存…', accelerator: 'Shift+Cmd+S', click: () => send('saveAs') },
-      { label: 'バックアップ', accelerator: 'Alt+Cmd+B', click: () => send('backup') },
+      { label: '保存', accelerator: 'CmdOrCtrl+S', click: () => send('save') },
+      { label: '別名で保存…', accelerator: 'Shift+CmdOrCtrl+S', click: () => send('saveAs') },
+      { label: 'バックアップ', accelerator: 'Alt+CmdOrCtrl+B', click: () => send('backup') },
     ] },
     { label: '編集', submenu: [{ role: 'undo', label: '取り消す' }, { role: 'redo', label: 'やり直す' }, { type: 'separator' }, { role: 'cut', label: 'カット' }, { role: 'copy', label: 'コピー' }, { role: 'paste', label: 'ペースト' }, { role: 'selectAll', label: 'すべてを選択' }] },
     { label: '表示', submenu: [{ role: 'togglefullscreen', label: 'フルスクリーン' }, { type: 'separator' }, { role: 'toggleDevTools', label: '開発者ツール' }] },
     { role: 'windowMenu', label: 'ウインドウ' },
-    { label: 'ヘルプ', submenu: [{ label: '診断情報をコピー', accelerator: 'Alt+Cmd+D', click: () => copyDiag() }] },
+    { label: 'ヘルプ', submenu: [{ label: '診断情報をコピー', accelerator: 'Alt+CmdOrCtrl+D', click: () => copyDiag() }] },
   ]));
 }
 
@@ -388,7 +426,7 @@ app.on('before-quit', () => {
   // 何かが閉じるのを邪魔しても、確認待ち（未保存）がなければ数秒で必ず終了する
   quitTimer = setTimeout(() => { if (quitting && ![...docs.values()].some((x) => x.dirty && !x.force)) { log('強制終了（閉じ待ち）'); try { applyShellUpdate(); remote.close(); } catch {} app.exit(0); } }, 4000);
 });
-app.on('window-all-closed', () => { if (SMOKE) app.quit(); });
+app.on('window-all-closed', () => { if (SMOKE || (!IS_MAC && !(homeWin && !homeWin.isDestroyed()))) app.quit(); });
 app.on('will-quit', () => { applyShellUpdate(); remote.close(); });
 
 
@@ -398,7 +436,7 @@ const addRecent = (p) => { try { const l = (readState().recent || []).filter((x)
 function closeHome() { try { if (homeWin && !homeWin.isDestroyed()) homeWin.close(); } catch {} }
 function showHome() {
   if (homeWin && !homeWin.isDestroyed()) { homeWin.show(); homeWin.focus(); return; }
-  homeWin = new BrowserWindow({ width: 720, height: 520, minWidth: 560, minHeight: 380, show: false, backgroundColor: '#1e1e1e', title: 'Alien Lab', titleBarStyle: 'hiddenInset', fullscreenable: false,
+  homeWin = new BrowserWindow({ width: 720, height: 520, minWidth: 560, minHeight: 380, show: false, backgroundColor: '#1e1e1e', title: 'Alien Lab', ...(IS_MAC ? { titleBarStyle: 'hiddenInset' } : { autoHideMenuBar: true }), fullscreenable: false,
     webPreferences: { preload: path.join(__dirname, 'home-preload.js'), contextIsolation: true, sandbox: true, spellcheck: false } });
   homeWin.once('ready-to-show', () => { if (!SMOKE) homeWin.show(); });
   homeWin.on('closed', () => { homeWin = null; });
@@ -414,7 +452,7 @@ ipcMain.handle('home:recent', () => {
 });
 ipcMain.handle('home:open', async (e, p) => { await openPath(p); });
 ipcMain.handle('home:new', () => { createWindow({}); closeHome(); });
-ipcMain.handle('home:dialog', async () => { const r = await dialog.showOpenDialog(homeWin, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Alien Lab', extensions: [EXT, 'json'] }] }); if (!r.canceled) for (const f of r.filePaths) await openPath(f); });
+ipcMain.handle('home:dialog', async () => { const r = await dialog.showOpenDialog(homeWin, { properties: IS_MAC ? ['openFile', 'multiSelections'] : ['openDirectory', 'multiSelections'], filters: [{ name: 'Alien Lab', extensions: [EXT, 'json'] }] }); if (!r.canceled) for (const f of r.filePaths) await openPath(f); });
 ipcMain.handle('home:version', () => app.getVersion());
 
 async function startDocs() {
@@ -437,7 +475,7 @@ app.whenReady().then(async () => {
   screen.on('display-added', bcDisp); screen.on('display-removed', bcDisp); screen.on('display-metrics-changed', bcDisp);
   log('起動', app.getVersion(), bundlePath(), process.argv.slice(1).join(' '));
   // アイコン（アプリ・プロジェクトファイル）が古いまま残るのを防ぐ：版が変わったら Launch Services に登録し直す
-  try { if (app.isPackaged) { const mk = path.join(USER(), 'icon-ver'); let old = ''; try { old = fs.readFileSync(mk, 'utf8'); } catch {} if (old !== app.getVersion()) { const bp = bundlePath(); const ls = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'; try { fs.utimesSync(bp, new Date(), new Date()); } catch {} execFile(ls, ['-f', '-R', bp], () => { try { fs.writeFileSync(mk, app.getVersion()); } catch {} log('アイコン情報を更新'); try { for (const p of [...(readState().recent || []), readState().last].filter(Boolean)) if (fs.existsSync(p)) { stampIcon(p); const dd = path.dirname(p); if (fs.existsSync(path.join(dd, 'Backup'))) stampFolder(dd); } } catch {} }); } } } catch {}
+  try { if (app.isPackaged && IS_MAC) { const mk = path.join(USER(), 'icon-ver'); let old = ''; try { old = fs.readFileSync(mk, 'utf8'); } catch {} if (old !== app.getVersion()) { const bp = bundlePath(); const ls = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'; try { fs.utimesSync(bp, new Date(), new Date()); } catch {} execFile(ls, ['-f', '-R', bp], () => { try { fs.writeFileSync(mk, app.getVersion()); } catch {} log('アイコン情報を更新'); try { for (const p of [...(readState().recent || []), readState().last].filter(Boolean)) if (fs.existsSync(p)) { stampIcon(p); if (isProjectFolder(p)) stampFolder(path.dirname(p)); } } catch {} }); } } } catch {}
   chooseUI(); registerProtocol(); buildMenu();
   const ok = new Set(['media', 'midi', 'midiSysex', 'fullscreen', 'local-fonts', 'clipboard-read', 'clipboard-sanitized-write', 'window-management', 'speaker-selection', 'pointerLock', 'keyboardLock']);
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(ok.has(perm)));
@@ -483,8 +521,8 @@ async function smokeTest() {
     out('audio', audio);
     // バックアップ → バックアップを開く
     await wc.executeJavaScript('doBackup()'); await new Promise((r) => setTimeout(r, 500));
-    const bdir = path.join(path.dirname(tmp), 'Backup'); let bk = { ok: false };
-    try { const f = fs.readdirSync(bdir).filter((x) => x.startsWith(nameOf(tmp))).sort().pop(); const folder = path.join(bdir, f);
+    const bdir = path.dirname(tmp); let bk = { ok: false };
+    try { const f = fs.readdirSync(bdir).filter((x) => x.startsWith(nameOf(tmp) + BK_MARK)).sort().pop(); const folder = path.join(bdir, f);
       const hasMedia = !fs.existsSync(path.join(folder, 'media')) && fs.statSync(folder).isDirectory();
       const pj = folder; const data = JSON.parse(fs.readFileSync(path.join(folder, 'project.json'), 'utf8'));
       const resolved = await resolveMedia(pj, data);
