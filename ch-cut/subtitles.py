@@ -3105,6 +3105,8 @@ def word_color_spans(text, rules=None):
         k = nt.find(w)
         while k >= 0:
             a, b = ix[k], ix[k + len(w) - 1] + 1
+            while b < len(text) and text[b] in "ーっッ~〜":
+                b += 1
             if not any(taken[a:b]):
                 for j in range(a, b):
                     taken[j] = True

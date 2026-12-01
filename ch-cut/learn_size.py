@@ -43,5 +43,15 @@ def main(argv):
     print(rule)
 
 
+def auto(root="/Volumes/編集用/外出CH", n=3):
+    """Once a day: read the newest finished Final Cut projects (.fcpxmld) of the folder and refresh the rule."""
+    import time
+    if OUT.exists() and time.time() - OUT.stat().st_mtime < 86400:
+        return
+    ps = sorted(Path(root).glob("*.fcpxmld"), key=lambda x: x.stat().st_mtime, reverse=True)[:n]
+    if ps:
+        main([str(p) for p in ps])
+
+
 if __name__ == "__main__":
     main(sys.argv[1:])

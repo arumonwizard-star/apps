@@ -1817,9 +1817,53 @@ def self_update_watch():
             pass
 
 
+def prune_projects(keep=3):
+    """Only the newest `keep` projects stay.  What was learned from the others (edit logs, hand-set sizes) is kept in a small folder first."""
+    import shutil
+    try:
+        ds = [d for d in PROJECTS.iterdir() if d.is_dir() and (d / "project.json").exists()]
+        def _t(x):
+            t = 0.0
+            for f in ("project.json", "telops_edited.json"):
+                try:
+                    t = max(t, (x / f).stat().st_mtime)
+                except OSError:
+                    pass
+            return t
+        ds.sort(key=_t, reverse=True)
+        cur = (STATE.get("project") or {}).get("name")
+        old = [d for d in ds[keep:] if d.name != cur and safe_name(d.name) != cur]
+        if not old:
+            return
+        try:
+            import learn_edits
+            learn_edits.update(PROJECTS)
+            learn_edits.update_cuts(PROJECTS)
+        except Exception:   # noqa: BLE001
+            pass
+        for d in old:
+            st = PROJECTS / ("_old_" + d.name)
+            st.mkdir(exist_ok=True)
+            for f in ("edits_log.json", "telops_edited.json"):
+                if (d / f).exists():
+                    shutil.copy2(d / f, st / f)
+            shutil.rmtree(d, ignore_errors=True)
+    except Exception:   # noqa: BLE001
+        pass
+
+
+def auto_learn_size():
+    try:
+        import learn_size
+        learn_size.auto()
+    except Exception:   # noqa: BLE001
+        pass
+
+
 def main():
     PROJECTS.mkdir(parents=True, exist_ok=True)
     open_latest_project()
+    threading.Thread(target=lambda: (prune_projects(), auto_learn_size()), daemon=True).start()
     url = "http://127.0.0.1:%d/" % PORT
     srv = None
     for _ in range(20):                   # the old copy may still be shutting down: wait for the port instead of giving up
@@ -2008,7 +2052,7 @@ header{padding:5px 16px!important}header .logo{transform:scale(.8);margin:-4px}h
 <div id="busybar"></div><div id="busypill"><i></i><span id="busytx">読み込み中</span></div><div id="ver" style="position:fixed;left:8px;bottom:3px;font-size:10px;opacity:.45;z-index:5;pointer-events:none">版 __VER__</div><div id="conn" style="display:none;position:fixed;left:0;right:0;top:0;z-index:9999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;text-align:center">接続が切れています</div>
 <header><div class="logo">CH</div><div><h1>CH Cut</h1><div class="sub"></div></div>
 <input type="text" id="name" placeholder="プロジェクト名" onchange="setf('name',this.value)" style="width:240px;margin-left:14px"><span class="sp"></span>
-<button onclick="intake(true)">素材</button> <button onclick="run('analyze')">再解析</button> <button onclick="wdOpen()">表記統一</button> <select id="recent" style="width:220px"><option value="">最近のプロジェクト…</option></select>
+<button onclick="intake(true)">素材</button> <button onclick="run('analyze')">再解析</button> <select id="recent" style="width:220px"><option value="">最近のプロジェクト…</option></select>
 <button onclick="newProj()">＋ 新規</button>
 <button class="p" id="exp" onclick="doExport()" style="background:#2f9e6e">書き出し</button><span id="label" class="small" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span></header>
 <div class="wrap">
@@ -2365,9 +2409,9 @@ function kernPos(line,fs,mode){/* x of every letter (px) and the line's width, t
  else if(mode==='和文等幅'){for(let q=0;q<n;q++)k[q]=base+Math.max(0,1-adv[q])}
  const xs=[];let x=0;for(let q=0;q<n;q++){xs.push(x);x+=(adv[q]+(q<n-1?k[q]:0))*fs}return {xs,w:x}}
 function wnorm(t){const c=[],ix=[];for(let i=0;i<t.length;i++){let ch=t[i];if('ーっッ\n \u3000、。，．,.！？!?…~〜'.includes(ch))continue;if(ch>='ァ'&&ch<='ヶ')ch=String.fromCharCode(ch.charCodeAt(0)-0x60);c.push(ch);ix.push(i)}return {s:c.join(''),ix}}
-function wspans(text){const out=[];if(!WCOL.length||!text)return out;const n=wnorm(text),tk=new Array(text.length).fill(false);for(const r of WCOL)for(const w0 of [r.w].concat(r.v||[])){const w=wnorm(w0).s;if(!w)continue;let k=n.s.indexOf(w);while(k>=0){const a=n.ix[k],b=n.ix[k+w.length-1]+1;let free=true;for(let j=a;j<b;j++)if(tk[j])free=false;if(free){for(let j=a;j<b;j++)tk[j]=true;out.push([a,b,r])}k=n.s.indexOf(w,k+w.length)}}return out.sort((x,y)=>x[0]-y[0])}
+function wspans(text){const out=[];if(!WCOL.length||!text)return out;const n=wnorm(text),tk=new Array(text.length).fill(false);for(const r of WCOL)for(const w0 of [r.w].concat(r.v||[])){const w=wnorm(w0).s;if(!w)continue;let k=n.s.indexOf(w);while(k>=0){const a=n.ix[k];let b=n.ix[k+w.length-1]+1;while(b<text.length&&'ーっッ~〜'.includes(text[b]))b++;let free=true;for(let j=a;j<b;j++)if(tk[j])free=false;if(free){for(let j=a;j<b;j++)tk[j]=true;out.push([a,b,r])}k=n.s.indexOf(w,k+w.length)}}return out.sort((x,y)=>x[0]-y[0])}
 function hexMix(c1,c2,f){const g=(c,i)=>parseInt(c.slice(1+i*2,3+i*2),16),h=i=>Math.round(g(c1,i)+(g(c2,i)-g(c1,i))*f).toString(16).padStart(2,'0');return '#'+h(0)+h(1)+h(2)}
-function wcAttr(w){if(!w)return '';const r=w.r,t=r.ap||{};let s='';const c=r.c||(t.fontColor?rgbHex(t.fontColor):'');if(c)s+=' fill="'+c+'"';if(t.strokeColor)s+=' stroke="'+rgbHex(t.strokeColor)+'" stroke-width="3" paint-order="stroke"';else if(t.shadowColor)s+=' stroke="'+rgbHex(t.shadowColor)+'" stroke-opacity=".55" stroke-width="7" paint-order="stroke"';return s}
+function wcAttr(w){if(!w)return '';const r=w.r,t=r.ap||{};let s='';if(t.font)s+=' font-family="\''+t.font+'\',sans-serif" font-weight="'+(t.bold?'900':'400')+'"';const c=r.c||(t.fontColor?rgbHex(t.fontColor):'');if(c)s+=' fill="'+c+'"';if(t.strokeColor)s+=' stroke="'+rgbHex(t.strokeColor)+'" stroke-width="3" paint-order="stroke"';else if(t.shadowColor)s+=' stroke="'+rgbHex(t.shadowColor)+'" stroke-opacity=".55" stroke-width="7" paint-order="stroke"';return s}
 function capSvg(txt,sp,u,vf){const C=sp===1?['#2f6bff','#0b2a8f']:['#ff2d3d','#7d0014'];const T0=String(txt).replace(/[…⋯]/g,'...').replace(/‥/g,'..'),L=T0.split('\n'),fs=44,lh=fs*1.1,md=kernMode();const WS=wspans(T0),WC={};WS.forEach(([a,b,r])=>{for(let j=a;j<b;j++)WC[j]={r,f:(j-a)/Math.max(b-a-1,1)}});const LS=[];{let o=0;L.forEach(x=>{LS.push(o);o+=x.length+1})}const KP=L.map(x=>kernPos(x,fs,md));const W=Math.max(40,Math.max(...KP.map(k=>k.w))+24),H=L.length*lh+34;
  const tx=(att,dx,dy,cc)=>'<text x="0" y="0" text-anchor="start" font-family="'+KFONT.replace(/'/g,"&quot;")+'" font-size="'+fs+'" font-weight="400" stroke-linejoin="round" stroke-linecap="round" '+att+'>'+L.map((x,k)=>{if(cc&&WS.length){return [...x].map((ch,q)=>'<tspan x="'+((W-KP[k].w)/2+KP[k].xs[q]+dx)+'" y="'+(fs+14+k*lh+dy)+'"'+wcAttr(WC[LS[k]+q])+'>'+esc(ch)+'</tspan>').join('')}return '<tspan x="'+KP[k].xs.map(v=>(W-KP[k].w)/2+v+dx).join(' ')+'" y="'+(fs+14+k*lh+dy)+'">'+esc(x)+'</tspan>'}).join('')+'</text>';
  return '<svg viewBox="0 0 '+W+' '+H+'" style="height:'+Math.round(H*u)+'px;width:auto;overflow:visible;display:block">'
