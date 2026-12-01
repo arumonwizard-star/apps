@@ -1180,7 +1180,7 @@ def main():
         cfg = sb.load_speakers_config(args.speakers_config)
         try:
             if getattr(args, "word_colors", None) and Path(args.word_colors).exists():
-                sb.WORD_COLORS[:] = [r for r in json.loads(Path(args.word_colors).read_text(encoding="utf-8")) if r.get("w") and r.get("c")]
+                sb.WORD_COLORS[:] = [r for r in json.loads(Path(args.word_colors).read_text(encoding="utf-8")) if r.get("w") and (r.get("c") or r.get("ap"))]
         except Exception:   # noqa: BLE001
             pass
         try:                                  # the looks chosen by hand that are not in the preset (picked from the library)

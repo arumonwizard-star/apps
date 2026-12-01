@@ -1551,7 +1551,18 @@ class Handler(BaseHTTPRequestHandler):
             p = STATE["project"]
             if not p:
                 return self._json({"error": "プロジェクトがありません"})
-            rows = [{"w": str(r.get("w", ""))[:40], "c": str(r.get("c", ""))[:9]} for r in (body.get("rows") or []) if r.get("w") and r.get("c")]
+            rows = []
+            for r in (body.get("rows") or []):
+                if not (r.get("w") and (r.get("c") or r.get("ap"))):
+                    continue
+                o = {"w": str(r.get("w", ""))[:40]}
+                if r.get("c"):
+                    o["c"] = str(r["c"])[:9]
+                if isinstance(r.get("ap"), dict):
+                    o["ap"] = {str(k)[:30]: str(v)[:80] for k, v in r["ap"].items() if k in APP_KEYS}
+                if isinstance(r.get("v"), list):
+                    o["v"] = [str(x)[:40] for x in r["v"]][:12]
+                rows.append(o)
             (project_dir(p) / "wordcolors.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
             return self._json({"ok": True})
         if path == "/api/telops":
