@@ -719,7 +719,7 @@ def load_common_edits(res, args):
     # The アイキャッチ already exists in the user's Final Cut library: do not ship a second copy of it (it would be
     # imported as a duplicate compound clip + clips).  The real one is placed (CHCUT_LOGO=0 to turn off).
     skip = set()
-    if os.environ.get("CHCUT_LOGO") == "0":
+    if os.environ.get("CHCUT_LOGO", "0") == "0":
         lg = root.find("logo")
         for e in rs:
             if e.tag == "media" and lg is not None and e.get("id") == lg.get("ref"):
@@ -749,7 +749,7 @@ def load_common_edits(res, args):
                 if el.get(a) in ids:
                     el.set(a, "x" + el.get(a))
         res.append(e)
-    cfg = {"logo": root.find("logo") if os.environ.get("CHCUT_LOGO") != "0" else None, "zoom": root.find("zoom"), "bgm": None}
+    cfg = {"logo": root.find("logo") if os.environ.get("CHCUT_LOGO", "0") != "0" else None, "zoom": root.find("zoom"), "bgm": None}
     for k in cfg:
         if cfg[k] is not None:
             cfg[k].set("ref", "x" + cfg[k].get("ref"))
@@ -1276,6 +1276,9 @@ def main():
         pp = c["p"]
         is_main = pp.get("alt_no") is None
         bid = pp["block"]["id"]
+        if is_main and not se_done:                              # the first block gets no sound effect at its cut
+            se_done.add("__first__")
+            se_done.add(bid)
         if se_cfg and is_main and bid not in se_done:             # a sound effect at the head of every block
             se_done.add(bid)
             se_dur = Fraction(se_cfg["長さ"].rstrip("s")).limit_denominator(1000000)
@@ -1456,7 +1459,7 @@ def main():
                 if w_["text"] != "www":
                     continue
                 # the laughter begins where its waveform begins (not on a frame line)
-                on = _sbm._rise_onset(_spk, w_["start"], 0.10, 0.10, deepest=True)
+                on = _sbm._rise_onset(_spk, w_["start"], 0.35, 0.35)
                 la = (on if on is not None else w_["start"]) - 0.02
                 nxt = [q for q in _pl if q["text"] != "www" and q["start"] > w_["start"] + 0.05]
                 if nxt and nxt[0]["start"] - w_["start"] < 3.0:

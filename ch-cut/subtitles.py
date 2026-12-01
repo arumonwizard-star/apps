@@ -2674,6 +2674,13 @@ def make_pieces(a0, a1, segs, tokens, block, speakers, runs=None, until=None, ma
             under = [q for q in speech if q["start"] <= p["start"] + 0.2]
             if under and under[-1]["end"] > p["start"] + 0.2:
                 p["end"] = under[-1]["end"]
+    for p in pieces:                           # the laughter title begins where its waveform begins (the mic switch uses the same spot)
+        if p["text"] == "www" and not p.get("_fixed") and getattr(speakers, "env", None) is not None:
+            ro_ = _rise_onset(speakers, p["start"], 0.35, 0.35)
+            if ro_ is not None and ro_ < p["end"] - 0.1:
+                p["start"] = round(ro_, 3)
+                if "s0" in p:
+                    p["s0"] = p["start"]
     for p in pieces:
         if p["text"] == "www":
             p["speaker"] = -1
@@ -3110,7 +3117,7 @@ def add_titles(parent, pieces, effect_ids, speakers_cfg, to_video, fps, counter,
                 f0 = round(lo * F)
         if f1 <= f0:
             continue
-        if p["speaker"] < 0 and RULES.get("laugh_as_chi", True):   # laughter: a red telop in チ's colour, on the 3rd row
+        if p["speaker"] < 0 and RULES.get("laugh_as_chi", False):   # laughter: a red telop in チ's colour, on the 3rd row
             k = 0
         elif p["speaker"] < 0:                                   # laughter: the "笑" template
             k = next((j for j, c in enumerate(speakers_cfg) if c.get("laugh")), 0)
@@ -3124,7 +3131,7 @@ def add_titles(parent, pieces, effect_ids, speakers_cfg, to_video, fps, counter,
         if cfg.get("role"):
             tattrs["role"] = cfg["role"]
         t = ET.SubElement(parent, "title", **tattrs)
-        _row3 = p["speaker"] < 0 and RULES.get("laugh_as_chi", True)
+        _row3 = p["speaker"] < 0 and RULES.get("laugh_as_chi", False)
         for prm in cfg.get("params", []):                        # the template's own settings
             if _row3 and prm.get("name") == "位置":
                 continue
