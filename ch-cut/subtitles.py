@@ -2676,7 +2676,7 @@ def make_pieces(a0, a1, segs, tokens, block, speakers, runs=None, until=None, ma
                 p["end"] = under[-1]["end"]
     for p in pieces:                           # the laughter title begins where its waveform begins (the mic switch uses the same spot)
         if p["text"] == "www" and not p.get("_fixed") and getattr(speakers, "env", None) is not None:
-            ro_ = _rise_onset(speakers, p["start"], 0.35, 0.35)
+            ro_ = _rise_onset(speakers, p["start"], 0.30, 0.10)
             if ro_ is not None and ro_ < p["end"] - 0.1:
                 p["start"] = round(ro_, 3)
                 if "s0" in p:

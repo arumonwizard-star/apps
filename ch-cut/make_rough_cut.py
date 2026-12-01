@@ -1454,12 +1454,14 @@ def main():
         laugh_iv = []
         if sub_ctx and is_main:
             _sbm, _spk = sub_ctx["sb"], sub_ctx["spk"]
-            _pl = sorted(pieces, key=lambda q: q["start"])
+            _pl = sorted((pieces_for_titles if pieces_for_titles is not None else pieces), key=lambda q: q["start"])   # the telops as written (hand edits included)
             for w_ in _pl:
                 if w_["text"] != "www":
                     continue
                 # the laughter begins where its waveform begins (not on a frame line)
-                on = _sbm._rise_onset(_spk, w_["start"], 0.35, 0.35)
+                on = _sbm._rise_onset(_spk, w_["start"], 0.30, 0.10)
+                if on is not None and on > w_["end"] - 0.12:
+                    on = None
                 la = (on if on is not None else w_["start"]) - 0.02
                 nxt = [q for q in _pl if q["text"] != "www" and q["start"] > w_["start"] + 0.05]
                 if nxt and nxt[0]["start"] - w_["start"] < 3.0:
