@@ -662,7 +662,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.56.0';
+const VERSION = '0.57.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -958,14 +958,14 @@ function targetText0(c){ if(c.type==='timecode') return `MTC ${c.tcStart} @${c.t
   if(c.type==='phone') return `${c.phoneTarget==='all'?'全台':c.phoneTarget} · ${PHONE_ACT[c.phoneAction]||''}`; return ''; }
 const LOG = [];
 function log(msg){ const d=new Date(); const line = `${d.toTimeString().slice(0,8)}.${String(d.getMilliseconds()).padStart(3,'0')}  ${msg}`; LOG.push(line); if(LOG.length>500) LOG.shift(); console.log('[AlienLab] '+line); }
-function dispName(c){ if(c.name) return c.name; if(c.type==='text'){ const t=String(c.text||'').split('\n')[0].trim(); if(t) return t; } return TYPE_NAME[c.type]; }
+function dispName(c){ if(c.name) return c.name; if(c.type==='group') return ''; if(c.type==='text'){ const t=String(c.text||'').split('\n')[0].trim(); if(t) return t; } return TYPE_NAME[c.type]; }
 function cueLabel(c){ return `${c.number?c.number+' ':''}${dispName(c)}`; }
 
 /* ================= persistence ================= */
 const KEY = 'alienlab.workspace.v1';
 let saveT;
 function save(){ clearTimeout(saveT); saveT=setTimeout(()=>{ try{ const l=curList(); if(l){ l.selected=selected; if(l.type==='list') l.playhead=playhead; } localStorage.setItem(KEY, JSON.stringify({lists,activeId,goListId,settings})); }catch(e){} }, 300); }
-function migrateSurfaces(){ if(!settings.surfaces) settings.surfaces={}; for(const [n,v] of Object.entries(settings.surfaces)){ if(v && !v.map){ walkAll(x=>{ if(x.surface===n){ x.map=Object.assign(defMap(), cloneMap(v)); x.surface=''; } }); delete settings.surfaces[n]; } } }
+function migrateSurfaces(){ walkAll(x=>{ if(x.type==='group' && x.name==='グループ') x.name=''; }); if(!settings.surfaces) settings.surfaces={}; for(const [n,v] of Object.entries(settings.surfaces)){ if(v && !v.map){ walkAll(x=>{ if(x.surface===n){ x.map=Object.assign(defMap(), cloneMap(v)); x.surface=''; } }); delete settings.surfaces[n]; } } }
 function load(){
   try{ const s = APP ? null : JSON.parse(localStorage.getItem(KEY)||'null');
     if(s && Array.isArray(s.lists)){ lists = s.lists.map(l=>({...l, cues:l.cues.map(mk)})); activeId=s.activeId; goListId=s.goListId; Object.assign(settings, s.settings||{}); }
@@ -1235,6 +1235,7 @@ function groupDur(c){
   const d = c.children.map(ch=>ch.preWait + actDur(ch));
   return c.groupMode==='all' ? Math.max(0,...d) : d.reduce((a,b)=>a+b,0);
 }
+function actEditable(c){ return ['wait','fade','text','light','phone'].includes(c.type) || ((c.type==='audio'||c.type==='video') && !isImage(c) && c.mediaDur>0); }
 function actDur(c){ return c.type==='group' ? groupDur(c) : mediaActDur(c); }
 
 function makePlayer(c){
@@ -1827,8 +1828,9 @@ function finishAction(r){
   r.actDone=true; const c=r.cue;
   if(r.chain && c.cont==='auto-follow' && panicT0==null){ const n=sequenceAfter(c.id); if(n) fire(n,true); }
   if(r.fade){ r.fade.forEach(f=>{ if(c.stopWhenDone) stopRun(f.tr); }); }
-  const holds = r.player && ( (c.type==='video' && (isImage(c) || c.holdLast)) || (c.type==='text' && !(c.duration>0)) || c.type==='camera' || c.type==='mic' );
-  if(holds){ r.phase='hold'; if(r.player.el && r.player.kind==='video') r.player.el.pause(); }
+  const grpHold = c.type==='group' && [...running.values()].some(x=>x!==r && isDesc(c,x.cue));
+  const holds = grpHold || r.player && ( (c.type==='video' && (isImage(c) || c.holdLast)) || (c.type==='text' && !(c.duration>0)) || c.type==='camera' || c.type==='mic' );
+  if(holds){ r.phase='hold'; if(r.player && r.player.el && r.player.kind==='video') r.player.el.pause(); }
   else stopRun(r);
 }
 function stopRun(r){
@@ -2131,7 +2133,7 @@ function rowHTML({c,d}){
     <div class="nm" data-edit="name">${ind}${disc}<span style="overflow:hidden;text-overflow:ellipsis">${esc(dispName(c))}</span>${c.hotkey?`<span class="hk" title="Hotkey">${esc(c.hotkey)}</span>`:''}${c.wallOn?`<span class="hk" title="Wall Clock">⏰ ${esc(c.wallTime)}</span>`:''}${(c.vfx.length||c.afx.length)?`<span class="hk" title="Effects">fx ${c.vfx.length+c.afx.length}</span>`:''}${c.midiTrig?`<span class="hk" title="MIDI Trigger">MIDI</span>`:''}${c.tcOn?`<span class="hk" title="Timecode Trigger">TC ${esc(c.tcTime)}</span>`:''}${c.locked?'<span class="lk" title="ロック中">🔒</span>':''}</div>
     <div class="tgt${bad?' bad':''}" title="${esc(problem(c)||'')}">${esc(tgtTxt) || (bad?"✕":"")}</div>
     <div class="r t${c.preWait?'':' zero'}" data-pre data-edit="preWait">${fmt(c.preWait)}</div>
-    <div class="r t${dur?'':' zero'}" data-act>${fmt(dur)}</div>
+    <div class="r t${dur?'':' zero'}" data-act${actEditable(c)?' data-edit="action"':''}>${fmt(dur)}</div>
     <div class="r t${c.postWait?'':' zero'}" data-edit="postWait">${fmt(c.postWait)}</div>
     <div class="cont" data-cont="${c.id}" title="${CONT_LABEL[c.cont][0]}">${c.cont==='auto-continue'?CONT_AC:c.cont==='auto-follow'?CONT_AF:''}</div>
   </div>`;
@@ -3251,9 +3253,9 @@ rowsEl.addEventListener('dblclick', e=>{
   const ccell=e.target.closest('.cell[data-id]'); if(ccell && !e.target.closest('[data-cgo]')){ fireCart(find(ccell.dataset.id)); return; }
   if(mode!=='edit') return; const cell=e.target.closest('[data-edit]'); if(!cell) return;
   const row=cell.closest('.row'); row.draggable=false; const c=find(row.dataset.id); const k=cell.dataset.edit;
-  const TK=(k==='preWait'||k==='postWait'); cell.innerHTML = `<input class="inl${TK?' r':''}" value="${esc(TK?fmt(c[k]):k==='name'?dispName(c):c[k])}" spellcheck="false">`;
+  const TK=(k==='preWait'||k==='postWait'||k==='action'); cell.innerHTML = `<input class="inl${TK?' r':''}" value="${esc(k==='action'?fmt(actDur(c)):TK?fmt(c[k]):k==='name'?dispName(c):c[k])}" spellcheck="false">`;
   const i=cell.querySelector('input'); i.focus(); i.select(); let done=false;
-  const commit=(ok)=>{ if(done) return; done=true; if(ok){ const v = k==='number'? toHalf(i.value).trim() : TK ? parseTime(i.value) : i.value; if(k==='name'){ if(v!==dispName(c)){ snapshot(); c.name=v; } } else if(v!==c[k]){ snapshot(); c[k]=v; } } render(); };
+  const commit=(ok)=>{ if(done) return; done=true; if(ok){ const v = k==='number'? toHalf(i.value).trim() : TK ? parseTime(i.value) : i.value; if(k==='name'){ if(v!==dispName(c)){ snapshot(); c.name=v; } } else if(k==='action'){ if(isFinite(v) && v>=0 && Math.abs(v-actDur(c))>1e-6){ snapshot(); if(c.type==='audio'||c.type==='video'){ const md=c.mediaDur||Infinity; c.endOff=Math.min(md, (c.startOff||0)+v*(c.rate||1)); } else c.duration=v; } } else if(v!==c[k]){ snapshot(); c[k]=v; } } save(); render(); };
   i.addEventListener('keydown', ev=>{ if(ev.isComposing) return; if(ev.key==='Enter'){ev.preventDefault();commit(true);} if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();commit(false);} });
   i.addEventListener('blur', ()=>commit(true));
 });
@@ -3666,7 +3668,7 @@ function groupSelection(){
   const ids = multi.size ? [...multi] : (selected?[selected]:[]); if(!ids.length) return;
   const list=findParentList(ids[0]); const items=list.filter(c=>ids.includes(c.id)); if(items.length!==ids.length){ toast('✕', true); return; }
   snapshot(); const idx=list.indexOf(items[0]); items.forEach(c=>list.splice(list.indexOf(c),1));
-  const g=mk({type:'group', number:nextNumber(), name:'グループ', children:[]}); g.children=items; list.splice(idx,0,g); inspTab='Basics';
+  const g=mk({type:'group', number:nextNumber(), name:'', children:[]}); g.children=items; list.splice(idx,0,g); inspTab='Basics';
   multi.clear(); selected=g.id; if(!isCart()) playhead=g.id; log(`グループ化: ${items.length}個 → ${cueLabel(g)}`); render(); toast(`▣ ${items.length}`); }
 function insertCopy(json){
   const c=reid(mk(JSON.parse(json))); if(c.number){ c.number=nextNumber(); if(c.children) c.children.forEach((ch,i)=>{ if(ch.number) ch.number=c.number+'.'+(i+1); }); }
