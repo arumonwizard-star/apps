@@ -156,7 +156,9 @@ async function liveTick() {
     else if (pendingApp && list.length) {
       const sts = []; for (const d of list) { const st = await snapDoc(d); if (!st) { sts.length = 0; break; } sts.push([d, st]); }
       if (sts.length === list.length) {
-        for (const [d, st] of sts) { if (st.dirty) { try { fs.mkdirSync(RECOVER(), { recursive: true }); fs.writeFileSync(path.join(RECOVER(), d.id + '.json'), JSON.stringify({ path: d.path, json: st.text })); } catch {} } d.force = true; }
+        // 未保存のプロジェクトがあるときは入れ替えない（保存したあとに入れ替える）
+        if (sts.some(([d, st]) => st.dirty || d.dirty)) { if (!pendingApp.waitLogged) { pendingApp.waitLogged = true; log('未保存のプロジェクトがあるため、保存後に入れ替え', pendingApp.version); } liveBusy = false; return; }
+        for (const [d, st] of sts) { try { fs.mkdirSync(RECOVER(), { recursive: true }); fs.writeFileSync(path.join(RECOVER(), 'swap-' + d.id + '.json'), JSON.stringify({ path: d.path, json: st.text, dirty: !!st.dirty })); } catch {} d.force = true; }
         log('アプリを入れ替えて開き直し', pendingApp.version); relaunchAfter = true; app.quit();
       }
     }
@@ -467,7 +469,7 @@ async function startDocs() {
   for (const f of rec) {
     try { const r = JSON.parse(fs.readFileSync(path.join(RECOVER(), f), 'utf8')); fs.rmSync(path.join(RECOVER(), f), { force: true });
       let media = {}; try { media = r.path ? await resolveMedia(r.path, JSON.parse(r.json)) : {}; } catch {}
-      const w = createWindow({ path: r.path, text: r.json, media, name: r.path ? nameOf(r.path) : '無題', dirty: true }); log('復旧', r.path || '無題');
+      const w = createWindow({ path: r.path, text: r.json, media, name: r.path ? nameOf(r.path) : '無題', dirty: r.dirty !== false }); log(String(f).startsWith('swap-') ? '更新後に開き直し' : '復旧', r.path || '無題');
     } catch {}
   }
   if (docs.size) return;
