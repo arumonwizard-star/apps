@@ -31,7 +31,8 @@ jobs:
           npm pkg set version=$V alienBuild=${{ github.run_number }}
           npx electron-builder --mac --universal --publish never -c.buildVersion=${{ github.run_number }}
           APP="dist/mac-universal/Alien Lab.app"
-          codesign --force --deep --sign - "$APP"
+          codesign --force --deep --sign - -r='designated => identifier "jp.yuito.alienlab"' "$APP"
+          codesign -d -r- "$APP"
           codesign -dv "$APP"
           plutil -p "$APP/Contents/Info.plist" | grep -E "CFBundleShortVersionString|alienlab|NSCamera"; ls -la "$APP/Contents/Resources/alienlab.icns"
       - name: 動作確認
