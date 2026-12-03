@@ -19,6 +19,7 @@ const EXT = 'alienlab';
 protocol.registerSchemesAsPrivileged([{ scheme: 'alien', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true, codeCache: true } }]);
 app.setName('Alien Lab');
 
+let BUILD_NO = 0; try { BUILD_NO = +require('./package.json').alienBuild || 0; } catch {}
 const IS_MAC = process.platform === 'darwin', IS_WIN = process.platform === 'win32';
 const sfs = (w, on) => IS_MAC ? w.setSimpleFullScreen(on) : w.setFullScreen(on);
 const isSfs = (w) => IS_MAC ? w.isSimpleFullScreen() : w.isFullScreen();
@@ -89,8 +90,8 @@ async function updateShell() {
     if (!app.isPackaged || bp.includes('/AppTranslocation/') || bp.startsWith('/Volumes/')) { if (!shellWarned) { shellWarned = true; log('本体の自動更新できない場所で起動中（~/Applications か /Applications に置いて開き直してください）', bp); } return; }
     try { fs.accessSync(IS_WIN ? bp : path.dirname(bp), fs.constants.W_OK); } catch { if (!shellWarned) { shellWarned = true; log('本体の置き場所に書き込めず自動更新できない', bp); } return; }
     const r = await net.fetch(RELEASE + (IS_WIN ? 'latest-win.json' : 'latest.json'), { cache: 'no-store' }); if (!r.ok) return;
-    const j = await r.json(); if (!j.version || !newer(j.version, app.getVersion())) return;
-    if (swapping || shellBusy || (pendingApp && !newer(j.version, pendingApp.version))) return;
+    const j = await r.json(); const jb = +j.build || 0; if (!jb || jb <= BUILD_NO) return;
+    if (swapping || shellBusy || (pendingApp && jb <= (pendingApp.build || 0))) return;
     shellBusy = true;
     try {
       const dir = path.join(USER(), 'update-' + j.version); await fsp.rm(dir, { recursive: true, force: true }); await fsp.mkdir(dir, { recursive: true });
@@ -108,7 +109,7 @@ async function updateShell() {
         if (!vr) { log('新しいアプリの署名が不正のため見送り', j.version); return; }
       }
       try { await fsp.rm(zip, { force: true }); } catch {}
-      const oldP = pendingApp; pendingApp = { version: j.version, path: nb }; log('新しいアプリを用意', j.version);
+      const oldP = pendingApp; pendingApp = { version: j.ver || j.version, build: jb, path: nb }; log('新しいアプリを用意', j.ver || j.version);
       if (oldP) { try { await fsp.rm(IS_WIN ? path.dirname(oldP.path) : path.dirname(path.dirname(oldP.path)), { recursive: true, force: true }); } catch {} }
     } finally { shellBusy = false; }
   } catch (e) { log('アプリ更新を確認できず', e.message); }
@@ -457,7 +458,7 @@ ipcMain.handle('home:recent', () => {
 ipcMain.handle('home:open', async (e, p) => { await openPath(p); });
 ipcMain.handle('home:new', () => { createWindow({}); closeHome(); });
 ipcMain.handle('home:dialog', async () => { const r = await dialog.showOpenDialog(homeWin, { properties: IS_MAC ? ['openFile', 'multiSelections'] : ['openDirectory', 'multiSelections'], filters: [{ name: 'Alien Lab', extensions: [EXT, 'json'] }] }); if (!r.canceled) for (const f of r.filePaths) await openPath(f); });
-ipcMain.handle('home:version', () => app.getVersion());
+ipcMain.handle('home:version', () => { try { return verOf(fs.readFileSync(path.join(uiDir, 'index.html'), 'utf8')); } catch { return app.getVersion(); } });
 
 async function startDocs() {
   if (pendingOpen.length) { for (const f of pendingOpen.splice(0)) await openPath(f); return; }
@@ -477,7 +478,7 @@ async function startDocs() {
 app.whenReady().then(async () => {
   const bcDisp = () => { for (const w of BrowserWindow.getAllWindows()) { try { w.webContents.send('al:displays'); } catch {} } };
   screen.on('display-added', bcDisp); screen.on('display-removed', bcDisp); screen.on('display-metrics-changed', bcDisp);
-  log('起動', app.getVersion(), bundlePath(), process.argv.slice(1).join(' '));
+  log('起動', app.getVersion(), 'build ' + BUILD_NO, bundlePath(), process.argv.slice(1).join(' '));
   // アイコン（アプリ・プロジェクトファイル）が古いまま残るのを防ぐ：版が変わったら Launch Services に登録し直す
   try { if (app.isPackaged && IS_MAC) { const mk = path.join(USER(), 'icon-ver'); let old = ''; try { old = fs.readFileSync(mk, 'utf8'); } catch {} if (old !== app.getVersion()) { const bp = bundlePath(); const ls = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'; try { fs.utimesSync(bp, new Date(), new Date()); } catch {} execFile(ls, ['-f', '-R', bp], () => { try { fs.writeFileSync(mk, app.getVersion()); } catch {} log('アイコン情報を更新'); try { for (const p of [...(readState().recent || []), readState().last].filter(Boolean)) if (fs.existsSync(p)) { stampIcon(p); if (isProjectFolder(p)) stampFolder(path.dirname(p)); } } catch {} }); } } } catch {}
   chooseUI(); registerProtocol(); buildMenu();

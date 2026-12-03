@@ -2,7 +2,7 @@ name: Alien Lab（Mac アプリ）を作成
 on:
   push:
     branches: [main]
-    paths: ['alien-lab/app/**', '.github/workflows/alien-lab.yml']
+    paths: ['alien-lab/app/**', 'light-operator/public/alien/**', '.github/workflows/alien-lab.yml']
   workflow_dispatch:
     inputs:
       runner:
@@ -27,8 +27,9 @@ jobs:
         env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
         run: |
           npm install --no-audit --no-fund
-          npm pkg set version=1.0.${{ github.run_number }}
-          npx electron-builder --mac --universal --publish never
+          V=$(grep -oE "const VERSION = '[0-9.]+'" ../../light-operator/public/alien/index.html | grep -oE "[0-9]+\.[0-9]+\.[0-9]+")
+          npm pkg set version=$V alienBuild=${{ github.run_number }}
+          npx electron-builder --mac --universal --publish never -c.buildVersion=${{ github.run_number }}
           APP="dist/mac-universal/Alien Lab.app"
           codesign --force --deep --sign - "$APP"
           codesign -dv "$APP"
@@ -46,7 +47,8 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           ditto -c -k --keepParent "dist/mac-universal/Alien Lab.app" Alien-Lab.zip
-          echo "{\"version\":\"1.0.${{ github.run_number }}\",\"file\":\"Alien-Lab.zip\"}" > latest.json
+          V=$(node -p "require('./package.json').version")
+          echo "{\"version\":\"1.0.${{ github.run_number }}\",\"ver\":\"$V\",\"build\":${{ github.run_number }},\"file\":\"Alien-Lab.zip\"}" > latest.json
           gh release view alien-lab >/dev/null 2>&1 || gh release create alien-lab --title "Alien Lab" --notes "Mac 用 Alien Lab。Alien-Lab.zip をダウンロードして開く。"
           gh release upload alien-lab Alien-Lab.zip latest.json --clobber
 
@@ -68,8 +70,9 @@ jobs:
         env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
         run: |
           npm install --no-audit --no-fund
-          npm pkg set version=1.0.${{ github.run_number }}
-          npx electron-builder --win zip --x64 --publish never
+          V=$(grep -oE "const VERSION = '[0-9.]+'" ../../light-operator/public/alien/index.html | grep -oE "[0-9]+\.[0-9]+\.[0-9]+")
+          npm pkg set version=$V alienBuild=${{ github.run_number }}
+          npx electron-builder --win zip --x64 --publish never -c.buildVersion=${{ github.run_number }}
           ls -la dist
       - name: 動作確認（失敗しても配布は続ける・ログを見る）
         working-directory: alien-lab/app
@@ -84,6 +87,7 @@ jobs:
         working-directory: alien-lab/app
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          echo "{\"version\":\"1.0.${{ github.run_number }}\",\"file\":\"Alien-Lab-win.zip\"}" > latest-win.json
+          V=$(node -p "require('./package.json').version")
+          echo "{\"version\":\"1.0.${{ github.run_number }}\",\"ver\":\"$V\",\"build\":${{ github.run_number }},\"file\":\"Alien-Lab-win.zip\"}" > latest-win.json
           gh release view alien-lab >/dev/null 2>&1 || gh release create alien-lab --title "Alien Lab" --notes "Alien Lab。Mac は Alien-Lab.zip、Windows は Alien-Lab-win.zip をダウンロードして開く。"
           gh release upload alien-lab dist/Alien-Lab-win.zip latest-win.json --clobber
