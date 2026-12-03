@@ -653,7 +653,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.49.0';
+const VERSION = '0.50.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -990,7 +990,7 @@ function ensureOutputs(){ const n=outCount();
   if(shownOut>=OUTS.length) setShown(0); renderOutSel(); }
 let stageView=$('stageview'), stageCanvas=$('stagecanvas');
 function fitOut(o){ const w=o.view.clientWidth, h=o.view.clientHeight; if(!w||!h) return; const f=Math.min(w/1920,h/1080), zm=(o.view.id==='stageview'&&o.zoom)||1, sc=f*zm; o.scale=sc; o.off=[(w-1920*sc)/2+(zm!==1?(o.panX||0):0),(h-1080*sc)/2+(zm!==1?(o.panY||0):0)];
-  o.canvas.style.transform=`translate(${o.off[0]}px,${o.off[1]}px) scale(${sc})`;
+  o.canvas.style.transform=`translate(${o.off[0]}px,${o.off[1]}px) scale(${sc})`; if(o.pvc) o.pvc.style.transform=o.canvas.style.transform;
   if(typeof ovl!=='undefined' && ovl.parentNode===o.view){ ovl.style.transform=o.canvas.style.transform; stageScale=sc; stageOff=o.off; ovlKey=''; }
   if(typeof ovlOut!=='undefined' && ovlOut.parentNode===o.view){ ovlOut.style.transform=o.canvas.style.transform; ovlOutKey=''; } }
 function fitStage(){ OUTS.forEach(o=>{ fitOut(o); if(o.mir&&o.mir.view.isConnected) fitOut(o.mir); }); }
@@ -999,7 +999,7 @@ let mirRaf=0, mirLast=0;
 function mirSync(src,dst,root){
   if(src.nodeType!==1) return; if(!root){ if(src.style.cssText!==dst.style.cssText) dst.style.cssText=src.style.cssText; if(src.className!==dst.className) dst.className=src.className; }
   const tag=src.tagName;
-  if(tag==='CANVAS'){ if(src.width&&src.height){ if(dst.width!==src.width) dst.width=src.width; if(dst.height!==src.height) dst.height=src.height; try{ dst.getContext('2d').drawImage(src,0,0); }catch(e){} } return; }
+  if(tag==='CANVAS'){ if(src.width&&src.height){ if(dst.width!==src.width) dst.width=src.width; if(dst.height!==src.height) dst.height=src.height; try{ const x=dst.getContext('2d'); x.clearRect(0,0,dst.width,dst.height); x.drawImage(src,0,0); }catch(e){} } return; }
   if(tag==='VIDEO'){ if(!dst._ms||dst._ms!==src){ dst._ms=src; dst.muted=true; dst.playsInline=true; try{ dst.srcObject=src.captureStream(); dst.play().catch(()=>{}); }catch(e){ dst.src=src.currentSrc; } } return; }
   if(tag==='IMG'){ if(dst.src!==src.src) dst.src=src.src; return; }
   const sk=[...src.childNodes].filter(n=>n.nodeType===1), dk=[...dst.childNodes];
@@ -1022,7 +1022,7 @@ function renderOutSel(){ const sel=$('outSel'); if(!sel) return; sel.innerHTML=O
   $('outPopNote').textContent = OUTS.length>1 ? '' : '— '+outName(0); }
 function setShown(i){ const win=$('stagewin'); const cur=OUTS[shownOut]; if(cur && cur.view.parentNode===win) cur.view.remove();
   win.querySelectorAll('.popnote').forEach(x=>x.remove()); shownOut=i; const o=OUTS[i];
-  if(outOpen(i)){ if(!o.mir){ const v=document.createElement('div'); v.className='stageview popnote'; v.innerHTML='<div class="stagecanvas"></div><div class="blackout"></div>'; o.mir={view:v, canvas:v.firstChild, bo:v.lastChild}; } win.insertBefore(o.mir.view, win.children[1]||null); startMirror(); }
+  if(outOpen(i)){ if(!o.mir){ const v=document.createElement('div'); v.className='stageview popnote'; v.innerHTML='<div class="stagecanvas"></div><div class="blackout"></div>'; const pc=document.createElement('div'); pc.className='stagecanvas'; v.insertBefore(pc, v.lastChild); o.mir={view:v, canvas:v.firstChild, pvc:pc, bo:v.lastChild}; ro.observe(v); } win.insertBefore(o.mir.view, win.children[1]||null); startMirror(); }
   else win.insertBefore(o.view, win.children[1]||null);
   stageView=o.view; stageCanvas=o.canvas; fitStage(); renderOutSel(); }
 let SCREENS=[];
@@ -1334,7 +1334,7 @@ function contentSize(p){ if(p.kind==='text') return p.el?[p.el._lw||p.el.width, 
 function makeCameraLayer(c, isPreview){
   const cam=camOf(c); const L=document.createElement('div'); L.className='layer'; if(!isPreview) L.style.opacity=0;
   if(cam && cam.type!=='sim'){
-    const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.autoplay=true; L.appendChild(v); addLayer(L, c);
+    const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.autoplay=true; L.appendChild(v); if(isPreview) pvLayer(L, c); else addLayer(L, c);
     const p={kind:'camera', real:true, el:v, layer:L, level:0, opacity:1, done:false, gain:null};
     getCamStream(cam).then(st=>{ v.srcObject=st; v.play().catch(()=>{}); }).catch(e=>{ log(`カメラを開けません: ${cam.name}（${e.name||e}）`); toast(`✕ ${cam.name}`, true); });
     return p;
@@ -1807,20 +1807,21 @@ const ovl=document.createElementNS(svgNS,'svg'); ovl.setAttribute('class','ovl')
 const isVisual = (c) => c && ((c.type==='video' && !isBroken(c)) || c.type==='text' || (c.type==='camera' && !problem(c)));
 function liveLayerOf(c){ let best=null; for(const r of running.values()) if(r.cue===c && r.player && r.player.layer) best=r.player; return best; }
 function editPlayer(){ const c=find(selected); if(!isVisual(c)) return null; return liveLayerOf(c) || (preview && preview.cue===c ? preview : null); }
+function pvLayer(L,c){ const o=OUTS[outIdx(c)]||OUTS[0]; if(outOpen(o.i)){ if(!o.mir||shownOut!==o.i) setShown(o.i); o.mir.pvc.appendChild(L); } else o.canvas.appendChild(L); }
 function makePreview(c){
   if(c.type==='camera'){ const p=makeCameraLayer(c,true); p.cue=c; p.preview=true; return p; }
-  let p; if(c.type==='text'){ const L=document.createElement('div'); L.className='layer text'; addLayer(L, c); p={kind:'text', layer:L}; }
+  let p; if(c.type==='text'){ const L=document.createElement('div'); L.className='layer text'; pvLayer(L, c); p={kind:'text', layer:L}; }
   else { const m=mediaOf(c); const img=m.kind==='image'; const el = img ? new Image() : document.createElement('video'); el.draggable=false; el.src=m.url;
     if(!img){ el.muted=true; el.preload='auto'; el.addEventListener('loadedmetadata',()=>{ el.currentTime=Math.max(0.05,c.startOff); },{once:true}); }
-    const L=document.createElement('div'); L.className='layer'; L.appendChild(el); addLayer(L, c); p={kind:img?'image':'video', el, layer:L}; }
+    const L=document.createElement('div'); L.className='layer'; L.appendChild(el); pvLayer(L, c); p={kind:img?'image':'video', el, layer:L}; }
   p.cue=c; p.preview=true; return p; }
 function removePreview(){ if(!preview) return; disposeSvgf(preview); preview.layer.remove(); if(preview.el && preview.el.pause){ try{ preview.el.pause(); preview.el.removeAttribute('src'); }catch(e){} } preview=null; $('pvLabel').classList.remove('on'); }
 function syncPreview(){
   const c=find(selected), stageOpen=!$('stagewin').classList.contains('hide') || anyOutWin();
   const want = mode==='edit' && stageOpen && isVisual(c) && (c.type!=='camera' || ose || ['Geometry','Effects','Camera'].includes(inspTab)) && !liveLayerOf(c) && panicT0==null && !blackout;
   if(!want){ removePreview(); return; }
-  if(preview && (preview.cue!==c || preview.out!==outIdx(c))) removePreview();
-  if(!preview){ preview=makePreview(c); preview.out=outIdx(c); $('pvLabel').classList.add('on'); }
+  if(preview && (preview.cue!==c || preview.out!==outIdx(c) || preview.ext!==outOpen(outIdx(c)))) removePreview();
+  if(!preview){ preview=makePreview(c); preview.out=outIdx(c); preview.ext=outOpen(outIdx(c)); $('pvLabel').classList.add('on'); }
   renderVisual(preview, c, c.opacity/100);
 }
 const tpvZ={z:1,x:0,y:0};
