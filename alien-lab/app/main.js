@@ -245,6 +245,8 @@ function stampFolder(dir) {
   const js = 'function run(a){ ObjC.import("AppKit"); var i=$.NSImage.alloc.initWithContentsOfFile(a[0]); return $.NSWorkspace.sharedWorkspace.setIconForFileOptions(i,a[1],0); }';
   try { execFile('osascript', ['-l', 'JavaScript', '-e', js, icns, dir], { timeout: 8000 }, () => {}); } catch {}
 }
+// プロジェクトを閉じたら、そのプロジェクトの出力（プロジェクターの黒画面）も必ず消す
+function killKids(d) { for (const k of [...d.kids]) { try { if (!k.isDestroyed()) { k.setAlwaysOnTop(false); try { sfs(k, false); } catch {} k.destroy(); } } catch {} } d.kids.clear(); }
 function createWindow(initial) {
   closeHome();
   const id = ++docSeq;
@@ -265,6 +267,7 @@ function createWindow(initial) {
   win.on('focus', () => { lastActive = d; });
   win.once('ready-to-show', () => { if (!SMOKE) win.show(); });
   win.on('close', (e) => {
+    if (!(d.dirty && !d.force)) { killKids(d); return; }
     if (d.dirty && !d.force) {
       e.preventDefault();
       const r = dialog.showMessageBoxSync(win, { type: 'warning', buttons: ['保存', '保存しない', 'キャンセル'], defaultId: 0, cancelId: 2, message: d.path ? nameOf(d.path) : '無題' });
@@ -273,7 +276,8 @@ function createWindow(initial) {
       else { quitting = false; clearTimeout(quitTimer); }
     }
   });
-  win.on('closed', () => { for (const k of d.kids) { try { k.close(); } catch {} } docs.delete(wcId); clearRecovery(d); if (lastActive === d) lastActive = [...docs.values()].filter((x) => !x.win.isDestroyed()).pop() || null; if (!docs.size && ready && !quitting && !SMOKE) { if (IS_MAC) setTimeout(() => { if (!docs.size && !quitting) showHome(); }, 200); else showHome(); } });
+  win.on('closed', () => { killKids(d); docs.delete(wcId); clearRecovery(d); if (lastActive === d) lastActive = [...docs.values()].filter((x) => !x.win.isDestroyed()).pop() || null; if (!docs.size) for (const w of BrowserWindow.getAllWindows()) { if (w !== homeWin && !w.isDestroyed()) { try { w.setAlwaysOnTop(false); w.destroy(); } catch {} } }
+    if (!docs.size && ready && !quitting && !SMOKE) { if (IS_MAC) setTimeout(() => { if (!docs.size && !quitting) showHome(); }, 200); else showHome(); } });
   win.webContents.on('render-process-gone', (e, det) => log('画面が落ちた', det.reason));
   win.webContents.on('console-message', (e) => { const m = e.message || ''; if (SMOKE || /error/i.test(m)) log('console', m); });
   win.webContents.on('did-finish-load', () => win.webContents.executeJavaScript('VERSION').then((v) => { d.ver = v; log('画面の版', v, 'UI元', uiDir === BUNDLED ? 'bundled' : 'cache'); }).catch(() => {}));
@@ -422,7 +426,7 @@ app.on('open-file', (e, file) => { e.preventDefault(); if (ready) openPath(file)
 app.on('activate', () => { if (!docs.size && ready) startDocs(); });
 app.on('before-quit', () => {
   quitting = true; clearTimeout(quitTimer);
-  for (const d of docs.values()) for (const k of d.kids) { try { if (!k.isDestroyed()) { k.setAlwaysOnTop(false); k.destroy(); } } catch {} }
+  for (const d of docs.values()) killKids(d);
   // 何かが閉じるのを邪魔しても、確認待ち（未保存）がなければ数秒で必ず終了する
   quitTimer = setTimeout(() => { if (quitting && ![...docs.values()].some((x) => x.dirty && !x.force)) { log('強制終了（閉じ待ち）'); try { applyShellUpdate(); remote.close(); } catch {} app.exit(0); } }, 4000);
 });
