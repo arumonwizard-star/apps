@@ -20,8 +20,8 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'alien', privileges: { standard:
 app.setName('Alien Lab');
 
 const IS_MAC = process.platform === 'darwin', IS_WIN = process.platform === 'win32';
-const sfs = (w, on) => IS_MAC ? sfs(w, on) : w.setFullScreen(on);
-const isSfs = (w) => IS_MAC ? isSfs(w) : w.isFullScreen();
+const sfs = (w, on) => IS_MAC ? w.setSimpleFullScreen(on) : w.setFullScreen(on);
+const isSfs = (w) => IS_MAC ? w.isSimpleFullScreen() : w.isFullScreen();
 const USER = () => app.getPath('userData');
 const LOGF = () => path.join(USER(), 'alienlab.log');
 function log(...a) { const line = `[${new Date().toISOString()}] ${a.join(' ')}\n`; try { fs.appendFileSync(LOGF(), line); } catch {} try { fs.appendFileSync(path.join(os.homedir(), 'Applications/.apps-updater/alienlab.log'), line); } catch {} if (SMOKE) process.stdout.write(line); }
