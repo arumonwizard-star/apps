@@ -651,7 +651,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.47.0';
+const VERSION = '0.48.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -777,7 +777,7 @@ const DEFAULTS = {slot:null,type:'memo',number:'',name:'',file:'',mediaDur:0,tar
   midiPort:'',midiMsg:'note_on',midiCh:1,midiNum:60,midiVal:100,midiSysex:'F0 7E 7F 06 01 F7',mscDev:127,mscCue:'',
   netProto:'http_get',netUrl:'http://192.168.0.10/',netBody:'',netType:'application/json',
   midiTrig:null,
-  fadeCurve:'smooth',fadeFxOn:false,animOn:false,animIn:'fade',animInDur:0.6,animOut:'fade',animOutDur:0.6,
+  fadeCurve:'smooth',fadeFxOn:false,animOn:false,animIn:'fade',animInDur:0.6,animOut:'fade',animOutDur:0.6,animInDir:'l',animOutDir:'l',animEase:'out',
   tcOn:false,tcTime:'01:00:00:00',tcStart:'01:00:00:00',tcRate:30,tcPort:'',
   output:0,
   hotkey:'',wallOn:false,wallTime:'19:00:00',surface:'',
@@ -1596,16 +1596,27 @@ function applyPhone(c){
 }
 function phonesAllOff(fade){ for(const p of phones){ p.scr.style.transitionDuration=fade+'s'; p.scr.style.backgroundImage='none'; p.scr.textContent=''; p.scr.style.backgroundColor='#000'; p.led.className='led'; } }
 
-const ANIM = {none:'なし', fade:'フェード', up:'下から上へ', down:'上から下へ', left:'右から左へ', right:'左から右へ', zoom:'ズーム', blur:'ぼかしから', type:'タイプライター'};
+const ANIM = {none:'なし', fade:'ディゾルブ（フェード）', move:'移動', fmove:'フェードして移動', up:'下から上へ', down:'上から下へ', left:'右から左へ', right:'左から右へ', scale:'スケール', zoom:'ズーム', wipe:'ワイプ', blinds:'ブラインド', iris:'アイリス', flip:'フリップ', swing:'スウィング', spin:'スピン', twirl:'ツイスト', pop:'ポップ', drop:'ドロップ', skid:'スキッド', persp:'パースペクティブ', blur:'ぼかしから', type:'タイプライター'};
+const ANIM_DIR = new Set(['move','fmove','wipe','blinds','flip','swing','skid']);
+const DIRS = {l:'左から', r:'右から', t:'上から', b:'下から'};
+const EASES = {out:'イーズアウト', inout:'イーズイン・アウト', in:'イーズイン', linear:'リニア'};
+const easeFn = (c) => { switch(c.animEase){ case 'in': return k=>k*k*k; case 'inout': return k=>k*k*(3-2*k); case 'linear': return k=>k; default: return k=>1-Math.pow(1-k,3); } };
+const easeBack = (k) => { const c1=1.70158, c3=c1+1, x=k-1; return 1+c3*x*x*x+c1*x*x; };
+const easeBounce = (k) => { const n=7.5625, d=2.75; if(k<1/d) return n*k*k; if(k<2/d){ k-=1.5/d; return n*k*k+0.75; } if(k<2.5/d){ k-=2.25/d; return n*k*k+0.9375; } k-=2.625/d; return n*k*k+0.984375; };
+const animDirOf = (c,k) => c[k] || 'l';
 const easeOut = (k) => 1-Math.pow(1-k,3);
 const animOf=(c,k)=> (c.type==='text'||c.animOn) ? c[k] : (/Dur$/.test(k)?c[k]:'none');
 const rrow=(label,k,v,min,max,step,u='')=>`<div class="trow"><label>${label}</label><input type="range" min="${min}" max="${max}" step="${step}" data-live="${k}" value="${v}"><input class="in num" data-k="${k}" value="${v}" spellcheck="false"><span class="u">${u}</span></div>`;
+function animRows(c,rr,forText){
+  const opts=(cur,skipType)=>Object.entries(ANIM).filter(([k])=>k!=='type'||(c.type==='text'&&!skipType)).map(([k,l])=>`<option value="${k}"${cur===k?' selected':''}>${l}</option>`).join('');
+  const dirs=(k,t)=>`<div class="trow" style="${ANIM_DIR.has(t)?'':'opacity:.4'}"><label>方向</label><select class="sel2" data-k="${k}" style="grid-column:span 2">${Object.entries(DIRS).map(([v,l])=>`<option value="${v}"${animDirOf(c,k)===v?' selected':''}>${l}</option>`).join('')}</select><span></span></div>`;
+  const aIn=forText?c.animIn:animOf(c,'animIn'), aOut=forText?c.animOut:animOf(c,'animOut');
+  return `<div class="trow"><label>イン</label><select class="sel2" data-k="animIn" style="grid-column:span 2">${opts(aIn)}</select><span></span></div>` + dirs('animInDir',aIn) + rr('イン秒数','animInDur',c.animInDur,0,10,0.1,'s')
+   + `<div class="trow"><label>アウト</label><select class="sel2" data-k="animOut" style="grid-column:span 2">${opts(aOut,true)}</select><span></span></div>` + dirs('animOutDir',aOut) + rr('アウト秒数','animOutDur',c.animOutDur,0,10,0.1,'s')
+   + `<div class="trow"><label>加速</label><select class="sel2" data-k="animEase" style="grid-column:span 2">${Object.entries(EASES).map(([v,l])=>`<option value="${v}"${(c.animEase||'out')===v?' selected':''}>${l}</option>`).join('')}</select><span></span></div>`;
+}
 function animTab(c){
-  const opts=(cur,skipType)=>Object.entries(ANIM).filter(([k])=>!(skipType&&k==='type')||c.type==='text').filter(([k])=>k!=='type'||c.type==='text').map(([k,l])=>`<option value="${k}"${cur===k?' selected':''}>${l}</option>`).join('');
-  return `<div class="fcp"><div class="tsec"><div class="th"><span>アニメーション</span></div><div class="tbd">`
-   + `<div class="trow"><label>イン</label><select class="sel2" data-k="animIn" style="grid-column:span 2">${opts(animOf(c,'animIn'))}</select><span></span></div>` + rrow('イン秒数','animInDur',c.animInDur,0,10,0.1,'s')
-   + `<div class="trow"><label>アウト</label><select class="sel2" data-k="animOut" style="grid-column:span 2">${opts(animOf(c,'animOut'),true)}</select><span></span></div>` + rrow('アウト秒数','animOutDur',c.animOutDur,0,10,0.1,'s')
-   + `</div></div></div>`;
+  return `<div class="fcp"><div class="tsec"><div class="th"><span>アニメーション</span></div><div class="tbd">` + animRows(c,rrow,false) + `</div></div></div>`;
 }
 const FADE_CURVES=[['smooth','S'],['linear','Linear'],['easein','Ease In'],['easeout','Ease Out'],['expo','Expo']];
 function fadeShape(kind,k){ switch(kind){ case 'linear': return k; case 'easein': return k*k*k; case 'easeout': return 1-Math.pow(1-k,3); case 'expo': return k<=0?0:(Math.pow(10,2*k)-1)/99; default: return k*k*(3-2*k); } }
@@ -1621,25 +1632,44 @@ function fadeFxTab(c){
    + `</div></div></div>`;
 }
 function textAnimParts(c,a,r){
-  const aIn=animOf(c,'animIn'), aOut=animOf(c,'animOut');
+  const aIn=animOf(c,'animIn'), aOut=animOf(c,'animOut'), ef=easeFn(c);
   let kin = aIn==='none'||!(c.animInDur>0) ? 1 : clamp(a/c.animInDur,0,1);
   let kout = 1; const dur=c.type==='text'?c.duration:actDur(c); if(aOut!=='none' && isFinite(dur) && dur>0 && c.animOutDur>0 && r.phase==='act') kout=clamp((dur-a)/c.animOutDur,0,1);
-  const part=(type,k)=>{ const e=easeOut(k), d=(1-e), sz=c.type==='text'?c.size:200; switch(type){
+  const part=(type,k,dir)=>{ const e=ef(k), d=(1-e), sz=c.type==='text'?c.size:200;
+    const V={l:[-1,0],r:[1,0],t:[0,-1],b:[0,1]}[dir]||[-1,0], horiz=(dir==='l'||dir==='r'||!dir);
+    switch(type){
     case 'fade': return {op:e}; case 'up': return {op:e, tf:`translateY(${d*0.6*sz}px)`}; case 'down': return {op:e, tf:`translateY(${-d*0.6*sz}px)`};
     case 'left': return {op:e, tf:`translateX(${d*1.5*sz}px)`}; case 'right': return {op:e, tf:`translateX(${-d*1.5*sz}px)`}; case 'zoom': return {op:e, tf:`scale(${0.6+0.4*e})`};
-    case 'blur': return {op:e, fl:`blur(${d*0.25*sz}px)`}; case 'type': return {op:1, type:k}; default: return {op:1}; } };
-  const A=part(aIn,kin), B= kout<1 ? part(aOut,kout) : {op:1};
-  return {A,B,op:(A.op??1)*(B.op??1), tf:[A.tf,B.tf].filter(Boolean).join(' '), fl:[A.fl,B.fl].filter(Boolean).join(' ')};
+    case 'blur': return {op:e, fl:`blur(${d*0.25*sz}px)`}; case 'type': return {op:1, type:k};
+    case 'move': return {op:1, tf:`translate(${V[0]*d*1.5*sz}px,${V[1]*d*1.5*sz}px)`};
+    case 'fmove': return {op:e, tf:`translate(${V[0]*d*0.4*sz}px,${V[1]*d*0.4*sz}px)`};
+    case 'scale': return {op:e, tf:`scale(${e})`};
+    case 'wipe': { const p=(d*100).toFixed(2); return {op:1, cp: dir==='r'?`inset(0 0 0 ${p}%)`: dir==='t'?`inset(0 0 ${p}% 0)`: dir==='b'?`inset(${p}% 0 0 0)`:`inset(0 ${p}% 0 0)`}; }
+    case 'blinds': { const w=Math.max(8,Math.round(sz*0.25)), f=Math.round(e*w), g=horiz?'to right':'to bottom'; return {op:1, mk:`repeating-linear-gradient(${g},#000 0,#000 ${f}px,transparent ${f}px,transparent ${w}px)`}; }
+    case 'iris': return {op:1, cp:`circle(${(e*75).toFixed(2)}% at 50% 50%)`};
+    case 'flip': { const sg=(dir==='r'||dir==='b')?-1:1; return {op:Math.min(1,e*1.6), tf:`perspective(900px) rotate${horiz?'Y':'X'}(${sg*d*90}deg)`}; }
+    case 'swing': { const sg=(dir==='r'||dir==='b')?1:-1; return {op:Math.min(1,e*1.6), to: dir==='r'?'100% 50%':dir==='t'?'50% 0%':dir==='b'?'50% 100%':'0% 50%', tf:`perspective(900px) rotate${horiz?'Y':'X'}(${sg*d*90}deg)`}; }
+    case 'spin': return {op:e, tf:`rotate(${-d*360}deg) scale(${0.2+0.8*e})`};
+    case 'twirl': return {op:e, tf:`rotate(${d*180}deg) scale(${0.3+0.7*e})`, fl:`blur(${d*0.05*sz}px)`};
+    case 'pop': return {op:Math.min(1,k*4), tf:`scale(${Math.max(0,easeBack(k))})`};
+    case 'drop': return {op:Math.min(1,k*5), tf:`translateY(${-(1-easeBounce(k))*1.6*sz}px)`};
+    case 'skid': return {op:e, tf:`translate(${V[0]*d*1.5*sz}px,${V[1]*d*1.5*sz}px) skew${horiz?'X':'Y'}(${-(V[0]+V[1])*d*25}deg)`};
+    case 'persp': return {op:e, tf:`perspective(900px) rotateX(${d*70}deg) scale(${0.8+0.2*e})`};
+    default: return {op:1}; } };
+  const A=part(aIn,kin,animDirOf(c,'animInDir')), B= kout<1 ? part(aOut,kout,animDirOf(c,'animOutDir')) : {op:1};
+  return {A,B,op:(A.op??1)*(B.op??1), tf:[A.tf,B.tf].filter(Boolean).join(' '), fl:[A.fl,B.fl].filter(Boolean).join(' '), cp:B.cp||A.cp||'', mk:B.mk||A.mk||'', to:B.to||A.to||''};
 }
+function animFx(el,z,base){ const tf=((base||'')+' '+(z.tf||'')).trim()||'none', fl=z.fl||'none', cp=z.cp||'none', mk=z.mk||'none', to=z.to||'';
+  if(el.style.transform!==tf) el.style.transform=tf; if(el.style.filter!==fl) el.style.filter=fl;
+  if(el.style.clipPath!==cp) el.style.clipPath=cp; if(el.style.webkitMaskImage!==mk) el.style.webkitMaskImage=mk; if(el.style.transformOrigin!==to) el.style.transformOrigin=to; }
 function visAnim(p,c,a,r){
   const z=textAnimParts(c,a,r); const el=p.gl?p.gl.cv:p.el; if(!el) return 1;
-  const base=p.baseTf||''; const tf=(base+' '+z.tf).trim()||'none', fl=z.fl||'none';
-  if(el.style.transform!==tf) el.style.transform=tf; if(el.style.filter!==fl) el.style.filter=fl; return z.op; }
+  animFx(el,z,p.baseTf); return z.op; }
 function textAnim(p, c, a, r){
   const tx=p.layer.querySelector('.tx'); if(!tx) return;
   const z=textAnimParts(c,a,r), A=z.A, B=z.B, op=z.op, tf=z.tf, fl=z.fl;
   const el=p.gl?p.gl.cv:tx; if(p.gl) tx.style.cssText=''; else if(p.layerFx){ p.layerFx.style.cssText=''; }
-  p.layerFx=el; el.style.opacity=op; el.style.transform=tf||'none'; el.style.filter=fl||'none';
+  p.layerFx=el; el.style.opacity=op; animFx(el,z,'');
   const tk = A.type!=null ? A.type : (B.type!=null ? B.type : null); const total=Array.from(String(c.text||'')).length;
   const want = (tk!=null && tk<1) ? Math.floor(total*tk) : null;
   if(want!==p.typeN && p.el){ renderTextCanvas(c, p.el, want); p.typeN=want; }
@@ -2367,8 +2397,7 @@ function tabBody(c, tab){
     const glow = sec('グロー','glowOn',T.glowOn, crow('カラー','glowColor',T.glowColor) + row('不透明度','glowOpacity',T.glowOpacity,0,100,1,'%') + row('ブラー','glowBlur',T.glowBlur,0,80,0.5) + row('半径','glowRadius',T.glowRadius,0,60,0.5),'glow');
     const shad = sec('ドロップシャドウ','shadowOn',T.shadowOn, crow('カラー','shadowColor',T.shadowColor) + row('不透明度','shadowOpacity',T.shadowOpacity,0,100,1,'%') + row('ブラー','shadowBlur',T.shadowBlur,0,80,0.5) + row('距離','shadowDistance',T.shadowDistance,0,200,0.5) + drow('角度','shadowAngle',T.shadowAngle,0,360,'ccw'),'shadow');
     const bg = sec('背景','bgOn',T.bgOn, crow('カラー','bgColor',T.bgColor) + row('不透明度','bgOpacity',T.bgOpacity,0,100,1,'%') + row('余白','bgPad',T.bgPad,0,100,1,'%') + `<div class="trow"><label>形</label><span style="grid-column:span 3;display:flex;gap:8px">${seg('bgShape',T.bgShape,[['rect',AL('<rect x="2" y="3" width="10" height="8"/>'),'四角'],['round',AL('<rect x="2" y="3" width="10" height="8" rx="3"/>'),'角丸']])}</span></div>`,'bg');
-    const anim = sec('アニメーション','',true, `<div class="trow"><label>イン</label><select class="sel2" data-k="animIn" style="grid-column:span 2">${Object.entries(ANIM).map(([k,l])=>`<option value="${k}"${c.animIn===k?' selected':''}>${l}</option>`).join('')}</select><span></span></div>` + row('イン秒数','animInDur',c.animInDur,0,10,0.1,'s')
-      + `<div class="trow"><label>アウト</label><select class="sel2" data-k="animOut" style="grid-column:span 2">${Object.entries(ANIM).filter(([k])=>k!=='type').map(([k,l])=>`<option value="${k}"${c.animOut===k?' selected':''}>${l}</option>`).join('')}</select><span></span></div>` + row('アウト秒数','animOutDur',c.animOutDur,0,10,0.1,'s'),'');
+    const anim = sec('アニメーション','',true, animRows(c,row,true),'');
     if(tab==='__TextPanel') return `${fmt1}${face}${outl}${glow}${shad}${d3}${bg}`;
     return `<div class="txrow"><div class="tpvwrap"><div class="tpv"><canvas id="tpvCv"></canvas></div><button class="btn tpopen" data-tpanel="1" title="テキストスタイル"><svg viewBox="0 0 14 14" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="3.5" width="8" height="8" rx="1"/><path d="M6 8l6-6M8 2h4v4"/></svg><b style="margin-left:6px;font-size:12.5px">Aa</b></button></div><textarea class="in" data-k="text" id="liveText" spellcheck="false" placeholder="" style="${T.vertical?'writing-mode:vertical-rl;':''}font-family:${esc(fontCSS(T.font))}">${esc(c.text)}</textarea></div>`;
   }
@@ -3177,7 +3206,7 @@ function commitField(el){
 const ibody=$('ibody');
 try{ const _ihs=()=>{ const h=Math.round(ibody.clientHeight); if(h>0) ibody.style.setProperty('--ih',h+'px'); requestAnimationFrame(()=>{ try{ updTpv(); }catch(_){} }); }; new ResizeObserver(_ihs).observe(ibody); _ihs(); }catch(_){}
 function onIb(type,fn,opt){ ibody.addEventListener(type,fn,opt); IBH.push([type,fn,opt]); }
-const animAct=e=>{ const k=e.target.dataset&&(e.target.dataset.k||e.target.dataset.live); if(!k||!/^anim(In|Out)(Dur)?$/.test(k)) return; const c=find(ibody.dataset.cue); if(c&&c.type!=='text'&&!c.animOn){ c.animOn=true; c.animIn='none'; c.animOut='none'; } };
+const animAct=e=>{ const k=e.target.dataset&&(e.target.dataset.k||e.target.dataset.live); if(!k||!/^(anim(In|Out)(Dur|Dir)?|animEase)$/.test(k)) return; const c=find(ibody.dataset.cue); if(c&&c.type!=='text'&&!c.animOn){ c.animOn=true; c.animIn='none'; c.animOut='none'; } };
 onIb('input',animAct); onIb('change',animAct);
 onIb('change', e=>{ if(e.target.matches('select,input[type=checkbox],input[type=radio],input[type=color]')) commitField(e.target); });
 onIb('focusout', e=>{ if(e.target.matches('input[data-fxn]')) return commitFx(e.target); if(e.target.id==='surfName') return renameSurface(e.target.value); if(e.target.matches('input.in,textarea.in')) commitField(e.target); });
