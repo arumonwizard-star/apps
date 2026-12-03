@@ -218,14 +218,16 @@ async function resolveMedia(file, data) {
   if (missing.length) Object.assign(out, await findMedia(dir, missing));
   return out;
 }
+function autoFile(p) { try { if (p && fs.statSync(p).isDirectory()) return path.join(p, 'autosave.json'); } catch {} return null; }
 async function openPath(file) {
   file = path.resolve(file);
   for (const d of docs.values()) if (d.path === file) { d.win.show(); d.win.focus(); return; }
   let text, legacy = false; try { const st = await fsp.stat(file); if (st.isDirectory()) text = await fsp.readFile(path.join(file, 'project.json'), 'utf8'); else { text = await fsp.readFile(file, 'utf8'); legacy = true; } } catch (e) { log('開けない', file, e.message); return; }
+  let restored = false; { const af = autoFile(file); try { if (af && fs.existsSync(af) && fs.statSync(af).mtimeMs > fs.statSync(path.join(file, 'project.json')).mtimeMs) { const t2 = await fsp.readFile(af, 'utf8'); JSON.parse(t2); text = t2; restored = true; log('自動保存から復元', file); } } catch {} }
   let data = null; try { data = JSON.parse(text); } catch {}
   const media = await resolveMedia(file, data);
   stampIcon(file); if (isProjectFolder(file)) stampFolder(path.dirname(file));
-  const w = createWindow({ path: file, text, media, name: nameOf(file) });
+  const w = createWindow({ path: file, text, media, name: nameOf(file), dirty: restored });
   // 古い単一ファイルは、開いたらパッケージ（スペースキーで中身が見える形）に変換する
   if (legacy) setTimeout(() => { try { if (!w.isDestroyed()) w.webContents.executeJavaScript('saveProject(false)').catch(() => {}); } catch {} }, 6000);
 }
@@ -328,7 +330,7 @@ async function doSave(d, json, saveAs, name) {
   const data = withRelative(json, file); data.name = nameOf(file);
   await writeProject(file, JSON.stringify(data, null, 1), d.win);
   stampIcon(file);
-  d.path = file; d.dirty = false; d.win.setDocumentEdited(false); d.win.setRepresentedFilename(file); app.addRecentDocument(file); writeState({ last: file }); addRecent(file); clearRecovery(d);
+  d.path = file; d.dirty = false; d.win.setDocumentEdited(false); d.win.setRepresentedFilename(file); app.addRecentDocument(file); writeState({ last: file }); addRecent(file); clearRecovery(d); { const af = autoFile(file); if (af) try { fs.rmSync(af, { force: true }); } catch {} }
   log('保存', file);
   return { ok: true, path: file, name: nameOf(file) };
 }
@@ -384,7 +386,10 @@ ipcMain.handle('al:rec', async (e, buf, name) => {
 ipcMain.on('al:dirty', (e, v) => { const d = docOf(e); if (d) { d.dirty = !!v; d.win.setDocumentEdited(!!v); } });
 ipcMain.on('al:recovery', (e, json) => {
   const d = docOf(e); if (!d) return; const f = path.join(RECOVER(), d.id + '.json');
-  try { if (!json) { fs.rmSync(f, { force: true }); return; } fs.mkdirSync(RECOVER(), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ path: d.path, json })); } catch {}
+  const af = autoFile(d.path);
+  try { if (!json) { fs.rmSync(f, { force: true }); if (af) fs.rmSync(af, { force: true }); return; } fs.mkdirSync(RECOVER(), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ path: d.path, json })); } catch {}
+  // 突然落ちたとき用：プロジェクトの中にも自動保存（保存すると消える）
+  if (af) { try { fs.writeFileSync(af + '.tmp', json); fs.renameSync(af + '.tmp', af); } catch {} }
 });
 ipcMain.on('al:close', (e) => { const d = docOf(e); if (d) { d.force = true; d.win.close(); if (quitting) setTimeout(() => app.quit(), 50); } });
 
