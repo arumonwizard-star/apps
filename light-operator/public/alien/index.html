@@ -662,7 +662,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.57.0';
+const VERSION = '0.58.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -835,7 +835,7 @@ function masterMeshLayer(p,c,L,w,h,M){
   if(!(MM && MM.mesh.on) || !src){ if(L._mm){ L._mm=false; if(L._wg){ L._wg.cv.remove(); L._wg=null; } if(p.el) p.el.classList.remove('mmhide'); if(p.gl) p.gl.cv.classList.remove('mmhide'); p.mapKey=''; L.style.transform=L._st||''; L.style.clipPath=L._sc||'none'; } return; }
   L._mm=true; L._st=matrix3d(p.H); L._sc=clipOf(M); L._mstyle=L.style.webkitMaskImage;
   if(L.style.transform!=='none') L.style.transform='none';
-  const SH=surfH(c), map=(u,v)=>mWarp(MM, applyH(SH, applyH(p.H,[u*w, v*h])));
+  const SH=surfH(c), G0=p.gl, map=(u,v)=>mWarp(MM, applyH(SH, applyH(p.H, G0 ? [(G0.ox||0)+u*(G0.bw||w), (G0.oy||0)+v*(G0.bh||h)] : [u*w, v*h])));
   const ready = p.kind==='text' ? true : p.kind==='camera' ? (p.real ? p.el.readyState>=2 : true) : p.kind==='image' ? (p.el.complete && p.el.naturalWidth) : p.el.readyState>=2;
   const key=JSON.stringify(MM)+'|'+p.mapKey+'|'+SH.join(',')+'|'+(p.gl?1:0);
   const G=warpGL(L, src, ready, map, key, p.kind==='image'&&!p.gl); if(!G) return;
@@ -1402,7 +1402,7 @@ function makeGL(p){
 }
 function drawMesh(p, M, w, h){
   const G=p.gl; const gl=G.gl;
-  const S=p.kind==='text'?(p.el._k||1):1, pw=w*S, ph=h*S; if(G.cv.width!==pw||G.cv.height!==ph){ G.cv.width=pw; G.cv.height=ph; G.cv.style.width=w+'px'; G.cv.style.height=h+'px'; gl.viewport(0,0,pw,ph); G.texOK=false; G.tk=''; }
+  const S=p.kind==='text'?(p.el._k||1):1;
   const el=p.el; const ready = p.kind==='text' ? true : p.kind==='camera' ? (p.real ? el.readyState>=2 : true) : p.kind==='image' ? el.complete && el.naturalWidth : el.readyState>=2;
   const tk=p.kind==='text'?(p.lastText+'|'+p.typeN):''; if(ready && (p.kind!=='image' || !G.texOK) && (p.kind!=='text' || G.tk!==tk || !G.texOK)){ G.tk=tk; try{ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el); G.texOK=true; }catch(e){} }
   const key=JSON.stringify(M.mesh)+w+'x'+h;
@@ -1410,8 +1410,16 @@ function drawMesh(p, M, w, h){
     for(let j=0;j<=N;j++) for(let i=0;i<=N;i++){ const u=i/N*m.cols, v=j/N*m.rows, ci=Math.min(m.cols-1,Math.floor(u)), cj=Math.min(m.rows-1,Math.floor(v)), fu=u-ci, fv=v-cj;
       const q=(a,b)=>P[(cj+b)*(m.cols+1)+(ci+a)]; const p00=q(0,0),p10=q(1,0),p01=q(0,1),p11=q(1,1);
       pos.push((p00[0]*(1-fu)+p10[0]*fu)*(1-fv)+(p01[0]*(1-fu)+p11[0]*fu)*fv, (p00[1]*(1-fu)+p10[1]*fu)*(1-fv)+(p01[1]*(1-fu)+p11[1]*fu)*fv); }
+    // 点が元の枠の外に出ても切れないよう、描く範囲を点の外接矩形に広げる
+    let x0=0,y0=0,x1=w,y1=h; for(let k=0;k<pos.length;k+=2){ x0=Math.min(x0,pos[k]); x1=Math.max(x1,pos[k]); y0=Math.min(y0,pos[k+1]); y1=Math.max(y1,pos[k+1]); }
+    x0=Math.floor(x0); y0=Math.floor(y0); x1=Math.ceil(x1); y1=Math.ceil(y1); const bw=x1-x0, bh=y1-y0;
+    for(let k=0;k<pos.length;k+=2){ pos[k]-=x0; pos[k+1]-=y0; }
+    G.ox=x0; G.oy=y0; G.bw=bw; G.bh=bh;
     gl.bindBuffer(gl.ARRAY_BUFFER,G.pb); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.DYNAMIC_DRAW); }
-  gl.uniform2f(G.uS,w,h); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); if(G.texOK) gl.drawElements(gl.TRIANGLES,G.n,gl.UNSIGNED_SHORT,0);
+  { const pw=Math.round(G.bw*S), ph=Math.round(G.bh*S); if(G.cv.width!==pw||G.cv.height!==ph){ G.cv.width=pw; G.cv.height=ph; gl.viewport(0,0,pw,ph); G.texOK=false; G.tk=''; }
+    const cs=G.cv.style; if(cs.width!==G.bw+'px'){ cs.position='absolute'; cs.left=G.ox+'px'; cs.top=G.oy+'px'; cs.width=G.bw+'px'; cs.height=G.bh+'px'; } else if(cs.left!==G.ox+'px'||cs.top!==G.oy+'px'){ cs.position='absolute'; cs.left=G.ox+'px'; cs.top=G.oy+'px'; cs.height=G.bh+'px'; } }
+  if(ready && !G.texOK && p.kind==='image'){ try{ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el); G.texOK=true; }catch(e){} }
+  gl.uniform2f(G.uS,G.bw,G.bh); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); if(G.texOK) gl.drawElements(gl.TRIANGLES,G.n,gl.UNSIGNED_SHORT,0);
 }
 function contentSize(p){ if(p.kind==='text') return p.el?[p.el._lw||p.el.width, p.el._lh||p.el.height]:[0,0]; const el=p.el; if(p.kind==='camera') return p.real ? [el.videoWidth||0, el.videoHeight||0] : [el.width, el.height]; return [el.naturalWidth||el.videoWidth||0, el.naturalHeight||el.videoHeight||0]; }
 function makeCameraLayer(c, isPreview){
@@ -2998,7 +3006,7 @@ function paintPgm(cv, W, H, dpr, ui){
     for(const r of vis){ const p=r.player, c=r.cue, op=parseFloat(p.layer.style.opacity)||0; if(op<=0.01) continue; const [a,b,,d]=p.quad; if(!p.w||!p.h) continue;
       g.save(); g.globalAlpha=clamp(op,0,1);
       g.setTransform(dpr*s*(b[0]-a[0])/p.w, dpr*s*(b[1]-a[1])/p.w, dpr*s*(d[0]-a[0])/p.h, dpr*s*(d[1]-a[1])/p.h, dpr*s*a[0], dpr*s*a[1]);
-      { const src=p.gl?p.gl.cv:p.el; g.imageSmoothingQuality='high'; g.globalCompositeOperation=blendOp(c); try{ g.drawImage(src,0,0,p.w,p.h); }catch(e){} }
+      { const src=p.gl?p.gl.cv:p.el; g.imageSmoothingQuality='high'; g.globalCompositeOperation=blendOp(c); try{ if(p.gl) g.drawImage(src,p.gl.ox||0,p.gl.oy||0,p.gl.bw||p.w,p.gl.bh||p.h); else g.drawImage(src,0,0,p.w,p.h); }catch(e){} }
       g.restore(); drawn++; }
     box.className = drawn ? 'pgm live' : 'pgm'; lbl.textContent = ''; return; }
   box.className='pgm';
