@@ -673,7 +673,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.62.0';
+const VERSION = '0.63.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1512,7 +1512,10 @@ function drawCam(p, c){
 const ASPECTS=[['','元のまま'],['16:9','16:9'],['16:10','16:10'],['4:3','4:3'],['3:2','3:2'],['1:1','1:1'],['9:16','9:16'],['21:9','21:9'],['2.39:1','2.39:1'],['custom','自由']];
 function aspectOf(c){ const a=c.aspect; if(!a) return 0; if(a==='custom'){ const r=(+c.aspectW||0)/(+c.aspectH||0); return isFinite(r)&&r>0?r:0; } const [x,y]=a.split(':').map(Number); const r=x/(y||1); return isFinite(r)&&r>0?r:0; }
 function renderVisual(p, c, op){
-  const L=p.layer; L.style.opacity=clamp(op,0,1); const zl=String(c.layer||0); if(L.style.zIndex!==zl) L.style.zIndex=zl;
+  const L=p.layer; op=clamp(op,0,1);
+  // Mac は再生中の映像を別の層（オーバーレイ）で出すため、親の透明度が効かずフェードが飛ぶことがある → 映像そのものに透明度をかける
+  if(p.kind==='video' && p.el && p.el.tagName==='VIDEO' && !p.gl){ const f=op<0.999?`opacity(${op.toFixed(4)})`:''; if(p.el.style.filter!==f) p.el.style.filter=f; if(p.el.style.opacity!==String(op)) p.el.style.opacity=String(op); L.style.opacity=op>0?1:0; }
+  else L.style.opacity=op; const zl=String(c.layer||0); if(L.style.zIndex!==zl) L.style.zIndex=zl;
   if(p.kind==='camera'){ if(p.real){ const tf=(c.camMirror?'scaleX(-1) ':'')+(c.camFlipV?'scaleY(-1)':''); p.baseTf=tf.trim(); if(!c.animOn && p.el.style.transform!==tf) p.el.style.transform=tf; } else drawCam(p, c); }
   if(p.kind==='text'){ const k=textStyleKey(c); if(p.lastText!==k){ p.el=styleText(L,c); p.lastText=k; p.typeN=null; p.mapKey=''; } }
   let [w,h]=contentSize(p); if(!w||!h){ L.style.visibility='hidden'; return; } L.style.visibility='';
