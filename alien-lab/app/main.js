@@ -20,6 +20,9 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'alien', privileges: { standard:
 app.setName('Alien Lab');
 
 let BUILD_NO = 0; try { BUILD_NO = +require('./package.json').alienBuild || 0; } catch {}
+// 本番中にアプリが休止・間引きされないように（フェードが飛ぶのを防ぐ）
+app.commandLine.appendSwitch('disable-renderer-backgrounding'); app.commandLine.appendSwitch('disable-background-timer-throttling'); app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.whenReady().then(() => { try { require('electron').powerSaveBlocker.start('prevent-app-suspension'); } catch {} });
 const IS_MAC = process.platform === 'darwin', IS_WIN = process.platform === 'win32';
 const sfs = (w, on) => IS_MAC ? w.setSimpleFullScreen(on) : w.setFullScreen(on);
 const isSfs = (w) => IS_MAC ? w.isSimpleFullScreen() : w.isFullScreen();

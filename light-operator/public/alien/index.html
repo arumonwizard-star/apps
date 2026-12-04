@@ -673,7 +673,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.61.0';
+const VERSION = '0.62.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1904,16 +1904,19 @@ function step(r, t){
     if(!r.actDone && isDone(r, a)) finishAction(r);
   }
 }
-function tick(){
-  const t=now(); try{ drawFaderMeters(); drawWaveCursor(); }catch(e){}
+let lastTickAt=0;
+function tick(fromTimer){
+  const t=now(); lastTickAt=performance.now(); try{ drawFaderMeters(); drawWaveCursor(); }catch(e){}
   if(panicT0!=null){ panicMult = 1 - (t-panicT0)/PANIC_SEC; if(panicMult<=0) hardStop(); } else panicMult=1;
   for(let i=pending.length-1;i>=0;i--){ if(t>=pending[i].at){ const p=pending.splice(i,1)[0]; const c=find(p.id); const n=c&&sequenceAfter(c.id); if(n) fire(n,true); } }
   for(const r of [...running.values()]) step(r, t);
   updBoxes(); syncPreview(); drawOverlay(); updOseBar(); updTpv(); tickEQ();
   pumpMTC(); updateTCDisplay();
   updateRunning(t); updateRuntime(); updatePerf(); updateMonitor(); drawStrip(); drawPgm();
-  requestAnimationFrame(tick);
+  if(!fromTimer) requestAnimationFrame(()=>tick());
 }
+// 画面が隠れたり重い映像で描画が止まっても、フェードや進行は止めない
+setInterval(()=>{ if(performance.now()-lastTickAt>40){ try{ tick(true); }catch(e){} } }, 20);
 
 /* ================= preview & on-screen controls ================= */
 let preview=null, ose=null, ovlKey='', snapGuides=[];
@@ -4019,7 +4022,7 @@ log(`Alien Lab v${VERSION} 起動`);
 if(APP) appBoot();
 if(settings.midiEnabled) initMIDI(false);
 if(settings.audioSink) addEventListener('pointerdown', function once(){ removeEventListener('pointerdown', once, true); applySink(); }, true);
-requestAnimationFrame(tick);
+requestAnimationFrame(()=>tick());
 </script>
 </body>
 </html>
