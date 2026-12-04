@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.96.0';
+const VERSION = '0.96.1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -2447,7 +2447,7 @@ async function pollFeed(first = false) {
       pollCount = 0; if (r.online) paintOnline(r.online); 
       feedCursor = r.latest;
       if (seen === null) store.set('seenAct', r.latest);
-      feedUnread = r.entries.filter((e) => e.who_id !== state.config.uid && e.action !== 'react').length;   // リアクションは未読の印を付けない
+      feedUnread = r.entries.filter((e) => e.who_id !== state.config.uid && e.who_name !== state.name && e.action !== 'react').length;   // リアクションは未読の印を付けない
       paintBell();
       return;
     }
@@ -2457,7 +2457,7 @@ async function pollFeed(first = false) {
     if (r.online) paintOnline(r.online);
     if (!r.entries.length) return;
     feedCursor = r.latest;
-    const others = r.entries.filter((e) => e.who_id !== state.config.uid && e.action !== 'react');   // リアクションは未読の印を付けない
+    const others = r.entries.filter((e) => e.who_id !== state.config.uid && e.who_name !== state.name && e.action !== 'react');   // リアクションは未読の印を付けない
     if (r.entries.some((e) => e.action === 'profile')) loadPeople();
     const openId = !$('#viewer').hidden ? viewerList[viewerIdx]?.id : $('#sheet .cmt-sheet')?.dataset.id;
     if (openId && r.entries.some((e) => (e.action === 'comment' || e.action === 'react') && e.item_id === openId)) loadSocial(openId).then(() => paintSocial(openId)).catch(() => {});
