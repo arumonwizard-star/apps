@@ -598,7 +598,7 @@ body.inspOut #insp{display:none}
         <div class="listtabs"><div id="tabs" style="display:flex;align-items:flex-end"></div><button class="tabadd" id="tabAdd" title="Cueリスト／カートを追加">＋</button><input class="search" id="search" placeholder="🔍" spellcheck="false"></div>
         <div class="cols" id="colsHead">
           <div></div><div></div><div></div><div>Number<span class="colgrip" data-cg="num" style="right:0"></span></div><div>Q<span class="colgrip" data-cg="tgt" style="right:0"></span></div><div>Target<span class="colgrip" data-cg="pre" style="right:0"></span></div>
-          <div class="r">Pre-Wait<span class="colgrip" data-cg="act" style="right:0"></span></div><div class="r">Action<span class="colgrip" data-cg="post" style="right:0"></span></div><div class="r">Post-Wait</div><div style="justify-content:center;padding:0" title="続行">続</div>
+          <div class="r">Pre-Wait<span class="colgrip" data-cg="act" style="right:0"></span></div><div class="r">Action<span class="colgrip" data-cg="post" style="right:0"></span></div><div class="r">Post-Wait</div><div style="justify-content:center;padding:0"></div>
         </div>
         <div class="rows" id="rows"></div>
       </div>
@@ -710,7 +710,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.77.0';
+const VERSION = '0.78.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1009,9 +1009,12 @@ let toastT;
 function toast(msg, danger){ const t=$('toast'); t.textContent=msg; t.className='toast on'+(danger?' danger':''); clearTimeout(toastT); toastT=setTimeout(()=>t.className='toast',1800); }
 function nextNumber(){ if(settings.autoNumber===false) return ''; let max=0; walkAll(c=>{ if(/^\d+$/.test(c.number)) max=Math.max(max,+c.number); }); return String(max+1); }
 function targetText(c){ const t=targetText0(c); return (OUTS.length>1 && ['video','text','camera'].includes(c.type)) ? `[${outName(outIdx(c))}] ${t}` : t; }
+// 同じ名前が並んでも見分けられるように「何行目か」を出す
+function cuePos(t){ let n=0, hit=0; for(const l of lists){ n=0; let f=false; walk(l.cues, x=>{ n++; if(x===t){ hit=n; f=true; } }); if(f) return hit; } return 0; }
+function tgtLabel(t){ const p=parentOf(t), pos=cuePos(t); return `${t.number?t.number+'  ':''}${dispName(t)}（${p?(dispName(p)||'グループ')+' › ':''}${pos}行目）`; }
 function targetText0(c){ if(c.type==='timecode') return `MTC ${c.tcStart} @${c.tcRate}`; if(c.type==='group') return c.children && c.children.length ? `▣ ${c.children.length} · ${c.groupMode==='all'?'⇉':'⇣'}` : '▣';
   if(HAS_FILE.has(c.type)) return c.file || '';
-  if(c.type==='camera'){ const cam=camOf(c); return cam ? cam.name : (c.camDevice?'✕':''); } if(HAS_TARGET_CUE.has(c.type)){ const t=tgt(c); return t ? `→ ${t.number?t.number+'  ':''}${t.name||t.file||TYPE_NAME[t.type]}` : (c.targetCue?'→ '+c.targetCue:''); } if(c.type==='text') return c.text.split('\n')[0];
+  if(c.type==='camera'){ const cam=camOf(c); return cam ? cam.name : (c.camDevice?'✕':''); } if(HAS_TARGET_CUE.has(c.type)){ const t=tgt(c); return t ? `→ ${tgtLabel(t)}` : (c.targetCue?'→ '+c.targetCue:''); } if(c.type==='text') return c.text.split('\n')[0];
   if(c.type==='phone') return `${c.phoneTarget==='all'?'全台':c.phoneTarget} · ${PHONE_ACT[c.phoneAction]||''}`; return ''; }
 const LOG = [];
 function log(msg){ const d=new Date(); const line = `${d.toTimeString().slice(0,8)}.${String(d.getMilliseconds()).padStart(3,'0')}  ${msg}`; LOG.push(line); if(LOG.length>500) LOG.shift(); console.log('[AlienLab] '+line); }
@@ -2514,7 +2517,7 @@ function tabBody(c, tab){
         <div class="sr"><span class="sk">場所</span><span class="sp" title="${esc(pth)}">${esc(dir)||(m?'—':'')}</span></div>
         <div class="sr"><span class="sk">情報</span><span class="si">${m?`${KL[m.kind]||''}${m.w?'　'+m.w+'×'+m.h:''}${m.dur?'　'+fmt(m.dur):''}`:''}</span></div>
       </div>`;
-    } else if(HAS_TARGET_CUE.has(c.type)) target = field('対象', inp('targetCue', c.targetCue, 'in num') + `<span class="small">${c.targetCue ? (tgt(c) ? '→ '+esc(cueLabel(tgt(c))) : '<span style="color:var(--err)">✕ Not found</span>') : 'Cue number'}</span>`);
+    } else if(HAS_TARGET_CUE.has(c.type)) target = field('対象', inp('targetCue', c.targetCue, 'in num') + `<span class="small">${c.targetCue ? (tgt(c) ? '→ '+esc(tgtLabel(tgt(c))) : '<span style="color:var(--err)">✕ Not found</span>') : 'Cue number'}</span>`);
     const durEditable = ['wait','fade','text','light','phone'].includes(c.type);
     return `<div class="grid2"><div>
       ${field('Color', `<div class="swatches">${COLORS.map(col=>`<div class="sw${c.color===col?' on':''}" data-color="${col||''}" style="background:${col||'#1a1a1a'}" title="${col?'':'None'}"></div>`).join('')}<label class="sw custom${c.color && !COLORS.includes(c.color)?' on':''}" title="Custom" style="${c.color && !COLORS.includes(c.color)?`--cur:${c.color}`:''}"><input type="color" data-k="color" value="${esc(c.color||'#ff00aa')}"></label></div>`)}
