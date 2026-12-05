@@ -344,6 +344,18 @@ input[type=color]{width:24px;height:24px;border:1px solid #666;background:#1a1a1
 .knl{font-size:11.5px;color:#d8d2c2;white-space:nowrap;height:16px;line-height:16px}
 .knob{cursor:ns-resize;line-height:0}
 .knv{display:flex;align-items:center;gap:3px}.knv input{width:58px;text-align:center;background:#171613;border:1px solid #4a4538;color:#f2e3b8}
+.aplug.ds{min-width:520px}
+.dsm{padding:12px 16px 4px;display:flex;flex-direction:column;gap:6px}
+.dsrow{display:grid;grid-template-columns:74px 1fr 52px;align-items:center;gap:8px}
+.dsl{font-size:11.5px;color:#d8d2c2}.dsv{font-size:12px;color:#f2e3b8;text-align:right;font-variant-numeric:tabular-nums}
+.dsbar{position:relative;height:12px;border-radius:3px;background:#12110e;box-shadow:inset 0 0 0 1px #4a4538;overflow:hidden}
+.dsbar i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#6fbf4a,#e8c53a 75%,#ff6a3d)}
+.dsbar.gr i{left:auto;right:0;background:linear-gradient(270deg,#e8c53a,#ff8a3d)}
+.dsbar b{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff}
+.dsscale{display:flex;justify-content:space-between;margin-left:82px;margin-right:60px;font-size:9.5px;color:#9c9584}
+.dscv{display:block;margin:6px 16px 0;width:calc(100% - 32px);height:90px;border-radius:5px;background:#14120c;box-shadow:inset 0 0 0 1px #4a4538}
+.dsgrp{display:flex;gap:12px;padding:12px 16px 14px}.dsg{flex:1;border:1px solid #4d483c;border-radius:7px;padding:6px 8px 10px}
+.dsgh{font-size:10.5px;letter-spacing:.12em;color:#bdb39a;text-align:center;margin-bottom:6px}.dsgk{display:flex;justify-content:space-around;gap:10px}
 .apft{padding:6px 0;text-align:center;background:#1b1a18;color:#eee;font-size:15px;border-top:1px solid #111;letter-spacing:.02em}
 .fxp>label{width:100px;text-align:right;color:#bdbdbd;flex:none}
 .fxp input[type=range]{width:220px}
@@ -693,7 +705,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.69.0';
+const VERSION = '0.70.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1345,11 +1357,11 @@ const AFX_MAKE = {
     return {in:c, out:g, update(p,f){ setNow(c.threshold,p.threshold,f); setNow(c.ratio,p.ratio,f); setNow(c.attack,p.attack/1000,f); setNow(c.release,p.release/1000,f); setNow(g.gain,dbToGain(p.makeup),f); }, dispose(){ disc(c,g); }}; },
   deesser(ctx){ const i=ctx.createGain(), o=ctx.createGain(); const mk=(t)=>{ const f=ctx.createBiquadFilter(); f.type=t; f.Q.value=0.707; return f; };
     const lo1=mk('lowpass'), lo2=mk('lowpass'), hi1=mk('highpass'), hi2=mk('highpass'), hg=ctx.createGain(), det=ctx.createBiquadFilter(), an=ctx.createAnalyser();
-    det.type='bandpass'; det.Q.value=1.4; an.fftSize=512; const buf=new Float32Array(an.fftSize);
+    det.type='bandpass'; det.Q.value=1.4; an.fftSize=512; const buf=new Float32Array(an.fftSize); const ia=ctx.createAnalyser(); ia.fftSize=2048; ia.smoothingTimeConstant=0.7; i.connect(ia);
     i.connect(lo1); lo1.connect(lo2); lo2.connect(o); i.connect(hi1); hi1.connect(hi2); hi2.connect(hg); hg.connect(o); i.connect(det); det.connect(an);
     const blk={in:i, out:o, gr:0, update(p,f){ for(const n of [lo1,lo2,hi1,hi2]) setNow(n.frequency,p.freq,f); setNow(det.frequency,p.freq*1.2,f);
       an.getFloatTimeDomainData(buf); let s2=0; for(let k=0;k<buf.length;k++) s2+=buf[k]*buf[k]; const db=10*Math.log10(s2/buf.length+1e-12)+3;
-      const red=Math.min(p.range, Math.max(0, (db-p.threshold)*0.75)); blk.gr=red;
+      const red=Math.min(p.range, Math.max(0, (db-p.threshold)*0.75)); blk.gr=red; blk.det=db; blk.ia=ia;
       hg.gain.setTargetAtTime(dbToGain(-red), actx.currentTime, red>(-20*Math.log10(Math.max(1e-6,hg.gain.value)))?0.002:(p.smooth||40)/3000); }, dispose(){ disc(i,o,lo1,lo2,hi1,hi2,hg,det,an); }}; return blk; },
   limiter(ctx){ const g=ctx.createGain(), c=ctx.createDynamicsCompressor(); c.knee.value=0; c.ratio.value=20; c.attack.value=0.001; c.release.value=0.05; g.connect(c);
     return {in:g, out:c, update(p,f){ setNow(g.gain,dbToGain(p.gain),f); setNow(c.threshold,p.ceiling,f); }, dispose(){ disc(g,c); }}; },
@@ -2084,7 +2096,10 @@ ovl.addEventListener('pointerdown', e=>{
 });
 
 /* ================= Channel EQ window (Logic 風) ================= */
-let eqState=null, eqDrag=null, eqHover=-1;
+let eqState=null, eqDrag=null, eqHover=-1, eqSel=-1, eqQHover=0;
+// Q（帯域幅）⇔ オクターブ幅
+const q2bw=(q)=>2*Math.asinh(1/(2*Math.max(0.05,q)))/Math.LN2, bw2q=(bw)=>1/(2*Math.sinh(Math.max(0.02,bw)*Math.LN2/2));
+function eqQHandles(b,W,H){ if(!b||!b.on) return null; const bw=(b.type==='hp'||b.type==='lp')?q2bw(b.q)*0.5:q2bw(b.q); const f1=b.freq/Math.pow(2,bw/2), f2=b.freq*Math.pow(2,bw/2); const y=eqBandPos(b,W,H)[1]; return {x1:fx2x(Math.max(20,f1),W), x2:fx2x(Math.min(20000,f2),W), y}; }
 const EQ_MIN=20, EQ_MAX=20000, EQ_DB=24;
 const fx2x=(f,W)=>Math.log10(f/EQ_MIN)/Math.log10(EQ_MAX/EQ_MIN)*W, x2f=(x,W)=>EQ_MIN*Math.pow(EQ_MAX/EQ_MIN, clamp(x/W,0,1));
 const g2y=(g,H)=>H/2 - g/EQ_DB*(H/2-14), y2g=(y,H)=>clamp((H/2-y)/(H/2-14)*EQ_DB, -EQ_DB, EQ_DB);
@@ -2122,6 +2137,10 @@ function drawEQ(cv, c, f, big){
   if(tot){ const on=f.on; g.beginPath(); g.moveTo(0,g2y(0,H)); for(let i=0;i<n;i++) g.lineTo(i/(n-1)*W, g2y(clamp(tot[i],-EQ_DB-6,EQ_DB+6),H)); g.lineTo(W,g2y(0,H)); g.closePath();
     g.fillStyle= on?'rgba(232,197,90,.30)':'rgba(130,130,130,.2)'; g.fill();
     g.beginPath(); for(let i=0;i<n;i++){ const x=i/(n-1)*W, y=g2y(clamp(tot[i],-EQ_DB-6,EQ_DB+6),H); i?g.lineTo(x,y):g.moveTo(x,y); } g.strokeStyle= on?'#fff2cc':'#888'; g.lineWidth=big?2:1.5; g.stroke(); g.lineWidth=1; }
+  // Q のつまみ（選んでいる帯）
+  if(big){ const qi = eqDrag&&eqDrag.q ? eqDrag.i : (eqHover>=0?eqHover:eqSel); const b=p.bands[qi]; const qh=eqQHandles(b,W,H);
+    if(qh){ g.save(); g.strokeStyle=EQ_COL[qi]; g.globalAlpha=.85; g.lineWidth=1.5; g.setLineDash([3,3]); for(const x of [qh.x1,qh.x2]){ g.beginPath(); g.moveTo(x,qh.y-60); g.lineTo(x,qh.y+60); g.stroke(); } g.setLineDash([]);
+      g.fillStyle=EQ_COL[qi]; for(const x of [qh.x1,qh.x2]){ g.beginPath(); g.roundRect ? g.roundRect(x-4,qh.y-12,8,24,3) : g.rect(x-4,qh.y-12,8,24); g.fill(); } g.restore(); } }
   // band points
   p.bands.forEach((b,i)=>{ const [x,y]=eqBandPos(b,W,H); const r=(big?7:4)+(eqHover===i||(eqDrag&&eqDrag.i===i)?2:0);
     g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fillStyle = b.on ? EQ_COL[i] : 'rgba(150,150,150,.45)'; g.globalAlpha = b.on?0.95:0.6; g.fill(); g.globalAlpha=1; g.strokeStyle='rgba(0,0,0,.5)'; g.stroke(); });
@@ -2144,9 +2163,11 @@ function renderEQPanel(){ const cur=eqCur(); if(!cur) return; const {c,f}=cur, p
 (()=>{ const cv=$('eqcv');
   const hit=(e)=>{ const cur=eqCur(); if(!cur) return -1; const r=cv.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top; let best=-1, bd=16;
     cur.f.p.bands.forEach((b,i)=>{ const [bx,by]=eqBandPos(b,r.width,r.height); const d=Math.hypot(bx-x,by-y); if(d<bd){ bd=d; best=i; } }); return best; };
-  cv.addEventListener('pointerdown', e=>{ const i=hit(e); if(i<0) return; e.preventDefault(); snapshot(); const b=eqCur().f.p.bands[i]; if(e.altKey){ if(b.type!=='hp'&&b.type!=='lp') b.gain=0; save(); renderEQPanel(); return; } const r=cv.getBoundingClientRect(); const [bx,by]=eqBandPos(b,r.width,r.height); eqDrag={i, x0:e.clientX, y0:e.clientY, bx, by}; cv.setPointerCapture(e.pointerId); if(!b.on){ b.on=true; renderEQPanel(); } });
+  const qhit=(e)=>{ const cur=eqCur(); if(!cur) return null; const r=cv.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top; const qi=eqHover>=0?eqHover:eqSel; const b=cur.f.p.bands[qi]; const qh=eqQHandles(b,r.width,r.height); if(!qh) return null; for(const [k,X] of [[1,qh.x1],[2,qh.x2]]) if(Math.abs(x-X)<7 && Math.abs(y-qh.y)<40) return {i:qi,side:k}; return null; };
+  cv.addEventListener('pointerdown', e=>{ { const qh=qhit(e); if(qh){ e.preventDefault(); snapshot(); eqDrag={i:qh.i, q:true, side:qh.side}; cv.setPointerCapture(e.pointerId); return; } } const i=hit(e); if(i>=0) eqSel=i; if(i<0) return; e.preventDefault(); snapshot(); const b=eqCur().f.p.bands[i]; if(e.altKey){ if(b.type!=='hp'&&b.type!=='lp') b.gain=0; save(); renderEQPanel(); return; } const r=cv.getBoundingClientRect(); const [bx,by]=eqBandPos(b,r.width,r.height); eqDrag={i, x0:e.clientX, y0:e.clientY, bx, by}; cv.setPointerCapture(e.pointerId); if(!b.on){ b.on=true; renderEQPanel(); } });
   cv.addEventListener('pointermove', e=>{ const cur=eqCur(); if(!cur) return; const r=cv.getBoundingClientRect();
-    if(!eqDrag){ const h=hit(e); if(h!==eqHover){ eqHover=h; cv.style.cursor=h>=0?'grab':'crosshair'; } return; }
+    if(!eqDrag){ const qh=qhit(e); if(qh){ cv.style.cursor='ew-resize'; return; } const h=hit(e); if(h>=0 && h!==eqHover){ eqHover=h; } if(h<0 && eqHover>=0){ eqSel=eqHover; eqHover=-1; } cv.style.cursor=h>=0?'grab':'crosshair'; return; }
+    if(eqDrag.q){ const b=cur.f.p.bands[eqDrag.i], X=e.clientX-r.left, fr=x2f(X,r.width), half=Math.abs(Math.log2(fr/b.freq)); let bw=Math.max(0.03,half*2); if(b.type==='hp'||b.type==='lp') bw*=2; b.q=clamp(Math.round(bw2q(bw)*100)/100,0.1,100); if(!eqDrag.rt||performance.now()-eqDrag.rt>60){ eqDrag.rt=performance.now(); renderEQPanel(); } return; }
     const b=cur.f.p.bands[eqDrag.i], k=e.shiftKey?0.1:1; const X=eqDrag.bx+(e.clientX-eqDrag.x0)*k, Y=eqDrag.by+(e.clientY-eqDrag.y0)*k; if(e.shiftKey!==eqDrag.sh){ eqDrag.sh=e.shiftKey; const [bx,by]=eqBandPos(b,r.width,r.height); eqDrag.bx=bx; eqDrag.by=by; eqDrag.x0=e.clientX; eqDrag.y0=e.clientY; return; } const fq=clamp(x2f(X, r.width),20,20000); b.freq= fq<100 ? Math.round(fq*10)/10 : Math.round(fq); if(b.type!=='hp'&&b.type!=='lp') b.gain=clamp(Math.round(y2g(Y, r.height)*10)/10,-24,24); if(!eqDrag.rt||performance.now()-eqDrag.rt>60){ eqDrag.rt=performance.now(); renderEQPanel(); } });
   cv.addEventListener('pointerup', ()=>{ if(eqDrag){ eqDrag=null; save(); renderEQPanel(); } });
   cv.addEventListener('wheel', e=>{ const i=hit(e); if(i<0) return; e.preventDefault(); const b=eqCur().f.p.bands[i]; b.q=Math.round(clamp(b.q*Math.pow(e.deltaY>0?1/1.08:1.08, e.shiftKey?0.15:1),0.1,100)*100)/100; save(); renderEQPanel(); }, {passive:false});
@@ -2175,7 +2196,15 @@ function renderEQPanel(){ const cur=eqCur(); if(!cur) return; const {c,f}=cur, p
   const hd=$('eqhd'), w=$('eqwin'); hd.addEventListener('mousedown', e=>{ if(e.target.closest('button')) return; const r=w.getBoundingClientRect(), x0=e.clientX-r.left, y0=e.clientY-r.top;
     const mv=ev=>{ w.style.left=clamp(ev.clientX-x0,0,innerWidth-120)+'px'; w.style.top=clamp(ev.clientY-y0,0,innerHeight-60)+'px'; }; const up=()=>{ removeEventListener('mousemove',mv); removeEventListener('mouseup',up); }; addEventListener('mousemove',mv); addEventListener('mouseup',up); });
 })();
-function tickEQ(){
+function tickDS(){ const cv=document.getElementById('dsCv'); if(!cv) return; const c=find(ibody.dataset.cue); if(!c) return; const f=(c.afx||[]).find(x=>x.id===cv.dataset.fx); if(!f) return; const blk=eqBlockFor(c.id,f.id), P=f.p;
+  const pos=(db)=>clamp((db+60)/60,0,1)*100; const det=blk?blk.det:-120, gr=blk?blk.gr:0;
+  $('dsDet').style.width=pos(det)+'%'; $('dsThr').style.left=pos(P.threshold)+'%'; $('dsGr').style.width=clamp(gr/24,0,1)*100+'%'; $('dsDetV').textContent=det<-100?'-∞':det.toFixed(1); $('dsGrV').textContent=(gr>0?'-':'')+gr.toFixed(1);
+  const dpr=devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; if(!W) return; if(cv.width!==W*dpr){ cv.width=W*dpr; cv.height=H*dpr; } const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
+  for(const fr of [100,1000,10000]){ const x=fx2x(fr,W); g.strokeStyle='rgba(240,215,150,.15)'; g.beginPath(); g.moveTo(x,0); g.lineTo(x,H); g.stroke(); g.fillStyle='rgba(245,228,190,.6)'; g.font='9px sans-serif'; g.fillText(fr>=1000?fr/1000+'k':fr, x+3, H-4); }
+  if(blk&&blk.ia){ const an=blk.ia, bins=new Float32Array(an.frequencyBinCount); an.getFloatFrequencyData(bins); const sr=actx.sampleRate; g.beginPath(); g.moveTo(0,H); for(let x=0;x<=W;x+=2){ const fr=x2f(x,W), i=Math.min(bins.length-1,Math.round(fr/(sr/2)*bins.length)); g.lineTo(x, H-clamp((bins[i]+100)/80,0,1)*H*0.9); } g.lineTo(W,H); g.closePath(); g.fillStyle='rgba(255,215,120,.18)'; g.fill(); g.strokeStyle='rgba(255,220,140,.45)'; g.stroke(); }
+  const x0=fx2x(P.freq,W); g.fillStyle='rgba(232,197,58,.16)'; g.fillRect(x0,0,W-x0,H); g.strokeStyle='#e8c53a'; g.lineWidth=2; g.beginPath(); g.moveTo(x0,0); g.lineTo(x0,H); g.stroke(); g.lineWidth=1;
+  if(gr>0.05){ g.fillStyle='rgba(255,120,60,.25)'; g.fillRect(x0,0,W-x0,clamp(gr/24,0,1)*H); } }
+function tickEQ(){ try{ tickDS(); }catch(_){}
   const cur=eqCur(); if(cur) drawEQ($('eqcv'), cur.c, cur.f, true);
   const mini=document.getElementById('eqmini'); if(mini){ const c=find(ibody.dataset.cue); const f=c && c.afx.find(x=>x.id===mini.dataset.eqopen); if(f) drawEQ(mini, c, f, false); }
 }
@@ -2697,6 +2726,14 @@ function fxTab(c){
   if(sel && kind==='a' && sel.type==='eq'){ normalizeEq(sel.p);
     params = `<div class="sect" style="display:flex;align-items:center;gap:10px">EQ<button class="btn" data-eqopen="${sel.id}" style="margin-left:auto">EQ</button><button class="btn" data-fxreset>初期値</button></div>
       <canvas class="eqmini" id="eqmini" data-eqopen="${sel.id}"></canvas>`;
+  } else if(sel && kind==='a' && sel.type==='deesser'){ const d=DEF[sel.type]; const K=(k)=>{ const pd=d.ps.find(x=>x.k===k), v=sel.p[k]??pd.def; return `<div class="kn"><div class="knl">${JPL[pd.l]||pd.l}</div><div class="knob" data-kn="${k}">${knobSvg(pd,v)}</div><div class="knv"><input class="in num" data-fxn="${k}" value="${v}" spellcheck="false"><span class="small">${pd.u||''}</span></div></div>`; };
+    params = `<div class="aplug ds"><div class="aphd"><span>${esc(d.ja)}</span><button class="btn" data-fxreset style="margin-left:auto">初期値</button></div>
+      <div class="dsm"><div class="dsrow"><span class="dsl">Detector</span><div class="dsbar"><i id="dsDet"></i><b id="dsThr"></b></div><span class="dsv" id="dsDetV">-∞</span></div>
+        <div class="dsrow"><span class="dsl">Reduction</span><div class="dsbar gr"><i id="dsGr"></i></div><span class="dsv" id="dsGrV">0.0</span></div>
+        <div class="dsscale"><span>-60</span><span>-48</span><span>-36</span><span>-24</span><span>-12</span><span>0 dB</span></div></div>
+      <canvas class="dscv" id="dsCv" data-fx="${sel.id}"></canvas>
+      <div class="dsgrp"><div class="dsg"><div class="dsgh">DETECTOR</div><div class="dsgk">${K('freq')}${K('threshold')}</div></div><div class="dsg"><div class="dsgh">SUPPRESSOR</div><div class="dsgk">${K('range')}${K('smooth')}</div></div></div>
+      <div class="apft">${esc(d.name)}</div></div>`;
   } else if(sel && kind==='a' && DEF[sel.type]){ const d=DEF[sel.type];
     params = `<div class="aplug"><div class="aphd"><span>${esc(d.ja)}</span><button class="btn" data-fxreset style="margin-left:auto">初期値</button></div><div class="apgrid">` +
       d.ps.map(pd=>{ const v=sel.p[pd.k] ?? pd.def;
