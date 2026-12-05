@@ -708,7 +708,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.75.0';
+const VERSION = '0.76.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -886,7 +886,7 @@ function masterMeshLayer(p,c,L,w,h,M){
   if(L.style.transform!=='none') L.style.transform='none';
   const SH=surfH(c), G0=p.gl, rx=G0?(G0.ox||0):0, ry=G0?(G0.oy||0):0, rw=G0?(G0.bw||w):w, rh=G0?(G0.bh||h):h;
   // アニメ（In/Out）の動き・透明度は隠れた元要素に付いているので、ワープ後の絵にも反映する
-  const fx=(p.kind==='text'&&!G0&&p.layerFx)?p.layerFx:src, tfs=fx.style.transform||'none'; let TM=null, cx=rx+rw/2, cy=ry+rh/2;
+  const fx=p.kind==='text' ? (p.layerFx || p.layer.querySelector('.tx') || src) : src, tfs=fx.style.transform||'none'; let TM=null, cx=rx+rw/2, cy=ry+rh/2;
   if(tfs!=='none'){ try{ TM=new DOMMatrix(tfs); }catch(e){ TM=null; } const to=(fx.style.transformOrigin||'').match(/([\d.]+)%\s+([\d.]+)%/); if(to){ cx=rx+rw*to[1]/100; cy=ry+rh*to[2]/100; } }
   const base=(u,v)=>[rx+u*rw, ry+v*rh], mv=q=>{ if(!TM) return q; const P=TM.transformPoint(new DOMPoint(q[0]-cx,q[1]-cy,0,1)), W=P.w||1; return [P.x/W+cx, P.y/W+cy]; };
   const map0=(u,v)=>mWarp(MM, applyH(SH, applyH(p.H, base(u,v)))), map=(u,v)=>mWarp(MM, applyH(SH, applyH(p.H, mv(base(u,v)))));
@@ -894,7 +894,7 @@ function masterMeshLayer(p,c,L,w,h,M){
   const key0=JSON.stringify(MM)+'|'+p.mapKey+'|'+SH.join(',')+'|'+(p.gl?1:0), key=key0+'|'+tfs+'|'+cx+','+cy;
   const G=warpGL(L, src, ready, map, key, p.kind==='image'&&!p.gl); if(!G) return;
   G.cv.classList.add('wgl'); if(G.cv.parentNode!==L) L.appendChild(G.cv); src.classList.add('mmhide');
-  const op=fx.style.opacity, fl=(fx.style.filter||'').replace(/opacity\([^)]*\)/g,'').trim();
+  const op=(p.kind==='text' && fx.style.opacity==='') ? '0' : fx.style.opacity, fl=(fx.style.filter||'').replace(/opacity\([^)]*\)/g,'').trim();
   if(G.cv.style.opacity!==op) G.cv.style.opacity=op; if(G.cv.style.filter!==fl) G.cv.style.filter=fl;
   if(L._ck!==key0){ L._ck=key0; const map=map0; const cr=M.crop; const x0=cr[0]/w, x1=1-cr[2]/w, y0=cr[1]/h, y1=1-cr[3]/h, pts=[], n=12;
     for(let k=0;k<n;k++) pts.push(map(x0+(x1-x0)*k/n, y0)); for(let k=0;k<n;k++) pts.push(map(x1, y0+(y1-y0)*k/n)); for(let k=0;k<n;k++) pts.push(map(x1-(x1-x0)*k/n, y1)); for(let k=0;k<n;k++) pts.push(map(x0, y1-(y1-y0)*k/n));
@@ -1000,7 +1000,7 @@ function setDirty(v){ dirty=v; const m=document.getElementById('dirtyMark'); if(
 let snapMute=false;
 let _ubase=null, _ucov=false, _utm=null;
 const USTATE=()=>JSON.stringify({l:lists, s:settings.surfaces||{}, o:(settings.outputs||[]).map(o=>({master:o.master||null}))});
-function uSettle(){ try{ const cur=USTATE(); if(_ubase===null){ _ubase=cur; _ucov=false; return; } if(cur!==_ubase){ if(!_ucov){ undoStack.push(_ubase); if(undoStack.length>200) undoStack.shift(); redoStack.length=0; setDirty(true); } _ubase=cur; } _ucov=false; }catch(e){} }
+function uSettle(){ try{ msPropagate(); }catch(_){} try{ const cur=USTATE(); if(_ubase===null){ _ubase=cur; _ucov=false; return; } if(cur!==_ubase){ if(!_ucov){ undoStack.push(_ubase); if(undoStack.length>200) undoStack.shift(); redoStack.length=0; setDirty(true); } _ubase=cur; } _ucov=false; }catch(e){} }
 function uSched(){ clearTimeout(_utm); _utm=setTimeout(uSettle,250); }
 function snapshot(){ if(snapMute) return; if(_ubase===null) _ubase=USTATE(); _ucov=true; setDirty(true); undoStack.push(USTATE()); if(undoStack.length>200) undoStack.shift(); redoStack.length=0; }
 let toastT;
@@ -1019,7 +1019,25 @@ function cueLabel(c){ return `${c.number?c.number+' ':''}${dispName(c)}`; }
 /* ================= persistence ================= */
 const KEY = 'alienlab.workspace.v1';
 let saveT;
-function save(){ clearTimeout(saveT); saveT=setTimeout(()=>{ try{ const l=curList(); if(l){ l.selected=selected; if(l.type==='list') l.playhead=playhead; } localStorage.setItem(KEY, JSON.stringify({lists,activeId,goListId,settings})); }catch(e){} }, 300); }
+// 複数選択中：インスペクタで選択中のキューを変えたら、同じ変更を他の選択キューにも
+let msBase=null; const MS_SKIP=new Set(['id','number','name','file','text','notes','targetId','targetCue','children','slot','media','mediaId','duration0','wave','thumb','mediaDur']); let msUserT=-1e9;
+['pointerdown','input','change','wheel','keydown'].forEach(ev=>addEventListener(ev,e=>{ const t=e.target; if(t&&t.closest&&t.closest('#rows,.row')) return; msUserT=performance.now(); },true));
+function msPropagate(){ const c=find(selected); if(!c){ msBase=null; return; } const js=JSON.stringify(c);
+  if(!msBase || msBase.obj!==c){ msBase={obj:c, js}; return; } if(js===msBase.js) return; const old=JSON.parse(msBase.js); msBase={obj:c, js};
+  if(performance.now()-msUserT>3000) return;
+  if(multi.size<2 || !multi.has(c.id)) return; const others=[...multi].filter(id=>id!==c.id).map(find).filter(Boolean); if(!others.length) return;
+  const changes=[]; const diff=(a,b,path)=>{ if(JSON.stringify(a)===JSON.stringify(b)) return;
+    if(a&&b&&typeof a==='object'&&typeof b==='object'&&Array.isArray(a)===Array.isArray(b)&&(!Array.isArray(a)||a.length===b.length)){ for(const k of new Set([...Object.keys(a),...Object.keys(b)])) diff(a[k],b[k],[...path,k]); return; }
+    changes.push([path,b]); };
+  for(const k of new Set([...Object.keys(old),...Object.keys(c)])){ if(MS_SKIP.has(k)) continue; diff(old[k],c[k],[k]); }
+  if(!changes.length) return;
+  for(const o of others){ for(const [path,v] of changes){ if(o.type!==c.type && !(path[0] in o) && !/^(anim|opacity|layer|blend|color|output|fade|pre|post|vol|level|trim|rate|loop|hold|map|vfx|cont)/.test(path[0])) continue;
+      let t=o, ok=true; for(let i=0;i<path.length-1;i++){ const k=path[i]; if(t[k]==null||typeof t[k]!=='object'){ if(i===0&&o.type===c.type){ t[k]=Array.isArray(old[k])?[]:{}; } else { ok=false; break; } } t=t[k]; }
+      if(!ok){ const k0=path[0]; if(c[k0]!==undefined) o[k0]=JSON.parse(JSON.stringify(c[k0])); continue; }
+      const last=path[path.length-1]; if(v===undefined) delete t[last]; else t[last]=JSON.parse(JSON.stringify(v)); }
+    runsOf(o).forEach(r=>{ if(r.player){ if(changes.some(([p])=>p[0]==='volume')) r.player.level=o.volume; if(r.player.loopsLeft!=null && changes.some(([p])=>p[0]==='loop')) r.player.loopsLeft=o.loop; r.player.mapKey=''; r.player.lastText=null; } }); }
+  setTimeout(()=>{ try{ render(); }catch(_){} },0); }
+function save(){ try{ msPropagate(); }catch(e){ console.error(e); } clearTimeout(saveT); saveT=setTimeout(()=>{ try{ const l=curList(); if(l){ l.selected=selected; if(l.type==='list') l.playhead=playhead; } localStorage.setItem(KEY, JSON.stringify({lists,activeId,goListId,settings})); }catch(e){} }, 300); }
 function migrateSurfaces(){ walkAll(x=>{ if(x.type==='group' && x.name==='グループ') x.name=''; if(x.flat) x.flat=false; }); if(!settings.surfaces) settings.surfaces={}; for(const [n,v] of Object.entries(settings.surfaces)){ if(v && !v.map){ walkAll(x=>{ if(x.surface===n){ x.map=Object.assign(defMap(), cloneMap(v)); x.surface=''; } }); delete settings.surfaces[n]; } } }
 function load(){
   try{ const s = APP ? null : JSON.parse(localStorage.getItem(KEY)||'null');
@@ -1895,6 +1913,7 @@ function applyPlayer(r, a){
   if(p.gain && actx) p.gain.gain.setTargetAtTime(dbToGain(p.level+(c.trim||0))*m*ea*(c.muM?0:1)*(c.type==='mic'&&c.micRelay===false?0:1), actx.currentTime, 0.015);
   if(p.ax) applyFx(p, c);
   const aop = (p.layer && p.kind!=='text' && (c.animOn || r.outSpec)) ? visAnim(p,c,a,r) : 1;
+  if(p.kind==='text' && p.layer) textAnim(p, c, a, r); // 先に決めておく（遅れて1コマだけ全開で出るチカつき防止）
   if(p.layer) renderVisual(p, c, p.opacity*(c.opacity/100)*m*aop);
   if(p.kind==='text') textAnim(p, c, a, r);
   if(p.el && p.kind!=='image' && c.endOff>0 && !p.done && p.el.currentTime>=c.endOff) onMediaEnd(p,c);
@@ -2389,6 +2408,7 @@ function renderInspector(){
   const c = find(selected); const tabs=$('itabs'), body=$('ibody'); 
   { const ae=body.ownerDocument.activeElement; if(ae && body.contains(ae) && ae.matches('input.in,textarea.in')) return; } // 入力中は書き換えない
   if(!c){ tabs.innerHTML=''; body.className='ibody none'; body.innerHTML=''; renderTpWin(); return; }
+  if(!msBase || msBase.obj!==c) msBase={obj:c, js:JSON.stringify(c)};
   const list = tabsFor(c);
   if(!list.includes(inspTab)){ const EQ={'Audio Levels':['Audio Levels'],'Effects':['Effects'],'Geometry':['Geometry'],'Time & Loops':['Time & Loops'],'Text':['Text'],'Levels':['Audio Levels','Levels'],'Trim':['Trim']}; inspFell=inspTab; inspTab=(EQ[inspTab]||[]).find(t=>list.includes(t))||'Basics'; }
   else if(inspFell && list.includes(inspFell)){ inspTab=inspFell; inspFell=''; }
