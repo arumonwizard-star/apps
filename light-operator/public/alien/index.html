@@ -208,7 +208,7 @@ textarea.in{height:auto;padding:6px;resize:none;width:100%}
 .chk{display:flex;align-items:center;gap:6px;color:#cfcfcf;white-space:nowrap}
 .chk input{margin:0;accent-color:#4d78b4}
 .swatches{display:flex;gap:5px}
-.sw{width:18px;height:18px;border-radius:4px;border:1px solid #555;cursor:pointer}
+.sw{width:18px;height:18px;border-radius:50%;border:1px solid #555;cursor:pointer}
 .sw.on{outline:2px solid #fff;outline-offset:1px}
 .sw.custom{position:relative;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);overflow:hidden}
 .sw.custom.on{background:var(--cur)}
@@ -673,7 +673,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.64.0';
+const VERSION = '0.65.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1225,7 +1225,7 @@ function beginAction(r, t){
       r.fade = trs.map(tr=>({tr, v0:tr.player.level, o0:tr.player.opacity, g0:cloneMap(tr.player.mapOv||cueMap(tr.cue))}));
       break; }
     case 'start': { const tc=tgt(c); if(tc) fire(tc,false); break; }
-    case 'stop': { const tc=tgt(c); if(tc){ runsUnder(tc,true).forEach(stopSoft); pending=pending.filter(q=>{ const x=find(q.id); return !(x && (x===tc || isDesc(tc,x))); }); } break; }
+    case 'stop': { const tc=tgt(c); if(tc){ runsUnder(tc,true).forEach(x=>stopSoft(x,c)); pending=pending.filter(q=>{ const x=find(q.id); return !(x && (x===tc || isDesc(tc,x))); }); } break; }
     case 'pause': { const tc=tgt(c); if(tc) runsUnder(tc).filter(x=>x.cue.type!=='group').forEach(togglePause); break; }
     case 'goto': { const tc=tgt(c); if(tc){ playhead=tc.id; selected=tc.id; render(); } break; }
     case 'arm': case 'disarm': { const tc=tgt(c); if(tc){ tc.armed = c.type==='arm'; render(); } break; }
@@ -1726,16 +1726,17 @@ const animDirOf = (c,k) => c[k] || 'l';
 const easeOut = (k) => 1-Math.pow(1-k,3);
 const animOf=(c,k)=> (c.type==='text'||c.animOn) ? c[k] : (/Dur$/.test(k)?c[k]:'none');
 const rrow=(label,k,v,min,max,step,u='')=>`<div class="trow"><label>${label}</label><input type="range" min="${min}" max="${max}" step="${step}" data-live="${k}" value="${v}"><input class="in num" data-k="${k}" value="${v}" spellcheck="false"><span class="u">${u}</span></div>`;
-function animRows(c,rr,forText){
+function animRows(c,rr,forText,mode){ mode=mode||'in';
   const opts=(cur,skipType)=>Object.entries(ANIM).filter(([k])=>k!=='type'||(c.type==='text'&&!skipType)).map(([k,l])=>`<option value="${k}"${cur===k?' selected':''}>${l}</option>`).join('');
   const dirs=(k,t)=>`<div class="trow" style="${ANIM_DIR.has(t)?'':'opacity:.4'}"><label>方向</label><select class="sel2" data-k="${k}" style="grid-column:span 2">${Object.entries(DIRS).map(([v,l])=>`<option value="${v}"${animDirOf(c,k)===v?' selected':''}>${l}</option>`).join('')}</select><span></span></div>`;
   const aIn=forText?c.animIn:animOf(c,'animIn'), aOut=forText?c.animOut:animOf(c,'animOut');
-  return `<div class="trow"><label>イン</label><select class="sel2" data-k="animIn" style="grid-column:span 2">${opts(aIn)}</select><span></span></div>` + dirs('animInDir',aIn) + rr('イン秒数','animInDur',c.animInDur,0,10,0.1,'秒')
-   + `<div class="trow"><label>アウト</label><select class="sel2" data-k="animOut" style="grid-column:span 2">${opts(aOut,true)}</select><span></span></div>` + dirs('animOutDir',aOut) + rr('アウト秒数','animOutDur',c.animOutDur,0,10,0.1,'秒')
-   + `<div class="trow"><label>加速</label><select class="sel2" data-k="animEase" style="grid-column:span 2">${Object.entries(EASES).map(([v,l])=>`<option value="${v}"${(c.animEase||'out')===v?' selected':''}>${l}</option>`).join('')}</select><span></span></div>`;
+  const inRows = `<div class="trow"><label>イン</label><select class="sel2" data-k="animIn" style="grid-column:span 2">${opts(aIn)}</select><span></span></div>` + dirs('animInDir',aIn) + rr('イン秒数','animInDur',c.animInDur,0,10,0.1,'秒');
+  const outRows = `<div class="trow"><label>アウト</label><select class="sel2" data-k="animOut" style="grid-column:span 2">${opts(aOut,true)}</select><span></span></div>` + dirs('animOutDir',aOut) + rr('アウト秒数','animOutDur',c.animOutDur,0,10,0.1,'秒');
+  const easeRow = `<div class="trow"><label>加速</label><select class="sel2" data-k="animEase" style="grid-column:span 2">${Object.entries(EASES).map(([v,l])=>`<option value="${v}"${(c.animEase||'out')===v?' selected':''}>${l}</option>`).join('')}</select><span></span></div>`;
+  return mode==='out' ? outRows+easeRow : inRows+easeRow;
 }
 function animTab(c){
-  return `<div class="fcp"><div class="tsec"><div class="th"><span>アニメーション</span></div><div class="tbd">` + animRows(c,rrow,false) + `</div></div></div>`;
+  return `<div class="fcp"><div class="tsec"><div class="th"><span>アニメーション</span></div><div class="tbd">` + animRows(c,rrow,c.type==='stop',c.type==='stop'?'out':'in') + `</div></div></div>`;
 }
 const FADE_CURVES=[['smooth','S'],['linear','Linear'],['easein','Ease In'],['easeout','Ease Out'],['expo','Expo']];
 function fadeShape(kind,k){ switch(kind){ case 'linear': return k; case 'easein': return k*k*k; case 'easeout': return 1-Math.pow(1-k,3); case 'expo': return k<=0?0:(Math.pow(10,2*k)-1)/99; default: return k*k*(3-2*k); } }
@@ -1751,10 +1752,10 @@ function fadeFxTab(c){
    + `</div></div></div>`;
 }
 function textAnimParts(c,a,r){
-  const aIn=animOf(c,'animIn'), aOut=animOf(c,'animOut'), ef=easeFn(c);
+  const OS=r&&r.outSpec, aIn=animOf(c,'animIn'), aOut=OS?OS.type:'none', ef=easeFn(c), efo=OS?easeFn({animEase:OS.ease}):ef;
   let kin = aIn==='none'||!(c.animInDur>0) ? 1 : clamp(a/c.animInDur,0,1);
-  let kout = 1; const dur=c.type==='text'?c.duration:actDur(c); if(aOut!=='none' && r.outT0!=null && c.animOutDur>0) kout=clamp(1-(now()-r.outT0)/c.animOutDur,0,1); else if(aOut!=='none' && isFinite(dur) && dur>0 && c.animOutDur>0 && r.phase==='act') kout=clamp((dur-a)/c.animOutDur,0,1);
-  const part=(type,k,dir)=>{ const e=ef(k), d=(1-e), sz=c.type==='text'?c.size:200;
+  let kout = 1; if(OS && r.outT0!=null && OS.dur>0) kout=clamp(1-(now()-r.outT0)/OS.dur,0,1);
+  const part=(type,k,dir,E)=>{ const e=(E||ef)(k), d=(1-e), sz=c.type==='text'?c.size:200;
     const V={l:[-1,0],r:[1,0],t:[0,-1],b:[0,1]}[dir]||[-1,0], horiz=(dir==='l'||dir==='r'||!dir);
     switch(type){
     case 'fade': return {op:e}; case 'up': return {op:e, tf:`translateY(${d*0.6*sz}px)`}; case 'down': return {op:e, tf:`translateY(${-d*0.6*sz}px)`};
@@ -1775,7 +1776,7 @@ function textAnimParts(c,a,r){
     case 'skid': return {op:e, tf:`translate(${V[0]*d*1.5*sz}px,${V[1]*d*1.5*sz}px) skew${horiz?'X':'Y'}(${-(V[0]+V[1])*d*25}deg)`};
     case 'persp': return {op:e, tf:`perspective(900px) rotateX(${d*70}deg) scale(${0.8+0.2*e})`};
     default: return {op:1}; } };
-  const A=part(aIn,kin,animDirOf(c,'animInDir')), B= kout<1 ? part(aOut,kout,animDirOf(c,'animOutDir')) : {op:1};
+  const A=part(aIn,kin,animDirOf(c,'animInDir')), B= kout<1 ? part(aOut,kout,OS.dir||'l',efo) : {op:1};
   return {A,B,op:(A.op??1)*(B.op??1), tf:[A.tf,B.tf].filter(Boolean).join(' '), fl:[A.fl,B.fl].filter(Boolean).join(' '), cp:B.cp||A.cp||'', mk:B.mk||A.mk||'', to:B.to||A.to||''};
 }
 function animFx(el,z,base){ const tf=((base||'')+' '+(z.tf||'')).trim()||'none', fl=z.fl||'none', cp=z.cp||'none', mk=z.mk||'none', to=z.to||'';
@@ -1834,7 +1835,7 @@ function applyPlayer(r, a){
   const ea = (c.env&&c.env.length) ? dbToGain(envAt(c.env, p.el&&p.el.currentTime!=null ? p.el.currentTime : a, c.envSmooth)) : 1;
   if(p.gain && actx) p.gain.gain.setTargetAtTime(dbToGain(p.level+(c.trim||0))*m*ea*(c.muM?0:1)*(c.type==='mic'&&c.micRelay===false?0:1), actx.currentTime, 0.015);
   if(p.ax) applyFx(p, c);
-  const aop = (p.layer && p.kind!=='text' && c.animOn) ? visAnim(p,c,a,r) : 1;
+  const aop = (p.layer && p.kind!=='text' && (c.animOn || r.outSpec)) ? visAnim(p,c,a,r) : 1;
   if(p.layer) renderVisual(p, c, p.opacity*(c.opacity/100)*m*aop);
   if(p.kind==='text') textAnim(p, c, a, r);
   if(p.el && p.kind!=='image' && c.endOff>0 && !p.done && p.el.currentTime>=c.endOff) onMediaEnd(p,c);
@@ -1897,10 +1898,10 @@ function stepFade(r, a){
     if(c.fadeGeoOn && p.layer){ const g=f.g0; if(!p.mapOv) p.mapOv=cloneMap(g); const M=p.mapOv; M.x=g.x+(c.fadeX-g.x)*s; M.y=g.y+(c.fadeY-g.y)*s; M.scale=g.scale+(c.fadeScale-g.scale)*s; M.rot=g.rot+(c.fadeRot-g.rot)*s; } }
 }
 // アウトのアニメーションがあるキューは、止めるときにアウトを再生してから消す
-function hasOut(c){ return c && animOf(c,'animOut')!=='none' && c.animOutDur>0 && isVisual(c); }
-function stopSoft(r){ if(!r || !r.player || !r.player.layer || !hasOut(r.cue) || r.phase==='pre'){ stopRun(r); return; } if(r.outT0==null){ r.outT0=now(); if(r.phase==='paused') r.phase='hold'; } }
+function stopOut(sc){ return sc && sc.animOut && sc.animOut!=='none' && sc.animOutDur>0 ? {type:sc.animOut, dur:sc.animOutDur, dir:sc.animOutDir||'l', ease:sc.animEase||'out'} : null; }
+function stopSoft(r, sc){ const OS=stopOut(sc); if(!r || !OS || !r.player || !r.player.layer || !isVisual(r.cue) || r.phase==='pre'){ stopRun(r); return; } if(r.outT0==null){ r.outSpec=OS; r.outT0=now(); if(r.phase==='paused') r.phase='hold'; } }
 function step(r, t){
-  if(r.outT0!=null && t-r.outT0 >= r.cue.animOutDur){ stopRun(r); return; }
+  if(r.outT0!=null && r.outSpec && t-r.outT0 >= r.outSpec.dur){ stopRun(r); return; }
   if(r.phase==='paused') return;
   if(r.phase==='pre'){ if(t-r.t0 >= r.cue.preWait) beginAction(r, r.t0 + r.cue.preWait); else return; }
   if(!running.has(r.id)) return;
@@ -2284,6 +2285,7 @@ function tabsFor(c){
     case 'network': case 'midi': case 'midifile': case 'timecode': return ['Settings','Basics','Triggers'];
     case 'group': return c.flat ? [...base,'Mode','I/O','Geometry','Effects','Animation'] : [...base,'Mode'];
     case 'script': return [...base,'Script'];
+    case 'stop': return [...base,'Animation'];
     default: return base;
   }
 }
@@ -2387,16 +2389,13 @@ function tabBody(c, tab){
     } else if(HAS_TARGET_CUE.has(c.type)) target = field('対象', inp('targetCue', c.targetCue, 'in num') + `<span class="small">${c.targetCue ? (tgt(c) ? '→ '+esc(cueLabel(tgt(c))) : '<span style="color:var(--err)">✕ Not found</span>') : 'Cue number'}</span>`);
     const durEditable = ['wait','fade','text','light','phone'].includes(c.type);
     return `<div class="grid2"><div>
+      ${field('Color', `<div class="swatches">${COLORS.map(col=>`<div class="sw${c.color===col?' on':''}" data-color="${col||''}" style="background:${col||'#1a1a1a'}" title="${col?'':'None'}"></div>`).join('')}<label class="sw custom${c.color && !COLORS.includes(c.color)?' on':''}" title="Custom" style="${c.color && !COLORS.includes(c.color)?`--cur:${c.color}`:''}"><input type="color" data-k="color" value="${esc(c.color||'#ff00aa')}"></label></div>`)}
       ${field('番号', inp('number', c.number, 'in num'))}
       ${field('名前', inp('name', c.name, 'in grow', `placeholder="${esc(dispName({...c,name:''}))}"`))}
       ${target}
-      <div class="f"><label>Pre-Wait</label>${inp('preWait', fmt(c.preWait),'in time')}
-        <label class="w" style="margin-left:10px;color:#bdbdbd">Duration</label>${inp('duration', fmt(actDur(c)),'in time', durEditable?'':'disabled')}
-        <label class="w" style="margin-left:10px;color:#bdbdbd">Post-Wait</label>${inp('postWait', fmt(c.postWait),'in time')}</div>
       ${field('', `<select class="sel2" data-k="cont">
           ${Object.entries(CONT_LABEL).map(([k,l])=>`<option value="${k}"${c.cont===k?' selected':''}>${l[0]}</option>`).join('')}</select>`)}
       ${c.type==='fade' ? field('', chk('stopWhenDone', c.stopWhenDone, 'Stop target when done')) : ''}
-      ${field('Color', `<div class="swatches">${COLORS.map(col=>`<div class="sw${c.color===col?' on':''}" data-color="${col||''}" style="background:${col||'#1a1a1a'}" title="${col?'':'None'}"></div>`).join('')}<label class="sw custom${c.color && !COLORS.includes(c.color)?' on':''}" title="Custom" style="${c.color && !COLORS.includes(c.color)?`--cur:${c.color}`:''}"><input type="color" data-k="color" value="${esc(c.color||'#ff00aa')}"></label></div>`)}
       ${field('', chk('armed', c.armed, 'Armed') + '<span style="width:14px"></span>' + chk('flagged', c.flagged, 'Flagged') + '<span style="width:14px"></span>' + chk('locked', c.locked, '🔒 Locked'))}
     </div><div>
       <div class="sect">メモ</div>
@@ -3401,7 +3400,7 @@ function commitField(el){
 const ibody=$('ibody');
 try{ const _ihs=()=>{ const h=Math.round(ibody.clientHeight); if(h>0) ibody.style.setProperty('--ih',h+'px'); requestAnimationFrame(()=>{ try{ updTpv(); }catch(_){} }); }; new ResizeObserver(_ihs).observe(ibody); _ihs(); }catch(_){}
 function onIb(type,fn,opt){ ibody.addEventListener(type,fn,opt); IBH.push([type,fn,opt]); }
-const animAct=e=>{ const k=e.target.dataset&&(e.target.dataset.k||e.target.dataset.live); if(!k||!/^(anim(In|Out)(Dur|Dir)?|animEase)$/.test(k)) return; const c=find(ibody.dataset.cue); if(c&&c.type!=='text'&&!c.animOn){ c.animOn=true; c.animIn='none'; c.animOut='none'; } };
+const animAct=e=>{ const k=e.target.dataset&&(e.target.dataset.k||e.target.dataset.live); if(!k||!/^(anim(In|Out)(Dur|Dir)?|animEase)$/.test(k)) return; const c=find(ibody.dataset.cue); if(c&&c.type==='stop'){ setTimeout(()=>{ c.duration = (c.animOut&&c.animOut!=='none') ? (+c.animOutDur||0) : 0; save(); render(); },0); return; } if(c&&c.type!=='text'&&!c.animOn){ c.animOn=true; c.animIn='none'; c.animOut='none'; } };
 onIb('input',animAct); onIb('change',animAct);
 onIb('change', e=>{ if(e.target.matches('select,input[type=checkbox],input[type=radio],input[type=color]')) commitField(e.target); });
 onIb('focusout', e=>{ if(e.target.matches('input[data-fxn]')) return commitFx(e.target); if(e.target.id==='surfName') return renameSurface(e.target.value); if(e.target.matches('input.in,textarea.in')) commitField(e.target); });
