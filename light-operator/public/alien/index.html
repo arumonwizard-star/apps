@@ -337,6 +337,14 @@ input[type=color]{width:24px;height:24px;border:1px solid #666;background:#1a1a1
 .fxempty{color:#777;padding:6px 2px;line-height:1.6}
 .fxparams{flex:1;min-width:0}
 .fxp{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.aplug{display:inline-flex;flex-direction:column;min-width:360px;max-width:760px;border-radius:10px;overflow:hidden;border:1px solid #121110;box-shadow:0 6px 20px rgba(0,0,0,.45);background:linear-gradient(#3b3a37,#2a2926)}
+.aphd{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#1f1e1c;color:#ddd;font-weight:600;border-bottom:1px solid #111}
+.apgrid{display:flex;flex-wrap:wrap;gap:18px 22px;padding:16px 18px;justify-content:flex-start}
+.kn{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:76px}.kn.sel{justify-content:center}
+.knl{font-size:11.5px;color:#d8d2c2;white-space:nowrap;height:16px;line-height:16px}
+.knob{cursor:ns-resize;line-height:0}
+.knv{display:flex;align-items:center;gap:3px}.knv input{width:58px;text-align:center;background:#171613;border:1px solid #4a4538;color:#f2e3b8}
+.apft{padding:6px 0;text-align:center;background:#1b1a18;color:#eee;font-size:15px;border-top:1px solid #111;letter-spacing:.02em}
 .fxp>label{width:100px;text-align:right;color:#bdbdbd;flex:none}
 .fxp input[type=range]{width:220px}
 .fxbrowser{width:780px;height:500px}
@@ -685,7 +693,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.67.0';
+const VERSION = '0.68.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -2305,7 +2313,7 @@ function renderSide(t){
 }
 
 /* ================= inspector ================= */
-const JPL={Amount:'量',Attack:'アタック',Blur:'ぼかし',Color:'色',Contrast:'コントラスト',Cutoff:'カットオフ',Decay:'減衰',Depth:'深さ',Distance:'距離',Drive:'ドライブ',Exposure:'露出',Falloff:'ぼかし幅',Feedback:'フィードバック',Gain:'ゲイン',Hue:'色相',Invert:'反転','Key Color':'抜く色','Make Up':'補正',Mix:'ミックス',Opacity:'不透明度','Output Ceiling':'上限','Pre-Delay':'プリディレイ',Radius:'半径',Rate:'速さ',Ratio:'比率',Release:'リリース',Resonance:'レゾナンス',Saturation:'彩度',Scale:'拡大',Size:'大きさ',Softness:'柔らかさ',Strength:'強さ',Threshold:'しきい値',Time:'時間',Tone:'音色',Type:'種類','Low Pass':'ローパス','High Pass':'ハイパス','Band Pass':'バンドパス'};
+const JPL={'Max Reduction':'最大リダクション',Frequency:'周波数',Amount:'量',Attack:'アタック',Blur:'ぼかし',Color:'色',Contrast:'コントラスト',Cutoff:'カットオフ',Decay:'減衰',Depth:'深さ',Distance:'距離',Drive:'ドライブ',Exposure:'露出',Falloff:'ぼかし幅',Feedback:'フィードバック',Gain:'ゲイン',Hue:'色相',Invert:'反転','Key Color':'抜く色','Make Up':'補正',Mix:'ミックス',Opacity:'不透明度','Output Ceiling':'上限','Pre-Delay':'プリディレイ',Radius:'半径',Rate:'速さ',Ratio:'比率',Release:'リリース',Resonance:'レゾナンス',Saturation:'彩度',Scale:'拡大',Size:'大きさ',Softness:'柔らかさ',Strength:'強さ',Threshold:'しきい値',Time:'時間',Tone:'音色',Type:'種類','Low Pass':'ローパス','High Pass':'ハイパス','Band Pass':'バンドパス'};
 const TAB_LBL={'Fade Curve':'カーブ',Animation:'アニメーション',Basics:'基本',Triggers:'トリガー','I/O':'I/O','Time & Loops':'タイム','Audio Levels':'レベル',Objects:'オブジェクト',Trim:'トリム','Effects':'エフェクト',Geometry:'配置',Text:'テキスト',Camera:'カメラ',Smartphone:'スマホ',Levels:'レベル',Curves:'カーブ',Settings:'設定',Mode:'モード',Script:'スクリプト'};
 function tabsFor(c){
   const base=['Basics','Triggers'];
@@ -2668,6 +2676,12 @@ ${edKind(c)==='cue'?`      <div class="gsec" style="margin-top:10px">メッシ�
 }
 const fxSel = {};
 function fxSliderPos(d,v){ return d.log ? Math.round(Math.log(v/d.min)/Math.log(d.max/d.min)*1000) : v; }
+function knobPos(d,v){ return d.log ? Math.log(v/d.min)/Math.log(d.max/d.min) : (v-d.min)/(d.max-d.min); }
+function knobVal(d,t){ t=clamp(t,0,1); let v = d.log ? d.min*Math.pow(d.max/d.min,t) : d.min+(d.max-d.min)*t; const st=d.step||(d.log?(v<100?0.1:1):1); v=Math.round(v/st)*st; return +v.toFixed(4); }
+function knobSvg(d,v){ const t=clamp(knobPos(d,v),0,1), a0=-135, a=a0+270*t, R=20, cx=26, cy=26, pt=(ang,r)=>[cx+r*Math.sin(ang*Math.PI/180), cy-r*Math.cos(ang*Math.PI/180)];
+  const arc=(x0,x1)=>{ const [ax,ay]=pt(x0,R), [bx,by]=pt(x1,R); return `M${ax.toFixed(2)} ${ay.toFixed(2)}A${R} ${R} 0 ${x1-x0>180?1:0} 1 ${bx.toFixed(2)} ${by.toFixed(2)}`; };
+  const [px,py]=pt(a,13);
+  return `<svg viewBox="0 0 52 52" width="52" height="52"><path d="${arc(a0,135)}" stroke="#141310" stroke-width="5" fill="none" stroke-linecap="round"/>${t>0.002?`<path d="${arc(a0,a)}" stroke="#e8c53a" stroke-width="5" fill="none" stroke-linecap="round"/>`:''}<circle cx="26" cy="26" r="15" fill="url(#kng)" stroke="#000" stroke-opacity=".6"/><line x1="26" y1="26" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="#2a2618" stroke-width="2.4" stroke-linecap="round"/><defs><linearGradient id="kng" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e7e2d4"/><stop offset="1" stop-color="#8f8879"/></linearGradient></defs></svg>`; }
 function fxSliderVal(d,pos){ return d.log ? Math.round(d.min*Math.pow(d.max/d.min,pos/1000)) : +pos; }
 const fxKinds=c=>c.type==='video'?['v','a']:['audio','mic','fade'].includes(c.type)?['a']:['v'];
 const fxLists=c=>fxKinds(c).map(k=>[k,k==='v'?c.vfx:c.afx]);
@@ -2683,6 +2697,12 @@ function fxTab(c){
   if(sel && kind==='a' && sel.type==='eq'){ normalizeEq(sel.p);
     params = `<div class="sect" style="display:flex;align-items:center;gap:10px">EQ<button class="btn" data-eqopen="${sel.id}" style="margin-left:auto">EQ</button><button class="btn" data-fxreset>初期値</button></div>
       <canvas class="eqmini" id="eqmini" data-eqopen="${sel.id}"></canvas>`;
+  } else if(sel && kind==='a' && DEF[sel.type]){ const d=DEF[sel.type];
+    params = `<div class="aplug"><div class="aphd"><span>${esc(d.ja)}</span><button class="btn" data-fxreset style="margin-left:auto">初期値</button></div><div class="apgrid">` +
+      d.ps.map(pd=>{ const v=sel.p[pd.k] ?? pd.def;
+        if(pd.t==='select') return `<div class="kn sel"><div class="knl">${JPL[pd.l]||pd.l}</div><select class="sel2" data-fxs="${pd.k}">${Object.entries(pd.o).map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${l}</option>`).join('')}</select></div>`;
+        return `<div class="kn"><div class="knl">${JPL[pd.l]||pd.l}</div><div class="knob" data-kn="${pd.k}">${knobSvg(pd,v)}</div><div class="knv"><input class="in num" data-fxn="${pd.k}" value="${v}" spellcheck="false"><span class="small">${pd.u||''}</span></div></div>`; }).join('') +
+      `</div><div class="apft">${esc(d.name)}</div></div>`;
   } else if(sel && DEF[sel.type]){ const d=DEF[sel.type];
     params = `<div class="sect" style="display:flex;align-items:center;gap:10px">${esc(d.ja)}<button class="btn" data-fxreset style="margin-left:auto">初期値</button></div>` +
       d.ps.map(pd=>{ const v=sel.p[pd.k] ?? pd.def;
@@ -3617,6 +3637,11 @@ function curFx(){ const c=find(ibody.dataset.cue); if(!c) return {}; const r=fxF
 function commitFx(el){ const {f,DEF}=curFx(); if(!f) return; const pd=DEF[f.type].ps.find(p=>p.k===el.dataset.fxn); let v=parseFloat(toHalf(el.value)); if(isNaN(v)){ renderInspector(); return; } v=clamp(v,pd.min,pd.max); if(f.p[pd.k]!==v){ snapshot(); f.p[pd.k]=v; save(); } setTimeout(renderInspector,0); }
 function renameSurface(name){ const c=find(ibody.dataset.cue); name=String(name).trim(); if(!c||!c.surface||!name||name===c.surface) return; if(settings.surfaces[name]){ toast('✕', true); renderInspector(); return; }
   const old=c.surface; settings.surfaces[name]=settings.surfaces[old]; delete settings.surfaces[old]; walkAll(x=>{ if(x.surface===old) x.surface=name; }); save(); render(); }
+onIb('pointerdown', e=>{ const kb=e.target.closest&&e.target.closest('[data-kn]'); if(!kb) return; const {f,DEF}=curFx(); if(!f) return; const pd=DEF[f.type].ps.find(p=>p.k===kb.dataset.kn); if(!pd) return; e.preventDefault(); snapshot();
+  if(e.altKey){ f.p[pd.k]=pd.def; kb.innerHTML=knobSvg(pd,pd.def); const n=kb.parentNode.querySelector('[data-fxn]'); if(n) n.value=pd.def; save(); return; }
+  const W=kb.ownerDocument.defaultView; let y0=e.clientY, t0=clamp(knobPos(pd, f.p[pd.k]??pd.def),0,1);
+  const mv=ev=>{ const fine=ev.shiftKey?0.1:1; const t=t0+(y0-ev.clientY)/180*fine; if(ev.shiftKey!==mv.sh){ mv.sh=ev.shiftKey; t0=clamp(knobPos(pd,f.p[pd.k]),0,1); y0=ev.clientY; return; } const v=knobVal(pd,t); f.p[pd.k]=v; kb.innerHTML=knobSvg(pd,v); const n=kb.parentNode.querySelector('[data-fxn]'); if(n) n.value=v; };
+  const up=()=>{ W.removeEventListener('pointermove',mv); W.removeEventListener('pointerup',up); save(); }; W.addEventListener('pointermove',mv); W.addEventListener('pointerup',up); });
 onIb('input', e=>{ const el=e.target; if(!el.matches('input[data-fxp]')) return; const {f,DEF}=curFx(); if(!f) return; const pd=DEF[f.type].ps.find(p=>p.k===el.dataset.fxp);
   const v=fxSliderVal(pd, el.value); f.p[pd.k]=v; const n=el.parentNode.querySelector('[data-fxn]'); if(n) n.value=v; save(); });
 onIb('change', e=>{ const el=e.target;
