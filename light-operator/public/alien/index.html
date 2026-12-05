@@ -373,21 +373,32 @@ input[type=color]{width:24px;height:24px;border:1px solid #666;background:#1a1a1
 .plughd{height:30px;display:flex;align-items:center;gap:10px;padding:0 12px;background:#323236;cursor:move;color:#ddd;font-weight:600}
 .plughd .dot{width:13px;height:13px;border-radius:50%;background:#ff5f57;border:0;cursor:pointer;padding:0}
 .plugbar{height:34px;display:flex;align-items:center;gap:10px;padding:0 14px;background:#232326;border-top:1px solid #111;border-bottom:1px solid #111}
-.eqbody{background:linear-gradient(#13223a,#0e1a2d);padding:0 14px 8px}
-.eqrow{display:grid;grid-template-columns:repeat(8,1fr) 76px;align-items:center}
+.eqbody{background:linear-gradient(#272212,#15120a);padding:0 14px 8px}
+.eqmain{display:grid;grid-template-columns:86px 1fr 70px;gap:0}
+.eqside{background:linear-gradient(#2c2a26,#201e1b);border-right:1px solid #0d0c0a;display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 6px}
+.eqside.r{border-right:0;border-left:1px solid #0d0c0a}
+.eqside .lb{font-size:11px;color:#bdb6a5}
+.eqtg{width:66px;height:22px;border-radius:5px;border:1px solid #5a5446;background:#3a372f;color:#cfc8b6;font-size:11px;cursor:pointer}
+.eqtg.on{background:#e8c53a;color:#1a1608;border-color:#e8c53a;font-weight:700}
+.eqfader{width:26px;flex:1;min-height:180px;position:relative;cursor:ns-resize}
+.eqfader .tr{position:absolute;left:11px;top:0;bottom:0;width:4px;border-radius:2px;background:#0d0c09;box-shadow:inset 0 0 0 1px #4a4535}
+.eqfader .kb{position:absolute;left:1px;width:24px;height:12px;border-radius:3px;background:linear-gradient(#e9e4d6,#9d9686);box-shadow:0 1px 3px #000}
+.eqgv{width:60px;background:transparent;border:1px solid transparent;border-radius:4px;color:#f5e6c0;font-size:13px;text-align:center}
+.eqrow{display:grid;grid-template-columns:repeat(8,1fr);align-items:center}
 .eqicon{display:flex;justify-content:center;padding:8px 0 4px;cursor:pointer;opacity:.35}
 .eqicon.on{opacity:1}
 .eqicon svg{width:34px;height:20px}
 #eqcv{display:block;width:100%;height:330px;cursor:crosshair}
+.eqv input{cursor:ns-resize}.eqv input:focus{cursor:text}
 .eqv{display:flex;flex-direction:column;align-items:center;gap:1px;padding-top:6px}
 .eqv input,.eqv select{width:78px;background:transparent;border:1px solid transparent;border-radius:4px;color:inherit;font:inherit;font-size:17.1px;text-align:center;outline:none;padding:1px 2px;font-variant-numeric:tabular-nums;user-select:text;-webkit-user-select:text}
-.eqv input:hover,.eqv select:hover{border-color:#3a4a66}
-.eqv input:focus{border-color:#6b9be0;background:#0b1424}
+.eqv input:hover,.eqv select:hover{border-color:#5d533a}
+.eqv input:focus{border-color:#e8c53a;background:#120f07}
 .eqv select{appearance:none;-webkit-appearance:none;text-align-last:center}
 .eqv .u{font-size:11.4px;opacity:.7;margin-top:-2px}
 .eqv.off{opacity:.35}
 .plugft{height:40px;display:flex;align-items:center;justify-content:center;background:#1e1e21;color:#eee;font-size:19.4px;border-top:1px solid #111}
-.eqmini{width:100%;max-width:520px;height:140px;border-radius:6px;cursor:pointer;display:block;border:1px solid #2c3d5c}
+.eqmini{width:100%;max-width:520px;height:140px;border-radius:6px;cursor:pointer;display:block;border:1px solid #4d4430}
 .row.multi{background:#3a4f6e!important}
 .row .lk{margin-left:6px;font-size:12.5px;opacity:.8}
 .ibody.locked input,.ibody.locked select,.ibody.locked textarea,.ibody.locked button:not(#unlockBtn){pointer-events:none;opacity:.45}
@@ -653,9 +664,10 @@ body.inspOut #insp{display:none}
   <input type="file" id="filePick" accept="audio/*,video/*,image/*,.mov,.mp4,.m4v,.wav,.aif,.aiff,.mp3,.m4a,.flac,.aac,.png,.jpg,.jpeg,.gif,.tif,.tiff,.svg,.webp" style="display:none">
   <div class="plugwin hide" id="eqwin">
     <div class="plughd" id="eqhd"><button class="dot" id="eqClose" title="閉じる"></button><span id="eqTitle">チャンネルEQ</span></div>
-    <div class="plugbar"><label class="chk"><input type="checkbox" id="eqOn"> ON</label><span class="small" id="eqCue"></span><span class="spacer" style="flex:1"></span>
-      <label class="chk" style="margin-left:12px"><input type="checkbox" id="eqAna" checked> アナライザー</label></div>
-    <div class="eqbody"><div class="eqrow" id="eqicons"></div><canvas id="eqcv"></canvas><div class="eqrow" id="eqvals"></div></div>
+    <div class="plugbar"><label class="chk"><input type="checkbox" id="eqOn"> ON</label><span class="small" id="eqCue"></span><span class="spacer" style="flex:1"></span><input type="checkbox" id="eqAna" checked hidden></div>
+    <div class="eqmain"><div class="eqside"><button class="eqtg on" id="eqAnaBtn">Analyzer</button><span class="lb">Analyzer</span></div>
+      <div class="eqbody"><div class="eqrow" id="eqicons"></div><canvas id="eqcv"></canvas><div class="eqrow" id="eqvals"></div></div>
+      <div class="eqside r"><span class="lb">Gain</span><div class="eqfader" id="eqFader"><div class="tr"></div><div class="kb" id="eqKb"></div></div><input class="eqgv" id="eqGv" spellcheck="false"><span class="lb">dB</span></div></div>
     <div class="plugft">チャンネルEQ</div>
   </div>
   <div class="modal hide" id="mFx"><div class="mbox fxbrowser">
@@ -673,7 +685,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.65.0';
+const VERSION = '0.66.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -741,6 +753,7 @@ const VFX = {
 const AFX = {
   eq:      {name:'Channel EQ', ja:'イコライザー（グラフ）', cat:'EQ', icon:'≋', custom:'eq', ps:[]},
   comp:    {name:'Compressor', ja:'コンプレッサー', cat:'Dynamics', icon:'⇲', ps:[{k:'threshold',l:'Threshold',min:-60,max:0,step:1,def:-20,u:'dB'},{k:'ratio',l:'Ratio',min:1,max:20,step:0.1,def:4,u:':1'},{k:'attack',l:'Attack',min:0,max:200,step:1,def:10,u:'ms'},{k:'release',l:'Release',min:10,max:1000,step:1,def:200,u:'ms'},{k:'makeup',l:'Make Up',min:0,max:24,step:0.5,def:0,u:'dB'}]},
+  deesser: {name:'DeEsser 2', ja:'ディエッサー', cat:'Dynamics', icon:'S', ps:[{k:'freq',l:'Frequency',min:2000,max:12000,def:6000,u:'Hz',log:true},{k:'threshold',l:'Threshold',min:-60,max:0,step:0.5,def:-28,u:'dB'},{k:'range',l:'Max Reduction',min:0,max:24,step:0.5,def:8,u:'dB'},{k:'smooth',l:'Release',min:5,max:200,step:1,def:40,u:'ms'}]},
   limiter: {name:'Limiter', ja:'リミッター', cat:'Dynamics', icon:'⊤', ps:[{k:'gain',l:'Gain',min:0,max:24,step:0.5,def:0,u:'dB'},{k:'ceiling',l:'Output Ceiling',min:-12,max:0,step:0.1,def:-1,u:'dB'}]},
   gate:    {name:'Noise Gate', ja:'ノイズゲート', cat:'Dynamics', icon:'⊓', ps:[{k:'threshold',l:'Threshold',min:-80,max:0,step:1,def:-45,u:'dB'},{k:'release',l:'Release',min:10,max:2000,step:10,def:200,u:'ms'}]},
   reverb:  {name:'ChromaVerb', ja:'リバーブ', cat:'Reverb', icon:'◌', ps:[{k:'mix',l:'Mix',min:0,max:100,step:1,def:30,u:'%'},{k:'decay',l:'Decay',min:0.5,max:8,step:0.5,def:2.5,u:'秒'},{k:'predelay',l:'Pre-Delay',min:0,max:200,step:1,def:20,u:'ms'}]},
@@ -1064,8 +1077,11 @@ function importFiles(files, place){ // place: {list, index} or {replace: cue}
 }
 
 /* ================= audio ================= */
-let actx=null, master=null;
-function ac(){ if(!actx){ try{ actx=new (window.AudioContext||window.webkitAudioContext)(); master=actx.createGain(); master.connect(actx.destination); }catch(e){ log('AudioContextを作れませんでした'); } } if(actx && actx.state==='suspended') actx.resume(); return actx; }
+let safePre=null, safeClip=null, actx=null, master=null;
+function ac(){ if(!actx){ try{ actx=new (window.AudioContext||window.webkitAudioContext)(); master=actx.createGain();
+    // 割れ防止：0dB 付近で柔らかく頭を丸める（ハードクリップさせない）
+    safeClip=actx.createWaveShaper(); { const n=4096, cv=new Float32Array(n), T=0.84; for(let i=0;i<n;i++){ const x=(i/(n-1))*4-2, a=Math.abs(x); cv[i]=Math.sign(x)*(a<=T ? a : T+(1-T)*Math.tanh((a-T)/(1-T))); } safeClip.curve=cv; safeClip.oversample='4x'; }
+    safePre=actx.createGain(); safePre.gain.value=0.5; master.connect(safePre); safePre.connect(safeClip); safeClip.connect(actx.destination); }catch(e){ log('AudioContextを作れませんでした'); } } if(actx && actx.state==='suspended') actx.resume(); return actx; }
 
 /* ================= stage / outputs ================= */
 let OUTS=[], shownOut=0, stageScale=1, stageOff=[0,0];
@@ -1319,6 +1335,14 @@ const AFX_MAKE = {
     }, dispose(){ disc(...chain,out,an); }}; },
   comp(ctx){ const c=ctx.createDynamicsCompressor(), g=ctx.createGain(); c.connect(g);
     return {in:c, out:g, update(p,f){ setNow(c.threshold,p.threshold,f); setNow(c.ratio,p.ratio,f); setNow(c.attack,p.attack/1000,f); setNow(c.release,p.release/1000,f); setNow(g.gain,dbToGain(p.makeup),f); }, dispose(){ disc(c,g); }}; },
+  deesser(ctx){ const i=ctx.createGain(), o=ctx.createGain(); const mk=(t)=>{ const f=ctx.createBiquadFilter(); f.type=t; f.Q.value=0.707; return f; };
+    const lo1=mk('lowpass'), lo2=mk('lowpass'), hi1=mk('highpass'), hi2=mk('highpass'), hg=ctx.createGain(), det=ctx.createBiquadFilter(), an=ctx.createAnalyser();
+    det.type='bandpass'; det.Q.value=1.4; an.fftSize=512; const buf=new Float32Array(an.fftSize);
+    i.connect(lo1); lo1.connect(lo2); lo2.connect(o); i.connect(hi1); hi1.connect(hi2); hi2.connect(hg); hg.connect(o); i.connect(det); det.connect(an);
+    const blk={in:i, out:o, gr:0, update(p,f){ for(const n of [lo1,lo2,hi1,hi2]) setNow(n.frequency,p.freq,f); setNow(det.frequency,p.freq*1.2,f);
+      an.getFloatTimeDomainData(buf); let s2=0; for(let k=0;k<buf.length;k++) s2+=buf[k]*buf[k]; const db=10*Math.log10(s2/buf.length+1e-12)+3;
+      const red=Math.min(p.range, Math.max(0, (db-p.threshold)*0.75)); blk.gr=red;
+      hg.gain.setTargetAtTime(dbToGain(-red), actx.currentTime, red>(-20*Math.log10(Math.max(1e-6,hg.gain.value)))?0.002:(p.smooth||40)/3000); }, dispose(){ disc(i,o,lo1,lo2,hi1,hi2,hg,det,an); }}; return blk; },
   limiter(ctx){ const g=ctx.createGain(), c=ctx.createDynamicsCompressor(); c.knee.value=0; c.ratio.value=20; c.attack.value=0.001; c.release.value=0.05; g.connect(c);
     return {in:g, out:c, update(p,f){ setNow(g.gain,dbToGain(p.gain),f); setNow(c.threshold,p.ceiling,f); }, dispose(){ disc(g,c); }}; },
   gate(ctx){ const i=ctx.createGain(), an=ctx.createAnalyser(), g=ctx.createGain(); an.fftSize=1024; const buf=new Float32Array(an.fftSize); i.connect(an); i.connect(g); let open=1;
@@ -2075,21 +2099,21 @@ function drawEQ(cv, c, f, big){
   const p=normalizeEq(f.p); const dpr=devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; if(!W||!H) return;
   if(cv.width!==W*dpr||cv.height!==H*dpr){ cv.width=W*dpr; cv.height=H*dpr; }
   const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0);
-  const bg=g.createLinearGradient(0,0,0,H); bg.addColorStop(0,'#16294a'); bg.addColorStop(1,'#0d1a2e'); g.fillStyle=bg; g.fillRect(0,0,W,H);
+  const bg=g.createLinearGradient(0,0,0,H); bg.addColorStop(0,'#2b2615'); bg.addColorStop(1,'#16130a'); g.fillStyle=bg; g.fillRect(0,0,W,H);
   g.font=`${big?11:9}px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif`; g.textBaseline='top';
-  for(const fr of [20,30,40,50,60,80,100,200,300,400,500,800,1000,2000,3000,4000,6000,8000,10000,20000]){ const x=Math.round(fx2x(fr,W))+.5; g.strokeStyle= [100,1000,10000].includes(fr)?'rgba(150,180,230,.22)':'rgba(150,180,230,.09)'; g.beginPath(); g.moveTo(x,0); g.lineTo(x,H); g.stroke();
-    if(big || [100,1000,10000].includes(fr)){ g.fillStyle='rgba(200,215,240,.75)'; g.fillText(fr>=1000?(fr/1000)+'k':String(fr), x+3, H/2+4); } }
-  for(let db=-EQ_DB; db<=EQ_DB; db+=6){ const y=Math.round(g2y(db,H))+.5; g.strokeStyle= db===0?'rgba(200,215,240,.45)':'rgba(150,180,230,.09)'; g.beginPath(); g.moveTo(0,y); g.lineTo(W,y); g.stroke(); if(big && db!==0){ g.fillStyle='rgba(200,215,240,.5)'; g.fillText((db>0?'+':'')+db, 4, y+2); } }
+  for(const fr of [20,30,40,50,60,80,100,200,300,400,500,800,1000,2000,3000,4000,6000,8000,10000,20000]){ const x=Math.round(fx2x(fr,W))+.5; g.strokeStyle= [100,1000,10000].includes(fr)?'rgba(240,215,150,.22)':'rgba(240,215,150,.08)'; g.beginPath(); g.moveTo(x,0); g.lineTo(x,H); g.stroke();
+    if(big || [100,1000,10000].includes(fr)){ g.fillStyle='rgba(245,228,190,.75)'; g.fillText(fr>=1000?(fr/1000)+'k':String(fr), x+3, H/2+4); } }
+  for(let db=-EQ_DB; db<=EQ_DB; db+=6){ const y=Math.round(g2y(db,H))+.5; g.strokeStyle= db===0?'rgba(245,228,190,.45)':'rgba(240,215,150,.08)'; g.beginPath(); g.moveTo(0,y); g.lineTo(W,y); g.stroke(); if(big && db!==0){ g.fillStyle='rgba(245,228,190,.5)'; g.fillText((db>0?'+':'')+db, 4, y+2); } }
   // analyzer
   const blk=eqBlockFor(c.id, f.id);
   if(blk && (!big || $('eqAna').checked)){ const an=blk.an, bins=new Float32Array(an.frequencyBinCount); an.getFloatFrequencyData(bins); const sr=actx.sampleRate;
     g.beginPath(); g.moveTo(0,H); for(let x=0;x<=W;x+=2){ const fr=x2f(x,W), i=Math.min(bins.length-1, Math.round(fr/(sr/2)*bins.length)); const v=clamp((bins[i]+100)/80,0,1); g.lineTo(x, H - v*H*0.85); } g.lineTo(W,H); g.closePath();
-    g.fillStyle='rgba(120,200,255,.16)'; g.fill(); g.strokeStyle='rgba(140,210,255,.35)'; g.stroke(); }
+    g.fillStyle='rgba(255,205,90,.13)'; g.fill(); g.strokeStyle='rgba(255,215,120,.32)'; g.stroke(); }
   // curve
   const n=Math.max(64,Math.floor(W/2)), tot=eqCurve(p,n);
   if(tot){ const on=f.on; g.beginPath(); g.moveTo(0,g2y(0,H)); for(let i=0;i<n;i++) g.lineTo(i/(n-1)*W, g2y(clamp(tot[i],-EQ_DB-6,EQ_DB+6),H)); g.lineTo(W,g2y(0,H)); g.closePath();
-    g.fillStyle= on?'rgba(130,150,230,.38)':'rgba(130,130,130,.2)'; g.fill();
-    g.beginPath(); for(let i=0;i<n;i++){ const x=i/(n-1)*W, y=g2y(clamp(tot[i],-EQ_DB-6,EQ_DB+6),H); i?g.lineTo(x,y):g.moveTo(x,y); } g.strokeStyle= on?'#d8e4ff':'#888'; g.lineWidth=big?2:1.5; g.stroke(); g.lineWidth=1; }
+    g.fillStyle= on?'rgba(232,197,90,.30)':'rgba(130,130,130,.2)'; g.fill();
+    g.beginPath(); for(let i=0;i<n;i++){ const x=i/(n-1)*W, y=g2y(clamp(tot[i],-EQ_DB-6,EQ_DB+6),H); i?g.lineTo(x,y):g.moveTo(x,y); } g.strokeStyle= on?'#fff2cc':'#888'; g.lineWidth=big?2:1.5; g.stroke(); g.lineWidth=1; }
   // band points
   p.bands.forEach((b,i)=>{ const [x,y]=eqBandPos(b,W,H); const r=(big?7:4)+(eqHover===i||(eqDrag&&eqDrag.i===i)?2:0);
     g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fillStyle = b.on ? EQ_COL[i] : 'rgba(150,150,150,.45)'; g.globalAlpha = b.on?0.95:0.6; g.fill(); g.globalAlpha=1; g.strokeStyle='rgba(0,0,0,.5)'; g.stroke(); });
@@ -2100,29 +2124,41 @@ function closeEQ(){ eqState=null; $('eqwin').classList.add('hide'); }
 function eqCur(){ if(!eqState) return null; const c=find(eqState.cueId); const f=c && c.afx.find(x=>x.id===eqState.fxId); if(!c||!f){ closeEQ(); return null; } return {c,f}; }
 function renderEQPanel(){ const cur=eqCur(); if(!cur) return; const {c,f}=cur, p=normalizeEq(f.p);
   $('eqTitle').textContent=`${cueLabel(c)} — Channel EQ`; $('eqCue').textContent = `Cue ${c.number||''} ${c.name||''}`; $('eqOn').checked=f.on;
-  $('eqicons').innerHTML = p.bands.map((b,i)=>`<div class="eqicon${b.on?' on':''}" data-eqtog="${i}" title="ON / OFF"><svg viewBox="0 0 36 22" fill="none" stroke="${EQ_COL[i]}" stroke-width="2">${EQ_ICON(b.type)}</svg></div>`).join('') + '<div></div>';
+  $('eqicons').innerHTML = p.bands.map((b,i)=>`<div class="eqicon${b.on?' on':''}" data-eqtog="${i}" title="ON / OFF"><svg viewBox="0 0 36 22" fill="none" stroke="${EQ_COL[i]}" stroke-width="2">${EQ_ICON(b.type)}</svg></div>`).join('');
   const fmtF=v=> v>=1000 ? (v/1000).toFixed(v>=10000?1:2).replace(/\.?0+$/,'')+'k' : String(Math.round(v));
   $('eqvals').innerHTML = p.bands.map((b,i)=>{ const cut=b.type==='hp'||b.type==='lp';
     return `<div class="eqv${b.on?'':' off'}" style="color:${EQ_COL[i]}"><input data-eqb="${i}" data-eqk="freq" value="${fmtF(b.freq)}"><span class="u">Hz</span>
       ${cut ? `<select data-eqb="${i}" data-eqk="slope">${[12,24,36,48].map(v=>`<option${v===b.slope?' selected':''}>${v}</option>`).join('')}</select><span class="u">dB/Oct</span>` : `<input data-eqb="${i}" data-eqk="gain" value="${(b.gain>0?'+':'')+b.gain.toFixed(1)}"><span class="u">dB</span>`}
       <input data-eqb="${i}" data-eqk="q" value="${b.q.toFixed(2)}"><span class="u">Q</span></div>`; }).join('') +
-    `<div class="eqv" style="color:#ddd"><span class="u">Gain</span><input data-eqk="gain" data-eqb="out" value="${((p.gain||0)>0?'+':'')+(p.gain||0).toFixed(1)}"><span class="u">dB</span></div>`;
+    '';
+  { const gv=p.gain||0, fd=$('eqFader'), kb=$('eqKb'); if(fd&&kb){ const h=fd.clientHeight||200; kb.style.top=((1-(gv+24)/48)*(h-12))+'px'; } if(document.activeElement!==$('eqGv')) $('eqGv').value=(gv>0?'+':'')+gv.toFixed(1); $('eqAnaBtn').classList.toggle('on',$('eqAna').checked); }
 }
 (()=>{ const cv=$('eqcv');
   const hit=(e)=>{ const cur=eqCur(); if(!cur) return -1; const r=cv.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top; let best=-1, bd=16;
     cur.f.p.bands.forEach((b,i)=>{ const [bx,by]=eqBandPos(b,r.width,r.height); const d=Math.hypot(bx-x,by-y); if(d<bd){ bd=d; best=i; } }); return best; };
-  cv.addEventListener('pointerdown', e=>{ const i=hit(e); if(i<0) return; e.preventDefault(); snapshot(); eqDrag={i}; cv.setPointerCapture(e.pointerId); const b=eqCur().f.p.bands[i]; if(!b.on){ b.on=true; renderEQPanel(); } });
+  cv.addEventListener('pointerdown', e=>{ const i=hit(e); if(i<0) return; e.preventDefault(); snapshot(); const b=eqCur().f.p.bands[i]; if(e.altKey){ if(b.type!=='hp'&&b.type!=='lp') b.gain=0; save(); renderEQPanel(); return; } const r=cv.getBoundingClientRect(); const [bx,by]=eqBandPos(b,r.width,r.height); eqDrag={i, x0:e.clientX, y0:e.clientY, bx, by}; cv.setPointerCapture(e.pointerId); if(!b.on){ b.on=true; renderEQPanel(); } });
   cv.addEventListener('pointermove', e=>{ const cur=eqCur(); if(!cur) return; const r=cv.getBoundingClientRect();
     if(!eqDrag){ const h=hit(e); if(h!==eqHover){ eqHover=h; cv.style.cursor=h>=0?'grab':'crosshair'; } return; }
-    const b=cur.f.p.bands[eqDrag.i]; b.freq=Math.round(x2f(e.clientX-r.left, r.width)); if(b.type!=='hp'&&b.type!=='lp') b.gain=Math.round(y2g(e.clientY-r.top, r.height)*10)/10; });
+    const b=cur.f.p.bands[eqDrag.i], k=e.shiftKey?0.1:1; const X=eqDrag.bx+(e.clientX-eqDrag.x0)*k, Y=eqDrag.by+(e.clientY-eqDrag.y0)*k; if(e.shiftKey!==eqDrag.sh){ eqDrag.sh=e.shiftKey; const [bx,by]=eqBandPos(b,r.width,r.height); eqDrag.bx=bx; eqDrag.by=by; eqDrag.x0=e.clientX; eqDrag.y0=e.clientY; return; } const fq=clamp(x2f(X, r.width),20,20000); b.freq= fq<100 ? Math.round(fq*10)/10 : Math.round(fq); if(b.type!=='hp'&&b.type!=='lp') b.gain=clamp(Math.round(y2g(Y, r.height)*10)/10,-24,24); if(!eqDrag.rt||performance.now()-eqDrag.rt>60){ eqDrag.rt=performance.now(); renderEQPanel(); } });
   cv.addEventListener('pointerup', ()=>{ if(eqDrag){ eqDrag=null; save(); renderEQPanel(); } });
-  cv.addEventListener('wheel', e=>{ const i=hit(e); if(i<0) return; e.preventDefault(); const b=eqCur().f.p.bands[i]; b.q=Math.round(clamp(b.q*(e.deltaY>0?1/1.08:1.08),0.1,12)*100)/100; save(); renderEQPanel(); }, {passive:false});
+  cv.addEventListener('wheel', e=>{ const i=hit(e); if(i<0) return; e.preventDefault(); const b=eqCur().f.p.bands[i]; b.q=Math.round(clamp(b.q*Math.pow(e.deltaY>0?1/1.08:1.08, e.shiftKey?0.15:1),0.1,100)*100)/100; save(); renderEQPanel(); }, {passive:false});
   cv.addEventListener('dblclick', e=>{ const i=hit(e); if(i<0) return; snapshot(); const b=eqCur().f.p.bands[i]; b.on=!b.on; save(); renderEQPanel(); });
   $('eqicons').addEventListener('click', e=>{ const t=e.target.closest('[data-eqtog]'); if(!t) return; snapshot(); const b=eqCur().f.p.bands[+t.dataset.eqtog]; b.on=!b.on; save(); renderEQPanel(); });
   const commit=(el)=>{ const cur=eqCur(); if(!cur) return; const p=cur.f.p, k=el.dataset.eqk, raw=toHalf(el.value).trim().toLowerCase(); let v=parseFloat(raw); if(isNaN(v)){ renderEQPanel(); return; }
     if(el.dataset.eqb==='out'){ snapshot(); p.gain=clamp(v,-24,24); save(); renderEQPanel(); return; }
-    const b=p.bands[+el.dataset.eqb]; if(k==='freq'){ if(raw.endsWith('k')) v*=1000; v=clamp(Math.round(v),20,20000); } if(k==='gain') v=clamp(v,-24,24); if(k==='q') v=clamp(v,0.1,12); if(k==='slope') v=+el.value;
+    const b=p.bands[+el.dataset.eqb]; if(k==='freq'){ if(raw.endsWith('k')) v*=1000; v=clamp(Math.round(v),20,20000); } if(k==='gain') v=clamp(v,-24,24); if(k==='q') v=clamp(v,0.1,100); if(k==='slope') v=+el.value;
     snapshot(); b[k]=v; save(); renderEQPanel(); };
+  // 数値を上下ドラッグで変える（⇧で細かく）。動かさずに離したら打ち込み
+  $('eqvals').addEventListener('pointerdown', e=>{ const el=e.target.closest('input[data-eqk]'); if(!el || document.activeElement===el) return; e.preventDefault(); const cur=eqCur(); if(!cur) return; const b=cur.f.p.bands[+el.dataset.eqb], k=el.dataset.eqk; let y0=e.clientY, moved=false, v0=b[k];
+    const mv=ev=>{ const dy=(y0-ev.clientY)*(ev.shiftKey?0.1:1); if(!moved && Math.abs(y0-ev.clientY)<3) return; if(!moved){ moved=true; snapshot(); } let v=v0;
+      if(k==='freq'){ v=clamp(v0*Math.pow(2,dy/60),20,20000); v=v<100?Math.round(v*10)/10:Math.round(v); } else if(k==='gain'){ v=clamp(Math.round((v0+dy*0.1)*10)/10,-24,24); if(!b.on) b.on=true; } else if(k==='q'){ v=clamp(Math.round(v0*Math.pow(2,dy/80)*100)/100,0.1,100); }
+      b[k]=v; renderEQPanel(); };
+    const up=()=>{ removeEventListener('pointermove',mv); removeEventListener('pointerup',up); if(moved) save(); else { const n=$('eqvals').querySelector(`input[data-eqb="${el.dataset.eqb}"][data-eqk="${k}"]`); if(n){ n.focus(); n.select(); } } };
+    addEventListener('pointermove',mv); addEventListener('pointerup',up); });
+  $('eqAnaBtn').addEventListener('click', e=>{ e.currentTarget.blur(); $('eqAna').checked=!$('eqAna').checked; renderEQPanel(); });
+  { const fd=$('eqFader'); fd.addEventListener('pointerdown', e=>{ const cur=eqCur(); if(!cur) return; e.preventDefault(); snapshot(); const p=cur.f.p; if(e.altKey){ p.gain=0; save(); renderEQPanel(); return; } let y0=e.clientY, g0=p.gain||0; const h=fd.clientHeight-12;
+      const mv=ev=>{ p.gain=clamp(Math.round((g0+(y0-ev.clientY)/h*48*(ev.shiftKey?0.1:1))*10)/10,-24,24); renderEQPanel(); }; const up=()=>{ removeEventListener('pointermove',mv); removeEventListener('pointerup',up); save(); }; addEventListener('pointermove',mv); addEventListener('pointerup',up); }); }
+  $('eqGv').addEventListener('change', e=>{ const cur=eqCur(); if(!cur) return; const v=parseFloat(toHalf(e.target.value)); if(!isNaN(v)){ snapshot(); cur.f.p.gain=clamp(v,-24,24); save(); } e.target.blur(); renderEQPanel(); });
   $('eqvals').addEventListener('keydown', e=>{ if(e.isComposing) return; if(e.key==='Enter'){ e.preventDefault(); e.target.blur(); } if(e.key==='Escape'){ e.stopPropagation(); renderEQPanel(); } });
   $('eqvals').addEventListener('focusout', e=>{ if(e.target.matches('input')) commit(e.target); });
   $('eqvals').addEventListener('change', e=>{ if(e.target.matches('select')) commit(e.target); });
@@ -2830,7 +2866,7 @@ $('camList').addEventListener('click', e=>{ const b=e.target.closest('[data-camd
 let outBus=null, outBusN=0;
 function audioChannels(){ try{ return actx ? Math.min(32, actx.destination.maxChannelCount||2) : 2; }catch(e){ return 2; } }
 function ensureBus(){ const n=audioChannels(); if(outBus && outBusN===n) return outBus;
-  try{ const d=actx.destination; d.channelCount=n; d.channelCountMode='explicit'; d.channelInterpretation='discrete'; master.channelCount=n; master.channelCountMode='explicit'; master.channelInterpretation='discrete';
+  try{ const d=actx.destination; d.channelCount=n; d.channelCountMode='explicit'; d.channelInterpretation='discrete'; master.channelCount=n; master.channelCountMode='explicit'; master.channelInterpretation='discrete'; if(safePre){ safePre.channelCount=n; safePre.channelCountMode='explicit'; safePre.channelInterpretation='discrete'; } if(safeClip){ safeClip.channelCount=n; safeClip.channelCountMode='explicit'; safeClip.channelInterpretation='discrete'; }
     if(outBus){ try{ outBus.disconnect(); }catch(e){} } outBus=actx.createChannelMerger(n); outBus.connect(master); outBusN=n; log(`音声出力: ${n}ch`); }catch(e){ outBus=null; }
   return outBus; }
 function routeOut(p, gain, pair){
