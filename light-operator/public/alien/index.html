@@ -708,7 +708,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.73.0';
+const VERSION = '0.74.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1951,7 +1951,7 @@ function stepFade(r, a){
 }
 // アウトのアニメーションがあるキューは、止めるときにアウトを再生してから消す
 function stopOut(sc){ return sc && sc.animOut && sc.animOut!=='none' && sc.animOutDur>0 ? {type:sc.animOut, dur:sc.animOutDur, dir:sc.animOutDir||'l', ease:sc.animEase||'out'} : null; }
-function stopSoft(r, sc){ const OS=stopOut(sc); if(!r || !OS || !r.player || !r.player.layer || !isVisual(r.cue) || r.phase==='pre'){ stopRun(r); return; } if(r.outT0==null){ r.outSpec=OS; r.outT0=now(); if(r.phase==='paused') r.phase='hold'; } }
+function stopSoft(r, sc){ const OS=stopOut(sc); if(r && OS && r.cue.type==='group' && r.outT0==null){ r.outSpec=OS; r.outT0=now(); return; } /* グループは中身のアウトが終わってから止める */ if(!r || !OS || !r.player || !r.player.layer || !isVisual(r.cue) || r.phase==='pre'){ stopRun(r); return; } if(r.outT0==null){ r.outSpec=OS; r.outT0=now(); if(r.phase==='paused') r.phase='hold'; } }
 function step(r, t){
   if(r.outT0!=null && r.outSpec && t-r.outT0 >= r.outSpec.dur){ stopRun(r); return; }
   if(r.phase==='paused') return;
