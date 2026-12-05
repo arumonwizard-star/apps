@@ -121,6 +121,7 @@ let relaunchAfter = false, swapping = false, fsNext = null;
 function applyShellUpdate() {
   if (!pendingApp || swapping) return; swapping = true;
   const bp = bundlePath(), nb = pendingApp.path, pid = process.pid;
+  if (pendingApp.relaunchOnly) { spawn('/bin/bash', ['-c', `while kill -0 ${pid} 2>/dev/null; do sleep 0.3; done; sleep 0.5; open ${JSON.stringify(bp)}`], { detached: true, stdio: 'ignore' }).unref(); log('終了後に開き直し', pendingApp.version); return; }
   if (IS_WIN) {
     const ps = `$ErrorActionPreference='SilentlyContinue'; while (Get-Process -Id ${pid}) { Start-Sleep -Milliseconds 500 }; Start-Sleep -Seconds 1; robocopy '${nb}' '${bp}' /E /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null; ${relaunchAfter ? `Start-Process -FilePath '${path.join(bp, 'Alien Lab.exe')}'` : ''}`;
     spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
@@ -154,6 +155,8 @@ async function liveTick() {
         d.ver = null; log('画面を読み直し', cur); d.win.webContents.reloadIgnoringCache();
       }
     }
+    // 1.5) 置き場所の本体だけ新しくなっていて、動いているのが古い本体のまま → 開き直すだけ
+    if (!pendingApp && !swapping && app.isPackaged && IS_MAC) { try { const pl = fs.readFileSync(path.join(bundlePath(), 'Contents', 'Info.plist'), 'utf8'); const mv = /CFBundleShortVersionString<\/key>\s*<string>([^<]+)</.exec(pl); if (mv && mv[1] !== app.getVersion()) { pendingApp = { version: mv[1], build: 0, path: null, relaunchOnly: true }; log('置き場所の本体が新しいので開き直す', mv[1]); } } catch {} }
     // 2) アプリ本体の更新 … 全部のウィンドウが静かなときに入れ替えて開き直す
     if (pendingApp && !list.length && !swapping) { log('ウィンドウなし（ホーム画面のみ）のため本体を入れ替えて開き直し', pendingApp.version); relaunchAfter = true; app.quit(); }
     else if (pendingApp && list.length) {
