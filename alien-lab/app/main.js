@@ -97,7 +97,7 @@ async function updateShell() {
     if (swapping || shellBusy || (pendingApp && jb <= (pendingApp.build || 0))) return;
     shellBusy = true;
     try {
-      const dir = path.join(USER(), 'update-' + j.version); await fsp.rm(dir, { recursive: true, force: true }); await fsp.mkdir(dir, { recursive: true });
+      const dir = path.join(USER(), 'update-' + (j.build || j.version)); try { await fsp.rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {} await fsp.mkdir(dir, { recursive: true });
       const zip = path.join(dir, 'app.zip'); await download(RELEASE + (j.file || (IS_WIN ? 'Alien-Lab-win.zip' : 'Alien-Lab.zip')), zip);
       let nb;
       if (IS_WIN) {
