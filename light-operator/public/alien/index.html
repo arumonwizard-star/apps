@@ -166,7 +166,8 @@ button{font:inherit;color:inherit}
 .row.colored .zero{color:#c9c9c9}
 .row .tgt{color:#bdbdbd}
 .row .tgt.bad{color:var(--err)}
-.row [data-act].glow{box-shadow:inset 0 0 0 1.5px #3ec36b,0 0 7px 1px rgba(62,195,107,.65);border-radius:3px}
+.row [data-act].glow{box-shadow:inset 0 0 0 1.5px #3ec36b,0 0 7px 1px rgba(62,195,107,.65);border-radius:3px;background:rgba(62,195,107,.28);color:#fff}
+.row.playing{background:rgba(62,195,107,.10)}
 .row [data-act]{isolation:isolate}.row .prog{position:absolute;left:0;top:0;bottom:0;z-index:-1;background:rgba(62,195,107,.6);border-radius:2px;pointer-events:none}
 .row .cont{justify-content:center;padding:0;color:#cfcfcf}
 .row .cont svg{width:12px;height:14px}
@@ -283,6 +284,8 @@ input[type=color]{width:24px;height:24px;border:1px solid #666;background:#1a1a1
 .stagehd{height:24px;flex:none;display:flex;align-items:center;gap:6px;padding:0 6px 0 10px;background:#2a2a2a;border-bottom:1px solid #000;cursor:move;color:#ccc;font-size:12.5px}
 .stagehd .spacer{flex:1}
 .stageview{flex:1;position:relative;background:#000;overflow:hidden}
+#stagewin .stageview{background:#2b2b2b}
+#stagewin .stageview .stagecanvas{box-shadow:0 0 0 1px #555}
 .stagecanvas{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;background:#000}
 .mapbox{position:absolute!important;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;pointer-events:none;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;margin:0!important;display:block!important;max-width:none!important;max-height:none!important;overflow:visible}
 .pvc{background:transparent!important}
@@ -705,7 +708,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.72.0';
+const VERSION = '0.73.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -892,9 +895,7 @@ function masterMeshLayer(p,c,L,w,h,M){
 function updBoxes(){ for(const o of OUTS){ for(const base of [o.canvas, o.mir&&o.mir.pvc]){ if(!base) continue; base._oi=o.i; mroot(base); setMaster(base,o.i); drawTestPat(base,o.i);
   for(const [n,d] of Object.entries(base._sf)){ const sf=settings.surfaces[n]; if(!sf||!sf.map){ [...d.children].forEach(L=>base._mr.appendChild(L)); d.remove(); delete base._sf[n]; continue; } const flat=masterActive(base)&&masterMap(o.i).mesh.on; if(flat){ if(d._k!=='flat'){ d._k='flat'; d.style.transform='none'; d.style.clipPath='none'; d.style.webkitMaskImage=d.style.maskImage='none'; } } else setBox(d, fixMap(sf.map)); } } } }
 // マスターのメッシュ：マスター内の座標 → プロジェクターの座標
-function mWarp(MM,[x,y]){ const m=MM.mesh, P=meshPts(MM,1920,1080), u=x/1920*m.cols, v=y/1080*m.rows, ci=clamp(Math.floor(u),0,m.cols-1), cj=clamp(Math.floor(v),0,m.rows-1), fu=u-ci, fv=v-cj;
-  const q=(a,b)=>P[(cj+b)*(m.cols+1)+(ci+a)], p00=q(0,0), p10=q(1,0), p01=q(0,1), p11=q(1,1);
-  return applyH(mapH(MM), [(p00[0]*(1-fu)+p10[0]*fu)*(1-fv)+(p01[0]*(1-fu)+p11[0]*fu)*fv, (p00[1]*(1-fu)+p10[1]*fu)*(1-fv)+(p01[1]*(1-fu)+p11[1]*fu)*fv]); }
+function mWarp(MM,[x,y]){ const m=MM.mesh, P=meshPts(MM,1920,1080); return applyH(mapH(MM), meshEval(P, m.cols, m.rows, x/1920*m.cols, y/1080*m.rows)); }
 // 任意の絵を、点の対応(uv→出力座標)でGL描画（出力全体 1920x1080 のキャンバス）
 function warpGL(holder, el, ready, mapUV, key, isStatic){ let G=holder._wg; if(!G){ G=makeGL({}); if(!G) return null; holder._wg=G; G.cv.width=1920; G.cv.height=1080; G.cv.style.cssText='position:absolute;left:0;top:0;width:1920px;height:1080px'; G.gl.viewport(0,0,1920,1080); }
   const gl=G.gl; if(ready && (!isStatic || !G.texOK)){ try{ gl.bindTexture(gl.TEXTURE_2D, gl.getParameter(gl.TEXTURE_BINDING_2D)); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el); G.texOK=true; }catch(e){} }
@@ -1445,7 +1446,7 @@ function softMask(S,w,h){ if(!(S.l||S.r||S.t||S.b)) return 'none'; const g=Math.
   return `${lin('to right',S.l,S.r,w)}, ${lin('to bottom',S.t,S.b,h)}`; }
 
 /* ---- Mesh Warp (WebGL) ---- */
-const MESH_RES=24;
+const MESH_RES=40;
 const HSL_BANDS=[['red','赤',0],['orange','オレンジ',30],['yellow','黄',60],['green','緑',120],['aqua','水色',180],['blue','青',240],['purple','紫',275],['magenta','マゼンタ',315]].map(([k,l,h])=>[k,h,l]);
 function hslFx(c){ return (c&&c.vfx||[]).find(f=>f.on&&f.type==='hsl'&&HSL_BANDS.some(([k])=>(+f.p[k+'H']||0)||(+f.p[k+'S']||0)||(+f.p[k+'L']||0))) || null; }
 function makeGL(p){
@@ -1462,6 +1463,14 @@ function makeGL(p){
   const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
   return {cv, gl, pr, pb, n:idx.length, uS:gl.getUniformLocation(pr,'uS'), uOn:gl.getUniformLocation(pr,'uOn'), uB:gl.getUniformLocation(pr,'uB'), texOK:false};
 }
+// メッシュの点を滑らかな曲面でつなぐ（Catmull-Rom）。u は 0..cols、v は 0..rows
+function meshEval(P, cols, rows, u, v){
+  const g=(i,j)=>{ const ci=clamp(i,0,cols), cj=clamp(j,0,rows); let p=P[cj*(cols+1)+ci];
+    if(i<0||i>cols||j<0||j>rows){ const i2=clamp(i<0?1:i>cols?cols-1:ci,0,cols), j2=clamp(j<0?1:j>rows?rows-1:cj,0,rows), q=P[j2*(cols+1)+i2]; p=[2*p[0]-q[0], 2*p[1]-q[1]]; } return p; };
+  const cr=(a,b,c,d,t)=>{ const t2=t*t, t3=t2*t; return 0.5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t2+(-a+3*b-3*c+d)*t3); };
+  const ci=Math.min(cols-1,Math.max(0,Math.floor(u))), cj=Math.min(rows-1,Math.max(0,Math.floor(v))), fu=u-ci, fv=v-cj, out=[0,0];
+  for(const k of [0,1]){ const row=[]; for(let j=-1;j<=2;j++) row.push(cr(g(ci-1,cj+j)[k], g(ci,cj+j)[k], g(ci+1,cj+j)[k], g(ci+2,cj+j)[k], fu)); out[k]=cr(row[0],row[1],row[2],row[3],fv); }
+  return out; }
 function drawMesh(p, M, w, h, HF){
   const G=p.gl; const gl=G.gl;
   { const k=HF?JSON.stringify(HF.p):''; if(G.hk!==k){ G.hk=k; gl.uniform1f(G.uOn, HF?1:0); if(HF){ const a=[]; HSL_BANDS.forEach(([b])=>a.push(+HF.p[b+'H']||0, +HF.p[b+'S']||0, +HF.p[b+'L']||0)); gl.uniform3fv(G.uB, new Float32Array(a)); } } }
@@ -1470,9 +1479,7 @@ function drawMesh(p, M, w, h, HF){
   const tk=p.kind==='text'?(p.lastText+'|'+p.typeN):''; if(ready && (p.kind!=='image' || !G.texOK) && (p.kind!=='text' || G.tk!==tk || !G.texOK)){ G.tk=tk; try{ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el); G.texOK=true; }catch(e){} }
   const key=JSON.stringify(M.mesh)+w+'x'+h;
   if(G.key!==key){ G.key=key; const m=M.mesh, P=meshPts(M,w,h), N=MESH_RES, pos=[];
-    for(let j=0;j<=N;j++) for(let i=0;i<=N;i++){ const u=i/N*m.cols, v=j/N*m.rows, ci=Math.min(m.cols-1,Math.floor(u)), cj=Math.min(m.rows-1,Math.floor(v)), fu=u-ci, fv=v-cj;
-      const q=(a,b)=>P[(cj+b)*(m.cols+1)+(ci+a)]; const p00=q(0,0),p10=q(1,0),p01=q(0,1),p11=q(1,1);
-      pos.push((p00[0]*(1-fu)+p10[0]*fu)*(1-fv)+(p01[0]*(1-fu)+p11[0]*fu)*fv, (p00[1]*(1-fu)+p10[1]*fu)*(1-fv)+(p01[1]*(1-fu)+p11[1]*fu)*fv); }
+    for(let j=0;j<=N;j++) for(let i=0;i<=N;i++){ const q=meshEval(P, m.cols, m.rows, i/N*m.cols, j/N*m.rows); pos.push(q[0], q[1]); }
     // 点が元の枠の外に出ても切れないよう、描く範囲を点の外接矩形に広げる
     let x0=0,y0=0,x1=w,y1=h; for(let k=0;k<pos.length;k+=2){ x0=Math.min(x0,pos[k]); x1=Math.max(x1,pos[k]); y0=Math.min(y0,pos[k+1]); y1=Math.max(y1,pos[k+1]); }
     x0=Math.floor(x0); y0=Math.floor(y0); x1=Math.ceil(x1); y1=Math.ceil(y1); const bw=x1-x0, bh=y1-y0;
@@ -1647,6 +1654,7 @@ function renderTextCanvas(c, cv, limit){
   const shr=Math.abs(Math.tan((T.slant||0)*Math.PI/180))*G.H/2, bsh=Math.abs(T.baseline||0), cw=clamp(Math.ceil((G.W+extX*2)*sx+bpx*2+pad*2+(shr+(T.vertical?bsh:0))*2),8,4096), ch=clamp(Math.ceil(BH+extY*2+bpy*2+pad*2+(T.vertical?0:bsh)*2),8,4096);
   const K=clamp(Math.floor(8192/Math.max(cw,ch)),1,txtLow?1:3), pw=cw*K, ph=ch*K;
   if(cv.width!==pw) cv.width=pw; if(cv.height!==ph) cv.height=ph; cv._k=K; cv._lw=cw; cv._lh=ch; cv.style.width=cw+'px'; cv.style.height=ch+'px';
+  { const iw=(G.W+extX*2)*sx+bpx*2+shr*2, ih=BH+extY*2+bpy*2, m=Math.max(4,fs*0.06); cv._ink=[Math.max(0,cw/2-iw/2-m), Math.max(0,ch/2+dyA-ih/2-m), Math.min(cw,iw+2*m), Math.min(ch,ih+2*m)]; }
   const lay=cv._lay||(cv._lay=document.createElement('canvas')); if(lay.width!==pw) lay.width=pw; if(lay.height!==ph) lay.height=ph;
   let g=lay.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,pw,ph); g.setTransform(K,0,0,K,0,0); g.imageSmoothingQuality='high'; g.filter='none';
   const lim=limit==null?Infinity:limit;
@@ -1730,7 +1738,7 @@ function setKern(c, v){ const i=textCaret; c.kern=c.kern||{}; if(v) c.kern[i]=v;
 function styleText(layer, c){
   let tx=layer.querySelector('.tx');
   if(!tx || !tx.querySelector('canvas')){ if(tx) tx.remove(); tx=document.createElement('span'); tx.className='tx'; tx.innerHTML='<canvas class="tcv"></canvas>'; layer.prepend(tx); }
-  const cv=tx.querySelector('canvas'); const src=textImg(c); if(cv.width!==src.width) cv.width=src.width; if(cv.height!==src.height) cv.height=src.height; const cg=cv.getContext('2d'); cg.setTransform(1,0,0,1,0,0); cg.clearRect(0,0,cv.width,cv.height); cg.drawImage(src,0,0); cv._k=src._k; cv._lw=src._lw; cv._lh=src._lh; cv.style.width=src._lw+'px'; cv.style.height=src._lh+'px'; layer.style.width=src._lw+'px'; layer.style.height=src._lh+'px'; return cv;
+  const cv=tx.querySelector('canvas'); const src=textImg(c); if(cv.width!==src.width) cv.width=src.width; if(cv.height!==src.height) cv.height=src.height; const cg=cv.getContext('2d'); cg.setTransform(1,0,0,1,0,0); cg.clearRect(0,0,cv.width,cv.height); cg.drawImage(src,0,0); cv._ink=src._ink; cv._k=src._k; cv._lw=src._lw; cv._lh=src._lh; cv.style.width=src._lw+'px'; cv.style.height=src._lh+'px'; layer.style.width=src._lw+'px'; layer.style.height=src._lh+'px'; return cv;
 }
 function fxFilter(c){ return `blur(${c.fxBlur}px) brightness(${c.fxBright}%) contrast(${c.fxContrast}%) saturate(${c.fxSat}%) hue-rotate(${c.fxHue}deg) grayscale(${c.fxGray}%) invert(${c.fxInvert}%)`; }
 
@@ -2009,7 +2017,9 @@ function setOse(m){ const c=find(selected); if(m==='done' && edTgt==='master'){ 
 let maskAct=-1;
 function ovlMode(){ if(mode!=='edit') return null; if(edTgt==='master') return (!ose||ose==='transform')?'distort':ose; const c=find(selected); if(!isVisual(c)) return null; return ose||'transform'; }
 function ovlHTML(p,om,sc){
-  const r=7/sc, sw=1.5/sc, q=p.quad, pts=q.map(x=>x.join(',')).join(' ');
+  // 文字は余白を除いた文字の範囲に枠を合わせる
+  const ink = (om==='transform' && p.kind==='text' && p.el && p.el._ink && p.H) ? p.el._ink : null;
+  const r=7/sc, sw=1.5/sc, q=ink ? [[ink[0],ink[1]],[ink[0]+ink[2],ink[1]],[ink[0]+ink[2],ink[1]+ink[3]],[ink[0],ink[1]+ink[3]]].map(v=>applyH(p.H,v)) : p.quad, pts=q.map(x=>x.join(',')).join(' ');
   const hd=(x,y,h,extra='')=>`<rect class="hd" data-h="${h}" x="${x-r*0.7}" y="${y-r*0.7}" width="${r*1.4}" height="${r*1.4}" stroke-width="${sw}" ${extra}/>`;
   let h='';
   if(om==='transform'){ const M=getMap(find(selected)), cx=960+M.x, cy=540-M.y, a=-M.rot*Math.PI/180, L=90/sc, kx=cx+Math.cos(a)*L, ky=cy+Math.sin(a)*L;
@@ -2025,8 +2035,9 @@ function ovlHTML(p,om,sc){
     const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
     [['crop-l',mid(cq[0],cq[3])],['crop-r',mid(cq[1],cq[2])],['crop-t',mid(cq[0],cq[1])],['crop-b',mid(cq[3],cq[2])]].forEach(([k,pt])=>{ h+=hd(pt[0],pt[1],k,''); });
   } else if(om==='mesh'){ const M=getMap(find(selected)), m=M.mesh, P=meshPts(M,p.w,p.h).map(pt=>applyH(p.H,pt));
-    let lines=''; for(let j=0;j<=m.rows;j++) lines+=`<polyline points="${P.slice(j*(m.cols+1),(j+1)*(m.cols+1)).map(x=>x.join(',')).join(' ')}"/>`;
-    for(let i=0;i<=m.cols;i++){ const col=[]; for(let j=0;j<=m.rows;j++) col.push(P[j*(m.cols+1)+i]); lines+=`<polyline points="${col.map(x=>x.join(',')).join(' ')}"/>`; }
+    const PL=meshPts(M,p.w,p.h), SEG=12, pt=(u,v)=>applyH(p.H, meshEval(PL,m.cols,m.rows,u,v)).map(x=>x.toFixed(1)).join(',');
+    let lines=''; for(let j=0;j<=m.rows;j++){ const a=[]; for(let k=0;k<=m.cols*SEG;k++) a.push(pt(k/SEG,j)); lines+=`<polyline points="${a.join(' ')}"/>`; }
+    for(let i=0;i<=m.cols;i++){ const a=[]; for(let k=0;k<=m.rows*SEG;k++) a.push(pt(i,k/SEG)); lines+=`<polyline points="${a.join(' ')}"/>`; }
     h += `<g fill="none" stroke="#e8c53a" stroke-width="${sw}" style="pointer-events:none">${lines}</g>` + P.map((pt,i)=>hd(pt[0],pt[1],'mesh-'+i)).join('');
   } else if(om==='mask'){ const M=getMap(find(selected)); if(!M.masks) M.masks=[];
     h += `<rect data-h="mkadd" x="-4000" y="-4000" width="10000" height="10000" fill="rgba(0,0,0,0.001)" style="cursor:crosshair"/>`;
@@ -2317,7 +2328,7 @@ function updateRunning(t, force){
     }
     if(st.dataset.v!==stHTML){ st.innerHTML=stHTML; st.dataset.v=stHTML; }
     pre.firstChild.nodeValue=fmt(preT); act.firstChild.nodeValue=fmt(actT);
-    act.classList.toggle('glow', !!r && (r.phase==='act'||r.phase==='hold'));
+    act.classList.toggle('glow', !!r && (r.phase==='act'||r.phase==='hold')); row.classList.toggle('playing', !!r && (r.phase==='act'||r.phase==='hold'));
     if(prog!=null){ if(!bar){ bar=document.createElement('span'); bar.className='prog'; act.appendChild(bar);} bar.style.width=prog+'%'; } else if(bar) bar.remove();
   });
   renderSide(t);
