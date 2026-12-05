@@ -375,7 +375,7 @@ ipcMain.handle('al:folder', async (e) => {
 function fitFs(win, b) {
   try { if (!win || win.isDestroyed()) return false;
     const disp = screen.getDisplayNearestPoint({ x: Math.round(b.x + b.w / 2), y: Math.round(b.y + b.h / 2) });
-    const fit = () => { try { if (win.isDestroyed()) return; win.setAlwaysOnTop(true, 'screen-saver'); if (isSfs(win)) sfs(win, false); win.setBounds(disp.bounds); sfs(win, true); win.setBounds(disp.bounds); win.moveTop(); } catch (err) { log('全画面化に失敗', err.message); } };
+    const fit = () => { try { if (win.isDestroyed()) return; win.setAlwaysOnTop(true, 'screen-saver'); if (IS_MAC) { /* Mac の全画面機能はメイン画面の Dock・メニューバーまで隠すので使わず、窓を画面ぴったりに置く */ if (isSfs(win)) sfs(win, false); win.setBounds(disp.bounds); } else { if (isSfs(win)) sfs(win, false); win.setBounds(disp.bounds); sfs(win, true); win.setBounds(disp.bounds); } win.moveTop(); } catch (err) { log('全画面化に失敗', err.message); } };
     fit(); setTimeout(fit, 500); log('出力窓を全画面化', disp.label || '', JSON.stringify(disp.bounds)); return true;
   } catch (err) { log('fitFs', err.message); return false; }
 }
