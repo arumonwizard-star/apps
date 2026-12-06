@@ -350,6 +350,17 @@ input[type=color]{width:24px;height:24px;border:1px solid #666;background:#1a1a1
 .knob{cursor:ns-resize;line-height:0}
 .knv{display:flex;align-items:center;gap:3px}.knv input{width:58px;text-align:center;background:#171613;border:1px solid #4a4538;color:#f2e3b8}
 .aplug.ds{min-width:520px}
+.aplug.hslp{min-width:360px}
+.hslchips{display:flex;gap:10px;padding:12px 14px 4px}
+.hslchip{position:relative;width:26px;height:26px;border-radius:50%;border:2px solid #0006;background:var(--c);padding:0;cursor:pointer}
+.hslchip.on{box-shadow:0 0 0 2px #1b1b1b,0 0 0 4px #eee}
+.hslchip i{position:absolute;right:-2px;top:-2px;width:8px;height:8px;border-radius:50%;background:#fff;border:1px solid #000}
+.hslbody{display:flex;flex-direction:column;gap:8px;padding:8px 14px 12px;position:relative}
+.hslrow{display:flex;align-items:center;gap:10px}
+.hsll{width:32px;color:#cfcfcf;font-size:12.5px}
+input.hslr{-webkit-appearance:none;appearance:none;width:200px;height:10px;border-radius:5px;border:1px solid #0008;outline:none}
+input.hslr::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #222;box-shadow:0 1px 3px #0008}
+.hslrs{align-self:flex-start}
 .dsm{padding:12px 16px 4px;display:flex;flex-direction:column;gap:6px}
 .dsrow{display:grid;grid-template-columns:74px 1fr 52px;align-items:center;gap:8px}
 .dsl{font-size:11.5px;color:#d8d2c2}.dsv{font-size:12px;color:#f2e3b8;text-align:right;font-variant-numeric:tabular-nums}
@@ -710,7 +721,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.78.0';
+const VERSION = '0.79.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -2062,7 +2073,7 @@ function ovlMode(){ if(mode!=='edit') return null; if(edTgt==='master') return (
 function ovlHTML(p,om,sc){
   // 文字は余白を除いた文字の範囲に枠を合わせる
   const ink = (om==='transform' && p.kind==='text' && p.el && p.el._ink && p.H) ? p.el._ink : null;
-  const r=7/sc, sw=1.5/sc, q=ink ? [[ink[0],ink[1]],[ink[0]+ink[2],ink[1]],[ink[0]+ink[2],ink[1]+ink[3]],[ink[0],ink[1]+ink[3]]].map(v=>applyH(p.H,v)) : p.quad, pts=q.map(x=>x.join(',')).join(' ');
+  const r=4.6/sc, sw=1.3/sc, q=ink ? [[ink[0],ink[1]],[ink[0]+ink[2],ink[1]],[ink[0]+ink[2],ink[1]+ink[3]],[ink[0],ink[1]+ink[3]]].map(v=>applyH(p.H,v)) : p.quad, pts=q.map(x=>x.join(',')).join(' ');
   const hd=(x,y,h,extra='')=>`<rect class="hd" data-h="${h}" x="${x-r*0.7}" y="${y-r*0.7}" width="${r*1.4}" height="${r*1.4}" stroke-width="${sw}" ${extra}/>`;
   let h='';
   if(om==='transform'){ const M=getMap(find(selected)), cx=960+M.x, cy=540-M.y, a=-M.rot*Math.PI/180, L=90/sc, kx=cx+Math.cos(a)*L, ky=cy+Math.sin(a)*L;
@@ -2773,6 +2784,7 @@ function fxSliderVal(d,pos){ return d.log ? Math.round(d.min*Math.pow(d.max/d.mi
 const fxKinds=c=>c.type==='video'?['v','a']:['audio','mic','fade'].includes(c.type)?['a']:['v'];
 const fxLists=c=>fxKinds(c).map(k=>[k,k==='v'?c.vfx:c.afx]);
 function fxFind(c,id){ for(const [kind,list] of [['v',c.vfx||[]],['a',c.afx||[]]]){ const f=list.find(x=>x.id===id); if(f) return {kind,list,f,DEF:kind==='v'?VFX:AFX}; } return null; }
+const hslSel={};
 function fxTab(c){
   const ls=fxLists(c); const all=ls.flatMap(([k,l])=>l.map(f=>[k,f]));
   const selR=fxFind(c,fxSel[c.id]) && all.some(([k,f])=>f.id===fxSel[c.id]) ? fxFind(c,fxSel[c.id]) : (all[0]?fxFind(c,all[0][1].id):null);
@@ -2792,6 +2804,16 @@ function fxTab(c){
       <canvas class="dscv" id="dsCv" data-fx="${sel.id}"></canvas>
       <div class="dsgrp"><div class="dsg"><div class="dsgh">DETECTOR</div><div class="dsgk">${K('freq')}${K('threshold')}</div></div><div class="dsg"><div class="dsgh">SUPPRESSOR</div><div class="dsgk">${K('range')}${K('smooth')}</div></div></div>
       <div class="apft">${esc(d.name)}</div></div>`;
+  } else if(sel && kind==='v' && sel.type==='hsl'){
+    const bi=Math.max(0,HSL_BANDS.findIndex(b=>b[0]===hslSel[sel.id])), [bk,bh,bl]=HSL_BANDS[bi], P=k=>+sel.p[bk+k]||0, hc=(h,sa,li)=>`hsl(${((h%360)+360)%360},${sa}%,${li}%)`;
+    const chips=HSL_BANDS.map(([k,h,l],i)=>{ const on=['H','S','L'].some(x=>+sel.p[k+x]); return `<button class="hslchip${i===bi?' on':''}" data-hslsel="${k}" title="${l}" style="--c:${hc(h,85,50)}">${on?'<i></i>':''}</button>`; }).join('');
+    const row=(m,label,min,max,grad)=>{ const v=P(m); return `<div class="hslrow"><span class="hsll">${label}</span><input type="range" class="hslr" min="${min}" max="${max}" step="1" data-fxp="${bk+m}" value="${v}" style="background:${grad}"><input class="in num" data-fxn="${bk+m}" value="${v}" spellcheck="false"></div>`; };
+    params = `<div class="aplug hslp"><div class="aphd"><span>色ごとの調整</span><button class="btn" data-fxreset style="margin-left:auto">初期値</button></div>
+      <div class="hslchips">${chips}</div>
+      <div class="hslbody">        ${row('H','色相',-60,60,`linear-gradient(90deg,${hc(bh-60,90,50)},${hc(bh,90,50)},${hc(bh+60,90,50)})`)}
+        ${row('S','彩度',-100,100,`linear-gradient(90deg,${hc(bh,0,50)},${hc(bh,100,50)})`)}
+        ${row('L','輝度',-100,100,`linear-gradient(90deg,${hc(bh,90,8)},${hc(bh,90,50)},${hc(bh,90,94)})`)}
+        <button class="btn hslrs" data-hslrs="${bk}">この色を戻す</button></div></div>`;
   } else if(sel && kind==='a' && DEF[sel.type]){ const d=DEF[sel.type];
     params = `<div class="aplug"><div class="aphd"><span>${esc(d.ja)}</span><button class="btn" data-fxreset style="margin-left:auto">初期値</button></div><div class="apgrid">` +
       d.ps.map(pd=>{ const v=sel.p[pd.k] ?? pd.def;
@@ -3763,6 +3785,8 @@ onIb('click', e=>{
   if(del){ del.blur(); if(!del.classList.contains('armed')){ del.classList.add('armed'); del.textContent='削除'; setTimeout(()=>{ if(del.isConnected){ del.classList.remove('armed'); del.textContent='×'; } },2000); return; }
     const c=find(ibody.dataset.cue); const rr=fxFind(c,del.dataset.fxdel); const list=rr?rr.list:[]; const i=list.findIndex(x=>x.id===del.dataset.fxdel); if(i>=0){ snapshot(); const [f]=list.splice(i,1); log(`エフェクト削除: ${cueLabel(c)} - ${f.type}`); save(); renderInspector(); } return; }
   if(t.closest('[data-fxreset]')){ const {f,DEF}=curFx(); if(f){ snapshot(); f.p=fxDefaults(DEF[f.type]); save(); renderInspector(); } return; }
+  if(t.closest('[data-hslsel]')){ const {f}=curFx(); if(f){ hslSel[f.id]=t.closest('[data-hslsel]').dataset.hslsel; renderInspector(); } return; }
+  if(t.closest('[data-hslrs]')){ const {f}=curFx(); const k=t.closest('[data-hslrs]').dataset.hslrs; if(f){ snapshot(); ['H','S','L'].forEach(x=>{ f.p[k+x]=0; }); save(); renderInspector(); } return; }
   const it=t.closest('[data-fxsel]'); if(it && !t.matches('input')){ const c=find(ibody.dataset.cue); fxSel[c.id]=it.dataset.fxsel; renderInspector(); return; }
   const oa=t.closest('[data-oladd]'); if(oa){ oa.blur(); const c=find(ibody.dataset.cue); if(!c||c.locked) return; snapshot(); const a=olEnsure(c); const last=a[a.length-1]; a.push({on:true,color:a.length?'#ffffff':'#000000',opacity:100,width:(last?last.width:0)+4,blur:0,join:'round'}); save(); renderInspector(); return; }
   const od=t.closest('[data-oldel]'); if(od){ od.blur(); const c=find(ibody.dataset.cue); if(!c||c.locked) return; snapshot(); olEnsure(c).splice(+od.dataset.oldel,1); save(); renderInspector(); return; }
