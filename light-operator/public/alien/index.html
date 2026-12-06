@@ -453,7 +453,7 @@ input.hslr::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;
 .toast.danger{background:#5a1f22;border-color:#a33}
 
 .show .toolbar,.show .insp,.show .split{display:none}
-.rmbtn{position:relative}.rmbtn.on{color:#5fb0ff}#rmCount{position:absolute;right:-2px;top:-3px;font-size:10.3px;font-weight:700;color:#5fb0ff}
+.rmbtn{position:relative;width:auto!important;padding:0 8px!important;gap:5px;display:inline-flex;align-items:center;border:1px solid #5fb0ff66!important;border-radius:6px}.rmlbl{font-size:11.5px;font-weight:600}.rmbtn.on{color:#5fb0ff}#rmCount{position:absolute;right:-2px;top:-3px;font-size:10.3px;font-weight:700;color:#5fb0ff}
 .rmstat{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13.7px}.rmdot{width:9px;height:9px;border-radius:50%;background:#e5484d}.rmdot.ok{background:#4a9eff}
 .rmurl{display:flex;gap:14px;align-items:center;margin:10px 0;padding:10px;background:#1c1d20;border-radius:8px}.rmqr svg{display:block;border-radius:4px}
 .rmbig{font-size:17.1px!important;font-weight:700;color:#fff!important}
@@ -633,8 +633,8 @@ body.inspOut #insp{display:none}
     <span class="warn" id="warn"></span>
     <span class="spacer"></span>
     <span class="ver" id="verLbl"></span>
-    <button class="fbtn rmbtn" id="btnRemote" title="スマホ"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="2.5" width="6" height="11" rx="1.4"/><path d="M2.6 5.5a6 6 0 0 0 0 5M13.4 5.5a6 6 0 0 1 0 5"/></svg><span id="rmCount"></span></button>
-    <button class="fbtn" id="btnPhones" title="スマホ"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="4.5" y="1.5" width="7" height="13" rx="1.6"/><path d="M7 12.5h2"/></svg></button>
+    <button class="fbtn rmbtn" id="btnRemote" title="スマホから操作"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="2.5" width="6" height="11" rx="1.4"/><path d="M2.6 5.5a6 6 0 0 0 0 5M13.4 5.5a6 6 0 0 1 0 5"/></svg><span id="rmCount"></span><span class="rmlbl">スマホ操作</span></button>
+    <button class="fbtn" id="btnPhones" title="スマホに出す映像"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="4.5" y="1.5" width="7" height="13" rx="1.6"/><path d="M7 12.5h2"/></svg></button>
     <button class="fbtn" id="btnStage" title="映像出力ウィンドウ"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="9" rx="1.2"/><path d="M5.5 14h5M8 11.5V14"/></svg></button>
     <button class="fbtn" id="btnSide" title="リスト・カート・実行中"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
     <button class="fbtn" id="btnStatus" title="状態"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><polyline points="1.5,9 4.5,9 6.5,4 9.5,12 11.5,7 14.5,7"/></svg></button>
@@ -721,7 +721,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.79.0';
+const VERSION = '0.80.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
