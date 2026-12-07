@@ -724,7 +724,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.82.0';
+const VERSION = '0.83.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -3461,9 +3461,26 @@ $('go').addEventListener('click', e=>{ e.currentTarget.blur(); go(); });
 $('btnPanic').addEventListener('click', e=>{ e.currentTarget.blur(); panic(); });
 $('btnBO').addEventListener('click', e=>{ e.currentTarget.blur(); setBlackout(!blackout); });
 
+function showPosMenu(b, type, sc){
+  document.querySelectorAll('.ctxm').forEach(x=>x.remove());
+  const groups=[]; walk(cues,x=>{ if(x.children && x.id!==sc.id) groups.push(x); });
+  const m=document.createElement('div'); m.className='ctxm';
+  const items=[['after:'+sc.id,'選んでいるキューの直後'], ['end:','リストの最後']].concat(groups.map(g=>['into:'+g.id, '▣ '+(cueLabel(g)||'グループ')+' の中']));
+  m.innerHTML=`<div class="hd">${esc(TYPE_NAME[type])} → 対象：${esc(cueLabel(sc)||dispName(sc))}</div>`+items.map(([v,l],i)=>`<div data-pos="${v}"${i===0?' style="background:#3b8ee826"':''}>${esc(l)}</div>`).join('');
+  const r=b.getBoundingClientRect(); m.style.left=Math.min(r.left,innerWidth-260)+'px'; m.style.top=(r.bottom+6)+'px'; document.body.appendChild(m);
+  const close=()=>{ m.remove(); removeEventListener('mousedown',off,true); removeEventListener('keydown',key,true); };
+  const pick=v=>{ close(); const [k,id]=v.split(':'); b._pos={k,id}; b.click(); };
+  function off(ev){ if(!m.contains(ev.target)) close(); }
+  function key(ev){ if(ev.key==='Escape'){ ev.stopPropagation(); ev.preventDefault(); close(); } else if(ev.key==='Enter'){ ev.preventDefault(); ev.stopPropagation(); pick(items[0][0]); } }
+  m.addEventListener('click', ev=>{ const a=ev.target.closest('[data-pos]'); if(a) pick(a.dataset.pos); });
+  setTimeout(()=>{ addEventListener('mousedown',off,true); addEventListener('keydown',key,true); },0);
+}
 $('toolbar').addEventListener('click', e=>{
   const b=e.target.closest('.tb'); if(!b) return; b.blur(); if(mode!=='edit') return;
   const type=b.dataset.type;
+  // フェード・Stop など「他のキューを指す」キューは、入れる場所を選んでから作る
+  if(HAS_TARGET_CUE.has(type) && !isCart() && !b._pos){ const sc0=selected&&find(selected); if(sc0){ e.stopImmediatePropagation(); showPosMenu(b, type, sc0); return; } }
+  const POS=b._pos||null; b._pos=null;
   if(type==='group' && !isCart() && (multi.size || (selected && find(selected)))){ groupSelection(); return; }
   snapshot();
   const c = mk({type, number: ['memo','wait'].includes(type)?'':nextNumber(), duration:DEFAULT_DUR[type]||0, children: type==='group'?[]:null, text: type==='text'?'テキスト':'', camDevice: type==='camera' ? ((settings.cameras||[])[0]?.id||'') : ''});
@@ -3475,10 +3492,11 @@ $('toolbar').addEventListener('click', e=>{
   }
   if(isCart()){ const sl=firstEmptySlot(curList()); if(sl==null){ undoStack.pop(); toast('✕ カート', true); return; } c.slot=sl; cues.push(c); selected=c.id; inspTab='Basics'; render(); return; }
   const outerOf=(id)=>{ if(!HAS_TARGET_CUE.has(type)) return id; for(;;){ let g=null; walkAll(x=>{ if(x.children && x.children.some(k=>k.id===id)) g=x; }); if(g && g.groupMode==='all') id=g.id; else return id; } };
-  const anc=outerOf(selected); const list = findParentList(anc) || cues; const i = list.findIndex(x=>x.id===anc);
+  const anc=outerOf(selected); let list = findParentList(anc) || cues; const i = list.findIndex(x=>x.id===anc);
   let at = i<0?list.length:i+1, made=[c];
   if(HAS_TARGET_CUE.has(type) && multi.size>1){ const ids=visible().map(x=>x.c).filter(x=>multi.has(x.id) && !HAS_TARGET_CUE.has(x.type)); if(ids.length>1){ let nb=+nextNumber(); ids.forEach(t=>{ if(!t.number) t.number=String(nb++); }); made=ids.map(t=>{ const k=mk({type, number:String(nb++), duration:DEFAULT_DUR[type]||0}); k.targetId=t.id; k.targetCue=t.number; k.name=`${TYPE_NAME[type]}: ${t.name||t.file||TYPE_NAME[t.type]}`;
       if(type==='fade'){ const kd=t.type==='video'?(mediaOf(t)?.kind||'video'):t.type; k.fadeVolOn = kd==='audio'||kd==='video'||kd==='mic'; k.fadeOpOn = kd!=='audio'&&kd!=='mic'; } return k; }); const la=outerOf(ids[ids.length-1].id), li=findParentList(la)||list; li.splice(li.findIndex(x=>x.id===la)+1,0,...made); selected=made[0].id; playhead=made[0].id; inspTab='Basics'; render(); scrollToSel(); return; } }
+  if(POS){ if(POS.k==='end'){ list=cues; at=cues.length; } else if(POS.k==='into'){ const g=find(POS.id); if(g&&g.children){ g.collapsed=false; list=g.children; at=g.children.length; } } else if(POS.k==='after'){ const r=find(POS.id); if(r){ list=findParentList(r.id)||cues; at=list.indexOf(r)+1; } } }
   list.splice(at, 0, c);
   selected=c.id; playhead=c.id; inspTab=['midi','network'].includes(type)?'Settings':type==='camera'?'Camera':'Basics'; render(); scrollToSel();
 });
