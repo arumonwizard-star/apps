@@ -724,7 +724,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.83.0';
+const VERSION = '0.84.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -816,7 +816,7 @@ function eqDefaults(){ return {gain:0, bands:[
   {type:'lp',on:false,freq:18000,slope:12,q:0.71}]}; }
 function normalizeEq(p){ if(!p.bands){ for(const k of Object.keys(p)) delete p[k]; Object.assign(p, eqDefaults()); } return p; }
 const newFxId = () => 'fx'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const PHONE_ACT = {color:'画面：色',text:'画面：文字',image:'画面：画像',black:'画面：黒','light-on':'ライト ON','light-off':'ライト OFF',blink:'ライト 点滅'};
+const PHONE_ACT = {color:'画面：色',text:'画面：文字',image:'画面：画像',black:'画面：黒','light-on':'ライト ON','light-off':'ライト OFF',blink:'ライト 点滅',vibe:'バイブ'};
 const FONTS = {sans:'"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif', serif:'"Hiragino Mincho ProN","Yu Mincho","YuMincho",serif', maru:'"Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif', helvetica:'"Helvetica Neue",Arial,sans-serif', mono:'Menlo,Consolas,monospace'};
 const FONT_LABEL = {sans:'ゴシック',serif:'明朝',maru:'丸ゴシック',helvetica:'Helvetica',mono:'等幅'};
 const HAS_FILE = new Set(['audio','video','midifile']);
@@ -858,7 +858,7 @@ const DEFAULTS = {slot:null,type:'memo',number:'',targetList:'',sndCat:'',sndNo:
   tcOn:false,tcTime:'01:00:00:00',tcStart:'01:00:00:00',tcRate:30,tcPort:'',
   output:0,
   hotkey:'',wallOn:false,wallTime:'19:00:00',surface:'',
-  phoneTarget:'all',phoneAction:'color',phoneColor:'#ffffff',phoneText:'',phoneFile:'',phoneBright:100,blinkHz:4};
+  phoneTarget:'all',phoneAction:'color',phoneColor:'#ffffff',phoneText:'',phoneFile:'',phoneBright:100,blinkHz:4,vibeMs:500};
 function defMap(){ return {x:0,y:0,rot:0,rotX:0,rotY:0,z:0,scale:100,sx:100,sy:100,crop:[0,0,0,0],dist:[[0,0],[0,0],[0,0],[0,0]],mesh:{on:false,cols:3,rows:3,pts:[]},soft:{l:0,r:0,t:0,b:0,gamma:2.2}}; }
 const cloneMap = (m) => JSON.parse(JSON.stringify(m));
 function mk(o){ const c = Object.assign({}, DEFAULTS, o); if(!o.id) c.id='c'+(uid++);
@@ -1807,7 +1807,25 @@ function buildPhones(){ const box=$('phones'); box.innerHTML=''; phones.length=0
   for(const n of phoneNames()){ const d=document.createElement('div'); d.className='phone'; d.innerHTML=`<div class="led"></div><div class="body"><div class="scr"></div></div><div class="pn">${n.replace('iPhone ','')}</div>`;
     box.appendChild(d); phones.push({name:n, scr:d.querySelector('.scr'), led:d.querySelector('.led')}); } }
 function showPhones(){ const w=$('phonewin'); if(w.classList.contains('hide')){ w.classList.remove('hide'); $('btnPhones').classList.add('on'); } }
+// 実機のスマホ（スマホ操作の画面を開いている端末）へ送る「いまの表示」
+const phoneScene={seq:0, scr:null, light:'off', hz:4, bright:100, fade:0, vseq:0, vms:0};
+const phoneImgCache=new Map();
+function phoneImgData(name){ if(phoneImgCache.has(name)) return phoneImgCache.get(name); const m=media.get(name); if(!m||!m.url) return ''; phoneImgCache.set(name,''); const im=new Image(); im.onload=()=>{ const k=Math.min(1,640/Math.max(im.naturalWidth,im.naturalHeight)), cv=document.createElement('canvas'); cv.width=Math.max(1,Math.round(im.naturalWidth*k)); cv.height=Math.max(1,Math.round(im.naturalHeight*k)); cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height); phoneImgCache.set(name,cv.toDataURL('image/jpeg',0.8)); phoneScene.seq++; if(typeof RM!=='undefined') RM.lastLiveKey=''; }; im.src=m.url; return ''; }
+function sceneApply(c){
+  const P=phoneScene; P.fade=+c.duration||0; P.bright=+c.phoneBright||100;
+  switch(c.phoneAction){
+    case 'color': P.scr={t:'color',color:c.phoneColor}; break;
+    case 'text': P.scr={t:'text',color:c.phoneColor,text:c.phoneText}; break;
+    case 'image': P.scr={t:'image',img:phoneImgData(c.phoneFile)}; break;
+    case 'black': P.scr={t:'color',color:'#000000'}; break;
+    case 'light-on': P.light='on'; break;
+    case 'light-off': P.light='off'; break;
+    case 'blink': P.light='blink'; P.hz=clamp(c.blinkHz||4,0.5,20); break;
+    case 'vibe': P.vseq++; P.vms=clamp(+c.vibeMs||500,50,10000); break;
+  } P.seq++; if(typeof RM!=='undefined') RM.lastLiveKey=''; }
+function sceneOff(fade){ Object.assign(phoneScene,{scr:null,light:'off',fade:fade||0}); phoneScene.seq++; if(typeof RM!=='undefined') RM.lastLiveKey=''; }
 function applyPhone(c){
+  if(c.phoneTarget==='all') try{ sceneApply(c); }catch(e){}
   const ts = c.phoneTarget==='all' ? phones : phones.filter(p=>p.name===c.phoneTarget);
   if(!ts.length){ log(`Smartphone: ${c.phoneTarget} が見つかりません`); return; }
   showPhones();
@@ -1823,7 +1841,7 @@ function applyPhone(c){
     } }
   log(`Smartphone: ${c.phoneTarget==='all'?'全台':c.phoneTarget} → ${PHONE_ACT[c.phoneAction]}（シミュレーション）`);
 }
-function phonesAllOff(fade){ for(const p of phones){ p.scr.style.transitionDuration=fade+'s'; p.scr.style.backgroundImage='none'; p.scr.textContent=''; p.scr.style.backgroundColor='#000'; p.led.className='led'; } }
+function phonesAllOff(fade){ try{ sceneOff(fade); }catch(e){}  for(const p of phones){ p.scr.style.transitionDuration=fade+'s'; p.scr.style.backgroundImage='none'; p.scr.textContent=''; p.scr.style.backgroundColor='#000'; p.led.className='led'; } }
 
 const ANIM = {none:'なし', fade:'ディゾルブ（フェード）', move:'移動', fmove:'フェードして移動', up:'下から上へ', down:'上から下へ', left:'右から左へ', right:'左から右へ', scale:'スケール', zoom:'ズーム', wipe:'ワイプ', blinds:'ブラインド', iris:'アイリス', flip:'フリップ', swing:'スウィング', spin:'スピン', twirl:'ツイスト', pop:'ポップ', drop:'ドロップ', skid:'スキッド', persp:'パースペクティブ', blur:'ぼかしから', type:'タイプライター'};
 const ANIM_DIR = new Set(['move','fmove','wipe','blinds','flip','swing','skid']);
@@ -2655,7 +2673,8 @@ function tabBody(c, tab){
     </div><div>
       ${screen ? field('明るさ', inp('phoneBright', c.phoneBright, 'in num')+'<span class="small">%</span>') : ''}
       ${a==='blink' ? field('点滅', inp('blinkHz', c.blinkHz, 'in num')+'<span class="small">回／秒</span>') : ''}
-      ${a!=='blink'&&a!=='light-on'&&a!=='light-off' ? field('フェード', inp('duration', fmt(c.duration), 'in time')) : ''}
+      ${a==='vibe' ? field('長さ', inp('vibeMs', c.vibeMs, 'in num')+'<span class="small">ミリ秒（Androidのみ）</span>') : ''}
+      ${a!=='blink'&&a!=='light-on'&&a!=='light-off'&&a!=='vibe' ? field('フェード', inp('duration', fmt(c.duration), 'in time')) : ''}
       
     </div></div>`;
   }
@@ -3605,7 +3624,7 @@ window.addEventListener('drop', e=>{ if(e.dataTransfer?.files?.length){ e.preven
 $('itabs').addEventListener('click', e=>{ if(e.target.closest('#inspPop')){ popInsp(); return; } const b=e.target.closest('[data-tab]'); if(!b) return; b.blur(); inspFell=''; inspTab=b.dataset.tab; if(inspTab!=='Geometry') ose=null; renderInspector(); });
 const NUMERIC = new Set(['bgPad','d3Shade','d3Shine','d3Light','d3Bevel','d3BevelAmt','layer','boxH','d3Depth','d3Angle','aspectW','aspectH','hScale','wordSpacing','tracking','kerning','lineSpacing','baseline','slant','faceOpacity','faceBlur','outlineOpacity','outlineBlur','outlineWidth','glowOpacity','glowBlur','glowRadius','shadowOpacity','shadowBlur','shadowDistance','shadowAngle','bgOpacity','output','fadeX','fadeY','fadeScale','fadeRot','animInDur','animOutDur','tcRate','outPair','midiCh','midiNum','midiVal','mscDev','camDelay','loop','rate','fadeIn','fadeOut','volume','posX','posY','scale','rotation','opacity','fontSize','fadeVol','fadeOp',
   'pan','eqLow','eqMid','eqHigh','compThresh','compRatio','delayMix','delayTime','delayFb','revMix','revSize','fxBlur','fxBright','fxContrast','fxSat','fxHue','fxGray','fxInvert',
-  'fontWeight','letterSpacing','lineHeight','strokeW','bgOpacity','phoneBright','blinkHz']);
+  'fontWeight','letterSpacing','lineHeight','strokeW','bgOpacity','phoneBright','vibeMs','blinkHz']);
 const TIMES = new Set(['preWait','duration','postWait','startOff','endOff']);
 function commitField(el){
   const c=find(ibody.dataset.cue); if(!c) return;
@@ -4114,14 +4133,14 @@ function rmLive(){
   const run=[...running.values()].map(r=>{ const c=r.cue, dur=actDur(c); let a=0, pre=0;
     if(r.phase==='pre') pre=Math.max(0,c.preWait-(t-r.t0)); else if(r.phase==='paused') a=(r.pausedAt-(r.actStart||r.pausedAt)); else if(r.actStart!=null) a=t-r.actStart;
     return {id:c.id, ph:r.phase, a:Math.round(a*100)/100, pre:Math.round(pre*100)/100, dur:isFinite(dur)&&dur>0?dur:0}; });
-  return {ph:playhead, bo:!!blackout, panic:panicT0!=null, run, ts:Date.now()};
+  return {ph:playhead, bo:!!blackout, panic:panicT0!=null, run, ts:Date.now(), scene:phoneScene};
 }
 async function rmPost(body){ if(APP) return APP.remote.state(body); const r=await fetch('/alien/api/state',{method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify(body)}); const j=await r.json(); return j; }
 async function rmPump(){
   if(!SRV || RM.posting) return; RM.posting=true;
   try{
     const body={}; const L=JSON.stringify(rmList()); if(L!==RM.lastList){ body.list=JSON.parse(L); }
-    const live=rmLive(); const key=JSON.stringify([live.ph,live.bo,live.panic,live.run.map(r=>r.id+r.ph)]);
+    const live=rmLive(); const key=JSON.stringify([live.ph,live.bo,live.panic,live.run.map(r=>r.id+r.ph),phoneScene.seq]);
     const tn=Date.now();
     if(body.list || key!==RM.lastLiveKey || tn-RM.lastPost>(live.run.length?1000:2500)){ body.live=live; }
     if(body.list||body.live){ const j=await rmPost(body); if(body.list) RM.lastList=L; RM.lastLiveKey=key; RM.lastPost=tn; setRmPhones(j.phones|0); RM.ok=true; }

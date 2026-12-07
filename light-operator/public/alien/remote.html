@@ -85,6 +85,8 @@ button{font:inherit;color:inherit;border:0;background:none;touch-action:manipula
 }
 @media (orientation:landscape) and (max-height:340px){ .pv{display:none} }
 @media (orientation:portrait) and (max-height:600px){ .pv{height:18dvh} }
+#scr{position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;text-align:center;color:#fff;font-size:12vw;font-weight:700;background-size:contain;background-position:center;background-repeat:no-repeat;white-space:pre-wrap;padding:6vw;transition:background-color 0s,filter 0s}
+#lgt{position:fixed;inset:0;z-index:9001;display:none;background:#fff;pointer-events:none}
 </style>
 </head>
 <body>
@@ -137,7 +139,7 @@ async function poll(){
       const j=await r.json(); fails=0;
       S.ok=true; S.mac=!!j.mac; S.v=j.v; S.lv=j.lv;
       if(j.list){ S.list=j.list; if(j.list.urls){ try{ const b=j.list.urls.map(u=>new URL(u).origin); localStorage.setItem('al.bases',JSON.stringify(b)); b.forEach(x=>{ if(!BASES.includes(x)) BASES.push(x); }); }catch(e){} } renderTabs(); renderList(); }
-      if(j.live){ S.live=j.live; S.recv=Date.now(); renderLive(); }
+      if(j.live){ S.live=j.live; S.recv=Date.now(); renderLive(); applyScene(j.live.scene); }
       if(j.fv!==S.fv){ S.fv=j.fv; loadFrame(); }
       setStatus();
     }catch(e){ fails++; S.ok=false; setStatus(); if(fails>=2 && BASES.length>1){ bi++; fails=0; } await sleep(1200); }
@@ -209,7 +211,31 @@ setInterval(()=>{ if(S.live && S.live.run.length) renderLive(); }, 100);
 let wl=null; async function awake(){ try{ if('wakeLock' in navigator && !wl && document.visibilityState==='visible'){ wl=await navigator.wakeLock.request('screen'); wl.addEventListener('release',()=>{ wl=null; }); } }catch(e){} }
 document.addEventListener('visibilitychange',awake); addEventListener('pointerdown',awake,{capture:true}); awake();
 if('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
+// ---- 客席スマホ：画面・ライト・バイブ ----
+const SC={seq:-1, vseq:-1, hide:0, torch:null, bt:0};
+function applyScene(sc){
+  const el=$('scr'), lg=$('lgt'); if(!sc) return;
+  if(sc.vseq!==SC.vseq){ if(SC.vseq>=0 && sc.vms>0 && navigator.vibrate) try{ navigator.vibrate(sc.vms); }catch(e){} SC.vseq=sc.vseq; }
+  if(sc.seq===SC.seq) return; SC.seq=sc.seq; SC.hide=0;
+  el.style.transition=`background-color ${sc.fade||0}s, filter ${sc.fade||0}s`;
+  const x=sc.scr;
+  if(!x){ el.style.display='none'; el.style.backgroundImage='none'; el.textContent=''; }
+  else { el.style.display='flex'; el.style.filter=`brightness(${(sc.bright||100)/100})`;
+    if(x.t==='color'){ el.style.backgroundImage='none'; el.textContent=''; el.style.backgroundColor=x.color; }
+    else if(x.t==='text'){ el.style.backgroundImage='none'; el.style.backgroundColor='#000'; el.style.color=x.color; el.textContent=x.text||''; }
+    else if(x.t==='image'){ el.textContent=''; el.style.backgroundColor='#000'; el.style.backgroundImage=x.img?`url("${x.img}")`:'none'; } }
+  // ライト：Android は本物のライト、iPhone は画面を真っ白にして代用
+  clearInterval(SC.bt); lg.style.display='none'; torch(false);
+  if(sc.light==='on'){ lg.style.display='block'; torch(true); }
+  else if(sc.light==='blink'){ let on=false; const hz=Math.max(0.5,sc.hz||4); SC.bt=setInterval(()=>{ on=!on; lg.style.display=on?'block':'none'; torch(on); }, 500/hz); }
+}
+async function torch(on){ try{ if(!on){ if(SC.torch){ SC.torch.getTracks().forEach(t=>t.stop()); SC.torch=null; } return; }
+  if(SC.torch||!navigator.mediaDevices) return; const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}); const tr=st.getVideoTracks()[0]; if(tr&&tr.getCapabilities&&tr.getCapabilities().torch){ await tr.applyConstraints({advanced:[{torch:true}]}); SC.torch=st; } else st.getTracks().forEach(t=>t.stop()); }catch(e){} }
+// 長押しで一時的に消せる（操作用のスマホ向け）。次の指示で復活
+let lp=0; document.addEventListener('touchstart',e=>{ if(e.target.closest('#scr,#lgt')===null && $('scr').style.display!=='flex') return; clearTimeout(lp); lp=setTimeout(()=>{ $('scr').style.display='none'; $('lgt').style.display='none'; clearInterval(SC.bt); torch(false); },1200); },{passive:true});
+document.addEventListener('touchend',()=>clearTimeout(lp),{passive:true});
 setStatus(); renderList(); poll();
 </script>
+<div id="scr"></div><div id="lgt"></div>
 </body>
 </html>
