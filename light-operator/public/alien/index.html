@@ -567,6 +567,17 @@ body.inspOut #insp{display:none}
 .app .titlebar{-webkit-app-region:drag}.app .titlebar button,.app .titlebar input{-webkit-app-region:no-drag}
 .app .titlebar .lights{visibility:hidden}
 .app #btnDirReg,.app #dirInfo{display:none}
+
+.tlbar{margin-bottom:8px}.tlwrap{display:flex;border:1px solid #2a2f3a;border-radius:6px;overflow:hidden;background:#12151b}
+.tllab{flex:none;border-right:1px solid #2a2f3a}.tlrl{height:22px;position:relative;border-bottom:1px solid #2a2f3a}
+.tlname{height:30px;line-height:30px;padding:0 8px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #1d2129}
+.tlscroll{flex:1;overflow-x:auto}.tlin{position:relative}
+.tltick{position:absolute;top:0;bottom:0;border-left:1px solid #2f3542}.tltick i{font-style:normal;font-size:10px;color:#8a93a3;margin-left:3px}
+.tllane{height:30px;position:relative;border-bottom:1px solid #1d2129}
+.tlclip{position:absolute;top:4px;height:22px;border-radius:4px;background:#3b6fd8;color:#fff;font-size:11px;line-height:22px;padding:0 6px;overflow:hidden;white-space:nowrap;cursor:grab;touch-action:none;box-sizing:border-box}
+.tlclip.ro{background:#4a5163;cursor:default}.tlclip.inf{background:linear-gradient(90deg,#3b6fd8,#3b6fd855)}
+.tlh{position:absolute;right:0;top:0;bottom:0;width:7px;cursor:ew-resize;background:#ffffff40}
+.tlph{position:absolute;top:0;bottom:0;width:2px;background:#ff4d4d;display:none;pointer-events:none}
 </style>
 </head>
 <body>
@@ -724,7 +735,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.84.0';
+const VERSION = '0.85.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -2394,6 +2405,7 @@ function updateSelection(){
 }
 function updateRunning(t, force){
   const byCue = new Map(); for(const r of running.values()){ const prev=byCue.get(r.cue.id); if(!prev || r.id>prev.id) byCue.set(r.cue.id, r); }
+  try{ tlTick(byCue); }catch(e){}
   if(!force && !byCue.size && !updateRunning.dirty) return;
   updateRunning.dirty = byCue.size>0;
   document.querySelectorAll('.cell[data-id]').forEach(el=>{ const c=find(el.dataset.id); if(!c) return; const r=byCue.get(c.id), dur=actDur(c), pr=el.querySelector('[data-cprog]'), tm=el.querySelector('[data-ctime]');
@@ -2443,7 +2455,7 @@ function renderSide(t){
 
 /* ================= inspector ================= */
 const JPL={'Max Reduction':'最大リダクション',Frequency:'周波数',Amount:'量',Attack:'アタック',Blur:'ぼかし',Color:'色',Contrast:'コントラスト',Cutoff:'カットオフ',Decay:'減衰',Depth:'深さ',Distance:'距離',Drive:'ドライブ',Exposure:'露出',Falloff:'ぼかし幅',Feedback:'フィードバック',Gain:'ゲイン',Hue:'色相',Invert:'反転','Key Color':'抜く色','Make Up':'補正',Mix:'ミックス',Opacity:'不透明度','Output Ceiling':'上限','Pre-Delay':'プリディレイ',Radius:'半径',Rate:'速さ',Ratio:'比率',Release:'リリース',Resonance:'レゾナンス',Saturation:'彩度',Scale:'拡大',Size:'大きさ',Softness:'柔らかさ',Strength:'強さ',Threshold:'しきい値',Time:'時間',Tone:'音色',Type:'種類','Low Pass':'ローパス','High Pass':'ハイパス','Band Pass':'バンドパス'};
-const TAB_LBL={'Fade Curve':'カーブ',Animation:'アニメーション',Basics:'基本',Triggers:'トリガー','I/O':'I/O','Time & Loops':'タイム','Audio Levels':'レベル',Objects:'オブジェクト',Trim:'トリム','Effects':'エフェクト',Geometry:'配置',Text:'テキスト',Camera:'カメラ',Smartphone:'スマホ',Levels:'レベル',Curves:'カーブ',Settings:'設定',Mode:'モード',Script:'スクリプト'};
+const TAB_LBL={Timeline:'タイムライン','Fade Curve':'カーブ',Animation:'アニメーション',Basics:'基本',Triggers:'トリガー','I/O':'I/O','Time & Loops':'タイム','Audio Levels':'レベル',Objects:'オブジェクト',Trim:'トリム','Effects':'エフェクト',Geometry:'配置',Text:'テキスト',Camera:'カメラ',Smartphone:'スマホ',Levels:'レベル',Curves:'カーブ',Settings:'設定',Mode:'モード',Script:'スクリプト'};
 function tabsFor(c){
   const base=['Basics','Triggers'];
   switch(c.type){
@@ -2456,7 +2468,7 @@ function tabsFor(c){
     case 'light': return [...base,'Levels','Curves'];
     case 'fade': { const t=tgt(c), ty=t&&t.type; const au=(ty==='audio'||ty==='mic'), vi=(ty==='image'||ty==='text'||ty==='camera'||ty==='video'); return [...base, ...(au||ty==='video'||!ty||(!au&&!vi)?['Audio Levels']:[]), ...(vi||!ty||(!au&&!vi)?['Geometry','Effects']:[]), 'Fade Curve']; }
     case 'network': case 'midi': case 'midifile': case 'timecode': return ['Settings','Basics','Triggers'];
-    case 'group': return c.flat ? [...base,'Mode','I/O','Geometry','Effects','Animation'] : [...base,'Mode'];
+    case 'group': return c.flat ? [...base,'Mode','Timeline','I/O','Geometry','Effects','Animation'] : [...base,'Mode','Timeline'];
     case 'script': return [...base,'Script'];
     case 'stop': return [...base,'Animation'];
     default: return base;
@@ -2467,6 +2479,46 @@ const inp = (key, val, cls='in grow', attrs='') => `<input class="${cls}" data-k
 const chk = (key, on, label) => `<label class="chk"><input type="checkbox" data-k="${key}"${on?' checked':''}> ${label}</label>`;
 let inspFell='';
 function tabMarked(c,t){ const z=k=>+c[k]||0; switch(t){ case 'Audio Levels': return ['volume','lvL','lvR','inL','inR','xpL','xpR'].some(z); case 'Time & Loops': return (c.env&&c.env.length)||z('startOff')||z('endOff')||z('fadeIn')||z('fadeOut')||(c.type!=='text'&&((c.loop??1)!==1||(c.rate??1)!==1)); case 'Trim': return !!z('trim'); case 'Effects': return !!((c.afx&&c.afx.length)||(c.vfx&&c.vfx.length)); default: return false; } }
+
+/* ---- Group timeline editor ---- */
+let tlZoom=40;
+function tlStarts(c){ const seq=c.groupMode!=='all'; let acc=0; return c.children.map(ch=>{ const st=seq?acc+ch.preWait:ch.preWait; if(seq) acc=st+(isFinite(actDur(ch))?actDur(ch):0); return st; }); }
+function drawTL(c){
+  const host=$('tlHost'); if(!host||!c.children) return;
+  const kids=c.children, edit=c.groupMode==='all', st=tlStarts(c);
+  const dur=kids.map(ch=>actDur(ch));
+  const fin=Math.max(5,...kids.map((ch,i)=>st[i]+(isFinite(dur[i])?dur[i]:0)));
+  const span=Math.ceil(fin*1.25+1);
+  const W=Math.max(300,span*tlZoom), LBL=130;
+  let step=1; for(const s of [0.1,0.25,0.5,1,2,5,10,30,60]){ step=s; if(s*tlZoom>=50) break; }
+  let ticks=''; for(let t=0;t<=span+1e-6;t+=step) ticks+=`<div class="tltick" style="left:${t*tlZoom}px"><i>${fmtTick(t,step)}</i></div>`;
+  host.innerHTML=`<div class="tlbar"><span class="segb"><button data-tz="-1">−</button><button data-tz="1">＋</button></span></div>
+  <div class="tlwrap"><div class="tllab" style="width:${LBL}px"><div class="tlrl"></div>${kids.map(ch=>`<div class="tlname" title="${esc(cueLabel(ch))}">${esc(cueLabel(ch))}</div>`).join('')}</div>
+  <div class="tlscroll"><div class="tlin" style="width:${W}px"><div class="tlrl">${ticks}</div>
+  ${kids.map((ch,i)=>{ const d=isFinite(dur[i])?dur[i]:Math.max(1,span-st[i]); return `<div class="tllane" data-i="${i}"><div class="tlclip${edit?'':' ro'}${isFinite(dur[i])?'':' inf'}" data-i="${i}" style="left:${st[i]*tlZoom}px;width:${Math.max(6,d*tlZoom)}px"><span>${esc(cueLabel(ch))}</span>${edit&&actEditable(ch)&&isFinite(dur[i])?'<b class="tlh"></b>':''}</div></div>`; }).join('')}
+  <div class="tlph" id="tlph"></div></div></div></div>`;
+  host.querySelectorAll('[data-tz]').forEach(b=>b.onclick=()=>{ tlZoom=clamp(tlZoom*(+b.dataset.tz>0?1.5:1/1.5),6,400); b.blur(); drawTL(c); });
+  if(!edit) return;
+  host.querySelectorAll('.tlclip').forEach(el=>{
+    el.addEventListener('pointerdown', e=>{
+      e.preventDefault(); const i=+el.dataset.i, ch=kids[i], trim=e.target.classList.contains('tlh');
+      const x0=e.clientX, s0=ch.preWait, d0=isFinite(dur[i])?dur[i]:0; snapshot(); el.setPointerCapture(e.pointerId);
+      const pts=[0]; kids.forEach((k,j)=>{ if(j===i) return; pts.push(k.preWait); if(isFinite(dur[j])) pts.push(k.preWait+dur[j]); });
+      const near=(v)=>{ let b=v, bd=7/tlZoom; for(const q of pts){ if(Math.abs(q-v)<bd){ bd=Math.abs(q-v); b=q; } } if(b===v){ const g=step>=1?step:step; const r=Math.round(v/g)*g; if(Math.abs(r-v)<5/tlZoom) b=r; } return b; };
+      const mv=ev=>{ const dx=(ev.clientX-x0)/tlZoom;
+        if(trim){ let end=near(s0+d0+dx); ch.duration=Math.max(0.05,+(end-s0).toFixed(3)); el.style.width=Math.max(6,ch.duration*tlZoom)+'px'; }
+        else { let a=near(s0+dx); let b=near(s0+dx+d0); if(a!==s0+dx) ch.preWait=Math.max(0,+a.toFixed(3)); else if(b!==s0+dx+d0) ch.preWait=Math.max(0,+(b-d0).toFixed(3)); else ch.preWait=Math.max(0,+(s0+dx).toFixed(3)); el.style.left=ch.preWait*tlZoom+'px'; }
+      };
+      const up=()=>{ el.removeEventListener('pointermove',mv); el.removeEventListener('pointerup',up); el.removeEventListener('pointercancel',up); save(); render(); };
+      el.addEventListener('pointermove',mv); el.addEventListener('pointerup',up); el.addEventListener('pointercancel',up);
+    });
+  });
+}
+function tlTick(byCue){
+  const ph=document.getElementById('tlph'); if(!ph) return; const c=find(selected); if(!c||c.type!=='group') return;
+  const r=byCue.get(c.id); if(!r){ ph.style.display='none'; return; }
+  const t=Math.max(0,now()-r.t0-(c.preWait||0)); ph.style.display='block'; ph.style.left=(t*tlZoom)+'px';
+}
 function renderInspector(){
   const c = find(selected); const tabs=$('itabs'), body=$('ibody'); 
   { const ae=body.ownerDocument.activeElement; if(ae && body.contains(ae) && ae.matches('input.in,textarea.in')) return; } // 入力中は書き換えない
@@ -2482,6 +2534,7 @@ function renderInspector(){
   if(MX) body.querySelectorAll('[data-k],[data-mk]').forEach(el=>{ if(msFieldMixed(MX,c,el)) el.classList.add('mix'); });
   fitLiveText();
   if(inspTab==='Time & Loops') drawWave(c);
+  if(inspTab==='Timeline') drawTL(c);
   renderTpWin();
   msBase={obj:c, js:JSON.stringify(c)};
 }
@@ -2591,6 +2644,7 @@ function tabBody(c, tab){
       ${field('', `<label class="chk"><input type="checkbox" disabled> OSC</label> <input class="in grow" disabled placeholder="/cue/1/start">`)}
     </div><div></div></div>`;
   }
+  if(tab==='Timeline' && c.type==='group') return '<div id="tlHost"></div>';
   if(tab==='Mode' && c.type==='group'){
     const m=(v,t,d)=>`<label class="chk" style="margin-bottom:10px;align-items:flex-start"><input type="radio" name="gm" data-k="groupMode" value="${v}"${c.groupMode===v?' checked':''}> <span><b style="font-weight:600">${t}</b><br><span class="small">${d}</span></span></label>`;
     return m('all','同時に開始','中のCueをすべて同時に動かす') + m('first','順に開始','最初のCueだけ開始。以降は各Cueの継続設定');
