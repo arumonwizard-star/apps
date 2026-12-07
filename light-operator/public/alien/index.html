@@ -123,8 +123,8 @@ button{font:inherit;color:inherit}
 .cell .bad svg{width:16px;height:16px;animation:badblink 1s ease-in-out infinite}
 .show .cell .cgo{display:none}
 .show .cell:not(.empty){cursor:pointer}
-:root{--sb-h:36px;--c-num:64px;--c-tgt:170px;--c-pre:96px;--c-act:84px;--c-post:96px;--pgm-h:96px;--rt-w:196px}
-.cols,.row{display:grid;grid-template-columns:20px 22px 26px var(--c-num) minmax(120px,1fr) var(--c-tgt) var(--c-pre) var(--c-act) var(--c-post) 28px;align-items:center}
+:root{--sb-h:36px;--c-num:64px;--c-snd:58px;--c-pg:44px;--c-tgt:170px;--c-pre:96px;--c-act:84px;--c-post:96px;--pgm-h:96px;--rt-w:196px}
+.cols,.row{display:grid;grid-template-columns:20px 22px 26px var(--c-num) var(--c-snd) var(--c-pg) minmax(120px,1fr) var(--c-tgt) var(--c-pre) var(--c-act) var(--c-post) 28px;align-items:center}
 .cols>div{position:relative}.colgrip{position:absolute;top:0;bottom:0;width:7px;cursor:col-resize;z-index:2}.colgrip:hover,.colgrip.on{background:rgba(255,255,255,.12)}
 .vsplit{width:5px;flex:none;cursor:col-resize;border-radius:3px}.vsplit:hover,.vsplit.on{background:#3a3a3a}
 .split.top{height:5px}
@@ -132,6 +132,7 @@ button{font:inherit;color:inherit}
 .cols{height:22px;flex:none;background:#1d1d1d;border-bottom:1px solid var(--line);color:var(--dim);font-size:12.5px}
 .cols>div{padding:0 6px;border-right:1px solid #2e2e2e;height:100%;display:flex;align-items:center;overflow:hidden;white-space:nowrap}
 .cols>div.r{justify-content:flex-end}
+.row .sn.has{color:#ffd60a;font-weight:600}.row .pg{color:#bdbdbd}
 .rows{flex:1;overflow:auto;position:relative}
 .row{height:var(--row);border-bottom:1px solid #222;position:relative;cursor:default}
 .row:nth-child(even){background:#292929}
@@ -608,7 +609,7 @@ body.inspOut #insp{display:none}
       <div class="listwrap">
         <div class="listtabs"><div id="tabs" style="display:flex;align-items:flex-end"></div><button class="tabadd" id="tabAdd" title="Cueリスト／カートを追加">＋</button><input class="search" id="search" placeholder="🔍" spellcheck="false"></div>
         <div class="cols" id="colsHead">
-          <div></div><div></div><div></div><div>Number<span class="colgrip" data-cg="num" style="right:0"></span></div><div>Q<span class="colgrip" data-cg="tgt" style="right:0"></span></div><div>Target<span class="colgrip" data-cg="pre" style="right:0"></span></div>
+          <div></div><div></div><div></div><div>Number<span class="colgrip" data-cg="num" style="right:0"></span></div><div title="M・SE">M/SE<span class="colgrip" data-cg="snd" style="right:0"></span></div><div title="台本のページ">頁<span class="colgrip" data-cg="pg" style="right:0"></span></div><div>Q<span class="colgrip" data-cg="tgt" style="right:0"></span></div><div>Target<span class="colgrip" data-cg="pre" style="right:0"></span></div>
           <div class="r">Pre-Wait<span class="colgrip" data-cg="act" style="right:0"></span></div><div class="r">Action<span class="colgrip" data-cg="post" style="right:0"></span></div><div class="r">Post-Wait</div><div style="justify-content:center;padding:0"></div>
         </div>
         <div class="rows" id="rows"></div>
@@ -721,7 +722,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.80.0';
+const VERSION = '0.81.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -837,7 +838,7 @@ const CONT_AF = `<svg viewBox="0 0 12 14"><path d="M6 1v9M2.5 6.5L6 10l3.5-3.5M2
 
 /* ================= model ================= */
 let uid = 1;
-const DEFAULTS = {slot:null,type:'memo',number:'',name:'',file:'',mediaDur:0,targetCue:'',preWait:0,duration:0,postWait:0,cont:'none',color:null,notes:'',armed:true,flagged:false,
+const DEFAULTS = {slot:null,type:'memo',number:'',sndCat:'',sndNo:'',page:'',name:'',file:'',mediaDur:0,targetCue:'',preWait:0,duration:0,postWait:0,cont:'none',color:null,notes:'',armed:true,flagged:false,
   children:null,collapsed:false,groupMode:'all',
   loop:1,rate:1,startOff:0,endOff:0,fadeIn:0,fadeOut:0,holdLast:true,volume:0,lvL:0,lvR:0,inL:0,inR:0,xpL:0,xpR:0,trim:0,env:[],muM:false,muL:false,muR:false,soL:false,soR:false,gang:false,blend:'normal',frameColor:'',
   posX:0,posY:0,scale:1,rotation:0,opacity:100,layer:0,
@@ -1036,7 +1037,7 @@ function cueLabel(c){ return `${c.number?c.number+' ':''}${dispName(c)}`; }
 const KEY = 'alienlab.workspace.v1';
 let saveT;
 // 複数選択中：インスペクタで選択中のキューを変えたら、同じ変更を他の選択キューにも
-let msBase=null; const MS_SKIP=new Set(['id','number','name','file','text','notes','targetId','targetCue','children','slot','media','mediaId','duration0','wave','thumb','mediaDur']); let msUserT=-1e9;
+let msBase=null; const MS_SKIP=new Set(['id','number','sndNo','name','file','text','notes','targetId','targetCue','children','slot','media','mediaId','duration0','wave','thumb','mediaDur']); let msUserT=-1e9;
 ['pointerdown','input','change','wheel','keydown'].forEach(ev=>addEventListener(ev,e=>{ const t=e.target; if(t&&t.closest&&t.closest('#rows,.row')) return; msUserT=performance.now(); },true));
 function msPropagate(){ const c=find(selected); if(!c){ msBase=null; return; } const js=JSON.stringify(c);
   if(!msBase || msBase.obj!==c){ msBase={obj:c, js}; return; } if(js===msBase.js) return; const old=JSON.parse(msBase.js); msBase={obj:c, js};
@@ -1840,6 +1841,8 @@ function animRows(c,rr,forText,mode){ mode=mode||'in';
   return mode==='out' ? outRows+easeRow : inRows+easeRow;
 }
 function animTab(c){
+  if(c.type==='audio'||c.type==='mic'){ return `<div class="fcp"><div class="tsec"><div class="th"><span>アニメーション（In）</span></div><div class="tbd"><div class="f"><label>フェードイン</label>${inp('fadeIn', c.fadeIn, 'in num')}<span class="small">秒</span></div></div></div></div>`; }
+  if(c.type==='stop'){ const t=tgt(c), ty=t&&t.type; if(ty==='audio'||ty==='mic'){ return `<div class="fcp"><div class="tsec"><div class="th"><span>アニメーション（Out）</span></div><div class="tbd"><div class="f"><label>フェードアウト</label><select class="sel2" data-k="animOut"><option value="none"${(c.animOut||'none')==='none'?' selected':''}>なし</option><option value="fade"${c.animOut==='fade'?' selected':''}>フェード</option></select>${inp('animOutDur', c.animOutDur, 'in num')}<span class="small">秒</span></div></div></div></div>`; } }
   return `<div class="fcp"><div class="tsec"><div class="th"><span>アニメーション</span></div><div class="tbd">` + animRows(c,rrow,c.type==='stop',c.type==='stop'?'out':'in') + `</div></div></div>`;
 }
 const FADE_CURVES=[['smooth','S'],['linear','Linear'],['easein','Ease In'],['easeout','Ease Out'],['expo','Expo']];
@@ -1924,6 +1927,7 @@ function envelope(r, a){
   let m = 1;
   if(c.fadeIn>0) m *= clamp(a/c.fadeIn,0,1);
   if(c.fadeOut>0 && isFinite(dur) && dur>0 && r.phase==='act') m *= clamp((dur-a)/c.fadeOut,0,1);
+  if(r.outT0!=null && r.outSpec && r.outSpec.dur>0) m *= clamp(1-(now()-r.outT0)/r.outSpec.dur,0,1);
   return m*panicMult;
 }
 function envAt(env, t, sm){ const n=env.length; if(!n) return 0; if(t<=env[0].t) return env[0].db; if(t>=env[n-1].t) return env[n-1].db;
@@ -2004,7 +2008,7 @@ function stepFade(r, a){
 }
 // アウトのアニメーションがあるキューは、止めるときにアウトを再生してから消す
 function stopOut(sc){ return sc && sc.animOut && sc.animOut!=='none' && sc.animOutDur>0 ? {type:sc.animOut, dur:sc.animOutDur, dir:sc.animOutDir||'l', ease:sc.animEase||'out'} : null; }
-function stopSoft(r, sc){ const OS=stopOut(sc); if(r && OS && r.cue.type==='group' && r.outT0==null){ r.outSpec=OS; r.outT0=now(); return; } /* グループは中身のアウトが終わってから止める */ if(!r || !OS || !r.player || !r.player.layer || !isVisual(r.cue) || r.phase==='pre'){ stopRun(r); return; } if(r.outT0==null){ r.outSpec=OS; r.outT0=now(); if(r.phase==='paused') r.phase='hold'; } }
+function stopSoft(r, sc){ const OS=stopOut(sc); if(r && OS && r.cue.type==='group' && r.outT0==null){ r.outSpec=OS; r.outT0=now(); return; } /* グループは中身のアウトが終わってから止める */ const AU=r&&(r.cue.type==='audio'||r.cue.type==='mic'||(r.cue.type==='video'&&!(r.player&&r.player.layer))); if(!r || !OS || !r.player || (!AU && (!r.player.layer || !isVisual(r.cue))) || r.phase==='pre'){ stopRun(r); return; } if(r.outT0==null){ r.outSpec=OS; r.outT0=now(); if(r.phase==='paused') r.phase='hold'; } }
 function step(r, t){
   if(r.outT0!=null && r.outSpec && t-r.outT0 >= r.outSpec.dur){ stopRun(r); return; }
   if(r.phase==='paused') return;
@@ -2296,6 +2300,8 @@ function renderStandby(){
   $('go').classList.toggle('ready', !!c);
 }
 let multi=new Set();
+function sndLabel(c){ return c.sndCat ? c.sndCat+(c.sndNo||'') : ''; }
+function nextSnd(cat){ let mx=-1, any=false; walk(cues,x=>{ if(x.sndCat===cat && /^\d+$/.test(x.sndNo||'')){ any=true; mx=Math.max(mx,+x.sndNo); } }); return any?mx+1:(cat==='M'?0:1); }
 function rowHTML({c,d}){
   const isSel=c.id===selected, isPh=c.id===playhead, bad=!!problem(c), dur=actDur(c);
   const disc = c.children ? `<span class="disc" data-disc="${c.id}" title="${c.collapsed?'開く':'たたむ'}"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6">${c.collapsed?'<path d="M3.5 2l3 3-3 3"/>':'<path d="M2 3.5l3 3 3-3"/>'}</svg>${c.collapsed?c.children.length:''}</span>` : '';
@@ -2307,6 +2313,8 @@ function rowHTML({c,d}){
     <div class="st" data-st>${baseStatus(c)}</div>
     <div class="ty">${ICON[c.type]||''}</div>
     <div class="num" data-edit="number">${esc(c.number)}</div>
+    <div class="num sn${c.sndCat?' has':''}" data-edit="snd">${esc(sndLabel(c))}</div>
+    <div class="num pg" data-edit="pg">${esc(c.page)}</div>
     <div class="nm" data-edit="name">${ind}${disc}<span style="overflow:hidden;text-overflow:ellipsis">${esc(dispName(c))}</span>${c.hotkey?`<span class="hk" title="Hotkey">${esc(c.hotkey)}</span>`:''}${c.wallOn?`<span class="hk" title="Wall Clock">⏰ ${esc(c.wallTime)}</span>`:''}${(c.vfx.length||c.afx.length)?`<span class="hk" title="Effects">fx ${c.vfx.length+c.afx.length}</span>`:''}${c.midiTrig?`<span class="hk" title="MIDI Trigger">MIDI</span>`:''}${c.tcOn?`<span class="hk" title="Timecode Trigger">TC ${esc(c.tcTime)}</span>`:''}${c.locked?'<span class="lk" title="ロック中">🔒</span>':''}</div>
     <div class="tgt${bad?' bad':''}" title="${esc(problem(c)||'')}">${esc(tgtTxt) || (bad?"✕":"")}</div>
     <div class="r t${c.preWait?'':' zero'}" data-pre data-edit="preWait">${fmt(c.preWait)}</div>
@@ -2379,6 +2387,10 @@ function updateRunning(t, force){
       else if(r.phase==='paused'){ stHTML=ST_PAUSE; if(r.prevPhase==='pre') preT=Math.max(0,c.preWait-(r.pausedAt-r.t0)); else { const a=runEl(r,t); if(isFinite(dur) && dur>0){ actT=Math.max(0,dur-a); prog=clamp(a/dur,0,1)*100; } else actT=a; } }
       else if(r.phase==='hold'){ stHTML=ST_HOLD; if(!(isFinite(dur)&&dur>0)) actT=Math.max(0,(c.type==='group'&&r.holdAt?r.holdAt:t)-r.actStart); }
       else { stHTML=ST_RUN; const a=runEl(r,t); if(isFinite(dur) && dur>0){ actT=Math.max(0,dur-a); prog=clamp(a/dur,0,1)*100; } else actT=a; }
+      // In / Out のアニメ中は、その残り時間と進み具合を Action に出す
+      if(r.phase==='act'||r.phase==='hold'){ const ai=animOf(c,'animIn'), inD=(c.type==='audio'||c.type==='mic') ? (+c.fadeIn||0) : (ai!=='none' ? (+c.animInDur||0) : 0), a2=Math.max(0,t-(r.actStart||r.t0));
+        if(r.outT0!=null && r.outSpec && r.outSpec.dur>0){ const k=clamp((t-r.outT0)/r.outSpec.dur,0,1); actT=Math.max(0,r.outSpec.dur*(1-k)); prog=k*100; }
+        else if(inD>0 && a2<inD){ actT=Math.max(0,inD-a2); prog=clamp(a2/inD,0,1)*100; } }
     }
     if(st.dataset.v!==stHTML){ st.innerHTML=stHTML; st.dataset.v=stHTML; }
     pre.firstChild.nodeValue=fmt(preT); act.firstChild.nodeValue=fmt(actT);
@@ -2412,7 +2424,7 @@ const TAB_LBL={'Fade Curve':'カーブ',Animation:'アニメーション',Basics
 function tabsFor(c){
   const base=['Basics','Triggers'];
   switch(c.type){
-    case 'audio': return [...base,'I/O','Time & Loops','Audio Levels','Objects','Trim','Effects'];
+    case 'audio': return [...base,'I/O','Time & Loops','Audio Levels','Animation','Objects','Trim','Effects'];
     case 'phone': return [...base,'Smartphone'];
     case 'mic': return [...base,'I/O','Audio Levels','Effects'];
     case 'video': return [...base,'I/O','Time & Loops','Geometry','Audio Levels','Effects','Animation'];
@@ -2533,6 +2545,8 @@ function tabBody(c, tab){
     return `<div class="grid2"><div>
       ${field('Color', `<div class="swatches">${COLORS.map(col=>`<div class="sw${c.color===col?' on':''}" data-color="${col||''}" style="background:${col||'#1a1a1a'}" title="${col?'':'None'}"></div>`).join('')}<label class="sw custom${c.color && !COLORS.includes(c.color)?' on':''}" title="Custom" style="${c.color && !COLORS.includes(c.color)?`--cur:${c.color}`:''}"><input type="color" data-k="color" value="${esc(c.color||'#ff00aa')}"></label></div>`)}
       ${field('番号', inp('number', c.number, 'in num'))}
+      ${field('M/SE', `<select class="sel2" data-k="sndCat"><option value="">—</option>${['M','SE'].concat(c.sndCat&&!['M','SE'].includes(c.sndCat)?[c.sndCat]:[]).map(x=>`<option${c.sndCat===x?' selected':''}>${x}</option>`).join('')}</select>`+inp('sndNo', c.sndNo, 'in num'))}
+      ${field('ページ', inp('page', c.page, 'in num'))}
       ${field('名前', inp('name', c.name, 'in grow', `placeholder="${esc(dispName({...c,name:''}))}"`))}
       ${target}
       ${field('', `<select class="sel2" data-k="cont">
@@ -3478,9 +3492,9 @@ rowsEl.addEventListener('dblclick', e=>{
   const ccell=e.target.closest('.cell[data-id]'); if(ccell && !e.target.closest('[data-cgo]')){ fireCart(find(ccell.dataset.id)); return; }
   if(mode!=='edit') return; const cell=e.target.closest('[data-edit]'); if(!cell) return;
   const row=cell.closest('.row'); row.draggable=false; const c=find(row.dataset.id); const k=cell.dataset.edit;
-  const TK=(k==='preWait'||k==='postWait'||k==='action'); cell.innerHTML = `<input class="inl${TK?' r':''}" value="${esc(k==='action'?fmt(actDur(c)):TK?fmt(c[k]):k==='name'?dispName(c):c[k])}" spellcheck="false">`;
+  const TK=(k==='preWait'||k==='postWait'||k==='action'); cell.innerHTML = `<input class="inl${TK?' r':''}" value="${esc(k==='action'?fmt(actDur(c)):TK?fmt(c[k]):k==='name'?dispName(c):k==='snd'?sndLabel(c):k==='pg'?c.page:c[k])}" spellcheck="false">`;
   const i=cell.querySelector('input'); i.focus(); i.select(); let done=false;
-  const commit=(ok)=>{ if(done) return; done=true; if(ok){ const v = k==='number'? toHalf(i.value).trim() : TK ? parseTime(i.value) : i.value; if(k==='name'){ if(v!==dispName(c)){ snapshot(); c.name=v; } } else if(k==='action'){ if(isFinite(v) && v>=0 && Math.abs(v-actDur(c))>1e-6){ snapshot(); if(c.type==='audio'||c.type==='video'){ const md=c.mediaDur||Infinity; c.endOff=Math.min(md, (c.startOff||0)+v*(c.rate||1)); } else c.duration=v; } } else if(v!==c[k]){ snapshot(); c[k]=v; } } save(); render(); };
+  const commit=(ok)=>{ if(done) return; done=true; if(ok && k==='snd'){ const m=toHalf(i.value).trim().toUpperCase().match(/^([A-Z]*)\s*(\d*)$/); if(m){ const cat=m[1], no=m[2]||(cat?String(nextSnd(cat)):''); if(cat!==c.sndCat||no!==c.sndNo){ snapshot(); c.sndCat=cat; c.sndNo=no; } } save(); render(); return; } if(ok && k==='pg'){ const v=toHalf(i.value).trim(); if(v!==c.page){ snapshot(); c.page=v; } save(); render(); return; } if(ok){ const v = k==='number'? toHalf(i.value).trim() : TK ? parseTime(i.value) : i.value; if(k==='name'){ if(v!==dispName(c)){ snapshot(); c.name=v; } } else if(k==='action'){ if(isFinite(v) && v>=0 && Math.abs(v-actDur(c))>1e-6){ snapshot(); if(c.type==='audio'||c.type==='video'){ const md=c.mediaDur||Infinity; c.endOff=Math.min(md, (c.startOff||0)+v*(c.rate||1)); } else c.duration=v; } } else if(v!==c[k]){ snapshot(); c[k]=v; } } save(); render(); };
   i.addEventListener('keydown', ev=>{ if(ev.isComposing) return; if(ev.key==='Enter'){ev.preventDefault();commit(true);} if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();commit(false);} });
   i.addEventListener('blur', ()=>commit(true));
 });
@@ -3566,8 +3580,9 @@ function commitField(el){
   else if(k==='tcTime'||k==='tcStart') v=normTC(el.value);
   else if(k==='hotkey') v=toHalf(el.value).trim().toUpperCase();
   else if(k==='wallTime'){ const s=parseTime(el.value); v=[Math.floor(s/3600)%24,Math.floor(s/60)%60,Math.floor(s%60)].map(x=>String(x).padStart(2,'0')).join(':'); }
+  else if(k==='sndNo'||k==='page') v=toHalf(el.value).trim();
   else v=el.value;
-  if(c[k]!==v){ snapshot(); c[k]=v; if(k==='output'){ runsOf(c).forEach(r=>{ if(r.player&&r.player.layer) addLayer(r.player.layer, c); }); removePreview(); ovlKey='x'; } if(k==='volume') runsOf(c).forEach(r=>{ if(r.player) r.player.level=v; }); if(k==='rate') runsOf(c).forEach(r=>{ if(r.player&&r.player.el&&r.player.el.playbackRate!=null) r.player.el.playbackRate=v; }); }
+  if(c[k]!==v){ snapshot(); c[k]=v; if(k==='sndCat'&&v&&!c.sndNo) c.sndNo=String(nextSnd(v)); if(k==='output'){ runsOf(c).forEach(r=>{ if(r.player&&r.player.layer) addLayer(r.player.layer, c); }); removePreview(); ovlKey='x'; } if(k==='volume') runsOf(c).forEach(r=>{ if(r.player) r.player.level=v; }); if(k==='rate') runsOf(c).forEach(r=>{ if(r.player&&r.player.el&&r.player.el.playbackRate!=null) r.player.el.playbackRate=v; }); }
   setTimeout(render,0);
 }
 const ibody=$('ibody');
@@ -3888,7 +3903,7 @@ $('btnCopyLog').addEventListener('click', e=>{ e.currentTarget.blur(); try{ navi
 /* ---- レイアウト（区切りをドラッグして大きさを変える。次回も同じ大きさ） ---- */
 (()=>{ const KEYL='alien.layout'; let LY={}; try{ LY=JSON.parse(localStorage.getItem(KEYL)||'{}')||{}; }catch(_){}
   const R=document.documentElement.style, insp=$('insp');
-  const apply=()=>{ for(const k of ['num','tgt','pre','act','post']) if(LY['c-'+k]) R.setProperty('--c-'+k, LY['c-'+k]+'px'); if(LY.pgm) R.setProperty('--pgm-h', LY.pgm+'px'); if(LY.rt) R.setProperty('--rt-w', LY.rt+'px'); if(LY.sb) R.setProperty('--sb-h', LY.sb+'px'); if(LY.insp) insp.style.height=LY.insp+'px'; };
+  const apply=()=>{ for(const k of ['num','snd','pg','tgt','pre','act','post']) if(LY['c-'+k]) R.setProperty('--c-'+k, LY['c-'+k]+'px'); if(LY.pgm) R.setProperty('--pgm-h', LY.pgm+'px'); if(LY.rt) R.setProperty('--rt-w', LY.rt+'px'); if(LY.sb) R.setProperty('--sb-h', LY.sb+'px'); if(LY.insp) insp.style.height=LY.insp+'px'; };
   const keep=()=>{ try{ localStorage.setItem(KEYL, JSON.stringify(LY)); }catch(_){} };
   apply();
   const drag=(el, onMove, onEnd)=>el.addEventListener('pointerdown', e=>{ if(e.button!==0) return; e.preventDefault(); e.stopPropagation(); const x0=e.clientX, y0=e.clientY; el.classList.add('on'); document.body.style.cursor=getComputedStyle(el).cursor;
@@ -3904,7 +3919,7 @@ $('btnCopyLog').addEventListener('click', e=>{ e.currentTarget.blur(); try{ navi
   // 右の時計の幅
   { let w0=0; const f=(dx)=>{ LY.rt=clamp(w0-dx,150,420); R.setProperty('--rt-w', LY.rt+'px'); try{ drawStrip(); }catch(_){} }; f.start=()=>{ w0=document.querySelector('.rt').offsetWidth; }; drag($('splitRt'), f); }
   // リストの列幅
-  document.querySelectorAll('.colgrip').forEach(g=>{ const k=g.dataset.cg; let w0=0; const sign = k==='num' ? 1 : -1;
+  document.querySelectorAll('.colgrip').forEach(g=>{ const k=g.dataset.cg; let w0=0; const sign = (k==='num'||k==='snd'||k==='pg') ? 1 : -1;
     const f=(dx)=>{ LY['c-'+k]=clamp(w0+sign*dx, 36, 600); R.setProperty('--c-'+k, LY['c-'+k]+'px'); }; f.start=()=>{ w0=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--c-'+k))||80; };
     drag(g, f, ()=>render()); g.addEventListener('dblclick', e=>{ e.stopPropagation(); delete LY['c-'+k]; R.removeProperty('--c-'+k); keep(); render(); }); });
 })();
