@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.96.1';
+const VERSION = '0.96.2';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -1175,6 +1175,7 @@ for (const ev of ['touchend', 'pointerup']) document.addEventListener(ev, () => 
 document.addEventListener('click', (e) => {
   if (e.target.closest?.('.haptic-sw')) { e.stopImmediatePropagation(); return; }
   if (e.target.classList?.contains('hap-under')) { hapticAt = Date.now(); return; }   // 本物のスイッチが振動するので、重ねて振動させない
+  if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;   // 入力欄では振動させない（iPhone で入力欄から外れて打てなくなるため）
   if (e.target.closest?.('button, a, .card, .menu-item, [role=button], .chip, label')) haptic();
 }, true);
 const NEW_TAG = '<span class="new-tag">新着</span>';
