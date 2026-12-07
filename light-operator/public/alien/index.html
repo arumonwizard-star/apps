@@ -132,6 +132,8 @@ button{font:inherit;color:inherit}
 .cols{height:22px;flex:none;background:#1d1d1d;border-bottom:1px solid var(--line);color:var(--dim);font-size:12.5px}
 .cols>div{padding:0 6px;border-right:1px solid #2e2e2e;height:100%;display:flex;align-items:center;overflow:hidden;white-space:nowrap}
 .cols>div.r{justify-content:flex-end}
+.listtab.dropL{box-shadow:inset 3px 0 0 #ffd60a}.listtab.dropR{box-shadow:inset -3px 0 0 #ffd60a}
+.ctxm{position:fixed;z-index:9999;background:#2b2b2b;border:1px solid #555;border-radius:8px;padding:4px;min-width:200px;box-shadow:0 8px 24px #000a;font-size:13px}.ctxm div{padding:6px 12px;border-radius:5px;cursor:pointer;white-space:nowrap}.ctxm div:hover{background:#3b8ee8}.ctxm .hd{color:#9a9a9a;font-size:11.5px;cursor:default}.ctxm .hd:hover{background:none}
 .row .sn.has{color:#ffd60a;font-weight:600}.row .pg{color:#bdbdbd}
 .rows{flex:1;overflow:auto;position:relative}
 .row{height:var(--row);border-bottom:1px solid #222;position:relative;cursor:default}
@@ -722,7 +724,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.81.0';
+const VERSION = '0.82.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -755,6 +757,7 @@ const ICON = {
   wait:    S('<path d="M4 1.8h8M4 14.2h8M5 1.8c0 3.5 6 3.5 6 6.2s-6 2.7-6 6.2M11 1.8c0 3.5-6 3.5-6 6.2s6 2.7 6 6.2"/>'),
   memo:    S('<path d="M3 1.5h10v10l-3 3H3z"/><path d="M10 14.5v-3h3M5.5 5h5M5.5 7.5h5M5.5 10H8"/>'),
   phone:   S('<rect x="4.5" y="1.5" width="7" height="13" rx="1.6"/><path d="M7 12.5h2"/>'),
+  listsw:  S('<path d="M2.5 4h8M2.5 8h8M2.5 12h5"/><path d="M10 10.5l2.5 2.5 2.5-2.5M12.5 3v10"/>'),
   script:  S('<path d="M6 2.5c-2 0-2 .8-2 2.3s-.6 2.4-2 3.2c1.4.8 2 1.7 2 3.2s0 2.3 2 2.3M10 2.5c2 0 2 .8 2 2.3s.6 2.4 2 3.2c-1.4.8-2 1.7-2 3.2s0 2.3-2 2.3"/>'),
 };
 const TOOLBAR = [
@@ -762,11 +765,11 @@ const TOOLBAR = [
   ['audio','Sound'],['mic','Mic'],['video','Video'],['camera','Camera'],['text','Text'],['phone','Smartphone'],null,
   ['fade','Fade'],null,
   ['network','Network'],['midi','MIDI'],['midifile','MIDI File'],['timecode','Timecode'],null,
-  ['start','Start'],['stop','Stop'],['pause','Pause'],['load','Load'],['reset','Reset'],['devamp','Devamp'],['goto','GoTo'],['target','Target'],['arm','Arm'],['disarm','Disarm'],null,
+  ['start','Start'],['stop','Stop'],['pause','Pause'],['load','Load'],['reset','Reset'],['devamp','Devamp'],['goto','GoTo'],['listsw','List'],['target','Target'],['arm','Arm'],['disarm','Disarm'],null,
   ['wait','Wait'],['memo','Memo'],['script','Script'],
 ];
 const TYPE_NAME = Object.fromEntries(TOOLBAR.filter(Boolean));
-const TYPE_JA = {group:'グループ',audio:'音声',mic:'マイク',video:'映像・画像',camera:'カメラ',text:'テキスト',light:'照明',fade:'フェード',network:'ネットワーク',midi:'MIDI送信',midifile:'MIDIファイル',timecode:'タイムコード',start:'他のCueを開始',stop:'他のCueを停止',pause:'他のCueを一時停止',load:'ロード',reset:'リセット',devamp:'ループを抜ける',goto:'再生位置を移動',target:'ターゲット変更',arm:'有効にする',disarm:'無効にする',wait:'待機',memo:'メモ',script:'スクリプト',phone:'スマホの画面・ライト'};
+const TYPE_JA = {group:'グループ',audio:'音声',mic:'マイク',video:'映像・画像',camera:'カメラ',text:'テキスト',light:'照明',fade:'フェード',network:'ネットワーク',midi:'MIDI送信',midifile:'MIDIファイル',timecode:'タイムコード',start:'他のCueを開始',stop:'他のCueを停止',pause:'他のCueを一時停止',load:'ロード',reset:'リセット',devamp:'ループを抜ける',goto:'再生位置を移動',listsw:'別のリストに切り替える',target:'ターゲット変更',arm:'有効にする',disarm:'無効にする',wait:'待機',memo:'メモ',script:'スクリプト',phone:'スマホの画面・ライト'};
 /* ===== Effects (Final Cut / Logic 風) ===== */
 const HSL_PS=[['red','赤'],['orange','オレンジ'],['yellow','黄'],['green','緑'],['aqua','水色'],['blue','青'],['purple','紫'],['magenta','マゼンタ']].flatMap(([k,l])=>[{k:k+'H',l:l+' 色相',min:-60,max:60,step:1,def:0,u:'°'},{k:k+'S',l:l+' 彩度',min:-100,max:100,step:1,def:0},{k:k+'L',l:l+' 輝度',min:-100,max:100,step:1,def:0}]);
 const VFX = {
@@ -838,7 +841,7 @@ const CONT_AF = `<svg viewBox="0 0 12 14"><path d="M6 1v9M2.5 6.5L6 10l3.5-3.5M2
 
 /* ================= model ================= */
 let uid = 1;
-const DEFAULTS = {slot:null,type:'memo',number:'',sndCat:'',sndNo:'',page:'',name:'',file:'',mediaDur:0,targetCue:'',preWait:0,duration:0,postWait:0,cont:'none',color:null,notes:'',armed:true,flagged:false,
+const DEFAULTS = {slot:null,type:'memo',number:'',targetList:'',sndCat:'',sndNo:'',page:'',name:'',file:'',mediaDur:0,targetCue:'',preWait:0,duration:0,postWait:0,cont:'none',color:null,notes:'',armed:true,flagged:false,
   children:null,collapsed:false,groupMode:'all',
   loop:1,rate:1,startOff:0,endOff:0,fadeIn:0,fadeOut:0,holdLast:true,volume:0,lvL:0,lvR:0,inL:0,inR:0,xpL:0,xpR:0,trim:0,env:[],muM:false,muL:false,muR:false,soL:false,soR:false,gang:false,blend:'normal',frameColor:'',
   posX:0,posY:0,scale:1,rotation:0,opacity:100,layer:0,
@@ -1006,6 +1009,7 @@ function camOf(c){ return (settings.cameras||[]).find(x=>x.id===c.camDevice) || 
 function problem(c){
   if(c.type==='audio'||c.type==='video'){ if(!c.file) return 'ファイルが未設定'; if(!mediaOf(c)) return `素材が見つかりません：${c.file}`; }
   if(HAS_TARGET_CUE.has(c.type) && c.targetCue && !tgt(c)) return `対象のCue ${c.targetCue} がありません`;
+  if(c.type==='listsw' && !lists.some(l=>l.id===c.targetList && l.type==='list')) return '切り替え先のリストが未設定';
   if(c.type==='camera'){ const cam=camOf(c); if(!c.camDevice) return 'カメラが未設定'; if(!cam) return 'カメラが見つかりません'; if(!cam.online) return `カメラが接続されていません：${cam.name}`; }
   return null;
 }
@@ -1024,7 +1028,7 @@ function targetText(c){ const t=targetText0(c); return (OUTS.length>1 && ['video
 // 同じ名前が並んでも見分けられるように「何行目か」を出す
 function cuePos(t){ let n=0, hit=0; for(const l of lists){ n=0; let f=false; walk(l.cues, x=>{ n++; if(x===t){ hit=n; f=true; } }); if(f) return hit; } return 0; }
 function tgtLabel(t){ const p=parentOf(t), pos=cuePos(t); return `${t.number?t.number+'  ':''}${dispName(t)}（${p?(dispName(p)||'グループ')+' › ':''}${pos}行目）`; }
-function targetText0(c){ if(c.type==='timecode') return `MTC ${c.tcStart} @${c.tcRate}`; if(c.type==='group') return c.children && c.children.length ? `▣ ${c.children.length} · ${c.groupMode==='all'?'⇉':'⇣'}` : '▣';
+function targetText0(c){ if(c.type==='listsw'){ const L=lists.find(l=>l.id===c.targetList); return L?'→ '+L.name:''; } if(c.type==='timecode') return `MTC ${c.tcStart} @${c.tcRate}`; if(c.type==='group') return c.children && c.children.length ? `▣ ${c.children.length} · ${c.groupMode==='all'?'⇉':'⇣'}` : '▣';
   if(HAS_FILE.has(c.type)) return c.file || '';
   if(c.type==='camera'){ const cam=camOf(c); return cam ? cam.name : (c.camDevice?'✕':''); } if(HAS_TARGET_CUE.has(c.type)){ const t=tgt(c); return t ? `→ ${tgtLabel(t)}` : (c.targetCue?'→ '+c.targetCue:''); } if(c.type==='text') return c.text.split('\n')[0];
   if(c.type==='phone') return `${c.phoneTarget==='all'?'全台':c.phoneTarget} · ${PHONE_ACT[c.phoneAction]||''}`; return ''; }
@@ -1324,6 +1328,7 @@ function beginAction(r, t){
     case 'network': sendNetCue(c); break;
     case 'midi': sendMidiCue(c); break;
     case 'timecode': startMTC(r); break;
+    case 'listsw': { const L=lists.find(l=>l.id===c.targetList && l.type==='list'); if(L){ if(L.id!==activeId) setActive(L.id); else { goListId=L.id; render(); } log(`リスト切替 → ${L.name}`); } break; }
     case 'memo': case 'wait': break;
     default: log(`${TYPE_NAME[c.type]} Cue は次の段階で実装`);
   }
@@ -2540,6 +2545,7 @@ function tabBody(c, tab){
         <div class="sr"><span class="sk">場所</span><span class="sp" title="${esc(pth)}">${esc(dir)||(m?'—':'')}</span></div>
         <div class="sr"><span class="sk">情報</span><span class="si">${m?`${KL[m.kind]||''}${m.w?'　'+m.w+'×'+m.h:''}${m.dur?'　'+fmt(m.dur):''}`:''}</span></div>
       </div>`;
+    } else if(c.type==='listsw'){ target = field('リスト', `<select class="sel2" data-k="targetList"><option value="">—</option>${lists.filter(l=>l.type==='list').map(l=>`<option value="${l.id}"${c.targetList===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select>`);
     } else if(HAS_TARGET_CUE.has(c.type)) target = field('対象', inp('targetCue', c.targetCue, 'in num') + `<span class="small">${c.targetCue ? (tgt(c) ? '→ '+esc(tgtLabel(tgt(c))) : '<span style="color:var(--err)">✕ Not found</span>') : 'Cue number'}</span>`);
     const durEditable = ['wait','fade','text','light','phone'].includes(c.type);
     return `<div class="grid2"><div>
@@ -2904,7 +2910,7 @@ function drawWaveCursor(){ const cv=$('waveCur'); if(!cv) return; const c=find(i
 
 /* ================= lists & carts ================= */
 function renderTabs(){
-  $('tabs').innerHTML = lists.map(l=>`<div class="listtab${l.id===activeId?' on':''}" data-list="${l.id}" >${l.type==='cart'?CART_ICON:''}<span>${esc(l.name)}</span>${l.id===activeId&&lists.length>1?`<button class="tx" data-dellist="${l.id}" title="削除">×</button>`:''}</div>`).join('');
+  $('tabs').innerHTML = lists.map(l=>`<div class="listtab${l.id===activeId?' on':''}" data-list="${l.id}" draggable="${mode==='edit'}">${l.type==='cart'?CART_ICON:''}<span>${esc(l.name)}</span>${l.id===activeId&&lists.length>1?`<button class="tx" data-dellist="${l.id}" title="削除">×</button>`:''}</div>`).join('');
 }
 function setActive(id){
   const cur=curList(); if(cur){ cur.selected=selected; if(cur.type==='list') cur.playhead=playhead; }
@@ -2930,6 +2936,13 @@ $('tabs').addEventListener('dblclick', e=>{ const t=e.target.closest('[data-list
   sp.innerHTML=`<input value="${esc(L.name)}" spellcheck="false">`; const i=sp.querySelector('input'); i.focus(); i.select(); let done=false;
   const fin=(ok)=>{ if(done) return; done=true; const v=i.value.trim(); if(ok && v && v!==L.name){ snapshot(); L.name=v; save(); } render(); };
   i.addEventListener('keydown', ev=>{ if(ev.isComposing) return; if(ev.key==='Enter'){ ev.preventDefault(); fin(true); } if(ev.key==='Escape'){ ev.preventDefault(); ev.stopPropagation(); fin(false); } }); i.addEventListener('blur', ()=>fin(true)); });
+let dragListId=null;
+$('tabs').addEventListener('dragstart', e=>{ const t=e.target.closest('[data-list]'); if(!t||mode!=='edit'||e.target.closest('input')){ e.preventDefault(); return; } dragListId=t.dataset.list; e.dataTransfer.effectAllowed='move'; try{ e.dataTransfer.setData('text/plain','list'); }catch(_){} });
+$('tabs').addEventListener('dragend', ()=>{ dragListId=null; document.querySelectorAll('.listtab').forEach(x=>x.classList.remove('dropL','dropR')); });
+function listDropSide(e,t){ const b=t.getBoundingClientRect(); return e.clientX < b.left+b.width/2 ? 'L':'R'; }
+$('tabs').addEventListener('dragover', e=>{ if(!dragListId) return; const t=e.target.closest('[data-list]'); if(!t||t.dataset.list===dragListId) return; e.preventDefault(); const sd=listDropSide(e,t); document.querySelectorAll('.listtab').forEach(x=>{ x.classList.toggle('dropL', x===t&&sd==='L'); x.classList.toggle('dropR', x===t&&sd==='R'); }); });
+$('tabs').addEventListener('drop', e=>{ if(!dragListId) return; const t=e.target.closest('[data-list]'); const id=dragListId; dragListId=null; document.querySelectorAll('.listtab').forEach(x=>x.classList.remove('dropL','dropR')); if(!t||t.dataset.list===id) return; e.preventDefault(); e.stopImmediatePropagation();
+  const a=lists.find(l=>l.id===id), b=lists.find(l=>l.id===t.dataset.list), sd=listDropSide(e,t); snapshot(); lists.splice(lists.indexOf(a),1); let i=lists.indexOf(b); if(sd==='R') i++; lists.splice(i,0,a); save(); render(); }, true);
 $('tabs').addEventListener('dragover', e=>{ const t=e.target.closest('[data-list]'); if(!t || !dragId || t.dataset.list===activeId) return; e.preventDefault(); document.querySelectorAll('.listtab').forEach(x=>x.classList.toggle('dropto', x===t)); });
 $('tabs').addEventListener('dragleave', ()=>document.querySelectorAll('.listtab').forEach(x=>x.classList.remove('dropto')));
 $('tabs').addEventListener('drop', e=>{ const t=e.target.closest('[data-list]'); document.querySelectorAll('.listtab').forEach(x=>x.classList.remove('dropto')); if(!t||!dragId) return; e.preventDefault();
@@ -2938,6 +2951,23 @@ $('tabs').addEventListener('drop', e=>{ const t=e.target.closest('[data-list]');
   else { snapshot(); const from=findParentList(c.id); from.splice(from.indexOf(c),1); c.slot=null; L.cues.push(c); }
   if(selected===c.id) selected=cues[0]?.id||null; if(playhead===c.id){ const g=lists.find(l=>l.id===goListId); playhead=g&&g.cues[0]?.id||null; }
   log(`移動: ${cueLabel(c)} → ${L.name}`); toast(`${cueLabel(c)} → ${L.name}`); render(); });
+function selIds(){ return multi.size ? [...multi] : (selected?[selected]:[]); }
+function sendToList(ids, L, copy){
+  const items=ids.map(find).filter(Boolean).filter(c=>!ids.some(o=>o!==c.id && isDesc(find(o),c))); if(!items.length||!L) return;
+  if(L.type==='cart' && items.length>1+0 && false) return;
+  snapshot(); let n=0;
+  for(const c0 of items){ let c=c0;
+    if(copy){ c=reid(mk(JSON.parse(JSON.stringify(c0)))); } else { const from=findParentList(c0.id); from.splice(from.indexOf(c0),1); }
+    if(L.type==='cart'){ const sl=firstEmptySlot(L); if(sl==null){ if(!copy) findParentList; toast(`✕ ${L.name}`, true); break; } c.slot=sl; } else c.slot=null;
+    L.cues.push(c); n++; }
+  const g=lists.find(l=>l.id===goListId); if(!find(selected)) selected=cues[0]?.id||null; if(!find(playhead)) playhead=g&&g.cues[0]?.id||null; multi.clear();
+  log(`${copy?'コピー':'移動'}: ${n}個 → ${L.name}`); toast(`${n}個 → ${L.name}`); render(); save(); }
+$('rows').addEventListener('contextmenu', e=>{ if(mode!=='edit') return; const row=e.target.closest('.row,.cell[data-id]'); if(!row) return; e.preventDefault(); const id=row.dataset.id; if(!multi.has(id)&&selected!==id){ multi.clear(); selected=id; render(); }
+  document.querySelectorAll('.ctxm').forEach(x=>x.remove()); const others=lists.filter(l=>l.id!==activeId); if(!others.length) return; const ids=selIds(); const m=document.createElement('div'); m.className='ctxm';
+  m.innerHTML=`<div class="hd">${ids.length}個を…</div>`+others.map(l=>`<div data-mv="${l.id}">→ ${esc(l.name)} に移動</div>`).join('')+'<div class="hd">　</div>'+others.map(l=>`<div data-cp="${l.id}">→ ${esc(l.name)} にコピー</div>`).join('');
+  m.style.left=Math.min(e.clientX,innerWidth-230)+'px'; m.style.top=Math.min(e.clientY,innerHeight-40-others.length*60)+'px'; document.body.appendChild(m);
+  m.addEventListener('click', ev=>{ const a=ev.target.closest('[data-mv],[data-cp]'); if(!a) return; m.remove(); const L=lists.find(l=>l.id===(a.dataset.mv||a.dataset.cp)); sendToList(ids, L, !!a.dataset.cp); });
+  setTimeout(()=>addEventListener('mousedown', function off(ev){ if(!m.contains(ev.target)){ m.remove(); removeEventListener('mousedown', off); } }),0); });
 $('tabAdd').addEventListener('click', e=>{ e.currentTarget.blur(); const old=document.querySelector('.addmenu'); if(old){ old.remove(); return; }
   const r=e.currentTarget.getBoundingClientRect(), m=document.createElement('div'); m.className='addmenu'; m.style.left=r.left+'px'; m.style.top=(r.bottom+4)+'px';
   m.innerHTML='<div data-addlist="list">＋ Cueリストを追加</div><div data-addlist="cart">＋ カートを追加</div>'; $('win').appendChild(m);
