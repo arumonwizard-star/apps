@@ -568,15 +568,21 @@ body.inspOut #insp{display:none}
 .app .titlebar .lights{visibility:hidden}
 .app #btnDirReg,.app #dirInfo{display:none}
 
-.tlbar{margin-bottom:8px}.tlwrap{display:flex;border:1px solid #2a2f3a;border-radius:6px;overflow:hidden;background:#12151b}
-.tllab{flex:none;border-right:1px solid #2a2f3a}.tlrl{height:22px;position:relative;border-bottom:1px solid #2a2f3a}
-.tlname{height:30px;line-height:30px;padding:0 8px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #1d2129}
+.tlbar{margin-bottom:8px}.tlwrap{display:flex;border:1px solid #111;border-radius:6px;overflow:hidden;background:#1e1f22}
+.tllab{flex:none;background:#2a2b2f;border-right:1px solid #111}.tlrl{height:22px;position:relative;border-bottom:1px solid #111;background:#26272b}
+.tlname{height:34px;display:flex;align-items:center;gap:6px;padding:0 8px 0 0;font-size:12px;border-bottom:1px solid #1a1b1e;background:linear-gradient(#333438,#2b2c30)}
+.tlname.tlsum{height:26px;background:linear-gradient(#3a3d45,#30333a);font-weight:700}
+.tlsw{width:5px;align-self:stretch;flex:none}.tlic{width:14px;height:14px;color:#aaa;flex:none;display:flex}.tlic svg{width:100%;height:100%}
+.tlno{color:#9aa0aa;font-size:11px;flex:none}.tlnm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .tlscroll{flex:1;overflow-x:auto}.tlin{position:relative}
-.tltick{position:absolute;top:0;bottom:0;border-left:1px solid #2f3542}.tltick i{font-style:normal;font-size:10px;color:#8a93a3;margin-left:3px}
-.tllane{height:30px;position:relative;border-bottom:1px solid #1d2129}
-.tlclip{position:absolute;top:4px;height:22px;border-radius:4px;background:#3b6fd8;color:#fff;font-size:11px;line-height:22px;padding:0 6px;overflow:hidden;white-space:nowrap;cursor:grab;touch-action:none;box-sizing:border-box}
-.tlclip.ro{background:#4a5163;cursor:default}.tlclip.inf{background:linear-gradient(90deg,#3b6fd8,#3b6fd855)}
-.tlh{position:absolute;right:0;top:0;bottom:0;width:7px;cursor:ew-resize;background:#ffffff40}
+.tltick{position:absolute;top:0;bottom:0;border-left:1px solid #3a3b40}.tltick i{font-style:normal;font-size:10px;color:#8a93a3;margin-left:3px}
+.tllane{height:34px;position:relative;border-bottom:1px solid #1a1b1e}.tllane:nth-child(odd){background:#222327}
+.tllane.tlsum{height:26px;background:#1a1b1f}
+.tlreg{position:absolute;top:2px;bottom:2px;border-radius:4px;border:1px solid color-mix(in srgb,var(--rc) 70%,#000);background:color-mix(in srgb,var(--rc) 45%,#1e1f22);color:#fff;font-size:11px;overflow:hidden;white-space:nowrap;box-sizing:border-box}
+.tlreg>span{display:block;height:14px;line-height:14px;padding:0 5px;background:var(--rc);overflow:hidden;text-overflow:ellipsis}
+.tlreg.sum{opacity:.85}
+.tlclip{cursor:grab;touch-action:none}.tlclip.inf{-webkit-mask-image:linear-gradient(90deg,#000 70%,transparent)}
+.tlh{position:absolute;right:0;top:0;bottom:0;width:7px;cursor:ew-resize;background:#ffffff30}
 .tlph{position:absolute;top:0;bottom:0;width:2px;background:#ff4d4d;display:none;pointer-events:none}
 .row.stk{box-shadow:inset 3px 0 0 #6b86b8,0 2px 0 -1px #3a4660,0 4px 0 -2px #2a3248}
 </style>
@@ -736,7 +742,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.86.0';
+const VERSION = '0.87.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -2027,7 +2033,7 @@ function escKey(){ panic(); }
 function panic(){
   if(panicT0!=null){ hardStop(); toast('■'); return; }
   pending=[];
-  for(const r of [...running.values()]) if(r.phase==='pre' || !r.player) stopRun(r);
+  for(const r of [...running.values()]) if(r.phase==='pre' || r.phase==='paused' || !r.player) stopRun(r);
   if(!running.size){ hardStop(); phonesAllOff(0.5); toast('RESET'); return; }
   phonesAllOff(PANIC_SEC);
   panicT0=now(); $('btnPanic').classList.add('on'); log(`RESET: ${PANIC_SEC}秒でフェードアウト`);
@@ -2493,10 +2499,13 @@ function drawTL(c){
   const W=Math.max(300,span*tlZoom), LBL=130;
   let step=1; for(const s of [0.1,0.25,0.5,1,2,5,10,30,60]){ step=s; if(s*tlZoom>=50) break; }
   let ticks=''; for(let t=0;t<=span+1e-6;t+=step) ticks+=`<div class="tltick" style="left:${t*tlZoom}px"><i>${fmtTick(t,step)}</i></div>`;
+  const col=ch=>ch.color||({audio:'#3f8f5a',video:'#3b6fd8',text:'#8a5bd1',camera:'#2f8f9b',fade:'#c78a2a',wait:'#6b7280',phone:'#c0548a',light:'#c9b13a'}[ch.type]||'#5b6b8f');
+  const gEnd=Math.max(0,...kids.map((ch,i)=>st[i]+(isFinite(dur[i])?dur[i]:0)));
   host.innerHTML=`<div class="tlbar"><span class="segb"><button data-tz="-1">−</button><button data-tz="1">＋</button></span></div>
-  <div class="tlwrap"><div class="tllab" style="width:${LBL}px"><div class="tlrl"></div>${kids.map(ch=>`<div class="tlname" title="${esc(cueLabel(ch))}">${esc(cueLabel(ch))}</div>`).join('')}</div>
+  <div class="tlwrap"><div class="tllab" style="width:${LBL}px"><div class="tlrl"></div><div class="tlname tlsum"><span class="tlsw" style="background:${col(c)}"></span><span class="tlno">${esc(c.number||'')}</span><span class="tlnm">${esc(dispName(c)||'Group')}</span></div>${kids.map(ch=>`<div class="tlname"><span class="tlsw" style="background:${col(ch)}"></span><span class="tlic">${ICON[ch.type]||''}</span><span class="tlno">${esc(ch.number||'')}</span><span class="tlnm" title="${esc(cueLabel(ch))}">${esc(dispName(ch))}</span></div>`).join('')}</div>
   <div class="tlscroll"><div class="tlin" style="width:${W}px"><div class="tlrl">${ticks}</div>
-  ${kids.map((ch,i)=>{ const d=isFinite(dur[i])?dur[i]:Math.max(1,span-st[i]); return `<div class="tllane" data-i="${i}"><div class="tlclip${edit?'':' ro'}${isFinite(dur[i])?'':' inf'}" data-i="${i}" style="left:${st[i]*tlZoom}px;width:${Math.max(6,d*tlZoom)}px"><span>${esc(cueLabel(ch))}</span>${edit&&actEditable(ch)&&isFinite(dur[i])?'<b class="tlh"></b>':''}</div></div>`; }).join('')}
+  <div class="tllane tlsum"><div class="tlreg sum" style="left:0;width:${Math.max(6,gEnd*tlZoom)}px;--rc:${col(c)}"><span>${esc(dispName(c)||'Group')}</span></div></div>
+  ${kids.map((ch,i)=>{ const d=isFinite(dur[i])?dur[i]:Math.max(1,span-st[i]); return `<div class="tllane" data-i="${i}"><div class="tlclip tlreg${isFinite(dur[i])?'':' inf'}" data-i="${i}" style="left:${st[i]*tlZoom}px;width:${Math.max(6,d*tlZoom)}px;--rc:${col(ch)}"><span>${esc(cueLabel(ch))}</span>${edit&&actEditable(ch)&&isFinite(dur[i])?'<b class="tlh"></b>':''}</div></div>`; }).join('')}
   <div class="tlph" id="tlph"></div></div></div></div>`;
   host.querySelectorAll('[data-tz]').forEach(b=>b.onclick=()=>{ tlZoom=clamp(tlZoom*(+b.dataset.tz>0?1.5:1/1.5),6,400); b.blur(); drawTL(c); });
   host.querySelector('.tlscroll').style.touchAction='pan-x';
@@ -4196,7 +4205,7 @@ function rmLive(){
   const run=[...running.values()].map(r=>{ const c=r.cue, dur=actDur(c); let a=0, pre=0;
     if(r.phase==='pre') pre=Math.max(0,c.preWait-(t-r.t0)); else if(r.phase==='paused') a=(r.pausedAt-(r.actStart||r.pausedAt)); else if(r.actStart!=null) a=t-r.actStart;
     return {id:c.id, ph:r.phase, a:Math.round(a*100)/100, pre:Math.round(pre*100)/100, dur:isFinite(dur)&&dur>0?dur:0}; });
-  const rs=[...running.values()].filter(r=>r.phase!=='hold'); return {ph:playhead, bo:!!blackout, panic:panicT0!=null, paused:rs.length>0&&rs.every(r=>r.phase==='paused'), run, ts:Date.now(), scene:phoneScene};
+  const rs=[...running.values()].filter(r=>r.phase!=='hold'); return {ph:playhead, bo:!!blackout, panic:panicT0!=null, paused:panicT0==null&&rs.length>0&&rs.every(r=>r.phase==='paused'), run, ts:Date.now(), scene:phoneScene};
 }
 async function rmPost(body){ if(APP) return APP.remote.state(body); const r=await fetch('/alien/api/state',{method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify(body)}); const j=await r.json(); return j; }
 async function rmPump(){

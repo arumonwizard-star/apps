@@ -104,6 +104,8 @@ class Remote {
     if (p === '/alien/api/cmd' && q.method === 'POST') {
       const ch = []; let n = 0; for await (const d of q) { n += d.length; if (n > 1e4) break; ch.push(d); }
       let j = {}; try { j = JSON.parse(Buffer.concat(ch).toString()); } catch {}
+      const nn = typeof j.n === 'string' ? j.n.slice(0, 12) : ''; this.seenN = this.seenN || new Map(); const tn = Date.now(); for (const [k, t] of this.seenN) if (tn - t > 15000) this.seenN.delete(k);
+      if (nn && this.seenN.has(nn)) { s.writeHead(204).end(); return; } if (nn) this.seenN.set(nn, tn);
       if (['go', 'stop', 'panic', 'pause', 'prev', 'next', 'ph', 'fire', 'bo'].includes(j.c)) this.o.onCmd({ c: j.c, id: typeof j.id === 'string' ? j.id.slice(0, 40) : '', from: String(j.from || '').slice(0, 30) });
       s.writeHead(204).end(); return;
     }
