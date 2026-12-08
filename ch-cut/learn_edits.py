@@ -277,7 +277,7 @@ def apply_sizes(pieces, path=SIZE_FILE):
     except Exception:   # noqa: BLE001
         rule = {}
     for p in pieces:
-        if not p.get("sc") and not p.get("style") and p.get("speaker", 0) >= 0 and p.get("text") != "www" and not (p.get("text") or "").startswith("※"):
+        if not p.get("sc") and p.get("speaker", 0) >= 0 and p.get("text") != "www" and not (p.get("text") or "").startswith("※"):
             v = m.get(size_key(p))
             if not v:
                 t = (p.get("text") or "").replace("、", "").replace("。", "")

@@ -3724,13 +3724,9 @@ def add_titles(parent, pieces, effect_ids, speakers_cfg, to_video, fps, counter,
             ET.SubElement(t, "param", **prm)
         if _row3:          # rows 1-2 are the telop (centred on 0, 189 px a row: 200 pt LightNovelPOP, line spacing -90)
             ET.SubElement(t, "param", name="位置", key="9999/10003/10043/1/100/101", value=RULES.get("laugh_row_pos", "0 -283.5"))
-        if cfg.get("variant"):                                  # another look: its own scale key, the size the editor gives it
-            sc_ = p.get("sc") if p.get("sc") and "s" in (p.get("_u") or "") else (cfg.get("base_scale") or p.get("sc"))
-            if sc_:
-                sv_ = str(sc_).split()
-                v_ = "%g %g" % (float(sv_[0]), float(sv_[-1])) if len(sv_) > 1 else "%g %g" % (float(sc_), float(sc_))
-                if v_ != "1 1":
-                    ET.SubElement(t, "param", name="調整", key=_look_prefix(cfg) + "/1/100/105", value=v_)
+        if cfg.get("variant"):                                  # another look: the size as for チ / ホ, at the template's own key
+            if p.get("sc") and abs(float(p["sc"]) - 1.0) > 0.005:
+                ET.SubElement(t, "param", name="調整", key=_look_prefix(cfg) + "/1/100/105", value="%g %g" % (float(p["sc"]), float(p["sc"])))
         elif p.get("sc") and abs(float(p["sc"]) - 1.0) > 0.005:     # the size set by eye (調整 > スケール)
             ET.SubElement(t, "param", name="調整", key="9999/10003/10043/1/100/105", value="%g %g" % (float(p["sc"]), float(p["sc"])))
         te = ET.SubElement(t, "text")
@@ -3876,19 +3872,9 @@ def _note_titles(parent, pieces, notes, effect_ids, speakers_cfg, starts, ends, 
 
 
 def _variants():
-    """The other telop looks (冷静 / 怒り / 注意 / 的確 ...): as the editor left them in his newest finished project that
-    uses them (presets/looks_learned.json, learn_looks.py), else as first taken from a finished project."""
-    d = Path(__file__).resolve().parent / "presets"
-    out, have = [], set()
-    for fn in ("looks_learned.json", "ツッコミ変種.json"):
-        try:
-            for c in json.loads((d / fn).read_text(encoding="utf-8")):
-                if c.get("variant") and c["variant"] not in have:
-                    have.add(c["variant"])
-                    out.append(c)
-        except Exception:   # noqa: BLE001
-            pass
-    return out
+    """Looks other than チ / ホ are the editor's own Motion templates exactly as he made them (look_cfg): nothing copied
+    from earlier projects is laid over them."""
+    return []
 
 
 def _look_prefix(cfg):
@@ -3900,6 +3886,26 @@ def _look_prefix(cfg):
         if m:
             return m.group(1)
     return "9999/10003/10043"
+
+
+def _moti_text_prefix(moti_path):
+    """'9999/<group>/<layer>/<text>' of a Motion template: where its text settings (the scale ...) are keyed."""
+    import xml.etree.ElementTree as ET
+    try:
+        root = ET.parse(str(moti_path)).getroot()
+    except Exception:   # noqa: BLE001
+        return None
+    par = {c: p for p in root.iter() for c in p}
+    for e in root.iter("scenenode"):
+        if e.get("factoryID") == "16":
+            ids = [e.get("id")]
+            x = par.get(e)
+            while x is not None:
+                if x.tag in ("group", "layer") and x.get("id"):
+                    ids.append(x.get("id"))
+                x = par.get(x)
+            return "9999/" + "/".join(reversed(ids))
+    return None
 
 
 def look_cfg(stem, base):
@@ -3917,18 +3923,12 @@ def look_cfg(stem, base):
                     subs_ += [x for x in sorted(d.iterdir()) if x.is_dir() and " コ" not in x.name] if not (d / (stem + ".moti")).exists() and not any(d.glob("*.moti")) else []
             for d in subs_:
                 if d.is_dir() and " コ" not in d.name and (d / (stem + ".moti")).exists():
-                    # never used in a finished project yet: the template exactly as it is (its own letters and layout),
-                    # at the size the editor gives the looks he does use
-                    try:
-                        import learn_looks as _ll
-                        pre_ = _ll.text_prefix(d / (stem + ".moti"))
-                    except Exception:   # noqa: BLE001
-                        pre_ = None
-                    scs_ = [c.get("base_scale") for c in _variants() if c.get("base_scale") and 1.2 <= float(c["base_scale"]) <= 2.0]
+                    # the template exactly as it is (its own letters, colours and layout); only the size, at its own key
+                    pre_ = _moti_text_prefix(d / (stem + ".moti"))
                     return {"name": "【CH】ツッコミ・" + stem, "variant": stem, "effect": stem,
                             "uid": "~/Titles.localized/%s/%s/%s.moti" % (g, str(d.relative_to(gd)), stem),
-                            "params": [], "plain": True, "filters": [], "key_prefix": pre_,
-                            "base_scale": round(sorted(scs_)[len(scs_) // 2], 2) if scs_ else 1.5}
+                            "src": (d / (stem + ".moti")).as_uri(),
+                            "params": [], "plain": True, "filters": [], "key_prefix": pre_}
     except Exception:   # noqa: BLE001
         pass
     return None
