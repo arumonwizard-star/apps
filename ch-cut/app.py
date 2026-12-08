@@ -2333,7 +2333,21 @@ function pend(bid,i){const b=TE[bid],ps=b.pieces,be=b.c1!==undefined?b.c1:(b.v1!
  if(ps[i].speaker<0||ps[i].ov)r=Math.min(ps[i].end,be);else{for(let j=i+1;j<ps.length;j++)if(ps[j].speaker>=0&&!ps[j].ov&&!ps[j].deleted){r=ps[j].start;break}if(r===null)r=Math.max(be,ps[i].end||0)}
  if(b.parts&&b.parts.length){const P=b.parts.find(q=>ps[i].start>=q[0]-0.3&&ps[i].start<q[1]+0.1);if(P)r=Math.min(r,P[1])}return r}
 function isDel(bid,i){return !!TE[bid].pieces[i].deleted}
-function findAct(t){if(!TE)return null;let best=null;for(const bid in TE){const ps=TE[bid].pieces;for(let i=0;i<ps.length;i++){if(ps[i].speaker<0||ps[i].ov)continue;if(t>=ps[i].start-0.001&&t<pend(bid,i)){best=[bid,i]}}}return best}
+function findAct(t){if(!TE)return null;let best=null;for(const bid in TE){const ps=TE[bid].pieces;for(let i=0;i<ps.length;i++){if(ps[i].speaker<0||ps[i].ov)continue;if(t>=ps[i].start-0.001&&t<pend(bid,i)){best=[bid,i]}}}
+ if(best)return best;
+ /* no telop at t inside a played stretch (the clip starts or ends a part of a frame away from the telops): the red/blue
+    telops cover the whole clip, so the telop nearest in that block is shown */
+ for(const g of segsC()){if(g.part||t<g.a0-0.001||t>=g.a1)continue;const ps=TE[g.bid].pieces;let bi=-1,bs=-1e9,fi=-1,fs=1e9;
+  for(let i=0;i<ps.length;i++){const p=ps[i];if(p.speaker<0||p.ov||p.deleted||p.cut)continue;if(p.start<g.a0-0.5||p.start>=g.a1)continue;
+   if(p.start<=t&&p.start>bs){bs=p.start;bi=i}if(p.start>t&&p.start<fs){fs=p.start;fi=i}}
+  if(bi>=0)return [g.bid,bi];if(fi>=0)return [g.bid,fi]}
+ return null}
+let SEGC=null,SEGT=0;function segsC(){const n=Date.now();if(!SEGC||n-SEGT>300){SEGC=segs();SEGT=n}return SEGC}
+function coverHeads(){/* the first telop of every played stretch starts with the stretch (as in the export) */
+ if(!TE)return;for(const g of segs()){if(g.part)continue;const ps=TE[g.bid].pieces;let fi=-1,fs=1e9;
+  for(let i=0;i<ps.length;i++){const p=ps[i];if(p.speaker<0||p.ov||p.deleted||p.cut)continue;if(p.start<g.a0-0.5||p.start>=g.a1)continue;if(p.start<fs){fs=p.start;fi=i}}
+  if(fi>=0&&fs>g.a0+0.0005){const p=ps[fi];p.start=Math.round(g.a0*100000)/100000}}
+ SEGC=null}
 function tick(force){if(JUMP&&!force)return;const t=au.currentTime;if(MUX){const vv=vid();if(vv.playbackRate!==1)vv.playbackRate=1}document.getElementById('tcur').textContent=fmt(t)+(TE?'　完成 '+fmt(cutPos(t))+' / '+fmt(cutTotal()):'');
  if(!au.paused){const v=vid();if(v&&v.readyState>0&&!v.seeking){const dd=(t+OFF)-v.currentTime;if(Math.abs(dd)>0.3){if(Date.now()-VSY>250){VSY=Date.now();v.currentTime=Math.max(t+OFF,0)}}else{const r=Math.abs(dd)<0.06?1:1+Math.max(-0.06,Math.min(0.06,dd*0.4));if(Math.abs(v.playbackRate-r)>0.02)v.playbackRate=r}}if(stopAt&&t>=stopAt)pauseNow();else if(!stopAt){const d=findAct(t);if(d&&isDel(d[0],d[1])){seek(pend(d[0],d[1])+0.01)}}}
  const ac=findAct(t);const key=ac?ac[0]+'_'+ac[1]:'';
@@ -2406,8 +2420,7 @@ function swapSrc(p,v){if(!p||p.alt===undefined||(p.src||'s')===v)return;snap();c
 async function setKern(v){await setf('kerning',v);const el=document.getElementById('cap');if(el)el.dataset.h='';const o=document.getElementById('vov');if(o)o.dataset.h='';caption(au.currentTime);overlay(au.currentTime)}
 function capSrc(v){swapSrc(capTarget(),v);const el=document.getElementById('cap');el.dataset.h='';renderTelops();tlDraw();caption(au.currentTime)}
 function rowSrc(bid,i,v){swapSrc(TE[bid].pieces[i],v);renderTelops();tlDraw()}
-function srcSel(bid,i,p){return ''}
-function srcSel_old(bid,i,p){if(!hasAlt(p))return '';const v=p.src||'s';return '<select class="srcsel" onchange="rowSrc(\''+bid+'\','+i+',this.value)"><option value="s"'+(v==='s'?' selected':'')+'>台本</option><option value="h"'+(v==='h'?' selected':'')+'>聞き取り</option></select>'}
+function srcSel(bid,i,p){if(!hasAlt(p))return '';const v=p.src||'s';return '<select class="srcsel" onchange="rowSrc(\''+bid+'\','+i+',this.value)"><option value="s"'+(v==='s'?' selected':'')+'>台本</option><option value="h"'+(v==='h'?' selected':'')+'>聞き取り</option></select>'}
 let KCV=null;const KFONT="'CHPOP','LightNovelPopV2','ラノベPOP','Hiragino Maru Gothic ProN'";
 function kernMode(){const k=(S&&S.project&&S.project.kerning)||'';return {optical:'オプティカル',mono:'和文等幅'}[k]||(['オプティカル','和文等幅'].includes(k)?k:'メトリクス')}
 function kernPos(line,fs,mode){/* x of every letter (px) and the line's width, the way the export sets the kerning */
@@ -2532,7 +2545,7 @@ let TGEN='',AUTOAN=false;async function loadTelops(){const r=await api('/api/tel
  EDIT=false;TN=r.names;STY=r.styles;FR=r.frame||[1920,1080];OFF=r.offset||0;HEARD=r.heard||[];UNDO=[];TE=JSON.parse(JSON.stringify(r.auto));fetch('/api/wordcolors').then(x=>x.json()).then(x=>{WCOL=Array.isArray(x)?x:[];CAPH='';const c=document.getElementById('cap');if(c)c.dataset.h=''}).catch(()=>{});
  for(const k in (r.edited||{}))if(TE[k]&&Math.abs(r.edited[k].a0-TE[k].a0)<0.3)TE[k]=r.edited[k];
  for(const k in TE){const A=r.auto[k],kp=TE[k].pm&&TE[k].parts;delete TE[k].v0;delete TE[k].v1;delete TE[k].parts;if(A&&A.v0!==undefined&&Math.abs((A.a0||0)-(TE[k].a0||0))<0.3){TE[k].v0=A.v0;TE[k].v1=A.v1;if(kp)TE[k].parts=kp;else if(A.parts)TE[k].parts=A.parts}else if(kp)TE[k].parts=kp}
- for(const k in TE)tlNorm(k);document.getElementById('telopCard').style.display='block';renderTelops();loadPeaks();if(!TLCL)tlOpen();attachAlt()}
+ TLN_LOAD=true;for(const k in TE)tlNorm(k);TLN_LOAD=false;try{coverHeads()}catch(e){}document.getElementById('telopCard').style.display='block';renderTelops();loadPeaks();if(!TLCL)tlOpen();attachAlt()}
 async function attachAlt(only){const TE0=TE;if(!TE0)return;let ch=false;
  for(const bid of (only?[only]:Object.keys(TE0))){const B=TE0[bid];if(!B||skipped(bid))continue;
   const src=B.pieces.map(p=>{const q=Object.assign({},p);delete q.m;return q});let r;try{r=await api('/api/alts',{bid:bid,pieces:src})}catch(e){continue}
@@ -2671,7 +2684,7 @@ function renderTelops(focus){if(!TE)return;HC={};LB={};LBN=0;const y=window.scro
 const unh={};((S&&S.report)?S.report.blocks:[]).forEach(b=>unh[b.id]=b.unheard||[]);const cue={};((S&&S.report)?S.report.blocks:[]).forEach(b=>cue[b.id]=b.cue);
  let h='';for(const bid of Object.keys(TE).sort()){const b=TE[bid];b.pieces.sort((x,y)=>x.start-y.start);
   if(skipped(bid)){h+='<div class="tb"><h4>'+esc(bname(bid))+'　<span class="small">不使用ブロック</span> <button class="ib" onclick="toggleSkip(\''+bid+'\')">復元</button></h4></div>';continue}
-  h+='<div class="tb"><h4>'+esc(bname(bid))+'　<span class="small">'+esc(cue[bid]||'')+'</span> <button class="ib" title="このブロックのチ・ホを入れ替える" onclick="swapBlock(\''+bid+'\')">⇄ 話者入替</button> <button class="ib" title="このブロックの文字を台本どおりに置き換える" onclick="exactBlock(\''+bid+'\')">台本どおり</button></h4>';
+  h+='<div class="tb"><h4>'+esc(bname(bid))+'　<span class="small">'+esc(cue[bid]||'')+'</span></h4>';
   (PK?tlGhosts(bid):(unh[bid]||[])).forEach(u=>{h+='<div class="unh">（？） '+fmt(u[0])+'〜'+fmt(u[1])+' <button class="ib" onclick="playRange('+u[0]+','+u[1]+')">▶</button> <button class="ib" onclick="tghost(\''+bid+'\','+u[0]+','+u[1]+')">テロップ化</button></div>'});
   let sub=-1;b.pieces.forEach((p,i)=>{if(p.cut)return;if(b.parts&&b.parts.length){const ip=b.parts.findIndex(q=>p.start>=q[0]-0.3&&p.start<q[1]+0.1),sk=ip>=0?ip:b.parts.length;if(sk!==sub){sub=sk;h+='<div class="subh">'+esc(bname(bid))+'-'+zn(sk+1)+'</div>'}}const e=pend(bid,i);
    const ov=ovInfo(bid,i,p);
@@ -2881,7 +2894,9 @@ function tlMove(e){const c=document.getElementById('tlc'),sc=document.getElement
 function tlUp(e){const d=TLDRAG;TLDRAG=null;TLMAG=false;if(!d)return;if(d.note||d.move){dirty();tlDraw();return}if(d.kind==='e'){const b=TE[d.bid],p=b.pieces[d.i],cur=b.c1!==undefined?b.c1:(b.v1!==undefined?b.v1:b.a1);if(p.end>cur&&p.speaker>=0&&!p.ov)b.c1=p.end;else if(p.end>cur)p.end=cur;dirty();tlDraw();return}if(d.scrub){if(au.paused)playNow();return}if(d.bid&&!d.kind&&d.was&&!d.moved&&Math.abs(TE[d.bid].pieces[d.i].start-d.p0)<1e-6){const q=TE[d.bid].pieces[d.i];seek(q.start+0.01);playNow();return}if(d.blk){if(d.pend!==null){snap();tlCut(d.blk,d.side,d.pend,d.seg);dirty();renderTelops()}tlDraw();return}dirty()}
 function tlMoveTo(D,x){/* a dragged telop lands on a frame, and on the playhead when it comes near it */let ns=snpF(D.s0+(x-D.x0)/TLZ);const Lo=D.Lo||tlLayout(),ph=tlX(au.currentTime,Lo);TLMAG=Math.abs(tlX(ns,Lo)-ph)<=10;if(TLMAG)ns=snpF(au.currentTime);return ns}
 function tlCut(bid,side,t,seg){const b=TE[bid];if(seg&&seg.part&&b.parts&&b.parts[seg.pi]){/* the head shot apart: its own head and tail */const P=b.parts[seg.pi],o0=P[0],o1=P[1];if(side==='l')P[0]=t;else P[1]=t;b.pm=1;for(const p of b.pieces){if(p.start>=o0-0.3&&p.start<o1+0.1){if(p.start<P[0])p.start=r3(P[0]);if(p.end>P[1])p.end=r3(P[1]);if(p.start>=P[1]-0.05)p.start=r3(P[0])}}return}if(side==='l')b.c0=t;else b.c1=t;tlNorm(bid)}
-function tlNorm(bid){const b=TE[bid];if(b.c0===undefined&&b.c1===undefined)return;const lo=b.c0!==undefined?b.c0:b.a0,hi=b.c1!==undefined?b.c1:b.a1;
+function tlNorm(bid){tlNorm0(bid);try{if(!TLN_LOAD)coverHeads()}catch(e){}}
+let TLN_LOAD=false;
+function tlNorm0(bid){const b=TE[bid];if(b.c0===undefined&&b.c1===undefined)return;const lo=b.c0!==undefined?b.c0:b.a0,hi=b.c1!==undefined?b.c1:b.a1;
  for(const p of b.pieces){if(p.cb){delete p.cut;delete p.cb}}
  for(const p of b.pieces){if(p.speaker<0||p.deleted||p.ov||inPart(b,p.start))continue;const e=pend(bid,b.pieces.indexOf(p));
   if(e<=lo+1e-6||p.start>=hi-1e-6){if(!p.cut){p.cut=1;p.cb=1}}}

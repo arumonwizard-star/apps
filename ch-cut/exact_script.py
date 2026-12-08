@@ -50,6 +50,32 @@ def _chunks(unit, limit):
     return res
 
 
+_KJ = re.compile(r"[\u4e00-\u9fff\u3005]")
+_KN = re.compile(r"[\u3041-\u3096\u30fc]")
+
+
+def _sound_sim(heard, script):
+    """How alike a heard phrase and a script line sound: the script's kanji may stand for 2-3 heard kana ("黙れ" ~ "だわね").
+    A different sentence ("わかった" for "確かに") stays low: only then is the heard wording kept."""
+    a, b = script, heard
+    m, n = len(a), len(b)
+    if not m or not n:
+        return 0.0
+    f = [[0.0] * (n + 1) for _ in range(m + 1)]
+    for i in range(m - 1, -1, -1):
+        kj = bool(_KJ.match(a[i]))
+        for j in range(n - 1, -1, -1):
+            best = max(f[i + 1][j], f[i][j + 1])
+            if a[i] == b[j]:
+                best = max(best, 1.0 + f[i + 1][j + 1])
+            elif kj:
+                for k in (2, 3):
+                    if j + k <= n and all(_KN.match(c) for c in b[j:j + k]):
+                        best = max(best, 1.0 + f[i + 1][j + k])
+            f[i][j] = best
+    return 2.0 * f[0][0] / (m + n)
+
+
 def _match_lines(texts, lines, strict=False):
     """For every (non-laugh) piece the index of the script line it belongs to; in order, never going back."""
     norms = [l["norm"] for l in lines]
@@ -83,7 +109,8 @@ def _match_lines(texts, lines, strict=False):
         if strict:
             # automatic mode: an unmatched phrase is an ad-lib and stays as it was, unless it is about as long as a script
             # line that nobody has taken (heard wrongly: "黙れ" -> "だわね")
-            if free and abs(len(texts[i]) - len(lines[free[0]]["text"])) <= 3:
+            if free and abs(len(texts[i]) - len(lines[free[0]]["text"])) <= 3 \
+                    and _sound_sim(ps.norm_script(texts[i]) or "", lines[free[0]]["norm"]) >= 0.35:
                 out[i] = free[0]
                 forced.add(i)
                 used.add(free[0])
@@ -294,6 +321,17 @@ def align_alts(pieces, block):
         txt = re.sub(r"^[！？!?、。…〜~]+", "", S[lo[k]:hi[k]].strip())
         if txt:
             res[idx[k]] = sb._split_two_lines(re.sub(r"\s+", "", txt))
+    live2 = [k for k in ok if lo[k] is not None and hi[k] > lo[k]]
+    for k in range(n):                       # a telop said differently from the script ("わかった" for "確かに"): the script line
+        if k in live2:                       # that nobody's letters fall on, between its neighbours, is the other choice
+            continue
+        before = [hi[x] for x in live2 if x < k]
+        after = [lo[x] for x in live2 if x > k]
+        a_, b_ = (max(before) if before else 0), (min(after) if after else len(S))
+        txt = re.sub(r"^[！？!?、。…〜~\s]+", "", S[a_:b_].strip())
+        txt = re.sub(r"\s+", "", txt)
+        if txt and len(_nchars(txt)) <= 20 and not any(x for x in live2 if x > k and lo[x] < a_):
+            res[idx[k]] = sb._split_two_lines(txt)
     return res
 
 

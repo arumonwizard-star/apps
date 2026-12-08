@@ -446,8 +446,8 @@ def snap_start_frame(e, offset, fps, k0):
 def snap_end_frame(e, offset, fps, k1, margin):
     """End (exclusive) = last frame with sound + margin frames of trailing near-silence."""
     ctx = [frame_peak_db(e, offset, fps, k) for k in range(k1 + 3, k1 + 3)] or []
-    pre = [frame_peak_db(e, offset, fps, k) for k in range(k1 - 60, k1 - 10)]
-    noise = float(np.percentile(pre, 10))
+    pre = [frame_peak_db(e, offset, fps, k) for k in range(max(k1 - 600, 0), k1 + 30)]       # the room's own noise: not the voice right before
+    noise = float(np.percentile(pre, 5))
     if frame_peak_db(e, offset, fps, k1 - 1) >= noise + 20:
         return k1                      # cut inside loud sound (laughter): keep the chosen point
     last = k1 - 1
