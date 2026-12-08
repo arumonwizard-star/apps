@@ -2384,8 +2384,8 @@ function lkMark(){const t=lkTgt(),cur=LKSEL||(t&&t.style)||'';document.querySele
  const hd=document.getElementById('lkt');if(hd)hd.textContent=t&&t.speaker>=0?(t.text||'').replace(/\n/g,' ').slice(0,16):''}
 /* one click: chosen (the card lights up, the preview shows the telop at the playhead in that look);
    double click: the telop at the playhead becomes that look */
-function lkSel(k){const l=LOOKS[k];if(!l)return;LKSEL=l.moti;lkAnalyze(l);const t=lkTgt();LKPV={p:t,v:l.moti};lkMark();try{caption(au.currentTime)}catch(e){}}
-function lkApply(k){const l=k===-1?{moti:''}:LOOKS[k];if(!l)return;const t=lkTgt();if(!t||t.speaker<0)return;LKSEL=l.moti;LKPV={p:null,v:undefined};setLook(l.moti,t);lkMark()}
+function lkSel(k){const l=LOOKS[k];if(!l)return;LKSEL=l.moti;lkAnalyze(l);const t=lkTgt();LKLT=t;LKPV={p:t,v:l.moti};lkMark();try{caption(au.currentTime)}catch(e){}}
+function lkApply(k){const l=k===-1?{moti:''}:LOOKS[k];if(!l)return;const t=lkTgt();if(!t||t.speaker<0)return;LKSEL='';LKPV={p:null,v:undefined};setLook(l.moti,t);lkMark()}
 function lkPick(v){const k=LOOKS.findIndex(l=>l.moti===v);lkApply(v?k:-1)}
 function setLook(v,pp){const p=pp||capTarget();if(!p)return;snap();if(v)p.style=v;else delete p.style;p.m=1;dirty();CCSIG='';renderTelops();caption(au.currentTime)}
 function setSize(v){const p=capTarget();if(!p)return;snap();const n=parseFloat(String(v).replace(/[０-９．]/g,c=>c==='．'?'.':String.fromCharCode(c.charCodeAt(0)-65248)));if(n>0&&Math.abs(n-1)>0.004)p.sc=Math.round(n*100)/100;else delete p.sc;p.m=1;dirty();CCSIG='';renderTelops();caption(au.currentTime)}
@@ -2480,7 +2480,7 @@ function capItem(txt,st,kind,sp,pc){if(kind==='note'){return '<div class="capi" 
  const stn=pc&&(pc===LKPV.p&&LKPV.v!==undefined?LKPV.v:pc.style);const lc=stn?LKCOL[stn]:null;const lk=!lc&&stn&&STY.variants?STY.variants.find(v=>v.name===stn):null;return '<div class="capi" style="max-width:100%;display:flex;justify-content:center">'+capSvg(txt,sp,0.62*((pc&&pc.sc)||1),lk?rgbHex(lk.color):null,lc)+'</div>'}
 let LKPV={p:null,v:undefined};
 let LKLT=null;
-function caption(t){const el=document.getElementById('cap');if(!el||CAPED)return;if(!document.getElementById('lkm')&&LKPV.p){LKPV={p:null,v:undefined};LKSEL=''}if(document.getElementById('lkm')){const lt=lkTgt();if(lt!==LKLT){LKLT=lt;if(LKSEL)LKPV={p:lt,v:LKSEL};lkMark()}}try{capCtl()}catch(e){}if(!TE||!STY){el.innerHTML='';return}let h='';
+function caption(t){const el=document.getElementById('cap');if(!el||CAPED)return;if(!document.getElementById('lkm')&&LKPV.p){LKPV={p:null,v:undefined};LKSEL=''}if(document.getElementById('lkm')){const lt=lkTgt();if(lt!==LKLT){LKLT=lt;LKSEL='';LKPV={p:null,v:undefined};lkMark()}}try{capCtl()}catch(e){}if(!TE||!STY){el.innerHTML='';return}let h='';
  let ac=findAct(t);if(!ac&&!au.paused){const a2=findAct(t+0.07);if(a2)ac=a2}if(ac&&!isDel(ac[0],ac[1])){const p=TE[ac[0]].pieces[ac[1]];h+=capItem(p.text,STY.speakers[Math.min(Math.max(p.speaker,0),STY.speakers.length-1)],'speaker',p.speaker,p)}
  for(const bid in TE){const b=TE[bid];b.pieces.forEach((p,i)=>{if(!p.deleted&&p.speaker<0&&t>=p.start&&t<pend(bid,i))h+=capItem(p.text,STY.speakers[0],'speaker',0);if(!p.deleted&&p.ov&&p.speaker>=0&&t>=p.start&&t<pend(bid,i))h+=capItem(p.text,STY.speakers[Math.min(p.speaker,STY.speakers.length-1)],'speaker',p.speaker)});
   (b.notes||[]).forEach(n=>{if(!n.deleted&&t>=n.start&&t<n.end)h+=capItem('※'+n.text,STY.note,'note',0)})}
@@ -2943,7 +2943,6 @@ function tlAround(){const p=tlSel();if(!p)return;playRange(p.start-1.2,p.start+1
 function tlText(v){const p=tlSel();if(!p)return;p.text=v.replace(/↵/g,'\n');dirty();tlDraw()}
 function tlSpk(v){const p=tlSel();if(!p)return;snap();p.speaker=parseInt(v);dirty();tlDraw()}
 function tlDel(cut){const p=tlSel();if(!p)return;const bid=TLSEL[0],i=TLSEL[1],ps=TE[bid].pieces;if(cut){snap();p.deleted=true;TLSEL=null;dirty();renderTelops();tlDraw();return}
- if(p.speaker>=0&&!p.ov&&!(p.text||'').startsWith('※')){const k=tnext(ps,i,-1);if(k>=0){tmerge(bid,k,undefined,i);TLSEL=[bid,k];tlDraw();return}}
  snap();ps.splice(i,1);TLSEL=null;dirty();renderTelops();tlDraw()}
 
 </script><div class="btov" id="bt"></div><div class="btov" id="wd"></div><div class="tlov" id="tl"></div>
