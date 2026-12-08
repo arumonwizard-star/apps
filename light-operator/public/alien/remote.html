@@ -158,7 +158,7 @@ function loadFrame(){
   im.src=`${base()}/alien/api/frame?key=${encodeURIComponent(KEY)}&f=${S.fv}`;
 }
 async function send(c,id){
-  if(navigator.vibrate) try{ navigator.vibrate(12); }catch(e){}
+  if(canVib) try{ navigator.vibrate(12); }catch(e){} else try{ HX.click(); }catch(e){}
   const body=JSON.stringify({c,id:id||'',from:ID,n:Math.random().toString(36).slice(2,9)});
   for(let k=0;k<4;k++){ const b=BASES[(bi+k)%BASES.length]; try{ const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),1500); const r=await fetch(`${b}/alien/api/cmd?key=${encodeURIComponent(KEY)}`,{method:'POST',headers:{'Content-Type':'text/plain'},body,keepalive:true,signal:ctl.signal}); clearTimeout(to); if(r.ok||r.status===204) return; }catch(e){} }
 }
@@ -221,11 +221,22 @@ setInterval(()=>{ if(S.live && S.live.run.length) renderLive(); }, 100);
 let wl=null; async function awake(){ try{ if('wakeLock' in navigator && !wl && document.visibilityState==='visible'){ wl=await navigator.wakeLock.request('screen'); wl.addEventListener('release',()=>{ wl=null; }); } }catch(e){} }
 document.addEventListener('visibilitychange',awake); addEventListener('pointerdown',awake,{capture:true}); awake();
 if('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
+// ---- バイブ：Android は vibrate、iPhone は Safari のスイッチの触感を連打して代用 ----
+const HX=(()=>{ const i=document.createElement('input'); i.type='checkbox'; i.setAttribute('switch',''); i.id='hx'; const l=document.createElement('label'); l.htmlFor='hx'; l.id='hxl';
+  const w=document.createElement('div'); w.style.cssText='position:fixed;left:-50px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none'; w.append(i,l); document.documentElement.appendChild(w); return l; })();
+const canVib=!!navigator.vibrate && !/iPhone|iPad|iPod/.test(navigator.userAgent);
+let vT=[]; function vStop(){ vT.forEach(clearTimeout); vT=[]; if(canVib) try{ navigator.vibrate(0); }catch(e){} }
+function vPattern(sc){ const P=[], ms=sc.vms|0; if(sc.vpat==='tap'){ for(let i=0;i<(sc.vn||1);i++) P.push(90,160); }
+  else if(sc.vpat==='ring'){ let t=0; while(t<ms){ const on=Math.min(1000,ms-t); P.push(on,500); t+=1500; } }
+  else P.push(ms,0); return P; }
+function vibe(sc){ vStop(); if(!sc.vms) return; const P=vPattern(sc);
+  if(canVib){ try{ navigator.vibrate(P); }catch(e){} return; }
+  let t=0; for(let k=0;k<P.length;k+=2){ const on=P[k]; for(let u=0;u<on;u+=45) vT.push(setTimeout(()=>{ try{ HX.click(); }catch(e){} }, t+u)); t+=on+(P[k+1]||0); } }
 // ---- 客席スマホ：画面・ライト・バイブ ----
 const SC={seq:-1, vseq:-1, hide:0, torch:null, bt:0};
 function applyScene(sc){
   const el=$('scr'), lg=$('lgt'); if(!sc) return;
-  if(sc.vseq!==SC.vseq){ if(SC.vseq>=0 && sc.vms>0 && navigator.vibrate) try{ navigator.vibrate(sc.vms); }catch(e){} SC.vseq=sc.vseq; }
+  if(sc.vseq!==SC.vseq){ if(SC.vseq>=0) vibe(sc); SC.vseq=sc.vseq; }
   if(sc.seq===SC.seq) return; SC.seq=sc.seq; SC.hide=0;
   el.style.transition=`background-color ${sc.fade||0}s, filter ${sc.fade||0}s`;
   const x=sc.scr;

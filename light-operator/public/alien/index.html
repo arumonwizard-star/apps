@@ -742,7 +742,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.87.0';
+const VERSION = '0.88.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -834,7 +834,7 @@ function eqDefaults(){ return {gain:0, bands:[
   {type:'lp',on:false,freq:18000,slope:12,q:0.71}]}; }
 function normalizeEq(p){ if(!p.bands){ for(const k of Object.keys(p)) delete p[k]; Object.assign(p, eqDefaults()); } return p; }
 const newFxId = () => 'fx'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const PHONE_ACT = {color:'画面：色',text:'画面：文字',image:'画面：画像',black:'画面：黒','light-on':'ライト ON','light-off':'ライト OFF',blink:'ライト 点滅',vibe:'バイブ'};
+const PHONE_ACT = {color:'画面：色',text:'画面：文字',image:'画面：画像',black:'画面：黒','light-on':'ライト ON','light-off':'ライト OFF',blink:'ライト 点滅',vibe:'バイブ','vibe-off':'バイブ停止'};
 const FONTS = {sans:'"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif', serif:'"Hiragino Mincho ProN","Yu Mincho","YuMincho",serif', maru:'"Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif', helvetica:'"Helvetica Neue",Arial,sans-serif', mono:'Menlo,Consolas,monospace'};
 const FONT_LABEL = {sans:'ゴシック',serif:'明朝',maru:'丸ゴシック',helvetica:'Helvetica',mono:'等幅'};
 const HAS_FILE = new Set(['audio','video','midifile']);
@@ -876,7 +876,7 @@ const DEFAULTS = {slot:null,type:'memo',number:'',targetList:'',sndCat:'',sndNo:
   tcOn:false,tcTime:'01:00:00:00',tcStart:'01:00:00:00',tcRate:30,tcPort:'',
   output:0,
   hotkey:'',wallOn:false,wallTime:'19:00:00',surface:'',
-  phoneTarget:'all',phoneAction:'color',phoneColor:'#ffffff',phoneText:'',phoneFile:'',phoneBright:100,blinkHz:4,vibeMs:500};
+  phoneTarget:'all',phoneAction:'color',phoneColor:'#ffffff',phoneText:'',phoneFile:'',phoneBright:100,blinkHz:4,vibeMs:500,vibePat:'buzz',vibeN:2};
 function defMap(){ return {x:0,y:0,rot:0,rotX:0,rotY:0,z:0,scale:100,sx:100,sy:100,crop:[0,0,0,0],dist:[[0,0],[0,0],[0,0],[0,0]],mesh:{on:false,cols:3,rows:3,pts:[]},soft:{l:0,r:0,t:0,b:0,gamma:2.2}}; }
 const cloneMap = (m) => JSON.parse(JSON.stringify(m));
 function mk(o){ const c = Object.assign({}, DEFAULTS, o); if(!o.id) c.id='c'+(uid++);
@@ -1826,7 +1826,7 @@ function buildPhones(){ const box=$('phones'); box.innerHTML=''; phones.length=0
     box.appendChild(d); phones.push({name:n, scr:d.querySelector('.scr'), led:d.querySelector('.led')}); } }
 function showPhones(){ const w=$('phonewin'); if(w.classList.contains('hide')){ w.classList.remove('hide'); $('btnPhones').classList.add('on'); } }
 // 実機のスマホ（スマホ操作の画面を開いている端末）へ送る「いまの表示」
-const phoneScene={seq:0, scr:null, light:'off', hz:4, bright:100, fade:0, vseq:0, vms:0};
+const phoneScene={seq:0, scr:null, light:'off', hz:4, bright:100, fade:0, vseq:0, vms:0, vpat:'buzz', vn:2};
 const phoneImgCache=new Map();
 function phoneImgData(name){ if(phoneImgCache.has(name)) return phoneImgCache.get(name); const m=media.get(name); if(!m||!m.url) return ''; phoneImgCache.set(name,''); const im=new Image(); im.onload=()=>{ const k=Math.min(1,640/Math.max(im.naturalWidth,im.naturalHeight)), cv=document.createElement('canvas'); cv.width=Math.max(1,Math.round(im.naturalWidth*k)); cv.height=Math.max(1,Math.round(im.naturalHeight*k)); cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height); phoneImgCache.set(name,cv.toDataURL('image/jpeg',0.8)); phoneScene.seq++; if(typeof RM!=='undefined') RM.lastLiveKey=''; }; im.src=m.url; return ''; }
 function sceneApply(c){
@@ -1839,9 +1839,10 @@ function sceneApply(c){
     case 'light-on': P.light='on'; break;
     case 'light-off': P.light='off'; break;
     case 'blink': P.light='blink'; P.hz=clamp(c.blinkHz||4,0.5,20); break;
-    case 'vibe': P.vseq++; P.vms=clamp(+c.vibeMs||500,50,10000); break;
+    case 'vibe': P.vseq++; P.vms=clamp(+c.vibeMs||500,50,60000); P.vpat=c.vibePat||'buzz'; P.vn=clamp(+c.vibeN||1,1,20); break;
+    case 'vibe-off': P.vseq++; P.vms=0; break;
   } P.seq++; if(typeof RM!=='undefined') RM.lastLiveKey=''; }
-function sceneOff(fade){ Object.assign(phoneScene,{scr:null,light:'off',fade:fade||0}); phoneScene.seq++; if(typeof RM!=='undefined') RM.lastLiveKey=''; }
+function sceneOff(fade){ Object.assign(phoneScene,{scr:null,light:'off',fade:fade||0,vms:0}); phoneScene.vseq++; phoneScene.seq++; if(typeof RM!=='undefined') RM.lastLiveKey=''; }
 function applyPhone(c){
   if(c.phoneTarget==='all') try{ sceneApply(c); }catch(e){}
   const ts = c.phoneTarget==='all' ? phones : phones.filter(p=>p.name===c.phoneTarget);
@@ -2744,8 +2745,8 @@ function tabBody(c, tab){
     </div><div>
       ${screen ? field('明るさ', inp('phoneBright', c.phoneBright, 'in num')+'<span class="small">%</span>') : ''}
       ${a==='blink' ? field('点滅', inp('blinkHz', c.blinkHz, 'in num')+'<span class="small">回／秒</span>') : ''}
-      ${a==='vibe' ? field('長さ', inp('vibeMs', c.vibeMs, 'in num')+'<span class="small">ミリ秒（Androidのみ）</span>') : ''}
-      ${a!=='blink'&&a!=='light-on'&&a!=='light-off'&&a!=='vibe' ? field('フェード', inp('duration', fmt(c.duration), 'in time')) : ''}
+      ${a==='vibe' ? field('揺れ方', `<select class="in" data-k="vibePat">${[['buzz','ブー（連続）'],['ring','着信（ブー・ブー）'],['tap','合図（トントン）']].map(([v,l])=>`<option value="${v}"${(c.vibePat||'buzz')===v?' selected':''}>${l}</option>`).join('')}</select>`) + ((c.vibePat==='tap') ? field('回数', inp('vibeN', c.vibeN??2, 'in num')+'<span class="small">回</span>') : field('長さ', inp('vibeMs', c.vibeMs, 'in num')+'<span class="small">ミリ秒</span>')) : ''}
+      ${a!=='blink'&&a!=='light-on'&&a!=='light-off'&&a!=='vibe'&&a!=='vibe-off' ? field('フェード', inp('duration', fmt(c.duration), 'in time')) : ''}
       
     </div></div>`;
   }
@@ -3695,7 +3696,7 @@ window.addEventListener('drop', e=>{ if(e.dataTransfer?.files?.length){ e.preven
 $('itabs').addEventListener('click', e=>{ if(e.target.closest('#inspPop')){ popInsp(); return; } const b=e.target.closest('[data-tab]'); if(!b) return; b.blur(); inspFell=''; inspTab=b.dataset.tab; if(inspTab!=='Geometry') ose=null; renderInspector(); });
 const NUMERIC = new Set(['bgPad','d3Shade','d3Shine','d3Light','d3Bevel','d3BevelAmt','layer','boxH','d3Depth','d3Angle','aspectW','aspectH','hScale','wordSpacing','tracking','kerning','lineSpacing','baseline','slant','faceOpacity','faceBlur','outlineOpacity','outlineBlur','outlineWidth','glowOpacity','glowBlur','glowRadius','shadowOpacity','shadowBlur','shadowDistance','shadowAngle','bgOpacity','output','fadeX','fadeY','fadeScale','fadeRot','animInDur','animOutDur','tcRate','outPair','midiCh','midiNum','midiVal','mscDev','camDelay','loop','rate','fadeIn','fadeOut','volume','posX','posY','scale','rotation','opacity','fontSize','fadeVol','fadeOp',
   'pan','eqLow','eqMid','eqHigh','compThresh','compRatio','delayMix','delayTime','delayFb','revMix','revSize','fxBlur','fxBright','fxContrast','fxSat','fxHue','fxGray','fxInvert',
-  'fontWeight','letterSpacing','lineHeight','strokeW','bgOpacity','phoneBright','vibeMs','blinkHz']);
+  'fontWeight','letterSpacing','lineHeight','strokeW','bgOpacity','phoneBright','vibeMs','vibeN','blinkHz']);
 const TIMES = new Set(['preWait','duration','postWait','startOff','endOff']);
 function commitField(el){
   const c=find(ibody.dataset.cue); if(!c) return;
