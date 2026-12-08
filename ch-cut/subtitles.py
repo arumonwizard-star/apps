@@ -3724,7 +3724,14 @@ def add_titles(parent, pieces, effect_ids, speakers_cfg, to_video, fps, counter,
             ET.SubElement(t, "param", **prm)
         if _row3:          # rows 1-2 are the telop (centred on 0, 189 px a row: 200 pt LightNovelPOP, line spacing -90)
             ET.SubElement(t, "param", name="位置", key="9999/10003/10043/1/100/101", value=RULES.get("laugh_row_pos", "0 -283.5"))
-        if p.get("sc") and abs(float(p["sc"]) - 1.0) > 0.005:     # the size set by eye (調整 > スケール)
+        if cfg.get("variant"):                                  # another look: its own scale key, the size the editor gives it
+            sc_ = p.get("sc") if p.get("sc") and "s" in (p.get("_u") or "") else (cfg.get("base_scale") or p.get("sc"))
+            if sc_:
+                sv_ = str(sc_).split()
+                v_ = "%g %g" % (float(sv_[0]), float(sv_[-1])) if len(sv_) > 1 else "%g %g" % (float(sc_), float(sc_))
+                if v_ != "1 1":
+                    ET.SubElement(t, "param", name="調整", key=_look_prefix(cfg) + "/1/100/105", value=v_)
+        elif p.get("sc") and abs(float(p["sc"]) - 1.0) > 0.005:     # the size set by eye (調整 > スケール)
             ET.SubElement(t, "param", name="調整", key="9999/10003/10043/1/100/105", value="%g %g" % (float(p["sc"]), float(p["sc"])))
         te = ET.SubElement(t, "text")
         txt = p["text"].replace("…", "...").replace("⋯", "...").replace("‥", "..")     # the font puts … in the middle of the line: dots on the line
@@ -3869,12 +3876,30 @@ def _note_titles(parent, pieces, notes, effect_ids, speakers_cfg, starts, ends, 
 
 
 def _variants():
-    """The other ツッコミ looks (冷静 / 怒り / 注意 / 的確 ...), taken from a finished project: chosen per telop."""
-    f = Path(__file__).resolve().parent / "presets" / "ツッコミ変種.json"
-    try:
-        return json.loads(f.read_text(encoding="utf-8"))
-    except Exception:   # noqa: BLE001
-        return []
+    """The other telop looks (冷静 / 怒り / 注意 / 的確 ...): as the editor left them in his newest finished project that
+    uses them (presets/looks_learned.json, learn_looks.py), else as first taken from a finished project."""
+    d = Path(__file__).resolve().parent / "presets"
+    out, have = [], set()
+    for fn in ("looks_learned.json", "ツッコミ変種.json"):
+        try:
+            for c in json.loads((d / fn).read_text(encoding="utf-8")):
+                if c.get("variant") and c["variant"] not in have:
+                    have.add(c["variant"])
+                    out.append(c)
+        except Exception:   # noqa: BLE001
+            pass
+    return out
+
+
+def _look_prefix(cfg):
+    """'9999/.../10043': where this template keeps its text settings (the scale is <prefix>/1/100/105)."""
+    if cfg.get("key_prefix"):
+        return cfg["key_prefix"]
+    for q in cfg.get("params", []):
+        m = re.match(r"^(9999(?:/\d+)*?/10043)/", q.get("key", ""))
+        if m:
+            return m.group(1)
+    return "9999/10003/10043"
 
 
 def look_cfg(stem, base):
@@ -3892,9 +3917,18 @@ def look_cfg(stem, base):
                     subs_ += [x for x in sorted(d.iterdir()) if x.is_dir() and " コ" not in x.name] if not (d / (stem + ".moti")).exists() and not any(d.glob("*.moti")) else []
             for d in subs_:
                 if d.is_dir() and " コ" not in d.name and (d / (stem + ".moti")).exists():
+                    # never used in a finished project yet: the template exactly as it is (its own letters and layout),
+                    # at the size the editor gives the looks he does use
+                    try:
+                        import learn_looks as _ll
+                        pre_ = _ll.text_prefix(d / (stem + ".moti"))
+                    except Exception:   # noqa: BLE001
+                        pre_ = None
+                    scs_ = [c.get("base_scale") for c in _variants() if c.get("base_scale") and 1.2 <= float(c["base_scale"]) <= 2.0]
                     return {"name": "【CH】ツッコミ・" + stem, "variant": stem, "effect": stem,
                             "uid": "~/Titles.localized/%s/%s/%s.moti" % (g, str(d.relative_to(gd)), stem),
-                            "params": [dict(p) for p in base.get("params", []) if p.get("name") != "位置"], "plain": True, "filters": []}
+                            "params": [], "plain": True, "filters": [], "key_prefix": pre_,
+                            "base_scale": round(sorted(scs_)[len(scs_) // 2], 2) if scs_ else 1.5}
     except Exception:   # noqa: BLE001
         pass
     return None

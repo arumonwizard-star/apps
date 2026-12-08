@@ -536,6 +536,12 @@ def job_main(stage):
                     "ブロック再解析")
             stage = "analyze"
         export = stage == "export"
+        if export:
+            try:             # a project finished since the last time: its looks are what the export should use
+                import learn_looks
+                learn_looks.auto()
+            except Exception:   # noqa: BLE001
+                pass
         out = unique_out(p) if export else d / "preview.fcpxml"
         report = d / "report.json"
         onsets_f = d / "onsets.json"
@@ -1872,6 +1878,11 @@ def auto_learn_size():
     try:
         import learn_size
         learn_size.auto()
+    except Exception:   # noqa: BLE001
+        pass
+    try:                     # the other telop looks, as the editor leaves them in his finished projects
+        import learn_looks
+        learn_looks.auto()
     except Exception:   # noqa: BLE001
         pass
 
