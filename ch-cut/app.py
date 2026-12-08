@@ -11,6 +11,7 @@ Start:  python3 app.py        (or double-click  CH Cut を起動.command)
 """
 import json
 import os
+import re
 import platform
 import secrets
 import shutil
@@ -989,7 +990,13 @@ def list_looks():
                 png = x / "large.png"
                 motis = sorted(x.glob("*.moti")) if png.exists() else []
                 if motis:
-                    found.append({"group": g, "folder": str(x.relative_to(gd)), "moti": motis[0].stem,
+                    fnt = ""
+                    try:
+                        mm_ = re.search(r"<font>([^<]+)</font>", motis[0].read_text(encoding="utf-8", errors="ignore")[:200000])
+                        fnt = mm_.group(1) if mm_ else ""
+                    except Exception:   # noqa: BLE001
+                        pass
+                    found.append({"group": g, "folder": str(x.relative_to(gd)), "moti": motis[0].stem, "font": fnt,
                                   "img": "/api/look_img?g=%s&f=%s" % (urllib.parse.quote(g), urllib.parse.quote(str(x.relative_to(gd)))),
                                   "v": int(png.stat().st_mtime)})
                 elif dep < 2:
@@ -2368,19 +2375,45 @@ function capLoc(p){for(const b in TE){const i=TE[b].pieces.indexOf(p);if(i>=0)re
 let CCSIG='';
 function capCtl(){const el=document.getElementById('capctl');if(!el)return;const p=capTarget();const sig=p&&p.speaker>=0&&!p.deleted?(capLoc(p)||[]).join('_')+'|'+(p.style||'')+'|'+(p.sc||'')+'|'+LOOKS.length:'';if(sig===CCSIG)return;if(el.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;CCSIG=sig;
  if(!sig){el.innerHTML='';return}
- const o='<option value="">標準</option>'+LOOKS.filter(l=>l.group==='【CH】ツッコミ').map(l=>'<option value="'+esc(l.moti)+'"'+(p.style===l.moti?' selected':'')+'>'+esc(l.moti)+'</option>').join('');
+ const gs_=[];LOOKS.forEach(l=>{let g=gs_.find(x=>x[0]===l.group);if(!g)gs_.push(g=[l.group,[]]);g[1].push(l)});
+ const o='<option value="">標準</option>'+gs_.map(g=>'<optgroup label="'+esc(g[0])+'">'+g[1].map(l=>'<option value="'+esc(l.moti)+'"'+(p.style===l.moti?' selected':'')+'>'+esc(l.folder)+'</option>').join('')+'</optgroup>').join('');
  el.innerHTML='<select onchange="setLook(this.value)">'+o+'</select><input class="szin" type="text" inputmode="decimal" placeholder="サイズ" value="'+(p.sc||'')+'" onchange="setSize(this.value)">'}
 let LKP=null;function lkNear(){let t=au.currentTime,b=null,bd=1e9;for(const k in TE)for(const p of TE[k].pieces){if(p.deleted||p.speaker<0||(p.text||'').startsWith('※'))continue;const d=t<p.start?p.start-t:(t>p.end?t-p.end:0);if(d<bd){bd=d;b=p}}return b}
-function lkPick(v){if(!LKP)return;setLook(v,LKP);try{seek(LKP.start+0.05)}catch(e){}showLooks(true)}
+function lkTgt(){return capTarget()||lkNear()}
+function lkMark(){const t=lkTgt(),cur=LKSEL||(t&&t.style)||'';document.querySelectorAll('#lkm .lkc').forEach(e=>{const l=LOOKS[+e.dataset.k];e.classList.toggle('on',!!l&&l.moti===cur)});
+ const hd=document.getElementById('lkt');if(hd)hd.textContent=t&&t.speaker>=0?(t.text||'').replace(/\n/g,' ').slice(0,16):''}
+/* one click: chosen (the card lights up, the preview shows the telop at the playhead in that look);
+   double click: the telop at the playhead becomes that look */
+function lkSel(k){const l=LOOKS[k];if(!l)return;LKSEL=l.moti;lkAnalyze(l);const t=lkTgt();LKPV={p:t,v:l.moti};lkMark();try{caption(au.currentTime)}catch(e){}}
+function lkApply(k){const l=k===-1?{moti:''}:LOOKS[k];if(!l)return;const t=lkTgt();if(!t||t.speaker<0)return;LKSEL=l.moti;LKPV={p:null,v:undefined};setLook(l.moti,t);lkMark()}
+function lkPick(v){const k=LOOKS.findIndex(l=>l.moti===v);lkApply(v?k:-1)}
 function setLook(v,pp){const p=pp||capTarget();if(!p)return;snap();if(v)p.style=v;else delete p.style;p.m=1;dirty();CCSIG='';renderTelops();caption(au.currentTime)}
 function setSize(v){const p=capTarget();if(!p)return;snap();const n=parseFloat(String(v).replace(/[０-９．]/g,c=>c==='．'?'.':String.fromCharCode(c.charCodeAt(0)-65248)));if(n>0&&Math.abs(n-1)>0.004)p.sc=Math.round(n*100)/100;else delete p.sc;p.m=1;dirty();CCSIG='';renderTelops();caption(au.currentTime)}
 function cropImg(im){try{const c=document.createElement('canvas'),w=c.width=im.naturalWidth,h=c.height=im.naturalHeight,x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,w,h).data;let x0=w,y0=h,x1=-1,y1=-1;for(let y=0;y<h;y++)for(let q=0;q<w;q++){const k=(y*w+q)*4;if(d[k+3]>12&&d[k]+d[k+1]+d[k+2]>45){if(q<x0)x0=q;if(q>x1)x1=q;if(y<y0)y0=y;if(y>y1)y1=y}}if(x1<0)return;const c2=document.createElement('canvas');c2.width=x1-x0+1;c2.height=y1-y0+1;c2.getContext('2d').drawImage(c,x0,y0,c2.width,c2.height,0,0,c2.width,c2.height);im.src=c2.toDataURL();im.onload=null}catch(e){}}
 function showLooks(keep){const sc0=keep===true&&document.getElementById('lkm')?document.getElementById('lkm').scrollTop:0;let m=document.getElementById('lkm');if(m)m.remove();{const o=document.getElementById('wcm');if(o)o.remove()}m=document.createElement('div');m.id='lkm';m.className='lpanel';
- if(keep!==true)LKP=capTarget()||lkNear();const tgt=LKP,cur=tgt&&tgt.speaker>=0?(tgt.style||''):'';
- const card=l=>'<div class="lkc'+(l.moti===cur?' on':'')+'" '+(tgt&&tgt.speaker>=0&&l.group==='【CH】ツッコミ'?'onclick="lkPick(\''+esc(l.moti)+'\')"':'')+'><div class="lki"><img crossorigin="anonymous" src="'+l.img+'" onload="cropImg(this)"></div><div>'+esc(l.folder)+'</div></div>';
- const gs=[];LOOKS.forEach(l=>{let g=gs.find(x=>x[0]===l.group);if(!g)gs.push(g=[l.group,[]]);g[1].push(l)});
- m.innerHTML='<div style="display:flex;align-items:center;margin-bottom:10px"><b style="flex:1">テロップ一覧'+(tgt&&tgt.speaker>=0?' <span class="small">'+esc((tgt.text||'').replace(/\n/g,' ').slice(0,16))+'</span>':'')+'</b>'+(tgt&&tgt.speaker>=0?'<button class="ib" onclick="lkPick(\'\')">標準</button> ':'')+'<button class="ib" onclick="document.getElementById(\'lkm\').remove()">閉じる</button></div>'+(gs.length?gs.map(g=>'<div class="lkh">'+esc(g[0])+'</div><div class="lkg">'+g[1].map(card).join('')+'</div>').join(''):'<span class="small">ライブラリを読み込めません</span>');document.body.appendChild(m);if(sc0)m.scrollTop=sc0}
-let LKSIG='';function lookPoll(){fetch('/api/looks').then(x=>x.json()).then(x=>{if(!Array.isArray(x))return;const s=x.map(l=>l.group+'/'+l.folder+'/'+l.v).join('|');if(s===LKSIG)return;LKSIG=s;LOOKS=x;CCSIG='';if(document.getElementById('lkm'))showLooks()}).catch(()=>{})}
+ if(keep!==true){LKSEL='';LKPV={p:null,v:undefined}}
+ const card=k=>{const l=LOOKS[k];return '<div class="lkc" data-k="'+k+'" onclick="lkSel('+k+')" ondblclick="lkApply('+k+')"><div class="lki"><img crossorigin="anonymous" src="'+l.img+'" onload="cropImg(this)"></div><div>'+esc(l.folder)+'</div></div>'};
+ const gs=[];LOOKS.forEach((l,k)=>{let g=gs.find(x=>x[0]===l.group);if(!g)gs.push(g=[l.group,[]]);g[1].push(k)});
+ m.innerHTML='<div style="display:flex;align-items:center;margin-bottom:10px"><b style="flex:1">テロップ一覧 <span class="small" id="lkt"></span></b><button class="ib" onclick="lkApply(-1)">標準</button> <button class="ib" onclick="LKPV={p:null,v:undefined};LKSEL=\'\';document.getElementById(\'lkm\').remove();caption(au.currentTime)">閉じる</button></div>'+(gs.length?gs.map(g=>'<div class="lkh">'+esc(g[0])+'</div><div class="lkg">'+g[1].map(card).join('')+'</div>').join(''):'<span class="small">ライブラリを読み込めません</span>');document.body.appendChild(m);if(sc0)m.scrollTop=sc0;LOOKS.forEach(lkAnalyze);lkMark()}
+let LKSIG='';function lookPoll(){fetch('/api/looks').then(x=>x.json()).then(x=>{if(!Array.isArray(x))return;const s=x.map(l=>l.group+'/'+l.folder+'/'+l.v).join('|');if(s===LKSIG)return;LKSIG=s;LOOKS=x;CCSIG='';x.forEach(lkAnalyze);if(document.getElementById('lkm'))showLooks(true)}).catch(()=>{})}
+/* what a look looks like, read from its Final Cut thumbnail: the colour at the very edge, the next ring, and the letters' own
+   colours at the top and the bottom (a gradient) */
+let LKCOL={},LKSEL='';
+function lkAnalyze(l){if(LKCOL[l.moti])return;const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{try{
+ const w=im.naturalWidth,h=im.naturalHeight,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,w,h).data;
+ const on=new Uint8Array(w*h);for(let i=0;i<w*h;i++)on[i]=d[i*4+3]>100?1:0;
+ const D=new Float32Array(w*h);for(let i=0;i<w*h;i++)D[i]=on[i]?1e9:0;
+ for(let y=0;y<h;y++)for(let q=0;q<w;q++){const i=y*w+q;if(!on[i])continue;let v=D[i];if(q>0)v=Math.min(v,D[i-1]+1);if(y>0)v=Math.min(v,D[i-w]+1);if(q>0&&y>0)v=Math.min(v,D[i-w-1]+1.4);if(q<w-1&&y>0)v=Math.min(v,D[i-w+1]+1.4);D[i]=v}
+ for(let y=h-1;y>=0;y--)for(let q=w-1;q>=0;q--){const i=y*w+q;if(!on[i])continue;let v=D[i];if(q<w-1)v=Math.min(v,D[i+1]+1);if(y<h-1)v=Math.min(v,D[i+w]+1);if(q<w-1&&y<h-1)v=Math.min(v,D[i+w+1]+1.4);if(q>0&&y<h-1)v=Math.min(v,D[i+w-1]+1.4);D[i]=v}
+ let mx=0,y0=h,y1=0;for(let i=0;i<w*h;i++)if(on[i]){if(D[i]>mx)mx=D[i];const y=(i/w)|0;if(y<y0)y0=y;if(y>y1)y1=y}if(!mx)return;
+ const avg=f=>{let r=0,g=0,b=0,n=0;for(let i=0;i<w*h;i++)if(on[i]&&f(i)){r+=d[i*4];g+=d[i*4+1];b+=d[i*4+2];n++}return n?'#'+[r,g,b].map(v=>Math.round(v/n).toString(16).padStart(2,'0')).join(''):null};
+ /* the letters: pixels that are not near-white, away from the very edge */
+ const col=i=>{const r=d[i*4],g=d[i*4+1],b=d[i*4+2];return !(r>225&&g>225&&b>225)};
+ const ys=[];for(let i=0;i<w*h;i++)if(on[i]&&col(i)&&D[i]>=2)ys.push((i/w)|0);ys.sort((a,b)=>a-b);
+ const ly0=ys.length?ys[Math.floor(ys.length*0.05)]:y0,ly1=ys.length?ys[Math.floor(ys.length*0.95)]:y1,lh=Math.max(ly1-ly0,1);
+ const top=avg(i=>col(i)&&D[i]>=2&&((i/w)|0)<=ly0+lh*0.3),bot=avg(i=>col(i)&&D[i]>=2&&((i/w)|0)>=ly1-lh*0.3);
+ const outer=avg(i=>D[i]<=1.5),ring=avg(i=>D[i]>1.5&&D[i]<=Math.max(3,mx*0.35)&&!col(i))||avg(i=>D[i]>1.5&&D[i]<=Math.max(3,mx*0.35));
+ LKCOL[l.moti]={top:top||'#000000',bot:bot||top||'#000000',outer:outer||'#ffffff',ring:ring||'#ffffff',font:l.font||''};CCSIG='';try{caption(au.currentTime)}catch(e){}}catch(e){}};im.src=l.img}
 setInterval(lookPoll,86400000);lookPoll();loadApps();
 
 function wcSave(){api('/api/wordcolors',{rows:WCOL});CAPH='';const c=document.getElementById('cap');if(c)c.dataset.h='';caption(au.currentTime)}
@@ -2437,13 +2470,17 @@ function wspans(text){const out=[];if(!WCOL.length||!text)return out;const tk=ne
  return out.sort((p,q)=>p[0]-q[0])}
 function hexMix(c1,c2,f){const g=(c,i)=>parseInt(c.slice(1+i*2,3+i*2),16),h=i=>Math.round(g(c1,i)+(g(c2,i)-g(c1,i))*f).toString(16).padStart(2,'0');return '#'+h(0)+h(1)+h(2)}
 function wcAttr(w){if(!w)return '';const r=w.r,t=r.ap||{};let s='';if(t.font)s+=' font-family="\''+t.font+'\',sans-serif" font-weight="'+(t.bold?'900':'400')+'"';const c=r.c||(t.fontColor?rgbHex(t.fontColor):'');if(c)s+=' fill="'+c+'"';if(t.strokeColor)s+=' stroke="'+rgbHex(t.strokeColor)+'" stroke-width="3" paint-order="stroke"';else if(t.shadowColor)s+=' stroke="'+rgbHex(t.shadowColor)+'" stroke-opacity=".55" stroke-width="7" paint-order="stroke"';return s}
-function capSvg(txt,sp,u,vf){const C=sp===1?['#2f6bff','#0b2a8f']:['#ff2d3d','#7d0014'];const T0=String(txt).replace(/[…⋯]/g,'...').replace(/‥/g,'..'),L=T0.split('\n'),fs=44,lh=fs*1.1,md=kernMode();const WS=wspans(T0),WC={};WS.forEach(([a,b,r])=>{for(let j=a;j<b;j++)WC[j]={r,f:(j-a)/Math.max(b-a-1,1)}});const LS=[];{let o=0;L.forEach(x=>{LS.push(o);o+=x.length+1})}const KP=L.map(x=>kernPos(x,fs,md));const W=Math.max(40,Math.max(...KP.map(k=>k.w))+24),H=L.length*lh+34;
- const tx=(att,dx,dy,cc)=>'<text x="0" y="0" text-anchor="start" font-family="'+KFONT.replace(/'/g,"&quot;")+'" font-size="'+fs+'" font-weight="400" stroke-linejoin="round" stroke-linecap="round" '+att+'>'+L.map((x,k)=>{if(cc&&WS.length){return [...x].map((ch,q)=>'<tspan x="'+((W-KP[k].w)/2+KP[k].xs[q]+dx)+'" y="'+(fs+14+k*lh+dy)+'"'+wcAttr(WC[LS[k]+q])+'>'+esc(ch)+'</tspan>').join('')}return '<tspan x="'+KP[k].xs.map(v=>(W-KP[k].w)/2+v+dx).join(' ')+'" y="'+(fs+14+k*lh+dy)+'">'+esc(x)+'</tspan>'}).join('')+'</text>';
+function capSvg(txt,sp,u,vf,lc){const C=lc?[lc.outer,lc.bot]:(sp===1?['#2f6bff','#0b2a8f']:['#ff2d3d','#7d0014']);const FF=lc&&lc.font?"'"+lc.font+"',"+KFONT:KFONT;const GID='lg'+Math.random().toString(36).slice(2,8);const T0=String(txt).replace(/[…⋯]/g,'...').replace(/‥/g,'..'),L=T0.split('\n'),fs=44,lh=fs*1.1,md=kernMode();const WS=wspans(T0),WC={};WS.forEach(([a,b,r])=>{for(let j=a;j<b;j++)WC[j]={r,f:(j-a)/Math.max(b-a-1,1)}});const LS=[];{let o=0;L.forEach(x=>{LS.push(o);o+=x.length+1})}const KP=L.map(x=>kernPos(x,fs,md));const W=Math.max(40,Math.max(...KP.map(k=>k.w))+24),H=L.length*lh+34;
+ const tx=(att,dx,dy,cc)=>'<text x="0" y="0" text-anchor="start" font-family="'+FF.replace(/'/g,"&quot;")+'" font-size="'+fs+'" font-weight="400" stroke-linejoin="round" stroke-linecap="round" '+att+'>'+L.map((x,k)=>{if(cc&&WS.length){return [...x].map((ch,q)=>'<tspan x="'+((W-KP[k].w)/2+KP[k].xs[q]+dx)+'" y="'+(fs+14+k*lh+dy)+'"'+wcAttr(WC[LS[k]+q])+'>'+esc(ch)+'</tspan>').join('')}return '<tspan x="'+KP[k].xs.map(v=>(W-KP[k].w)/2+v+dx).join(' ')+'" y="'+(fs+14+k*lh+dy)+'">'+esc(x)+'</tspan>'}).join('')+'</text>';
  return '<svg viewBox="0 0 '+W+' '+H+'" style="height:'+Math.round(H*u)+'px;width:auto;overflow:visible;display:block">'
-  +tx('fill="'+C[0]+'" stroke="'+C[0]+'" stroke-width="8"',3,4)+tx('fill="#fff" stroke="#fff" stroke-width="6"',0,0)+tx('fill="'+(vf||'#000')+'" stroke="'+C[1]+'" stroke-width="1.4" paint-order="stroke"',0,0,true)+'</svg>'}
+  +(lc?'<defs><linearGradient id="'+GID+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+lc.top+'"/><stop offset="1" stop-color="'+lc.bot+'"/></linearGradient></defs>'
+     +tx('fill="'+lc.outer+'" stroke="'+lc.outer+'" stroke-width="10"',0,0)+tx('fill="'+lc.ring+'" stroke="'+lc.ring+'" stroke-width="6"',0,0)+tx('fill="url(#'+GID+')" stroke="none"',0,0,true)
+     :tx('fill="'+C[0]+'" stroke="'+C[0]+'" stroke-width="8"',3,4)+tx('fill="#fff" stroke="#fff" stroke-width="6"',0,0)+tx('fill="'+(vf||'#000')+'" stroke="'+C[1]+'" stroke-width="1.4" paint-order="stroke"',0,0,true))+'</svg>'}
 function capItem(txt,st,kind,sp,pc){if(kind==='note'){return '<div class="capi" style="font-family:\'マティスEB(偽)\',\'Hiragino Sans\';color:#fff;-webkit-text-stroke:6px #000;paint-order:stroke fill">'+esc(txt)+'</div>'}
- const lk=pc&&pc.style&&STY.variants?STY.variants.find(v=>v.name===pc.style):null;return '<div class="capi" style="max-width:100%;display:flex;justify-content:center">'+capSvg(txt,sp,0.62*((pc&&pc.sc)||1),lk?rgbHex(lk.color):null)+'</div>'}
-function caption(t){const el=document.getElementById('cap');if(!el||CAPED)return;try{capCtl()}catch(e){}if(!TE||!STY){el.innerHTML='';return}let h='';
+ const stn=pc&&(pc===LKPV.p&&LKPV.v!==undefined?LKPV.v:pc.style);const lc=stn?LKCOL[stn]:null;const lk=!lc&&stn&&STY.variants?STY.variants.find(v=>v.name===stn):null;return '<div class="capi" style="max-width:100%;display:flex;justify-content:center">'+capSvg(txt,sp,0.62*((pc&&pc.sc)||1),lk?rgbHex(lk.color):null,lc)+'</div>'}
+let LKPV={p:null,v:undefined};
+let LKLT=null;
+function caption(t){const el=document.getElementById('cap');if(!el||CAPED)return;if(!document.getElementById('lkm')&&LKPV.p){LKPV={p:null,v:undefined};LKSEL=''}if(document.getElementById('lkm')){const lt=lkTgt();if(lt!==LKLT){LKLT=lt;if(LKSEL)LKPV={p:lt,v:LKSEL};lkMark()}}try{capCtl()}catch(e){}if(!TE||!STY){el.innerHTML='';return}let h='';
  let ac=findAct(t);if(!ac&&!au.paused){const a2=findAct(t+0.07);if(a2)ac=a2}if(ac&&!isDel(ac[0],ac[1])){const p=TE[ac[0]].pieces[ac[1]];h+=capItem(p.text,STY.speakers[Math.min(Math.max(p.speaker,0),STY.speakers.length-1)],'speaker',p.speaker,p)}
  for(const bid in TE){const b=TE[bid];b.pieces.forEach((p,i)=>{if(!p.deleted&&p.speaker<0&&t>=p.start&&t<pend(bid,i))h+=capItem(p.text,STY.speakers[0],'speaker',0);if(!p.deleted&&p.ov&&p.speaker>=0&&t>=p.start&&t<pend(bid,i))h+=capItem(p.text,STY.speakers[Math.min(p.speaker,STY.speakers.length-1)],'speaker',p.speaker)});
   (b.notes||[]).forEach(n=>{if(!n.deleted&&t>=n.start&&t<n.end)h+=capItem('※'+n.text,STY.note,'note',0)})}

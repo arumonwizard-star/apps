@@ -3882,12 +3882,18 @@ def look_cfg(stem, base):
     try:
         import fcp_ids
         root = Path(fcp_ids.LIB) / "Motion Templates.localized" / "Titles.localized"
-        for g in ("【CH】ツッコミ", "【CH】"):
+        gs_ = ["【CH】ツッコミ", "【CH】"] + sorted(x.name for x in root.iterdir() if x.is_dir() and " コ" not in x.name and x.name not in ("【CH】ツッコミ", "【CH】"))
+        for g in gs_:                                    # every group of the library (the telop list shows them all)
             gd = root / g
+            subs_ = []
             for d in sorted(gd.iterdir()):
+                if d.is_dir() and " コ" not in d.name:
+                    subs_.append(d)
+                    subs_ += [x for x in sorted(d.iterdir()) if x.is_dir() and " コ" not in x.name] if not (d / (stem + ".moti")).exists() and not any(d.glob("*.moti")) else []
+            for d in subs_:
                 if d.is_dir() and " コ" not in d.name and (d / (stem + ".moti")).exists():
                     return {"name": "【CH】ツッコミ・" + stem, "variant": stem, "effect": stem,
-                            "uid": "~/Titles.localized/%s/%s/%s.moti" % (g, d.name, stem),
+                            "uid": "~/Titles.localized/%s/%s/%s.moti" % (g, str(d.relative_to(gd)), stem),
                             "params": [dict(p) for p in base.get("params", []) if p.get("name") != "位置"], "plain": True, "filters": []}
     except Exception:   # noqa: BLE001
         pass
