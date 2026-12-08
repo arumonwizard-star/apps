@@ -3888,24 +3888,107 @@ def _look_prefix(cfg):
     return "9999/10003/10043"
 
 
-def _moti_text_prefix(moti_path):
-    """'9999/<group>/<layer>/<text>' of a Motion template: where its text settings (the scale ...) are keyed."""
+def _moti_look(moti_path):
+    """The template's own text settings, read from the Motion file: what Final Cut itself writes for a title made from it
+    and left as it is (layout, margins, alignment, line spacing, font, size, colour, letter spacing).
+    Returns (key prefix '9999/.../<text>', params, text-style attributes)."""
     import xml.etree.ElementTree as ET
     try:
         root = ET.parse(str(moti_path)).getroot()
     except Exception:   # noqa: BLE001
-        return None
+        return None, [], None
     par = {c: p for p in root.iter() for c in p}
-    for e in root.iter("scenenode"):
-        if e.get("factoryID") == "16":
-            ids = [e.get("id")]
-            x = par.get(e)
-            while x is not None:
-                if x.tag in ("group", "layer") and x.get("id"):
-                    ids.append(x.get("id"))
-                x = par.get(x)
-            return "9999/" + "/".join(reversed(ids))
-    return None
+    tn = next((e for e in root.iter("scenenode") if e.get("factoryID") == "16"), None)
+    if tn is None:
+        return None, [], None
+    ids, x = [tn.get("id")], par.get(tn)
+    while x is not None:
+        if x.tag in ("group", "layer") and x.get("id"):
+            ids.append(x.get("id"))
+        x = par.get(x)
+    pre = "9999/" + "/".join(reversed(ids))
+
+    def val(p):
+        c = p.find("curve")
+        return c.get("value") if c is not None else p.get("value")
+
+    def at(path, base=tn):
+        e = base
+        for k in path.split("/"):
+            e = next((c for c in e if c.tag == "parameter" and c.get("id") == k), None)
+            if e is None:
+                return None
+        return e
+
+    def num(v):
+        try:
+            f = float(v)
+            return ("%d" % f) if abs(f - round(f)) < 1e-9 else ("%g" % f)
+        except Exception:   # noqa: BLE001
+            return v
+    prm = []
+    lay = at("2/314")
+    if lay is not None and val(lay) is not None:
+        prm.append({"name": "レイアウト方法", "key": pre + "/2/314", "value": {"0": "0 (タイプ)", "1": "1 (パラグラフ)"}.get(num(val(lay)), num(val(lay)))})
+    for pid, nm in (("323", "左余白"), ("324", "右余白"), ("325", "上余白"), ("326", "下余白")):
+        e = at("2/" + pid)
+        if e is not None and val(e) is not None:
+            prm.append({"name": nm, "key": pre + "/2/" + pid, "value": num(val(e))})
+    para = next((e for e in tn.iter("paragraphStyle") if e.get("id")), None)
+    if para is not None:
+        pg = at("2/354/" + para.get("id"))
+        if pg is not None:
+            a = at("401", pg)
+            l = at("404", pg)
+            if a is not None and val(a) is not None:
+                prm.append({"name": "配置", "key": "%s/2/354/%s/401" % (pre, para.get("id")),
+                            "value": {"0": "0 (左揃え)", "1": "1 (水平方向に中央揃え)", "2": "2 (右揃え)"}.get(num(val(a)), num(val(a)))})
+            if l is not None and val(l) is not None:
+                prm.append({"name": "行間", "key": "%s/2/354/%s/404" % (pre, para.get("id")), "value": num(val(l))})
+    h_, v_ = at("2/373/1"), at("2/373/2")
+    if h_ is not None or v_ is not None:
+        hv = num(val(h_)) if h_ is not None else "0"
+        vv = num(val(v_)) if v_ is not None else "0"
+        prm.append({"name": "配置", "key": pre + "/2/373",
+                    "value": "%s (%s) %s (%s)" % (hv, {"0": "左揃え", "1": "中央", "2": "右揃え"}.get(hv, ""), vv, {"0": "上", "1": "中央", "2": "下"}.get(vv, ""))})
+    sty = None
+    st = next(tn.iter("style"), None)
+    if st is not None:
+        fe = st.find(".//parameter[@id='83']/font")
+        sz = next((c for c in st if c.tag == "parameter" and c.get("id") == "3"), None)
+        size = float(val(sz)) if sz is not None and val(sz) else 200.0
+        sty = {}
+        if fe is not None and fe.text:
+            sty["font"] = fe.text
+        sty["fontSize"] = num(size)
+        try:
+            ff = json.loads((Path(__file__).resolve().parent / "presets" / "font_faces.json").read_text(encoding="utf-8")).get(sty.get("font", ""))
+        except Exception:   # noqa: BLE001
+            ff = None
+        if ff:
+            sty["fontFace"] = ff[0]
+        face = next((c for c in st if c.tag == "parameter" and c.get("id") == "14"), None)
+        col = next((c for c in face if c.tag == "parameter" and c.get("id") == "16"), None) if face is not None else None
+        if col is not None:
+            rgb = []
+            for k in ("1", "2", "3"):
+                e = next((c for c in col if c.tag == "parameter" and c.get("id") == k), None)
+                rgb.append(float(val(e)) if e is not None and val(e) else 0.0)
+            sty["fontColor"] = "%g %g %g 1" % tuple(rgb)
+        if ff and ff[1]:
+            sty["bold"] = ff[1]
+        sp_ = st.find(".//parameter[@id='81']/parameter[@id='79']")
+        if sp_ is not None and val(sp_):
+            sty["kerning"] = "%g" % round(float(val(sp_)) * size)
+        sty["alignment"] = "center"
+        ls = next((q["value"] for q in prm if q["name"] == "行間"), None)
+        if ls is not None:
+            sty["lineSpacing"] = ls
+    return pre, prm, sty
+
+
+def _moti_text_prefix(moti_path):
+    return _moti_look(moti_path)[0]
 
 
 def look_cfg(stem, base):
@@ -3924,11 +4007,16 @@ def look_cfg(stem, base):
             for d in subs_:
                 if d.is_dir() and " コ" not in d.name and (d / (stem + ".moti")).exists():
                     # the template exactly as it is (its own letters, colours and layout); only the size, at its own key
-                    pre_ = _moti_text_prefix(d / (stem + ".moti"))
-                    return {"name": "【CH】ツッコミ・" + stem, "variant": stem, "effect": stem,
-                            "uid": "~/Titles.localized/%s/%s/%s.moti" % (g, str(d.relative_to(gd)), stem),
-                            "src": (d / (stem + ".moti")).as_uri(),
-                            "params": [], "plain": True, "filters": [], "key_prefix": pre_}
+                    pre_, prm_, sty_ = _moti_look(d / (stem + ".moti"))
+                    c_ = {"name": "【CH】ツッコミ・" + stem, "variant": stem, "effect": stem,
+                          "uid": "~/Titles.localized/%s/%s/%s.moti" % (g, str(d.relative_to(gd)), stem),
+                          "src": (d / (stem + ".moti")).as_uri(),
+                          "params": prm_, "filters": [], "key_prefix": pre_}
+                    if sty_:
+                        c_["style"] = sty_
+                    else:
+                        c_["plain"] = True
+                    return c_
     except Exception:   # noqa: BLE001
         pass
     return None
