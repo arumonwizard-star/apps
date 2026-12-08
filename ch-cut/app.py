@@ -2072,7 +2072,7 @@ header{padding:5px 16px!important}header .logo{transform:scale(.8);margin:-4px}h
 <button onclick="newProj()">＋ 新規</button>
 <button class="p" id="exp" onclick="doExport()" style="background:#2f9e6e">書き出し</button><span id="label" class="small" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span></header>
 <div class="wrap">
-<div id="dock" style="display:none"><div class="vwrap" id="vwrap"><video id="vid" muted playsinline preload="auto"></video><div id="vov"></div><div id="vmsg" class="small"></div></div><div id="cap"></div><div class="kernrow"><button class="ib" onclick="showLooks()">テロップ一覧</button> <button class="ib" onclick="showWordColors()">単語の色</button> <span id="capctl" class="lkr"></span><label>カーニング <select id="kerning" onchange="setKern(this.value)"><option>メトリクス</option><option>オプティカル</option><option>和文等幅</option></select></label></div>
+<div id="dock" style="display:none"><div class="vwrap" id="vwrap"><video id="vid" muted playsinline preload="auto"></video><div id="vov"></div><div id="vmsg" class="small"></div></div><div id="cap"></div><div class="kernrow"><button class="ib" onclick="showWordColors()">単語の色</button> <span id="capctl" class="lkr"></span><label>カーニング <select id="kerning" onchange="setKern(this.value)"><option>メトリクス</option><option>オプティカル</option><option>和文等幅</option></select></label></div>
    <div class="vctl"><button class="p" id="pp" onclick="togglePlay()">▶ 再生</button> <span id="tcur" class="small">0:00.00</span>
     <button onclick="undo()">↶ 復元</button>
     <label class="small" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="fx" checked onchange="fxToggle()">整音プレビュー</label>
@@ -2377,7 +2377,7 @@ function capCtl(){const el=document.getElementById('capctl');if(!el)return;const
  if(!sig){el.innerHTML='';return}
  const gs_=[];LOOKS.forEach(l=>{let g=gs_.find(x=>x[0]===l.group);if(!g)gs_.push(g=[l.group,[]]);g[1].push(l)});
  const o='<option value="">標準</option>'+gs_.map(g=>'<optgroup label="'+esc(g[0])+'">'+g[1].map(l=>'<option value="'+esc(l.moti)+'"'+(p.style===l.moti?' selected':'')+'>'+esc(l.folder)+'</option>').join('')+'</optgroup>').join('');
- el.innerHTML='<select onchange="setLook(this.value)">'+o+'</select><input class="szin" type="text" inputmode="decimal" placeholder="サイズ" value="'+(p.sc||'')+'" onchange="setSize(this.value)">'}
+ el.innerHTML=(LOOKS_ON?'<select onchange="setLook(this.value)">'+o+'</select>':'')+'<input class="szin" type="text" inputmode="decimal" placeholder="サイズ" value="'+(p.sc||'')+'" onchange="setSize(this.value)">'}
 let LKP=null;function lkNear(){let t=au.currentTime,b=null,bd=1e9;for(const k in TE)for(const p of TE[k].pieces){if(p.deleted||p.speaker<0||(p.text||'').startsWith('※'))continue;const d=t<p.start?p.start-t:(t>p.end?t-p.end:0);if(d<bd){bd=d;b=p}}return b}
 function lkTgt(){return capTarget()||lkNear()}
 function lkMark(){const t=lkTgt(),cur=LKSEL||(t&&t.style)||'';document.querySelectorAll('#lkm .lkc').forEach(e=>{const l=LOOKS[+e.dataset.k];e.classList.toggle('on',!!l&&l.moti===cur)});
@@ -2477,8 +2477,8 @@ function capSvg(txt,sp,u,vf,lc){const C=lc?[lc.outer,lc.bot]:(sp===1?['#2f6bff',
      +tx('fill="'+lc.outer+'" stroke="'+lc.outer+'" stroke-width="10"',0,0)+tx('fill="'+lc.ring+'" stroke="'+lc.ring+'" stroke-width="6"',0,0)+tx('fill="url(#'+GID+')" stroke="none"',0,0,true)
      :tx('fill="'+C[0]+'" stroke="'+C[0]+'" stroke-width="8"',3,4)+tx('fill="#fff" stroke="#fff" stroke-width="6"',0,0)+tx('fill="'+(vf||'#000')+'" stroke="'+C[1]+'" stroke-width="1.4" paint-order="stroke"',0,0,true))+'</svg>'}
 function capItem(txt,st,kind,sp,pc){if(kind==='note'){return '<div class="capi" style="font-family:\'マティスEB(偽)\',\'Hiragino Sans\';color:#fff;-webkit-text-stroke:6px #000;paint-order:stroke fill">'+esc(txt)+'</div>'}
- const stn=pc&&(pc===LKPV.p&&LKPV.v!==undefined?LKPV.v:pc.style);const lc=stn?LKCOL[stn]:null;const lk=!lc&&stn&&STY.variants?STY.variants.find(v=>v.name===stn):null;return '<div class="capi" style="max-width:100%;display:flex;justify-content:center">'+capSvg(txt,sp,0.62*((pc&&pc.sc)||1),lk?rgbHex(lk.color):null,lc)+'</div>'}
-let LKPV={p:null,v:undefined};
+ const stn=LOOKS_ON&&pc&&(pc===LKPV.p&&LKPV.v!==undefined?LKPV.v:pc.style);const lc=stn?LKCOL[stn]:null;const lk=!lc&&stn&&STY.variants?STY.variants.find(v=>v.name===stn):null;return '<div class="capi" style="max-width:100%;display:flex;justify-content:center">'+capSvg(txt,sp,0.62*((pc&&pc.sc)||1),lk?rgbHex(lk.color):null,lc)+'</div>'}
+let LKPV={p:null,v:undefined};const LOOKS_ON=false;
 let LKLT=null;
 function caption(t){const el=document.getElementById('cap');if(!el||CAPED)return;if(!document.getElementById('lkm')&&LKPV.p){LKPV={p:null,v:undefined};LKSEL=''}if(document.getElementById('lkm')){const lt=lkTgt();if(lt!==LKLT){LKLT=lt;LKSEL='';LKPV={p:null,v:undefined};lkMark()}}try{capCtl()}catch(e){}if(!TE||!STY){el.innerHTML='';return}let h='';
  let ac=findAct(t);if(!ac&&!au.paused){const a2=findAct(t+0.07);if(a2)ac=a2}if(ac&&!isDel(ac[0],ac[1])){const p=TE[ac[0]].pieces[ac[1]];h+=capItem(p.text,STY.speakers[Math.min(Math.max(p.speaker,0),STY.speakers.length-1)],'speaker',p.speaker,p)}

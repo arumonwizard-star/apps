@@ -3707,7 +3707,7 @@ def add_titles(parent, pieces, effect_ids, speakers_cfg, to_video, fps, counter,
             k = next((j for j, c in enumerate(speakers_cfg) if c.get("laugh")), 0)
         else:
             k = min(p["speaker"], len([c for c in speakers_cfg if not c.get("laugh") and not c.get("note") and not c.get("variant")]) - 1)
-            if p.get("style"):                                   # another ツッコミ look chosen for this telop
+            if p.get("style") and os.environ.get("CHCUT_LOOKS") == "1":   # another look chosen for this telop (off for now: チ / ホ only)
                 k = next((j for j, c in enumerate(speakers_cfg) if c.get("variant") == p["style"]), k)
         cfg = speakers_cfg[k]
         counter[0] += 1
