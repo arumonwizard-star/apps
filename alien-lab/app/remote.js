@@ -34,7 +34,7 @@ class Remote {
     for (let i = 0; !this.closed; i++) {
       const s = await this.tryRelay();
       if (s) { this.mode = 'relay'; this.srv = s; this.o.log('スマホ連携: Light Operator 経由', s.url || ''); this._ready(); this.cmdLoop(); return; }
-      if (!fs.existsSync(LO_DIR)) {
+      if (!fs.existsSync(LO_DIR) || i >= 1) {
         const port = await this.listen([8787, 8788, 8789]);
         if (port) { const h = hostName(); this.mode = 'embedded'; this.srv = { key: '', port, url: h ? `http://${h}:${port}/alien` : '', lan: lanIPs().map((ip) => `http://${ip}:${port}`), tunnel: '' }; this.o.log('スマホ連携: アプリで受付', port); }
         this._ready(); return;
