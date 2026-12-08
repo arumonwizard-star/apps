@@ -743,7 +743,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.89.1';
+const VERSION = '0.90.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1588,6 +1588,11 @@ const camAPI = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUser
 function guessCamType(label){ label=label||''; if(/iphone|continuity|連係/i.test(label)) return 'iphone'; if(/ndi/i.test(label)) return 'ndi';
   if(/blackmagic|elgato|cam ?link|ultrastudio|decklink|magewell|avermedia|capture|hdmi|sdi|usb video|ezcap|uvc capture/i.test(label)) return 'capture'; return 'usb'; }
 function camMatch(x,devs){ return devs.find(d=>d.deviceId===x.deviceId) || (x.label&&devs.find(d=>d.label===x.label)) || null; }
+async function camFocus(cam, tr){ if(!tr||!tr.getCapabilities) return; let cap={}; try{ cap=tr.getCapabilities()||{}; }catch(e){}
+  const fm=cap.focusMode||[]; console.log('camcap', cam.name, JSON.stringify({focusMode:fm, focusDistance:cap.focusDistance||null}));
+  const want=cam.af===false ? (fm.includes('manual')?'manual':fm.includes('single-shot')?'single-shot':'') : (fm.includes('continuous')?'continuous':'');
+  if(!want){ if(cam.af===false) log(`カメラ ${cam.name}: AF固定に非対応`); return; }
+  try{ await tr.applyConstraints({advanced:[{focusMode:want}]}); log(`カメラ ${cam.name}: ${cam.af===false?'AF固定':'AF'}`); }catch(e){ log(`カメラ ${cam.name}: AF切替失敗 ${e.message||e}`); } }
 async function getCamStream(cam){
   const cur=camStreams.get(cam.id); if(cur && cur.active) return cur;
   if(!camAPI()) throw new Error('この画面ではカメラを使えません');
@@ -1595,7 +1600,7 @@ async function getCamStream(cam){
   const open=()=>navigator.mediaDevices.getUserMedia({audio:false, video:{deviceId: cam.deviceId?{exact:cam.deviceId}:undefined, width:{ideal:w}, height:{ideal:h}, frameRate:{ideal:60}}});
   let st; try{ st=await open(); }catch(e){ // iPhone の連係カメラなどは繋ぎ直すと deviceId が変わる → 名前で探し直す
     const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'), dm=camMatch(cam,devs); if(!dm) throw e; cam.deviceId=dm.deviceId; st=await open(); }
-  camStreams.set(cam.id, st); const tr=st.getVideoTracks()[0]; const sset=tr.getSettings?tr.getSettings():{}; if(!cam.label&&tr.label) cam.label=tr.label;
+  camStreams.set(cam.id, st); const tr=st.getVideoTracks()[0]; camFocus(cam, tr); const sset=tr.getSettings?tr.getSettings():{}; if(!cam.label&&tr.label) cam.label=tr.label;
   log(`カメラ接続: ${cam.name}（${sset.width||'?'}×${sset.height||'?'} ${sset.frameRate?Math.round(sset.frameRate)+'fps':''}）`);
   tr.addEventListener('ended', ()=>{ camStreams.delete(cam.id); cam.online=false; log(`カメラ切断: ${cam.name}`); toast(`✕ ${cam.name}`, true);
     walkAll(c=>{ if(c.type==='camera' && c.camDevice===cam.id && runsOf(c).length){ camLost.add(c.id); runsOf(c).forEach(stopRun); } }); render(); });
@@ -3124,12 +3129,13 @@ function renderCams(){ const cams=settings.cameras||(settings.cameras=[]);
   $('camList').innerHTML = cams.length ? cams.map((x,i)=>`<div class="f" style="margin-bottom:5px"><input class="in" data-camname="${i}" value="${esc(x.name)}" style="width:200px" spellcheck="false">
     <select class="sel2" data-camtype="${i}">${Object.entries(CAM_TYPES).map(([k,v])=>`<option value="${k}"${k===x.type?' selected':''}>${v}</option>`).join('')}</select>
     <select class="sel2" data-camres="${i}">${['1920x1080','1280x720','3840x2160'].map(r=>`<option${r===x.res?' selected':''}>${r}</option>`).join('')}</select>
+    <label class="chk"><input type="checkbox" data-camaf="${i}"${x.af!==false?' checked':''}> AF</label>
     <label class="chk" title="切断のテスト"><input type="checkbox" data-camon="${i}"${x.online?' checked':''}> 接続</label>
     <button class="btn danger" data-camdel="${i}" title="削除">×</button></div>`).join('') : ''; }
 $('btnCamScan').addEventListener('click', e=>{ e.currentTarget.blur(); scanCameras(); });
 $('btnCamAdd').addEventListener('click', e=>{ e.currentTarget.blur(); const cams=settings.cameras||(settings.cameras=[]); cams.push({id:'cam'+Date.now().toString(36), name:`Camera ${cams.length+1}`, type:'sim', online:true, res:'1920x1080'}); setDirty(true); save(); renderCams(); render(); });
 $('camList').addEventListener('change', e=>{ const el=e.target, cams=settings.cameras;
-  if(el.dataset.camtype) cams[+el.dataset.camtype].type=el.value; else if(el.dataset.camres) cams[+el.dataset.camres].res=el.value; else if(el.dataset.camon){ const x=cams[+el.dataset.camon]; x.online=el.checked; log(`カメラ ${x.name}: ${x.online?'接続':'切断'}`); if(!x.online){ releaseCam(x); walkAll(c=>{ if(c.type==='camera' && c.camDevice===x.id) runsOf(c).forEach(stopRun); }); } } else return;
+  if(el.dataset.camtype) cams[+el.dataset.camtype].type=el.value; else if(el.dataset.camres) cams[+el.dataset.camres].res=el.value; else if(el.dataset.camaf){ const x=cams[+el.dataset.camaf]; x.af=el.checked; const st=camStreams.get(x.id); if(st) camFocus(x, st.getVideoTracks()[0]); } else if(el.dataset.camon){ const x=cams[+el.dataset.camon]; x.online=el.checked; log(`カメラ ${x.name}: ${x.online?'接続':'切断'}`); if(!x.online){ releaseCam(x); walkAll(c=>{ if(c.type==='camera' && c.camDevice===x.id) runsOf(c).forEach(stopRun); }); } } else return;
   setDirty(true); save(); render(); });
 $('camList').addEventListener('focusout', e=>{ const el=e.target; if(!el.dataset.camname) return; const x=settings.cameras[+el.dataset.camname], v=el.value.trim(); if(v && v!==x.name){ x.name=v; setDirty(true); save(); render(); } });
 $('camList').addEventListener('keydown', e=>{ if(e.isComposing) return; if(e.key==='Enter' && e.target.dataset.camname){ e.preventDefault(); e.target.blur(); } });
