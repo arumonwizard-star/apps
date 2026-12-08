@@ -123,6 +123,8 @@ $('mani').href='/alien/remote.webmanifest'+(KEY?'?key='+encodeURIComponent(KEY):
 let ID; try{ ID=localStorage.getItem('al.id'); if(!ID){ ID=Math.random().toString(36).slice(2,10); localStorage.setItem('al.id',ID); } }catch(e){ ID=Math.random().toString(36).slice(2,10); }
 let BASES=[location.origin]; try{ const b=JSON.parse(localStorage.getItem('al.bases')||'[]'); b.forEach(x=>{ if(!BASES.includes(x)) BASES.push(x); }); }catch(e){}
 let bi=0; const base=()=>BASES[bi%BASES.length];
+let NM=''; try{ NM=localStorage.getItem('al.nm')||''; }catch(e){}
+const MD=(()=>{ const u=navigator.userAgent; if(/iPhone/.test(u)) return 'iPhone'; if(/iPad|Macintosh.*Mobile/.test(u)||(navigator.maxTouchPoints>1&&/Macintosh/.test(u))) return 'iPad'; const m=u.match(/Android[^;)]*;\s*([^;)]+?)(?:\s+Build|\))/); if(m) return m[1].trim()==='K'?'Android':m[1].trim(); if(/Android/.test(u)) return 'Android'; return 'PC'; })();
 const S={list:null, live:null, lv:-1, v:-1, fv:-1, recv:0, mac:false, ok:false, tab:null, frameBusy:false};
 
 function fmt(t){ if(!isFinite(t)||t<0) t=0; const m=Math.floor(t/60), s=t-m*60; return `${m}:${s<10?'0':''}${s.toFixed(1)}`; }
@@ -137,13 +139,13 @@ async function poll(){
   for(;;){
     try{
       const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),26000);
-      const r=await fetch(`${base()}/alien/api/poll?key=${encodeURIComponent(KEY)}&id=${ID}&v=${S.v}&lv=${S.lv}`,{cache:'no-store',signal:ctl.signal});
+      const r=await fetch(`${base()}/alien/api/poll?key=${encodeURIComponent(KEY)}&id=${ID}&nm=${encodeURIComponent(NM)}&md=${encodeURIComponent(MD)}&v=${S.v}&lv=${S.lv}`,{cache:'no-store',signal:ctl.signal});
       clearTimeout(to);
       if(r.status===403){ S.ok=false; setStatus(); $('st').textContent='アドレスの鍵が違います'; await sleep(3000); continue; }
       const j=await r.json(); fails=0;
       S.ok=true; S.mac=!!j.mac; S.v=j.v; S.lv=j.lv;
       if(j.list){ S.list=j.list; if(j.list.urls){ try{ const b=j.list.urls.map(u=>new URL(u).origin); localStorage.setItem('al.bases',JSON.stringify(b)); b.forEach(x=>{ if(!BASES.includes(x)) BASES.push(x); }); }catch(e){} } renderTabs(); renderList(); }
-      if(j.live){ S.live=j.live; S.recv=Date.now(); renderLive(); applyScene(j.live.scene); }
+      if(j.live){ S.live=j.live; S.recv=Date.now(); renderLive(); applyScene(mergeScene(j.live)); }
       if(j.fv!==S.fv){ S.fv=j.fv; loadFrame(); }
       setStatus();
     }catch(e){ fails++; S.ok=false; setStatus(); if(fails>=2 && BASES.length>1){ bi++; fails=0; } await sleep(1200); }
@@ -234,9 +236,11 @@ function vibe(sc){ vStop(); if(!sc.vms) return; const P=vPattern(sc);
   let t=0; for(let k=0;k<P.length;k+=2){ const on=P[k]; for(let u=0;u<on;u+=45) vT.push(setTimeout(()=>{ try{ HX.click(); }catch(e){} }, t+u)); t+=on+(P[k+1]||0); } }
 // ---- 客席スマホ：画面・ライト・バイブ ----
 const SC={seq:-1, vseq:-1, hide:0, torch:null, bt:0};
+function mergeScene(lv){ const g=lv.scene, d=lv.dsc&&lv.dsc[ID]; if(!g&&!d) return null; if(!d) return g; if(!g) return d;
+  const a=d.seq>g.seq?d:g, v=d.vseq>g.vseq?d:g; return Object.assign({},a,{vseq:v.vseq,vms:v.vms,vpat:v.vpat,vn:v.vn}); }
 function applyScene(sc){
   const el=$('scr'), lg=$('lgt'); if(!sc) return;
-  if(sc.vseq!==SC.vseq){ if(SC.vseq>=0) vibe(sc); SC.vseq=sc.vseq; }
+  if(sc.vseq>SC.vseq){ if(SC.vseq>=0) vibe(sc); SC.vseq=sc.vseq; }
   if(sc.seq===SC.seq) return; SC.seq=sc.seq; SC.hide=0;
   el.style.transition=`background-color ${sc.fade||0}s, filter ${sc.fade||0}s`;
   const x=sc.scr;
@@ -255,11 +259,13 @@ async function torch(on){ try{ if(!on){ if(SC.torch){ SC.torch.getTracks().forEa
 // 長押しで一時的に消せる（操作用のスマホ向け）。次の指示で復活
 let lp=0; document.addEventListener('touchstart',e=>{ if(e.target.closest('#scr,#lgt')===null && $('scr').style.display!=='flex') return; clearTimeout(lp); lp=setTimeout(()=>{ $('scr').style.display='none'; $('lgt').style.display='none'; clearInterval(SC.bt); torch(false); },1200); },{passive:true});
 document.addEventListener('touchend',()=>clearTimeout(lp),{passive:true});
-function openCn(){ const el=$('cn'); const draw=()=>{ el.innerHTML='<div style="font-weight:700;font-size:16px;margin-bottom:10px">接続先</div>'+BASES.map((b,i)=>`<div class="it${i===bi%BASES.length?' on':''}" data-i="${i}"><span style="flex:1">${esc(b)}</span>${i>0?`<button class="b" data-del="${i}">削除</button>`:''}</div>`).join('')+'<input id="cnIn" placeholder="192.168.1.6:8787" inputmode="url" autocapitalize="off" autocorrect="off"><div style="display:flex;gap:8px"><button class="b" id="cnAdd" style="flex:1">追加</button><button class="b" id="cnX" style="flex:1;background:#232428">閉じる</button></div>'; };
+function openCn(){ const el=$('cn'); const draw=()=>{ el.innerHTML='<div style="font-weight:700;font-size:16px;margin-bottom:6px">この端末の名前</div><input id="cnNm" placeholder="'+esc(MD)+'" value="'+esc(NM)+'"><div style="font-weight:700;font-size:16px;margin:14px 0 10px">接続先</div>'+BASES.map((b,i)=>`<div class="it${i===bi%BASES.length?' on':''}" data-i="${i}"><span style="flex:1">${esc(b)}</span>${i>0?`<button class="b" data-del="${i}">削除</button>`:''}</div>`).join('')+'<input id="cnIn" placeholder="192.168.1.6:8787" inputmode="url" autocapitalize="off" autocorrect="off"><div style="display:flex;gap:8px"><button class="b" id="cnAdd" style="flex:1">追加</button><button class="b" id="cnX" style="flex:1;background:#232428">閉じる</button></div>'; };
   function sv(){ try{ localStorage.setItem('al.bases',JSON.stringify(BASES.slice(1))); }catch(e){} }
   draw(); el.style.display='block';
+  el.addEventListener('change',e=>{ if(e.target.id!=='cnNm') return; NM=e.target.value.trim().slice(0,40); try{ localStorage.setItem('al.nm',NM); }catch(x){} S.v=-1; });
   el.onclick=e=>{ const d=e.target.closest('[data-del]'); if(d){ BASES.splice(+d.dataset.del,1); sv(); draw(); return; }
     if(e.target.id==='cnX'){ el.style.display='none'; return; }
+    if(e.target.id==='cnNm') return;
     if(e.target.id==='cnAdd'){ let v=$('cnIn').value.trim().replace(/[０-９．：]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)); if(!v) return; if(!/^https?:\/\//.test(v)) v='http://'+v; try{ const o=new URL(v).origin; if(!BASES.includes(o)) BASES.push(o); bi=BASES.indexOf(o); S.v=-1; S.lv=-1; sv(); draw(); }catch(x){} return; }
     const it=e.target.closest('[data-i]'); if(it){ bi=+it.dataset.i; S.v=-1; S.lv=-1; draw(); } }; }
 $('st').addEventListener('click',openCn); $('dot').addEventListener('click',openCn);

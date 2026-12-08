@@ -55,7 +55,7 @@ function assignNumber(id) {
 }
 
 // ---------- Alien Lab（Mac の画面をスマホで見る・操作する） ----------
-const AL = { list: null, lv: 0, live: null, v: 0, frame: null, fv: 0, cmds: [], seq: 0, phones: new Map(), macSeen: 0, waitP: new Set(), waitM: new Set() };
+const AL = { list: null, lv: 0, live: null, v: 0, frame: null, fv: 0, cmds: [], seq: 0, phones: new Map(), devs: new Map(), macSeen: 0, waitP: new Set(), waitM: new Set() };
 function alAddr(req) { return String(req.socket.remoteAddress || '').replace(/^::ffff:/, ''); }
 function alFwd(req) { return !!(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']); }
 function alLoop(req) { const a = alAddr(req); return !alFwd(req) && (/^127\./.test(a) || a === '::1'); }
@@ -127,7 +127,7 @@ async function alien(req, res, url, p, okKey) {
     if (j.live) { AL.live = j.live; AL.v++; }
     alWake(AL.waitP);
     const now = Date.now(); for (const [k, t] of AL.phones) if (now - t > 15000) AL.phones.delete(k);
-    json({ phones: AL.phones.size }); return;
+    json({ phones: AL.phones.size, devs: [...AL.phones.keys()].map((k) => AL.devs.get(k)).filter(Boolean) }); return;
   }
   // Mac → サーバー：映像の縮小画像
   if (p === '/alien/api/frame' && req.method === 'POST') {
@@ -144,7 +144,7 @@ async function alien(req, res, url, p, okKey) {
   if (p === '/alien/api/poll') {
     if (!okKey && !local) { res.writeHead(403).end(); return; }
     const id = (q('id') || '').slice(0, 40) || 'x';
-    AL.phones.set(id, Date.now());
+    AL.phones.set(id, Date.now()); AL.devs.set(id, { id, nm: (q('nm') || '').slice(0, 40), md: (q('md') || '').slice(0, 40) });
     const reply = () => {
       AL.phones.set(id, Date.now());
       const o = { v: AL.v, lv: AL.lv, fv: AL.fv, mac: Date.now() - AL.macSeen < 6000, live: AL.live };

@@ -585,6 +585,7 @@ body.inspOut #insp{display:none}
 .tlh{position:absolute;right:0;top:0;bottom:0;width:7px;cursor:ew-resize;background:#ffffff30}
 .tlph{position:absolute;top:0;bottom:0;width:2px;background:#ff4d4d;display:none;pointer-events:none}
 .row.stk{box-shadow:inset 3px 0 0 #6b86b8,0 2px 0 -1px #3a4660,0 4px 0 -2px #2a3248}
+.rmdevs{display:flex;flex-direction:column;gap:6px;margin:8px 0 14px}.rmdev{display:flex;align-items:center;gap:8px}.rmdev .in{width:180px}.rmdev.off{opacity:.5}
 </style>
 </head>
 <body>
@@ -691,7 +692,7 @@ body.inspOut #insp{display:none}
       <div class="f" style="margin-top:16px"><label></label><button class="btn danger" id="btnReset">サンプルの状態に戻す</button></div></div><div class="spage hide" data-page="audio"><div class="sptitle">音声</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">音声出力</label><div style="flex:1"><select class="sel2" id="sinkSel" style="max-width:300px"><option value="">既定の出力</option></select> <span class="small" id="sinkInfo"></span>
         <div class="small" style="margin-top:4px"><span id="outNames"></span></div></div></div></div><div class="spage hide" data-page="video"><div class="sptitle">映像</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">映像出力</label><div style="flex:1"><select class="sel2" id="outCnt"><option value="1">1系統</option><option value="2">2系統</option><option value="3">3系統</option><option value="4">4系統</option></select> <span id="outNamesV"></span>
         </div></div></div><div class="spage hide" data-page="media"><div class="sptitle">素材</div>      <div class="f"><label>素材フォルダ</label><button class="btn" id="btnDirReg">素材フォルダを登録</button><span class="small" id="dirInfo"></span></div>
-      <div class="f"><label>素材</label><button class="btn" id="btnFolder">素材フォルダを選んでつなぎ直す</button></div></div><div class="spage hide" data-page="camera"><div class="sptitle">カメラ</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">カメラ入力</label><div style="flex:1"><div id="camList"></div><button class="btn" id="btnCamScan" style="margin-top:4px">つながっているカメラを探す</button> <button class="btn" id="btnCamAdd" style="margin-top:4px">＋ シミュレーションを追加</button></div></div></div><div class="spage hide" data-page="midi"><div class="sptitle">MIDI</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">MIDI</label><div id="midiBox" style="flex:1;line-height:2"></div></div></div><div class="spage hide" data-page="devices"><div class="sptitle">デバイス</div>      <div class="f"><label>スマホ台数</label><input class="in num" id="setPhones" spellcheck="false"></div></div></div></div>
+      <div class="f"><label>素材</label><button class="btn" id="btnFolder">素材フォルダを選んでつなぎ直す</button></div></div><div class="spage hide" data-page="camera"><div class="sptitle">カメラ</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">カメラ入力</label><div style="flex:1"><div id="camList"></div><button class="btn" id="btnCamScan" style="margin-top:4px">つながっているカメラを探す</button> <button class="btn" id="btnCamAdd" style="margin-top:4px">＋ シミュレーションを追加</button></div></div></div><div class="spage hide" data-page="midi"><div class="sptitle">MIDI</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">MIDI</label><div id="midiBox" style="flex:1;line-height:2"></div></div></div><div class="spage hide" data-page="devices"><div class="sptitle">デバイス</div>      <div class="f hide"><label>スマホ台数</label><input class="in num" id="setPhones" spellcheck="false"></div></div></div></div>
     <div class="mft"><button class="btn" data-close>閉じる</button></div>
   </div></div>
 
@@ -742,7 +743,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.88.1';
+const VERSION = '0.89.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1049,7 +1050,7 @@ function tgtLabel(t){ const p=parentOf(t), pos=cuePos(t); return `${t.number?t.n
 function targetText0(c){ if(c.type==='listsw'){ const L=lists.find(l=>l.id===c.targetList); return L?'→ '+L.name:''; } if(c.type==='timecode') return `MTC ${c.tcStart} @${c.tcRate}`; if(c.type==='group') return c.children && c.children.length ? `▣ ${c.children.length} · ${c.groupMode==='all'?'⇉':'⇣'}` : '▣';
   if(HAS_FILE.has(c.type)) return c.file || '';
   if(c.type==='camera'){ const cam=camOf(c); return cam ? cam.name : (c.camDevice?'✕':''); } if(HAS_TARGET_CUE.has(c.type)){ const t=tgt(c); return t ? `→ ${tgtLabel(t)}` : (c.targetCue?'→ '+c.targetCue:''); } if(c.type==='text') return c.text.split('\n')[0];
-  if(c.type==='phone') return `${c.phoneTarget==='all'?'全台':c.phoneTarget} · ${PHONE_ACT[c.phoneAction]||''}`; return ''; }
+  if(c.type==='phone') return `${devName(c.phoneTarget)} · ${PHONE_ACT[c.phoneAction]||''}`; return ''; }
 const LOG = [];
 function log(msg){ const d=new Date(); const line = `${d.toTimeString().slice(0,8)}.${String(d.getMilliseconds()).padStart(3,'0')}  ${msg}`; LOG.push(line); if(LOG.length>500) LOG.shift(); console.log('[AlienLab] '+line); }
 function dispName(c){ if(c.name) return c.name; if(c.type==='group') return ''; if(c.type==='text'){ const t=String(c.text||'').split('\n')[0].trim(); if(t) return t; } return TYPE_NAME[c.type]; }
@@ -1820,17 +1821,19 @@ function fxFilter(c){ return `blur(${c.fxBlur}px) brightness(${c.fxBright}%) con
 
 /* ---- smartphones (simulation) ---- */
 const phones=[];
-function phoneNames(){ return Array.from({length:clamp(settings.phoneCount|0,0,60)},(_,i)=>'iPhone '+String(i+1).padStart(2,'0')); }
+let SCN=Date.now(); const phoneDsc={};
+function devName(id){ if(id==='all') return '全台'; const n=(settings.devNames||{})[id]; if(n) return n; const d=(RM.devs||[]).find(x=>x.id===id); return d ? (d.nm||d.md||'端末') : (/^iPhone \d+$/.test(id)?id:'（未接続）'); }
+function phoneNames(){ const ids=(RM.devs||[]).map(d=>d.id); Object.keys(settings.devNames||{}).forEach(k=>{ if(!ids.includes(k)) ids.push(k); }); return ids; }
 function buildPhones(){ const box=$('phones'); box.innerHTML=''; phones.length=0;
-  for(const n of phoneNames()){ const d=document.createElement('div'); d.className='phone'; d.innerHTML=`<div class="led"></div><div class="body"><div class="scr"></div></div><div class="pn">${n.replace('iPhone ','')}</div>`;
+  for(const n of (RM.devs||[]).map(d=>d.id)){ const d=document.createElement('div'); d.className='phone'; d.innerHTML=`<div class="led"></div><div class="body"><div class="scr"></div></div><div class="pn">${esc(devName(n))}</div>`;
     box.appendChild(d); phones.push({name:n, scr:d.querySelector('.scr'), led:d.querySelector('.led')}); } }
 function showPhones(){ const w=$('phonewin'); if(w.classList.contains('hide')){ w.classList.remove('hide'); $('btnPhones').classList.add('on'); } }
 // 実機のスマホ（スマホ操作の画面を開いている端末）へ送る「いまの表示」
-const phoneScene={seq:0, scr:null, light:'off', hz:4, bright:100, fade:0, vseq:0, vms:0, vpat:'buzz', vn:2};
+const phoneScene={seq:SCN, scr:null, light:'off', hz:4, bright:100, fade:0, vseq:SCN, vms:0, vpat:'buzz', vn:2};
 const phoneImgCache=new Map();
 function phoneImgData(name){ if(phoneImgCache.has(name)) return phoneImgCache.get(name); const m=media.get(name); if(!m||!m.url) return ''; phoneImgCache.set(name,''); const im=new Image(); im.onload=()=>{ const k=Math.min(1,640/Math.max(im.naturalWidth,im.naturalHeight)), cv=document.createElement('canvas'); cv.width=Math.max(1,Math.round(im.naturalWidth*k)); cv.height=Math.max(1,Math.round(im.naturalHeight*k)); cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height); phoneImgCache.set(name,cv.toDataURL('image/jpeg',0.8)); phoneScene.seq++; if(typeof RM!=='undefined') RM.lastLiveKey=''; }; im.src=m.url; return ''; }
-function sceneApply(c){
-  const P=phoneScene; P.fade=+c.duration||0; P.bright=+c.phoneBright||100;
+function sceneApply(c, P){
+  P=P||phoneScene; P.fade=+c.duration||0; P.bright=+c.phoneBright||100;
   switch(c.phoneAction){
     case 'color': P.scr={t:'color',color:c.phoneColor}; break;
     case 'text': P.scr={t:'text',color:c.phoneColor,text:c.phoneText}; break;
@@ -1839,14 +1842,14 @@ function sceneApply(c){
     case 'light-on': P.light='on'; break;
     case 'light-off': P.light='off'; break;
     case 'blink': P.light='blink'; P.hz=clamp(c.blinkHz||4,0.5,20); break;
-    case 'vibe': P.vseq++; P.vms=clamp(+c.vibeMs||500,50,60000); P.vpat=c.vibePat||'buzz'; P.vn=clamp(+c.vibeN||1,1,20); break;
-    case 'vibe-off': P.vseq++; P.vms=0; break;
-  } P.seq++; if(typeof RM!=='undefined') RM.lastLiveKey=''; }
-function sceneOff(fade){ Object.assign(phoneScene,{scr:null,light:'off',fade:fade||0,vms:0}); phoneScene.vseq++; phoneScene.seq++; if(typeof RM!=='undefined') RM.lastLiveKey=''; }
+    case 'vibe': P.vseq=++SCN; P.vms=clamp(+c.vibeMs||500,50,60000); P.vpat=c.vibePat||'buzz'; P.vn=clamp(+c.vibeN||1,1,20); break;
+    case 'vibe-off': P.vseq=++SCN; P.vms=0; break;
+  } P.seq=++SCN; if(typeof RM!=='undefined') RM.lastLiveKey=''; }
+function sceneOff(fade){ Object.assign(phoneScene,{scr:null,light:'off',fade:fade||0,vms:0}); for(const k in phoneDsc) delete phoneDsc[k]; phoneScene.vseq=++SCN; phoneScene.seq=++SCN; if(typeof RM!=='undefined') RM.lastLiveKey=''; }
 function applyPhone(c){
-  if(c.phoneTarget==='all') try{ sceneApply(c); }catch(e){}
+  try{ if(c.phoneTarget==='all') sceneApply(c); else { const P=phoneDsc[c.phoneTarget]||(phoneDsc[c.phoneTarget]=Object.assign({},phoneScene)); sceneApply(c,P); } }catch(e){}
   const ts = c.phoneTarget==='all' ? phones : phones.filter(p=>p.name===c.phoneTarget);
-  if(!ts.length){ log(`Smartphone: ${c.phoneTarget} が見つかりません`); return; }
+  if(!ts.length){ log(`Smartphone: ${devName(c.phoneTarget)} → ${PHONE_ACT[c.phoneAction]}`); return; }
   showPhones();
   for(const p of ts){ const s=p.scr; s.style.transitionDuration=(c.duration||0)+'s';
     switch(c.phoneAction){
@@ -1858,7 +1861,7 @@ function applyPhone(c){
       case 'light-off': p.led.className='led'; break;
       case 'blink': p.led.className='led blink'; p.led.style.animationDuration=(1/clamp(c.blinkHz||4,0.5,20))+'s'; break;
     } }
-  log(`Smartphone: ${c.phoneTarget==='all'?'全台':c.phoneTarget} → ${PHONE_ACT[c.phoneAction]}（シミュレーション）`);
+  log(`Smartphone: ${devName(c.phoneTarget)} → ${PHONE_ACT[c.phoneAction]}`);
 }
 function phonesAllOff(fade){ try{ sceneOff(fade); }catch(e){}  for(const p of phones){ p.scr.style.transitionDuration=fade+'s'; p.scr.style.backgroundImage='none'; p.scr.textContent=''; p.scr.style.backgroundColor='#000'; p.led.className='led'; } }
 
@@ -2737,7 +2740,7 @@ function tabBody(c, tab){
     const imgs=[...media.entries()].filter(([n,m])=>m.kind==='image').map(([n])=>n);
     const a=c.phoneAction, screen=['color','text','image'].includes(a);
     return `<div class="grid2"><div>
-      ${field('機器', `<select class="sel2" data-k="phoneTarget">${devs.map(d=>`<option value="${esc(d)}"${d===c.phoneTarget?' selected':''}>${d==='all'?'全台':esc(d)}</option>`).join('')}</select>`)}
+      ${field('機器', `<select class="sel2" data-k="phoneTarget">${devs.map(d=>`<option value="${esc(d)}"${d===c.phoneTarget?' selected':''}>${esc(devName(d))}</option>`).join('')}</select>`)}
       ${field('動作', `<select class="sel2" data-k="phoneAction">${Object.entries(PHONE_ACT).map(([k,v])=>`<option value="${k}"${k===a?' selected':''}>${v}</option>`).join('')}</select>`)}
       ${a==='color'||a==='text' ? field('色', `<input type="color" data-k="phoneColor" value="${esc(c.phoneColor)}">`) : ''}
       ${a==='text' ? field('文字', inp('phoneText', c.phoneText)) : ''}
@@ -4188,7 +4191,7 @@ function qrSVG(text, px){ const M=qrMatrix(text); if(!M) return ''; const n=M.le
 /* ================= スマホで見る・操作する（Light Operator のサーバー経由） ================= */
 /*__AL_SRV__*/
 let SRV = window.__AL_SRV || null;
-const RM = { phones:0, since:-1, lastList:'', lastLiveKey:'', lastPost:0, lastFrame:0, posting:false, fcv:null, ok:false };
+const RM = { devs:[], devKey:'', phones:0, since:-1, lastList:'', lastLiveKey:'', lastPost:0, lastFrame:0, posting:false, fcv:null, ok:false };
 function remoteURLs(){ if(!SRV) return []; const u=[]; if(SRV.url) u.push(SRV.url); (SRV.lan||[]).forEach(b=>u.push(b+'/alien')); if(SRV.tunnel) u.push(SRV.tunnel.replace(/\/$/,'')+'/alien'+(SRV.key?'?key='+encodeURIComponent(SRV.key):'')); return u; }
 function rmList(){
   const out={v:VERSION, urls:remoteURLs(), lists:lists.map(l=>({id:l.id, name:l.name, type:l.type, cols:l.cols||0, rows:l.rows||0})), go:goListId, icons:{}, rows:[], cells:{}, vid:false};
@@ -4206,17 +4209,17 @@ function rmLive(){
   const run=[...running.values()].map(r=>{ const c=r.cue, dur=actDur(c); let a=0, pre=0;
     if(r.phase==='pre') pre=Math.max(0,c.preWait-(t-r.t0)); else if(r.phase==='paused') a=(r.pausedAt-(r.actStart||r.pausedAt)); else if(r.actStart!=null) a=t-r.actStart;
     return {id:c.id, ph:r.phase, a:Math.round(a*100)/100, pre:Math.round(pre*100)/100, dur:isFinite(dur)&&dur>0?dur:0}; });
-  const rs=[...running.values()].filter(r=>r.phase!=='hold'); return {ph:playhead, bo:!!blackout, panic:panicT0!=null, paused:panicT0==null&&rs.length>0&&rs.every(r=>r.phase==='paused'), run, ts:Date.now(), scene:phoneScene};
+  const rs=[...running.values()].filter(r=>r.phase!=='hold'); return {ph:playhead, bo:!!blackout, panic:panicT0!=null, paused:panicT0==null&&rs.length>0&&rs.every(r=>r.phase==='paused'), run, ts:Date.now(), scene:phoneScene, dsc:phoneDsc};
 }
 async function rmPost(body){ if(APP) return APP.remote.state(body); const r=await fetch('/alien/api/state',{method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify(body)}); const j=await r.json(); return j; }
 async function rmPump(){
   if(!SRV || RM.posting) return; RM.posting=true;
   try{
     const body={}; const L=JSON.stringify(rmList()); if(L!==RM.lastList){ body.list=JSON.parse(L); }
-    const live=rmLive(); const key=JSON.stringify([live.ph,live.bo,live.panic,live.run.map(r=>r.id+r.ph),live.paused,phoneScene.seq]);
+    const live=rmLive(); const key=JSON.stringify([live.ph,live.bo,live.panic,live.run.map(r=>r.id+r.ph),live.paused,SCN]);
     const tn=Date.now();
     if(body.list || key!==RM.lastLiveKey || tn-RM.lastPost>(live.run.length?1000:2500)){ body.live=live; }
-    if(body.list||body.live){ const j=await rmPost(body); if(body.list) RM.lastList=L; RM.lastLiveKey=key; RM.lastPost=tn; setRmPhones(j.phones|0); RM.ok=true; }
+    if(body.list||body.live){ const j=await rmPost(body); if(body.list) RM.lastList=L; RM.lastLiveKey=key; RM.lastPost=tn; setRmDevs(j.devs); setRmPhones(j.phones|0); RM.ok=true; }
     if(RM.phones>0 && tn-RM.lastFrame>600){ RM.lastFrame=tn; await rmFrame(); }
   }catch(e){ if(RM.ok){ RM.ok=false; log('スマホ連携: サーバーにつながりません'); } setRmPhones(0); }
   RM.posting=false;
@@ -4228,6 +4231,8 @@ async function rmFrame(){
   if(APP){ try{ APP.remote.frame(await blob.arrayBuffer()); }catch(e){} return; }
   await fetch('/alien/api/frame',{method:'POST', body:blob}).catch(()=>{});
 }
+function setRmDevs(d){ if(!Array.isArray(d)) return; const k=JSON.stringify(d); if(k===RM.devKey) return; RM.devKey=k; RM.devs=d; buildPhones(); if(!$('mRemote').classList.contains('hide')) renderRemote(); if(find(selected)&&find(selected).type==='phone') renderInspector(); }
+function identDev(id){ const P=phoneDsc[id]=Object.assign({},phoneScene,{scr:{t:'color',color:'#ffffff'},light:'off',fade:0,bright:100,seq:++SCN}); RM.lastLiveKey=''; setTimeout(()=>{ if(phoneDsc[id]===P){ delete phoneDsc[id]; SCN++; RM.lastLiveKey=''; } },1500); }
 function setRmPhones(n){ if(RM.phones===n) return; const was=RM.phones; RM.phones=n; const b=$('btnRemote'); if(b){ b.classList.toggle('on', n>0); $('rmCount').textContent = n>0 ? n : ''; }
   if(n>was) log(`スマホ連携: ${n}台が接続`); else if(n<was) log(`スマホ連携: ${n}台`); if(!$('mRemote').classList.contains('hide')) renderRemote(); }
 const RM_NAME={go:'GO', stop:'STOP', panic:'RESET', pause:'PAUSE', prev:'PREV', next:'NEXT', ph:'選択', fire:'カート', bo:'BLACKOUT'};
@@ -4256,12 +4261,16 @@ async function rmCmdLoop(){
   }
 }
 function renderRemote(){
-  const box=$('rmBody');
+  const box=$('rmBody'); if(box.contains(document.activeElement)&&document.activeElement.matches('input')) return;
   if(!SRV){ box.innerHTML=`<div class="small" style="line-height:1.7"><b style="color:#ddd;user-select:all">http://localhost:8787/alien</b></div>`; return; }
   const urls=remoteURLs(), main=urls[0]||'';
   box.innerHTML = `<div class="rmstat"><span class="rmdot ${RM.ok?'ok':'ng'}"></span>${RM.ok?`📱 ${RM.phones}`:'✕'}</div>`+
+    `<div class="rmdevs">${phoneNames().map(id=>{ const d=(RM.devs||[]).find(x=>x.id===id); return `<div class="rmdev${d?'':' off'}"><span class="rmdot ${d?'ok':'ng'}"></span><input class="in" data-devnm="${esc(id)}" value="${esc((settings.devNames||{})[id]||'')}" placeholder="${esc(d?(d.nm||d.md||'端末'):'')}" spellcheck="false"><span class="small">${esc(d?d.md:'')}</span>${d?`<button class="btn" data-ident="${esc(id)}">光らせる</button>`:`<button class="btn" data-devdel="${esc(id)}">✕</button>`}</div>`; }).join('')}</div>`+
     (main?`<div class="rmurl"><div class="rmqr">${qrSVG(main,170)}</div><div><div class="small">Mac · iPhone · iPad · Wi-Fi</div><div class="rmtxt rmbig">${esc(main)}</div><button class="btn" data-copy="0">コピー</button></div></div>`:'<div class="small">✕ Wi-Fi</div>')+
     (urls.length>1?`<div class="small" style="margin-top:10px;line-height:1.8">${urls.slice(1).map((u,i)=>`<br><span class="rmtxt" style="margin:0">${esc(u)}</span> <button class="btn" data-copy="${i+1}" style="height:18px;font-size:10px">コピー</button>`).join('')}</div>`:'');
+  box.querySelectorAll('[data-devnm]').forEach(el=>{ el.addEventListener('keydown',e=>{ if(e.isComposing) return; if(e.key==='Enter'){ e.preventDefault(); el.blur(); } }); el.addEventListener('blur',()=>{ const id=el.dataset.devnm, v=el.value.trim().slice(0,40); settings.devNames=settings.devNames||{}; if(v) settings.devNames[id]=v; else delete settings.devNames[id]; save(); buildPhones(); render(); }); });
+  box.querySelectorAll('[data-ident]').forEach(b=>b.onclick=()=>{ b.blur(); identDev(b.dataset.ident); });
+  box.querySelectorAll('[data-devdel]').forEach(b=>b.onclick=()=>{ b.blur(); if(settings.devNames) delete settings.devNames[b.dataset.devdel]; save(); renderRemote(); });
   box.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{ navigator.clipboard?.writeText(urls[+b.dataset.copy]).then(()=>toast('⧉')).catch(()=>{}); b.blur(); });
 }
 $('btnRemote').addEventListener('click', e=>{ e.currentTarget.blur(); renderRemote(); openModal('mRemote'); });

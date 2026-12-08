@@ -26,7 +26,7 @@ class Remote {
   constructor(o) {
     this.o = o; this.mode = null; this.srv = null; this.server = null; this.closed = false;
     this.ready = new Promise((r) => { this._ready = r; });
-    this.S = { list: null, lv: 0, live: null, v: 0, frame: null, fv: 0, phones: new Map() };
+    this.S = { list: null, lv: 0, live: null, v: 0, frame: null, fv: 0, phones: new Map(), devs: new Map() };
     this.waitP = new Set(); this.relayPhones = 0;
   }
   phones() { if (this.mode === 'relay') return this.relayPhones; const now = Date.now(); for (const [k, t] of this.S.phones) if (now - t > 15000) this.S.phones.delete(k); return this.S.phones.size; }
@@ -55,7 +55,7 @@ class Remote {
       if (body.list) { this.S.list = body.list; this.S.lv++; }
       if (body.live) { this.S.live = body.live; this.S.v++; }
       for (const w of [...this.waitP]) w(); this.waitP.clear();
-      return { phones: this.phones() };
+      const n = this.phones(); return { phones: n, devs: [...this.S.phones.keys()].map((k) => this.S.devs.get(k)).filter(Boolean) };
     }
     return { phones: 0 };
   }
@@ -94,7 +94,7 @@ class Remote {
     const json = (o) => { s.writeHead(200, { 'Content-Type': 'application/json' }); s.end(JSON.stringify(o)); };
     const S = this.S;
     if (p === '/alien/api/poll') {
-      const id = (u.searchParams.get('id') || 'x').slice(0, 40); S.phones.set(id, Date.now());
+      const id = (u.searchParams.get('id') || 'x').slice(0, 40); S.phones.set(id, Date.now()); S.devs.set(id, { id, nm: (u.searchParams.get('nm') || '').slice(0, 40), md: (u.searchParams.get('md') || '').slice(0, 40) });
       const reply = () => { S.phones.set(id, Date.now()); const o = { v: S.v, lv: S.lv, fv: S.fv, mac: true, live: S.live }; if (String(S.lv) !== u.searchParams.get('lv')) o.list = S.list; json(o); };
       if (String(S.v) !== u.searchParams.get('v') || String(S.lv) !== u.searchParams.get('lv')) return reply();
       let done = false; const go = () => { if (done) return; done = true; clearTimeout(t); this.waitP.delete(go); reply(); };

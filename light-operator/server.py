@@ -99,7 +99,7 @@ def set_light(on):
 
 # ---------- Alien Lab（Mac の画面をスマホで見る・操作する） ----------
 al_cond = threading.Condition()
-AL = {"list": None, "lv": 0, "live": None, "v": 0, "frame": None, "fv": 0, "cmds": [], "seq": 0, "phones": {}, "mac": 0.0}
+AL = {"list": None, "lv": 0, "live": None, "v": 0, "frame": None, "fv": 0, "cmds": [], "seq": 0, "phones": {}, "devs": {}, "seen": {}, "mac": 0.0}
 _al_host = []
 
 
@@ -215,6 +215,7 @@ class AlienMixin:
             pid = (q.get("id") or "x")[:40]
             with al_cond:
                 AL["phones"][pid] = time.time()
+                AL["devs"][pid] = {"id": pid, "nm": (q.get("nm") or "")[:40], "md": (q.get("md") or "")[:40]}
                 al_cond.wait_for(lambda: str(AL["v"]) != q.get("v") or str(AL["lv"]) != q.get("lv"), timeout=20)
                 AL["phones"][pid] = time.time()
                 o = {"v": AL["v"], "lv": AL["lv"], "fv": AL["fv"], "mac": time.time() - AL["mac"] < 6, "live": AL["live"]}
@@ -288,8 +289,9 @@ class AlienMixin:
                 for k in [k for k, t in AL["phones"].items() if now - t > 15]:
                     del AL["phones"][k]
                 n = len(AL["phones"])
+                devs = [AL["devs"][k] for k in AL["phones"] if k in AL["devs"]]
                 al_cond.notify_all()
-            return self._al_json({"phones": n})
+            return self._al_json({"phones": n, "devs": devs})
         if p == "/alien/api/frame":
             if not local:
                 return self._al_send(403)
@@ -305,6 +307,14 @@ class AlienMixin:
                 j = json.loads(self._al_raw(10000) or b"{}")
             except Exception:
                 j = {}
+            nn = str(j.get("n") or "")[:12]
+            now = time.time()
+            for k in [k for k, t in AL["seen"].items() if now - t > 15]:
+                del AL["seen"][k]
+            if nn and nn in AL["seen"]:
+                return self._al_send(204)
+            if nn:
+                AL["seen"][nn] = now
             if j.get("c") in AL_CMDS:
                 with al_cond:
                     AL["seq"] += 1
