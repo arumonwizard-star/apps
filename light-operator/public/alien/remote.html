@@ -223,7 +223,7 @@ document.addEventListener('visibilitychange',awake); addEventListener('pointerdo
 if('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
 // ---- バイブ：Android は vibrate、iPhone は Safari のスイッチの触感を連打して代用 ----
 const HX=(()=>{ const i=document.createElement('input'); i.type='checkbox'; i.setAttribute('switch',''); i.id='hx'; const l=document.createElement('label'); l.htmlFor='hx'; l.id='hxl';
-  const w=document.createElement('div'); w.style.cssText='position:fixed;left:-50px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none'; w.append(i,l); document.documentElement.appendChild(w); return l; })();
+  const w=document.createElement('div'); w.style.cssText='position:fixed;left:0;bottom:0;width:2px;height:2px;overflow:hidden;opacity:0.01;z-index:-1'; w.append(i,l); document.documentElement.appendChild(w); return l; })();
 const canVib=!!navigator.vibrate && !/iPhone|iPad|iPod/.test(navigator.userAgent);
 let vT=[]; function vStop(){ vT.forEach(clearTimeout); vT=[]; if(canVib) try{ navigator.vibrate(0); }catch(e){} }
 function vPattern(sc){ const P=[], ms=sc.vms|0; if(sc.vpat==='tap'){ for(let i=0;i<(sc.vn||1);i++) P.push(90,160); }
