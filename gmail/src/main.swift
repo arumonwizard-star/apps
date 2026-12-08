@@ -108,11 +108,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     // MARK: 起動
     func applicationDidFinishLaunching(_ n: Notification) {
+<<<<<<< HEAD
         // 再起動直後に macOS が前回のアプリを自動で開き直す場合も、画面は出さない
         let afterBoot = ProcessInfo.processInfo.systemUptime < 900
         let background = CommandLine.arguments.contains("--background") || afterBoot
         launchedAt = Date(); quietStart = background
         UserDefaults.standard.set(false, forKey: "NSQuitAlwaysKeepsWindows")
+=======
+        let background = CommandLine.arguments.contains("--background")
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
         log("起動 版\(runningVersion)\(background ? "（ログイン時）" : "")")
         if let a = try? FileManager.default.attributesOfItem(atPath: logURL.path), (a[.size] as? Int ?? 0) > 200_000,
            let d = try? Data(contentsOf: logURL) { try? Data(d.suffix(100_000)).write(to: logURL) }
@@ -143,10 +147,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { false }
 
+<<<<<<< HEAD
     var launchedAt = Date()
     var quietStart = false
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool {
         if quietStart && Date().timeIntervalSince(launchedAt) < 20 && !hasVisibleWindows { return true }
+=======
+    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool {
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
         showWindow(); return true
     }
 
@@ -176,7 +184,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         window.minSize = NSSize(width: 600, height: 400)
         window.center()
         window.setFrameAutosaveName("GmailMain")
+<<<<<<< HEAD
         window.isRestorable = false
+=======
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
         window.backgroundColor = NSColor(white: 0.12, alpha: 1)
 
         let cfg = WKWebViewConfiguration()

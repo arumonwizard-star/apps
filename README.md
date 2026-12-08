@@ -12,7 +12,10 @@ Claude が作ったアプリの本体をここにまとめる。どのチャッ�
 | xfile-sync | X-FILE 同期 | Mac：~/Applications/X-FILE 同期.app |
 | gmail | Gmail（閉じても受信・Dockに未読数・バナー通知） | Mac：~/Applications/Gmail.app |
 | max-downloader | MAX Downloader（動画の音声・映像を劣化なしで保存） | Mac：~/Applications/MAX Downloader.app ／ 配布：https://github.com/arumonwizard-star/apps/releases/tag/max-downloader |
+<<<<<<< HEAD
 | wasurenai | ワスレナイ（ランダムに通知するリマインダー。習慣を学習） | Cloudflare Workers（Git 連携で自動反映） |
+=======
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
 | x-file | X-FILE | Cloudflare Workers（未移行） |
 | alien-lab/app | Alien Lab（Mac アプリ。.alienlab をダブルクリックで開く） | Mac：~/Applications/Alien Lab.app ／ 配布：https://github.com/arumonwizard-star/apps/releases/tag/alien-lab |
 

@@ -17,9 +17,12 @@
     "files": [
       "main.js",
       "preload.js",
+<<<<<<< HEAD
       "home.html",
       "home-preload.js",
       "home-icon.png",
+=======
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
       "remote.js",
       "ui/**"
     ],
@@ -27,6 +30,7 @@
       "output": "dist",
       "buildResources": "build"
     },
+<<<<<<< HEAD
     "win": {
       "target": [
         {
@@ -39,6 +43,8 @@
       "icon": "build/icon.png",
       "artifactName": "Alien-Lab-win.zip"
     },
+=======
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
     "mac": {
       "target": [
         {
@@ -60,7 +66,10 @@
         "CFBundleDocumentTypes": [
           {
             "CFBundleTypeName": "Alien Lab Project",
+<<<<<<< HEAD
             "LSTypeIsPackage": true,
+=======
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
             "CFBundleTypeRole": "Editor",
             "LSHandlerRank": "Owner",
             "CFBundleTypeIconFile": "alienlab.icns",
@@ -74,7 +83,12 @@
             "UTTypeIdentifier": "jp.yuito.alienlab.project",
             "UTTypeDescription": "Alien Lab Project",
             "UTTypeConformsTo": [
+<<<<<<< HEAD
               "com.apple.package"
+=======
+              "public.json",
+              "public.data"
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
             ],
             "UTTypeIconFile": "alienlab.icns",
             "UTTypeTagSpecification": {
@@ -94,10 +108,13 @@
           "to": "alienlab.icns"
         },
         {
+<<<<<<< HEAD
           "from": "build/backup.icns",
           "to": "backup.icns"
         },
         {
+=======
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
           "from": "build/folder.icns",
           "to": "folder.icns"
         }

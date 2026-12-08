@@ -4,8 +4,13 @@
  <key>CFBundleName</key><string>Gmail</string>
  <key>CFBundleDisplayName</key><string>Gmail</string>
  <key>CFBundleIdentifier</key><string>jp.yuito.gmail</string>
+<<<<<<< HEAD
  <key>CFBundleShortVersionString</key><string>1.12</string>
  <key>CFBundleVersion</key><string>12</string>
+=======
+ <key>CFBundleShortVersionString</key><string>1.11</string>
+ <key>CFBundleVersion</key><string>11</string>
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
  <key>CFBundlePackageType</key><string>APPL</string>
  <key>CFBundleExecutable</key><string>Gmail</string>
  <key>CFBundleIconFile</key><string>AppIcon</string>

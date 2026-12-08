@@ -16,6 +16,7 @@ Times are in seconds on the AUDIO file's timeline.
 """
 import argparse
 import difflib
+import functools
 import json
 import re
 import sys
@@ -42,8 +43,53 @@ MAX_LINE_GAP = 6.0       # a short reaction line must follow the previous line w
 SHORT_LINE = 3          # lines this short are matched against single segments only
 
 
+_KANJI_RE = re.compile(r"[\u4e00-\u9fff\u3005\u30f6]")
+_KANA_RE = re.compile(r"[\u3041-\u3096\u30fc]")
+
+
+def _wild_dp(a, b, kw):
+    m, n = len(a), len(b)
+    f = [[0.0] * (n + 1) for _ in range(m + 1)]
+    for i in range(m - 1, -1, -1):
+        ai = a[i]
+        kj = bool(_KANJI_RE.match(ai))
+        fi, fn = f[i], f[i + 1]
+        for j in range(n - 1, -1, -1):
+            best = max(fn[j], fi[j + 1])
+            if ai == b[j]:
+                best = max(best, 1.0 + fn[j + 1])
+            elif kj and kw:
+                for k in (1, 2, 3):
+                    if j + k > n or not _KANA_RE.match(b[j + k - 1]):
+                        break
+                    best = max(best, (kw if k >= 2 else 0.5 * kw) + fn[j + k])
+            fi[j] = best
+    return f[0][0]
+
+
+@functools.lru_cache(maxsize=200000)
+def _wild(a, b):
+    """Similarity where kanji of the script (a) may be heard as 1-3 kana ("夏目" = "なつめ"): the reading is not needed.
+    Counts only when at least two kanji are explained that way (one is a coincidence)."""
+    m, n = len(a), len(b)
+    if not m + n:
+        return 0.0
+    f1, f0 = _wild_dp(a, b, 1.0), _wild_dp(a, b, 0.0)
+    if f1 - f0 < 1.49:
+        return 2.0 * f0 / (m + n)
+    return 2.0 * f1 / (m + n)
+
+
 def ratio(a, b):
     return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
+
+
+def ratio_k(a, b):
+    """ratio() that also accepts a kanji of the script heard as kana (for the cue of a block only)."""
+    r = ratio(a, b)
+    if r < 0.85 and len(a) <= 60 and len(b) <= 90 and _KANJI_RE.search(a) and _KANA_RE.search(b):
+        r = max(r, min(_wild(a, b), 0.95))
+    return r
 
 
 def partial(line, text):
@@ -125,7 +171,9 @@ def find_takes(segs, blocks):
             c_in = contain(cue, segs[i]["norm"]) if len(cue) >= 8 else 0.0     # a long segment that says the cue inside it
             if len(cue) >= 3 and c_in < 0.75 and cue in segs[i]["norm"] and len(segs[i]["norm"]) - len(cue) <= 4:
                 c_in = 1.0      # a short cue with a small lead-in ("それは"+"人ですか"): exact containment beats a fuzzy match to another block
-            if contain(segs[i]["norm"], cue) <= 0.6 and c_in < 0.75:
+            if contain(segs[i]["norm"], cue) <= 0.6 and c_in < 0.75 and not (i + 1 < n and not segs[i + 1]["skip"] and segs[i + 1]["start"] - segs[i]["end"] < 0.5
+                                                    and ratio_k(cue, segs[i]["norm"] + segs[i + 1]["norm"]) >= 0.8
+                                                    and ratio(cue, segs[i]["norm"] + segs[i + 1]["norm"]) < 0.8):
                 continue  # the first segment must really belong to the cue
             expected = bi in (cur, cur + 1)
             # a retake repeats the cue word for word (strict); the NEXT block may
@@ -140,10 +188,11 @@ def find_takes(segs, blocks):
             for k in range(4):
                 if i + k >= n or segs[i + k]["skip"]:
                     break
-                if k >= 1 and not joined_ and ratio(cue, segs[i + k]["norm"]) >= 0.8:
+                if k >= 1 and not joined_ and ratio(cue, segs[i + k]["norm"]) >= 0.8 \
+                        and ratio_k(cue, acc + segs[i + k]["norm"]) <= ratio(cue, segs[i + k]["norm"]) + 0.03:
                     break       # this segment says the whole cue by itself: it is a retake, not part of the first
                 acc += segs[i + k]["norm"]
-                sc = ratio(cue, acc)
+                sc = ratio_k(cue, acc)
                 if joined_ and lines[0]["norm"] not in acc[:len(lines[0]["norm"]) + 2]:
                     continue
                 if k == 0 and c_in >= 0.75:
@@ -273,6 +322,13 @@ def find_takes(segs, blocks):
                         if r_ > best_w[0] + 0.02:
                             best_w = (r_, rng[a_ + w_])
                 hit = best_w[1] if best_w[0] >= 0.5 else None   # a weak window match says nothing about where the line ends
+                # a short line badly heard right behind the previous line ("どこがだよ" heard as "どこまで") is that line, not
+                # a similar sound 20 s later in the chatter that follows the script
+                if sc < LINE_OK and len(ln["norm"]) <= 8 and li > 0:
+                    adj_ = next((s_ for s_ in rng if s_["i"] > last_seg), None)
+                    if adj_ is not None and adj_["start"] - segs[last_seg]["end"] < 0.6 and abs(len(adj_["norm"]) - len(ln["norm"])) <= 2 \
+                            and ratio(ln["norm"], adj_["norm"]) >= 0.4 and (hit is None or hit["i"] > adj_["i"]):
+                        sc, hit = max(sc, 0.5), adj_
             entry = {"line": ln["raw"], "score": round(sc, 2)}
             if sc >= LINE_OK:
                 present.append(entry)

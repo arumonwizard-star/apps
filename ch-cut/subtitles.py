@@ -616,7 +616,7 @@ def _split_two_lines(text):
                 score += 2.5                     # same number of characters above and below
             elif (len(text) - i > i) != _PREV_BOTTOM[0] and abs(len(text) - 2 * i) <= 2 and not _PREV_BOTTOM[0]:
                 score += 0.8                     # bottom-heavy only a little: top-heavy is preferred
-            score += 3.0 * (max(i - LINE_LIMIT, 0) + max(len(text) - i - LINE_LIMIT, 0))      # a line longer than 10 characters
+            score += 30.0 * (max(i - LINE_LIMIT, 0) + max(len(text) - i - LINE_LIMIT, 0))      # a line longer than 10 characters: never when another place fits
             if score < best_d:
                 best, best_d = i, score
         if best is not None:
@@ -863,8 +863,15 @@ def _fill_missing_lines(pieces, lines, speakers, a0, a1):
             if X.get("s1", 0) - X.get("s0", 0) >= 0.15 or ui - 1 not in where or ui + 1 not in where:
                 continue
             P, N = pieces[where[ui - 1]], pieces[where[ui + 1]]
+            _same = [q for q in pieces if (ui - 1) in (q.get("_uidxs") or [q.get("_uidx")])]
+            if _same:
+                P = max(_same, key=lambda q: q.get("s0", q["start"]))      # a sentence said as two phrases: the last one is right before it
             if N is X or P is X or N["s0"] >= X["s0"] + 0.2:
                 continue                                   # the next line does not start in front of it
+            if os.environ.get("SF_DEBUG"):
+                print("SHORT", X["text"], round(X["s0"], 2), round(X["s1"], 2), "P", P["text"][:5], round(P["s0"], 2), round(P["s1"], 2), "N", N["text"][:5], round(N["s0"], 2), file=sys.stderr)
+            if P["s1"] > X["s0"] + 0.5:
+                continue                                   # the line before it is still going on: it has no gap of its own to move into
             lo = P["s1"]
             sp_ = _voiced_spans(speakers, lo - 0.3, N["s1"], margin_db=8.0, min_len=0.05, join=0.05)
             sp_ = [(a, b) for a, b in sp_ if b > lo + 0.1]
@@ -923,6 +930,8 @@ def _fill_missing_lines(pieces, lines, speakers, a0, a1):
                     if u_ is not None and u_ not in where:
                         where[u_] = pi
     missing = [ui for ui in range(len(units)) if ui not in where and len(norms[ui]) >= 2]
+    if os.environ.get("SF_DEBUG"):
+        print("MISSING", missing, [norms[u] for u in missing], [(round(p["s0"], 2), round(p["s1"], 2), p["text"]) for p in pieces], file=sys.stderr)
     if not missing or getattr(speakers, "env", None) is None:
         return pieces
     groups, cur_g = [], []
@@ -943,6 +952,21 @@ def _fill_missing_lines(pieces, lines, speakers, a0, a1):
         N = pieces[where[next_u]] if next_u is not None else None
         if P is not None and N is not None and N["s0"] < P["s1"] - 0.3:
             continue                              # the neighbours are not in script order: do not guess
+        if not os.environ.get("CHCUT_NO_SHRINK") and P is not None and N is not None and not P.get("_missing") and P["s1"] - P["s0"] > 1.15 * (0.14 * len(ps_norm(P["text"])) + 0.15) + 0.1:
+            # Whisper stretched the phrase before the missing line over the sound that is the missing line ("この女の人さ" + "はい"):
+            # the phrase ends where its own words are used up
+            sp0 = _voiced_spans(speakers, P["s0"] - 0.1, N["s0"], margin_db=8.0, min_len=0.05, join=0.12)
+            need = 0.14 * len(ps_norm(P["text"])) + 0.15
+            cum, e_ = 0.0, None
+            for a_, b_ in sp0:
+                cum += b_ - a_
+                if cum >= need * 0.8:
+                    e_ = b_
+                    break
+            if e_ is not None and e_ < P["s1"] - 0.3 and sum(b_ - a_ for a_, b_ in sp0 if a_ >= e_ - 0.01) >= 0.2:
+                P["s1"] = P["end"] = e_
+                if P.get("ct"):
+                    P["ct"] = [min(c, e_) for c in P["ct"]]
         lo = P["s1"] if P is not None else a0
         hi = N["s0"] if N is not None else a1
         if N is not None:
@@ -990,7 +1014,15 @@ def _match_ratio(a, b):
     if not a or not b:
         return 0.0
     mt = sum(x.size for x in difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks())
-    return 2.0 * mt / (len(a) + len(b))
+    r = 2.0 * mt / (len(a) + len(b))
+    if r < 0.85 and len(a) <= 60 and len(b) <= 90 and not os.environ.get('CHCUT_NO_WILD'):
+        try:
+            import find_takes as _ft
+            if _ft._KANJI_RE.search(a) and _ft._KANA_RE.search(b):       # a kanji of the script heard as kana is the same word
+                r = max(r, min(_ft._wild(a, b), 0.95))
+        except Exception:   # noqa: BLE001
+            pass
+    return r
 
 
 def _merge_wording(script_parts, heard_text):
@@ -1172,9 +1204,33 @@ def _script_first(gsegs, block, speakers, a0, a1):
         r = _match_ratio(jn, g["norm"])
         if g["partial"] and r < 0.45:
             continue
+        _prev_ = G[order[order.index(gi_) - 1]] if order.index(gi_) else None
+        _prev_end_ = max([mapped[x][1] for x in order[:order.index(gi_)]], default=0)
+        _adj_ = bool(jn) and 0.4 <= r < 0.45 and len(jn) <= 8 and _prev_ is not None and s0 == _prev_end_ and g["s"] - _prev_["e"] < 0.6
+        if os.environ.get("SF_DEBUG"):
+            print("ADJ", g["text"], jn, round(r, 2), _adj_, s0, _prev_end_, file=sys.stderr)
         _rest = g["norm"][:len(g["norm"]) - len(jn)] if jn and g["norm"].endswith(jn) else ""
         _said_more = bool(jn) and 2 <= len(_rest) <= 5 and r >= 0.45 and not re.fullmatch(r"[あいうえおぁぃぅぇぉっんーはひふへほwｗ笑]*", _rest)
-        if r < 0.45 or _said_more:         # not the script: the speaker said something else, or more ("それは"+"人ですか") (kept as heard)
+        if _said_more and r >= 0.6 and pieces and pieces[-1].get("_unit") is not None and not pieces[-1].get("_adlib"):
+            # the script puts a comma where the speaker did not pause: the first words of this segment ("夏目は") are the tail of
+            # the previous script part, which Whisper heard in the segment before as only "夏目友人町の"
+            pv = pieces[-1]
+            pt = pv["text"]
+            _cands = sorted(range(2, min(len(_rest) + 2, len(pt) - 1) + 1), key=lambda tl_: (-(_match_ratio(ps_norm(pt[-tl_:]), _rest) - 0.06 * tl_), tl_))
+            if os.environ.get("SF_DEBUG"):
+                print("TAIL", repr(pt), repr(_rest), _cands, file=sys.stderr)
+            for tl in _cands[:1]:
+                if _match_ratio(ps_norm(pt[-tl:]), _rest) >= 0.7:
+                    u0, u1 = subs[s0][0], subs[s1 - 1][0]
+                    pv["text"] = pt[:-tl]
+                    pieces.append({"start": g["ct"][0], "end": g["ct"][-1] + 0.12, "s0": g["ct"][0], "s1": g["ct"][-1] + 0.12,
+                                   "text": pt[-tl:] + "".join(subs[k][1] for k in range(s0, s1)), "ct": list(g["ct"]),
+                                   "_uidx": units[u1]["sent"], "_unit": u1, "_unit0": u0, "_pin": True})
+                    _rest = None
+                    break
+            if _rest is None:
+                continue
+        if (r < 0.45 and not _adj_) or _said_more:         # not the script: the speaker said something else, or more ("それは"+"人ですか") (kept as heard)
             u0, u1 = subs[s0][0], subs[s1 - 1][0]
             pieces.append({"start": g["ct"][0], "end": g["ct"][-1] + 0.12, "s0": g["ct"][0], "s1": g["ct"][-1] + 0.12,
                            "text": g["text"], "ct": list(g["ct"]), "_adlib": True,
@@ -1249,6 +1305,8 @@ def _script_first(gsegs, block, speakers, a0, a1):
             if uids_all and gix_ >= len(groups_sk):
                 pc["_uidxs"] = uids_all
                 pc["_unit"] = subs[s1 - 1][0]
+            if _adj_:
+                pc["_pin"] = True                    # said as the script says (only heard badly): the script's wording stays
             seg_pcs.append(pc)
         # the boundary between two lines said in one breath: the dip in the sound nearest to the calculated one
         env_ = getattr(speakers, "env", None)
@@ -1947,7 +2005,7 @@ def _heard_inflection_fix(pieces, segs):
     hira = re.compile(r"^[\u3041-\u3096ー]*$")
     for p in pieces:
         t = p["text"].replace("\n", "")
-        if p["text"] == "www" or p.get("_fixed") or len(pl(t)) < 3 or len(pl(t)) > 8:
+        if p["text"] == "www" or p.get("_fixed") or p.get("_pin") or len(pl(t)) < 3 or len(pl(t)) > 8:
             continue
         s0, s1 = p.get("s0", p["start"]), p.get("s1", p["end"])
         cand = [g for g in segs if not g.get("skip") and abs(g["start"] - s0) < 0.4 and abs(g["end"] - s1) < 0.6]
@@ -2458,6 +2516,8 @@ def make_pieces(a0, a1, segs, tokens, block, speakers, runs=None, until=None, ma
     sf_laughs = []
     if RULES.get("script_first", True) and lines:
         pieces, sf_laughs = _script_first(gsegs, block, speakers, a0, a1)
+        if os.environ.get("SF_DEBUG"):
+            print("SFP", [(round(q["s0"], 1), q["text"], q.get("_adlib", False)) for q in pieces if 28 < q["s0"] < 34], file=sys.stderr)
     out_ = []
     for p in pieces:                          # "えー、杉田智和さん…": a short word and a comma is a telop of its own
         txt_ = p["text"]
@@ -2530,8 +2590,12 @@ def make_pieces(a0, a1, segs, tokens, block, speakers, runs=None, until=None, ma
     if os.environ.get('CHCUT_DEBUG'):
         print('HEAD', [(round(q.get('s0',q['start']),3), round(q.get('s1',q['end']),3), q['text'], len(q.get('ct') or [])) for q in pieces][:4], file=sys.stderr)
     pieces = out_
+    _dbg = lambda tag: os.environ.get("SF_DEBUG") and print("STG", tag, [(round(q.get("s0", q["start"]), 1), q["text"]) for q in pieces if 28 < q.get("s0", q["start"]) < 34], file=sys.stderr)
+    _dbg("A")
     pieces = _split_heard_prefix(pieces)
+    _dbg("B")
     pieces = _fill_missing_lines(pieces, lines, speakers, a0, a1)
+    _dbg("C")
     if RULES.get("pause_cut"):                 # off: a pause inside a word (っ etc.) made too many wrong cuts
         pieces = [q for q in (_cut_at_pause(p, speakers) for p in pieces) for q in q]
     # drop a phrase that only repeats the end of the one before (same speaker)
@@ -2550,6 +2614,7 @@ def make_pieces(a0, a1, segs, tokens, block, speakers, runs=None, until=None, ma
             continue
         keep.append(p)
     pieces = keep
+    _dbg("D")
     for p in pieces:
         for dc in RULES.get("drop_chars", []):
             p["text"] = p["text"].replace(dc, "")
@@ -2585,9 +2650,14 @@ def make_pieces(a0, a1, segs, tokens, block, speakers, runs=None, until=None, ma
             pieces.append({"start": e_["t0"], "end": e_["t1"], "s0": e_["t0"], "s1": e_["t1"], "text": e_["text"],
                            "ct": [e_["t0"], e_["t1"]], "_fixed": True})
     pieces.sort(key=lambda q: q.get("s0", q["start"]))
+    _dbg("E")
     pieces = [q for p in pieces for q in _limit_lines(p, speakers)]
+    _dbg("F")
+    _dbg("G0")
     _script_context_fix(pieces, lines, speakers)
+    _dbg("G1")
     _heard_inflection_fix(pieces, segs)
+    _dbg("G2")
     _restore_lead_words(pieces, lines, speakers)
     for p in pieces:
         p["text"] = _split_two_lines(p["text"])
@@ -2697,6 +2767,8 @@ def make_pieces(a0, a1, segs, tokens, block, speakers, runs=None, until=None, ma
     if os.environ.get("CHCUT_CHAIN") != "0":     # only the impossible ones (over ~18 mora a second)
         _chain_pace(speech, speakers, a1, fast=0.055)
     _tr("pace")
+    if not os.environ.get("CHCUT_NO_HEADSNAP"):
+        _head_snap(speech, speakers, a0)
     for i, p in enumerate(speech):
         p["end"] = speech[i + 1]["start"] if i + 1 < len(speech) else a1
     if speech:
@@ -2713,9 +2785,16 @@ def make_pieces(a0, a1, segs, tokens, block, speakers, runs=None, until=None, ma
                 p["start"] = round(ro_, 3)
                 if "s0" in p:
                     p["s0"] = p["start"]
+    for p in pieces:                           # laughter lasts as long as the laughing does (never longer than 1 s: the hand-made ones are 0.3-1.6 s, 0.7 s in the middle): not as long as the title under it
+        if p["text"] == "www" and not p.get("_fixed") and getattr(speakers, "env", None) is not None:
+            sp_ = [(a_, b_) for a_, b_ in _voiced_spans(speakers, p["start"] - 0.1, p["end"] + 0.5, margin_db=12.0, min_len=0.05, join=0.3) if b_ > p["start"] + 0.05]
+            e_ = (sp_[0][1] + 0.08) if sp_ else p["end"]
+            p["_cover_end"] = p["end"]                 # the rest of the laughing is still accounted for (no "（？）" after it)
+            p["end"] = round(max(min(p["end"], e_, p["start"] + 1.0), p["start"] + 0.3), 3)
     for p in pieces:
         if p["text"] == "www":
             p["speaker"] = -1
+            p["_lk"] = speakers.who(p["start"], max(p["end"], p["start"] + 0.2))
         else:
             q0, q1 = p.get("s0", p["start"]), max(p.get("s1", p["end"]), p.get("s0", p["start"]) + 0.25)
             if q1 - q0 > 0.5:                  # the first part can still hold the other person's voice or laughter
@@ -2725,10 +2804,84 @@ def make_pieces(a0, a1, segs, tokens, block, speakers, runs=None, until=None, ma
         _alternate_speakers(pieces, lines, speakers)
     except Exception:   # noqa: BLE001
         pass
+    for w in pieces:                           # laughter ("www") is always チ (speaker 0), and チ cannot speak while laughing:
+        if w["text"] != "www":                 # whatever is said over it is ホ's
+            continue
+        for q in speech:
+            if q["speaker"] == 0 and min(q.get("s1", q["end"]), w["end"]) - max(q.get("s0", q["start"]), w["start"]) >= 0.25:
+                q["speaker"] = 1
     if os.environ.get("CHCUT_KEYS"):
         for p in pieces:
             print("KEYS", round(p["start"], 2), p["text"][:8].replace("\n", ""), {k: (round(v, 2) if isinstance(v, float) else v) for k, v in p.items() if k not in ("text", "start", "end")}, file=sys.stderr)
     return [p for p in pieces if p["end"] - p["start"] > 0.05 or p["text"] == "www"]
+
+
+def _head_snap(speech, speakers, a0, max_back=0.6):
+    """Every telop begins where the sound of its line begins.  Whisper's times run late (or sit in the middle of a word), so each
+    start goes to the beginning of the voiced stretch it lies in (or the one right before / after it), measured against the
+    recording's own noise floor, never into the previous line's own sound."""
+    env = getattr(speakers, "env", None)
+    if env is None or len(env) < 100:
+        return
+    thr = float(np.percentile(env, 10)) + 16.0
+    v = env > thr
+    runs, i, n = [], 0, len(v)
+    while i < n:
+        if v[i]:
+            j = i
+            gap = 0
+            k = i
+            while k < n and gap < 12:                  # a pause shorter than 0.12 s stays inside the stretch
+                if v[k]:
+                    j, gap = k, 0
+                else:
+                    gap += 1
+                k += 1
+            if (j - i) >= 6:
+                runs.append((i * 0.01, (j + 1) * 0.01))
+            i = j + 1
+        else:
+            i += 1
+    if not runs:
+        return
+    for idx, p in enumerate(speech):
+        if p.get("_fixed") or p.get("_head_ok"):
+            continue
+        s = p["start"]
+        prev = speech[idx - 1] if idx else None
+        best = None
+        if os.environ.get('HS_DEBUG'):
+            print('HS', p['text'][:6], round(s, 2), prev and (round(prev['start'],2), round(prev.get('s0',0),2)), [(round(a, 2), round(b, 2)) for a, b in runs if s - 1 < a < s + 1], file=sys.stderr)
+        for r0, r1 in runs:
+            if r0 <= s <= r1 + 0.03:
+                best = (r0, r1)
+                break
+            if s - 0.15 <= r1 < s or (s - 0.5 <= r1 < s - 0.15 and prev is not None and prev.get("text") != "www"
+                                      and r0 >= prev["start"] + 0.1 + 0.05 * len(prev["text"].replace("\n", ""))):
+                best = (r0, r1)
+            if r0 > s + 0.25:
+                break
+        if best is None:
+            nxt_ = next((rr for rr in runs if rr[0] > s), None)       # in a silence: the line begins where the voice comes
+            if nxt_ is not None and 0.15 < nxt_[0] - s <= 0.8 and idx and (prev is None or nxt_[0] - 0.02 > prev["start"] + 0.1) \
+                    and not any(r0_ <= s <= r1_ + 0.03 for r0_, r1_ in runs) \
+                    and nxt_[0] - 0.02 <= p.get("s1", p["end"]) - max(0.2, 0.08 * len(p["text"].replace("\n", ""))):
+                p["start"] = round(nxt_[0] - 0.02, 3)
+                if "s0" in p:
+                    p["s0"] = p["start"]
+            continue
+        r0 = best[0]
+        if r0 >= s - 0.02 or s - r0 > max_back:
+            continue
+        if prev is not None and (r0 < prev.get("s0", prev["start"]) + 0.3 or r0 < prev["start"] + 0.11 * len(prev["text"].replace("\n", "")) - 0.05):
+            continue                                   # still inside the previous line's own time: its voice, not a new head
+        if idx == 0:
+            continue
+        if idx == 0 and r0 < a0:
+            continue
+        p["start"] = round(r0 - 0.02, 3)
+        if "s0" in p:
+            p["s0"] = p["start"]
 
 
 def _voice_feats(mono, speech, hop_s=0.1, win_s=0.3, nm=26, nc=13):
@@ -2908,7 +3061,7 @@ def _alternate_speakers(pieces, lines, speakers):
     """One-microphone recordings: a dialogue script gives the speakers in turn.  Every script line is one speaker, the
     next line the other one; the sound of the voices (Speakers.labels) only decides which of the two comes first,
     and can overrule the turn-taking where it is clear."""
-    if getattr(speakers, "mode", "") not in ("voice", "pitch") or getattr(speakers, "labels", None) is None:
+    if getattr(speakers, "mode", "") not in ("voice", "pitch", "channels") or getattr(speakers, "labels", None) is None:
         return
     sp = [p for p in pieces if p["text"] != "www"]
     if len(sp) < 2 or len(lines) < 2:
@@ -2929,9 +3082,14 @@ def _alternate_speakers(pieces, lines, speakers):
                 best_j, best_r, best_c = j, r, c
         if best_r >= 0.5:
             cur = best_j
+        elif getattr(speakers, "mode", "") == "channels":
+            ln_of.append(None)                         # an ad-lib that is in no script line keeps its own voice
+            continue
         ln_of.append(cur)
     groups = {}
     for p, j in zip(sp, ln_of):
+        if j is None:
+            continue
         groups.setdefault(j, []).append(p)
     order = sorted(groups)
     if len(order) < 2:
@@ -3018,6 +3176,8 @@ def unheard_pieces(pieces, a0, a1, segs, runs, speakers, min_len=0.45):
                 if x_ - 0.25 <= ev <= y_ and 0 < y_ - ev <= 1.0:
                     ev = max(ev, min(y_, p["start"] + 0.2 * mo_ + 0.2, p.get("end", y_) + 0.05))
                     break
+        if p.get("text") == "www" and p.get("_cover_end"):
+            ev = max(ev, p["_cover_end"])
         cover.append((p["start"] - 0.12, ev + 0.08))
         if _os.environ.get("CHCUT_DEBUG"):
             print("COVER", p["text"][:6], round(p["start"], 2), round(cover[-1][1], 2), p.get("ct") and p["ct"][-1], p.get("s1"), file=sys.stderr)

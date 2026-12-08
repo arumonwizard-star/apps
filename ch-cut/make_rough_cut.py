@@ -237,8 +237,9 @@ def refine(take, runs, claps, cue_chars, cap_after, pad_before, pad_after,
     # join an earlier sound only when it is part of the same sentence (short pause)
     # the cue sentence must last about as long as its characters need: if what was found is far too short,
     # an earlier sound after a longer pause is the beginning of the same sentence ("お寿司…この皿の枚数…どう")
-    while idx > 0 and onset - runs[idx - 1][1] < (max(JOIN_GAP, 0.7) if (cue_end - onset) < 0.7 * est else JOIN_GAP) \
-            and runs[idx - 1][0] >= floor_start \
+    while idx > 0 and (onset - runs[idx - 1][1] < (max(JOIN_GAP, 0.7) if (cue_end - onset) < 0.7 * est else JOIN_GAP)
+                       or (onset - runs[idx - 1][1] < 0.5 and runs[idx - 1][1] - runs[idx - 1][0] >= 0.5 and runs[idx - 1][0] >= t0 - 0.3)) \
+            and (runs[idx - 1][0] >= floor_start or (runs[idx - 1][1] - floor_start >= 0.5 and runs[idx - 1][0] >= t0 - 0.3)) \
             and runs[idx - 1][1] - runs[idx - 1][0] >= 0.12 and speechlike(runs[idx - 1]) \
             and not _much_quieter(env, runs[idx - 1], runs[idx]):
         idx -= 1
@@ -1620,6 +1621,15 @@ def main():
         for _d in (telops_out, edited_out):
             if _bid in _d:
                 _d[_bid] = dict(_d[_bid], v0=round(float(_f0 * fdur - offset), 6), v1=round(float(_f1 * fdur - offset), 6))
+                _sp = [x for x in _d[_bid]["pieces"] if x.get("speaker", 0) >= 0 and x.get("text") != "www" and not x.get("_u")]
+                if _sp:                                    # the first telop starts with the clip, the last one ends with it: the app shows no gap either
+                    _v0, _v1 = _d[_bid]["v0"], _d[_bid]["v1"]
+                    _a = min(_sp, key=lambda x: x["start"])
+                    if 0 < _a["start"] - _v0 <= 0.25:
+                        _a["start"] = _v0
+                    _z = max(_sp, key=lambda x: x["end"])
+                    if 0 < _v1 - _z["end"] <= 0.25:
+                        _z["end"] = _v1
                 if _bid in hspan:
                     _h0, _h1 = hspan[_bid]
                     _d[_bid]["parts"] = [[round(float(_h0 * fdur - offset), 6), round(float(_h1 * fdur - offset), 6)]]

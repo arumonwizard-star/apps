@@ -1,6 +1,10 @@
 // ホーム画面に追加できるようにするための最小限のサービスワーカー。
 // 画面のファイルだけキャッシュし、データ（/api）は常にネットから取ります。
+<<<<<<< HEAD
 const CACHE = 'x-file-v219';
+=======
+const CACHE = 'x-file-v217';
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
 const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/guide/guide.js', '/icon-192.png', '/favicon.png', '/manifest.webmanifest', '/art/ufo.svg', '/art/cow.png', '/art/sheep.png'];
 
 self.addEventListener('install', (e) => {

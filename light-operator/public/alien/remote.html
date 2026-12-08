@@ -85,8 +85,11 @@ button{font:inherit;color:inherit;border:0;background:none;touch-action:manipula
 }
 @media (orientation:landscape) and (max-height:340px){ .pv{display:none} }
 @media (orientation:portrait) and (max-height:600px){ .pv{height:18dvh} }
+<<<<<<< HEAD
 #scr{position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;text-align:center;color:#fff;font-size:12vw;font-weight:700;background-size:contain;background-position:center;background-repeat:no-repeat;white-space:pre-wrap;padding:6vw;transition:background-color 0s,filter 0s}
 #lgt{position:fixed;inset:0;z-index:9001;display:none;background:#fff;pointer-events:none}
+=======
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
 </style>
 </head>
 <body>
@@ -139,7 +142,11 @@ async function poll(){
       const j=await r.json(); fails=0;
       S.ok=true; S.mac=!!j.mac; S.v=j.v; S.lv=j.lv;
       if(j.list){ S.list=j.list; if(j.list.urls){ try{ const b=j.list.urls.map(u=>new URL(u).origin); localStorage.setItem('al.bases',JSON.stringify(b)); b.forEach(x=>{ if(!BASES.includes(x)) BASES.push(x); }); }catch(e){} } renderTabs(); renderList(); }
+<<<<<<< HEAD
       if(j.live){ S.live=j.live; S.recv=Date.now(); renderLive(); applyScene(j.live.scene); }
+=======
+      if(j.live){ S.live=j.live; S.recv=Date.now(); renderLive(); }
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
       if(j.fv!==S.fv){ S.fv=j.fv; loadFrame(); }
       setStatus();
     }catch(e){ fails++; S.ok=false; setStatus(); if(fails>=2 && BASES.length>1){ bi++; fails=0; } await sleep(1200); }
@@ -211,6 +218,7 @@ setInterval(()=>{ if(S.live && S.live.run.length) renderLive(); }, 100);
 let wl=null; async function awake(){ try{ if('wakeLock' in navigator && !wl && document.visibilityState==='visible'){ wl=await navigator.wakeLock.request('screen'); wl.addEventListener('release',()=>{ wl=null; }); } }catch(e){} }
 document.addEventListener('visibilitychange',awake); addEventListener('pointerdown',awake,{capture:true}); awake();
 if('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
+<<<<<<< HEAD
 // ---- 客席スマホ：画面・ライト・バイブ ----
 const SC={seq:-1, vseq:-1, hide:0, torch:null, bt:0};
 function applyScene(sc){
@@ -237,5 +245,9 @@ document.addEventListener('touchend',()=>clearTimeout(lp),{passive:true});
 setStatus(); renderList(); poll();
 </script>
 <div id="scr"></div><div id="lgt"></div>
+=======
+setStatus(); renderList(); poll();
+</script>
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
 </body>
 </html>

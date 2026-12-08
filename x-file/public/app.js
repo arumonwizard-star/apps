@@ -1,5 +1,9 @@
 // X-FILE — 画面側
+<<<<<<< HEAD
 const VERSION = '0.96.2';
+=======
+const VERSION = '0.96.0';
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -1175,7 +1179,10 @@ for (const ev of ['touchend', 'pointerup']) document.addEventListener(ev, () => 
 document.addEventListener('click', (e) => {
   if (e.target.closest?.('.haptic-sw')) { e.stopImmediatePropagation(); return; }
   if (e.target.classList?.contains('hap-under')) { hapticAt = Date.now(); return; }   // 本物のスイッチが振動するので、重ねて振動させない
+<<<<<<< HEAD
   if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;   // 入力欄では振動させない（iPhone で入力欄から外れて打てなくなるため）
+=======
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
   if (e.target.closest?.('button, a, .card, .menu-item, [role=button], .chip, label')) haptic();
 }, true);
 const NEW_TAG = '<span class="new-tag">新着</span>';
@@ -2448,7 +2455,11 @@ async function pollFeed(first = false) {
       pollCount = 0; if (r.online) paintOnline(r.online); 
       feedCursor = r.latest;
       if (seen === null) store.set('seenAct', r.latest);
+<<<<<<< HEAD
       feedUnread = r.entries.filter((e) => e.who_id !== state.config.uid && e.who_name !== state.name && e.action !== 'react').length;   // リアクションは未読の印を付けない
+=======
+      feedUnread = r.entries.filter((e) => e.who_id !== state.config.uid && e.action !== 'react').length;   // リアクションは未読の印を付けない
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
       paintBell();
       return;
     }
@@ -2458,7 +2469,11 @@ async function pollFeed(first = false) {
     if (r.online) paintOnline(r.online);
     if (!r.entries.length) return;
     feedCursor = r.latest;
+<<<<<<< HEAD
     const others = r.entries.filter((e) => e.who_id !== state.config.uid && e.who_name !== state.name && e.action !== 'react');   // リアクションは未読の印を付けない
+=======
+    const others = r.entries.filter((e) => e.who_id !== state.config.uid && e.action !== 'react');   // リアクションは未読の印を付けない
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
     if (r.entries.some((e) => e.action === 'profile')) loadPeople();
     const openId = !$('#viewer').hidden ? viewerList[viewerIdx]?.id : $('#sheet .cmt-sheet')?.dataset.id;
     if (openId && r.entries.some((e) => (e.action === 'comment' || e.action === 'react') && e.item_id === openId)) loadSocial(openId).then(() => paintSocial(openId)).catch(() => {});

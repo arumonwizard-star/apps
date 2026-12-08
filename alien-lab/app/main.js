@@ -19,6 +19,7 @@ const EXT = 'alienlab';
 protocol.registerSchemesAsPrivileged([{ scheme: 'alien', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true, codeCache: true } }]);
 app.setName('Alien Lab');
 
+<<<<<<< HEAD
 let BUILD_NO = 0; try { BUILD_NO = +require('./package.json').alienBuild || 0; } catch {}
 // 本番中にアプリが休止・間引きされないように（フェードが飛ぶのを防ぐ）
 app.commandLine.appendSwitch('disable-renderer-backgrounding'); app.commandLine.appendSwitch('disable-background-timer-throttling'); app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
@@ -26,6 +27,8 @@ app.whenReady().then(() => { try { require('electron').powerSaveBlocker.start('p
 const IS_MAC = process.platform === 'darwin', IS_WIN = process.platform === 'win32';
 const sfs = (w, on) => IS_MAC ? w.setSimpleFullScreen(on) : w.setFullScreen(on);
 const isSfs = (w) => IS_MAC ? w.isSimpleFullScreen() : w.isFullScreen();
+=======
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
 const USER = () => app.getPath('userData');
 const LOGF = () => path.join(USER(), 'alienlab.log');
 function log(...a) { const line = `[${new Date().toISOString()}] ${a.join(' ')}\n`; try { fs.appendFileSync(LOGF(), line); } catch {} try { fs.appendFileSync(path.join(os.homedir(), 'Applications/.apps-updater/alienlab.log'), line); } catch {} if (SMOKE) process.stdout.write(line); }
@@ -69,6 +72,7 @@ async function updateUI() {
 }
 
 // ---------- アプリ本体の自動更新（終了したときに入れ替える） ----------
+<<<<<<< HEAD
 let pendingApp = null, shellWarned = false, shellBusy = false;
 function bundlePath() { return IS_WIN ? path.dirname(app.getPath('exe')) : path.resolve(app.getPath('exe'), '../../..'); }
 // 大きい配布ファイルが途中で切れても、続きから取り直す
@@ -87,10 +91,15 @@ async function download(url, file) {
   }
   throw new Error('ダウンロードを完了できず');
 }
+=======
+let pendingApp = null, shellWarned = false;
+function bundlePath() { return path.resolve(app.getPath('exe'), '../../..'); }
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
 async function updateShell() {
   try {
     const bp = bundlePath();
     if (!app.isPackaged || bp.includes('/AppTranslocation/') || bp.startsWith('/Volumes/')) { if (!shellWarned) { shellWarned = true; log('本体の自動更新できない場所で起動中（~/Applications か /Applications に置いて開き直してください）', bp); } return; }
+<<<<<<< HEAD
     try { fs.accessSync(IS_WIN ? bp : path.dirname(bp), fs.constants.W_OK); } catch { if (!shellWarned) { shellWarned = true; log('本体の置き場所に書き込めず自動更新できない', bp); } return; }
     const r = await net.fetch(RELEASE + (IS_WIN ? 'latest-win.json' : 'latest.json'), { cache: 'no-store' }); if (!r.ok) return;
     const j = await r.json(); const jb = +j.build || 0; if (!jb || jb <= BUILD_NO) return;
@@ -115,18 +124,37 @@ async function updateShell() {
       const oldP = pendingApp; pendingApp = { version: j.ver || j.version, build: jb, path: nb }; log('新しいアプリを用意', j.ver || j.version);
       if (oldP) { try { await fsp.rm(IS_WIN ? path.dirname(oldP.path) : path.dirname(path.dirname(oldP.path)), { recursive: true, force: true }); } catch {} }
     } finally { shellBusy = false; }
+=======
+    try { fs.accessSync(path.dirname(bp), fs.constants.W_OK); } catch { if (!shellWarned) { shellWarned = true; log('本体の置き場所に書き込めず自動更新できない', bp); } return; }
+    const r = await net.fetch(RELEASE + 'latest.json', { cache: 'no-store' }); if (!r.ok) return;
+    const j = await r.json(); if (!j.version || !newer(j.version, app.getVersion())) return;
+    if (swapping || (pendingApp && !newer(j.version, pendingApp.version))) return;
+    const dir = path.join(USER(), 'update-' + j.version); await fsp.rm(dir, { recursive: true, force: true }); await fsp.mkdir(dir, { recursive: true });
+    const z = await net.fetch(RELEASE + (j.file || 'Alien-Lab.zip')); if (!z.ok) return;
+    const zip = path.join(dir, 'app.zip'); await fsp.writeFile(zip, Buffer.from(await z.arrayBuffer()));
+    await new Promise((res, rej) => { const p = spawn('/usr/bin/ditto', ['-x', '-k', zip, path.join(dir, 'new')]); p.on('exit', (c) => c === 0 ? res() : rej(new Error('ditto ' + c))); });
+    const nb = path.join(dir, 'new', 'Alien Lab.app');
+    if (!fs.existsSync(path.join(nb, 'Contents/MacOS'))) return;
+    const vr = await new Promise((res) => execFile('/usr/bin/codesign', ['--verify', '--deep', nb], (e) => res(!e)));
+    if (!vr) { log('新しいアプリの署名が不正のため見送り', j.version); return; }
+    const oldP = pendingApp; pendingApp = { version: j.version, path: nb }; log('新しいアプリを用意', j.version);
+    if (oldP) { try { await fsp.rm(path.dirname(path.dirname(oldP.path)), { recursive: true, force: true }); } catch {} }
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
   } catch (e) { log('アプリ更新を確認できず', e.message); }
 }
 let relaunchAfter = false, swapping = false, fsNext = null;
 function applyShellUpdate() {
   if (!pendingApp || swapping) return; swapping = true;
   const bp = bundlePath(), nb = pendingApp.path, pid = process.pid;
+<<<<<<< HEAD
   if (pendingApp.relaunchOnly) { spawn('/bin/bash', ['-c', `while kill -0 ${pid} 2>/dev/null; do sleep 0.3; done; sleep 0.5; open ${JSON.stringify(bp)}`], { detached: true, stdio: 'ignore' }).unref(); log('終了後に開き直し', pendingApp.version); return; }
   if (IS_WIN) {
     const ps = `$ErrorActionPreference='SilentlyContinue'; while (Get-Process -Id ${pid}) { Start-Sleep -Milliseconds 500 }; Start-Sleep -Seconds 1; robocopy '${nb}' '${bp}' /E /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null; ${relaunchAfter ? `Start-Process -FilePath '${path.join(bp, 'Alien Lab.exe')}'` : ''}`;
     spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', ps], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
     log('終了後にアプリを入れ替え', pendingApp.version); return;
   }
+=======
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
   const sh = `while kill -0 ${pid} 2>/dev/null; do sleep 0.5; done
 B=${JSON.stringify(bp)}; N=${JSON.stringify(nb)}
 rm -rf "$B.new" "$B.old"
@@ -155,6 +183,7 @@ async function liveTick() {
         d.ver = null; log('画面を読み直し', cur); d.win.webContents.reloadIgnoringCache();
       }
     }
+<<<<<<< HEAD
     // 1.5) 置き場所の本体だけ新しくなっていて、動いているのが古い本体のまま → 開き直すだけ
     if (!pendingApp && !swapping && app.isPackaged && IS_MAC) { try { const pl = fs.readFileSync(path.join(bundlePath(), 'Contents', 'Info.plist'), 'utf8'); const mv = /CFBundleShortVersionString<\/key>\s*<string>([^<]+)</.exec(pl); if (mv && mv[1] !== app.getVersion()) { pendingApp = { version: mv[1], build: 0, path: null, relaunchOnly: true }; log('置き場所の本体が新しいので開き直す', mv[1]); } } catch {} }
     // 2) アプリ本体の更新 … 全部のウィンドウが静かなときに入れ替えて開き直す
@@ -165,6 +194,13 @@ async function liveTick() {
         // 未保存のプロジェクトがあるときは入れ替えない（保存したあとに入れ替える）
         if (sts.some(([d, st]) => st.dirty || d.dirty)) { if (!pendingApp.waitLogged) { pendingApp.waitLogged = true; log('未保存のプロジェクトがあるため、保存後に入れ替え', pendingApp.version); } liveBusy = false; return; }
         for (const [d, st] of sts) { try { fs.mkdirSync(RECOVER(), { recursive: true }); fs.writeFileSync(path.join(RECOVER(), 'swap-' + d.id + '.json'), JSON.stringify({ path: d.path, json: st.text, dirty: !!st.dirty })); } catch {} d.force = true; }
+=======
+    // 2) アプリ本体の更新 … 全部のウィンドウが静かなときに入れ替えて開き直す
+    if (pendingApp && list.length) {
+      const sts = []; for (const d of list) { const st = await snapDoc(d); if (!st) { sts.length = 0; break; } sts.push([d, st]); }
+      if (sts.length === list.length) {
+        for (const [d, st] of sts) { if (st.dirty) { try { fs.mkdirSync(RECOVER(), { recursive: true }); fs.writeFileSync(path.join(RECOVER(), d.id + '.json'), JSON.stringify({ path: d.path, json: st.text })); } catch {} } d.force = true; }
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
         log('アプリを入れ替えて開き直し', pendingApp.version); relaunchAfter = true; app.quit();
       }
     }
@@ -224,6 +260,7 @@ async function resolveMedia(file, data) {
   if (missing.length) Object.assign(out, await findMedia(dir, missing));
   return out;
 }
+<<<<<<< HEAD
 function autoFile(p) { try { if (p && fs.statSync(p).isDirectory()) return path.join(p, 'autosave.json'); } catch {} return null; }
 async function openPath(file) {
   file = path.resolve(file);
@@ -245,6 +282,21 @@ function stampIcon(file) {
   if (process.platform !== 'darwin' || SMOKE) return;
   const kind = isBackup(file) ? 'backup.icns' : 'alienlab.icns';
   const icns = app.isPackaged ? path.join(process.resourcesPath, kind) : path.join(__dirname, 'build', kind);
+=======
+async function openPath(file) {
+  file = path.resolve(file);
+  for (const d of docs.values()) if (d.path === file) { d.win.show(); d.win.focus(); return; }
+  let text; try { text = await fsp.readFile(file, 'utf8'); } catch (e) { log('開けない', file, e.message); return; }
+  let data = null; try { data = JSON.parse(text); } catch {}
+  const media = await resolveMedia(file, data);
+  stampIcon(file);
+  createWindow({ path: file, text, media, name: nameOf(file) });
+}
+// プロジェクトファイルにだけ「書類」アイコンを直接つける（Finder がアプリのアイコンのままにしないため）
+function stampIcon(file) {
+  if (process.platform !== 'darwin' || SMOKE) return;
+  const icns = app.isPackaged ? path.join(process.resourcesPath, 'alienlab.icns') : path.join(__dirname, 'build', 'alienlab.icns');
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
   if (!fs.existsSync(icns)) return;
   const js = 'function run(a){ ObjC.import("AppKit"); var i=$.NSImage.alloc.initWithContentsOfFile(a[0]); return $.NSWorkspace.sharedWorkspace.setIconForFileOptions(i,a[1],0); }';
   try { execFile('osascript', ['-l', 'JavaScript', '-e', js, icns, file], { timeout: 8000 }, () => {}); } catch {}
@@ -256,6 +308,7 @@ function stampFolder(dir) {
   const js = 'function run(a){ ObjC.import("AppKit"); var i=$.NSImage.alloc.initWithContentsOfFile(a[0]); return $.NSWorkspace.sharedWorkspace.setIconForFileOptions(i,a[1],0); }';
   try { execFile('osascript', ['-l', 'JavaScript', '-e', js, icns, dir], { timeout: 8000 }, () => {}); } catch {}
 }
+<<<<<<< HEAD
 // プロジェクトを閉じたら、そのプロジェクトの出力（プロジェクターの黒画面）も必ず消す
 function killKids(d) { for (const k of [...d.kids]) { try { if (!k.isDestroyed()) { k.setAlwaysOnTop(false); try { sfs(k, false); } catch {} k.destroy(); } } catch {} } d.kids.clear(); }
 function createWindow(initial) {
@@ -264,11 +317,19 @@ function createWindow(initial) {
   const win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 980, minHeight: 620, show: false, backgroundColor: '#1e1e1e',
     ...(IS_MAC ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 12, y: 8 } } : { autoHideMenuBar: true }),
+=======
+function createWindow(initial) {
+  const id = ++docSeq;
+  const win = new BrowserWindow({
+    width: 1440, height: 900, minWidth: 980, minHeight: 620, show: false, backgroundColor: '#1e1e1e',
+    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 12, y: 8 },
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false, spellcheck: false },
   });
   const d = { win, id, path: initial.path || null, dirty: false, initial, kids: new Set() };
   const wcId = win.webContents.id;
   docs.set(wcId, d); lastActive = d;
+<<<<<<< HEAD
   if (d.path) { win.setRepresentedFilename(d.path); app.addRecentDocument(d.path); writeState({ last: d.path }); addRecent(d.path); closeHome(); }
   win.webContents.on('will-prevent-unload', (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler((det) => { const o = { backgroundColor: '#000000', autoHideMenuBar: true }; const ft = String((det && det.features) || ''); if (/alfs=1/.test(ft)) { const g = (k) => { const m = new RegExp(k + '=(-?\\d+)').exec(ft); return m ? +m[1] : null; }; const x = g('left'), y = g('top'), w = g('width'), h = g('height'); if (x != null && y != null && w && h) { Object.assign(o, { x, y, width: w, height: h, frame: false, hasShadow: false, enableLargerThanScreen: true, fullscreenable: false }); fsNext = { x, y, w, h }; } } if (det && det.frameName === 'alienlab-textstyle') { o.parent = win; o.backgroundColor = '#262626'; o.minimizable = false; o.fullscreenable = false; } return { action: 'allow', overrideBrowserWindowOptions: o }; });
@@ -279,6 +340,17 @@ function createWindow(initial) {
   win.once('ready-to-show', () => { if (!SMOKE) win.show(); });
   win.on('close', (e) => {
     if (!(d.dirty && !d.force)) { killKids(d); return; }
+=======
+  if (d.path) { win.setRepresentedFilename(d.path); app.addRecentDocument(d.path); writeState({ last: d.path }); }
+  win.webContents.on('will-prevent-unload', (e) => e.preventDefault());
+  win.webContents.setWindowOpenHandler((det) => { const o = { backgroundColor: '#000000', autoHideMenuBar: true }; const ft = String((det && det.features) || ''); if (/alfs=1/.test(ft)) { const g = (k) => { const m = new RegExp(k + '=(-?\\d+)').exec(ft); return m ? +m[1] : null; }; const x = g('left'), y = g('top'), w = g('width'), h = g('height'); if (x != null && y != null && w && h) { Object.assign(o, { x, y, width: w, height: h, frame: false, hasShadow: false }); fsNext = { x, y, w, h }; } } if (det && det.frameName === 'alienlab-textstyle') { o.parent = win; o.backgroundColor = '#262626'; o.minimizable = false; o.fullscreenable = false; } return { action: 'allow', overrideBrowserWindowOptions: o }; });
+  win.webContents.on('did-create-window', (child, det) => { child.webContents.on('will-prevent-unload', (e) => e.preventDefault());
+    try { const fb = child.getBounds(); log('子ウィンドウ', (det && det.frameName) || '', JSON.stringify(fb), 'fs=' + (fsNext ? 1 : 0)); if (!fsNext && det && /^alienlab-output-/.test(det.frameName || '')) { const dp = screen.getDisplayNearestPoint({ x: fb.x + Math.round(fb.width / 2), y: fb.y + Math.round(fb.height / 2) }); if (dp.id !== screen.getPrimaryDisplay().id) fsNext = { x: dp.bounds.x, y: dp.bounds.y, w: dp.bounds.width, h: dp.bounds.height }; } } catch {}
+    if (fsNext) { const fn = fsNext; fsNext = null; try { const disp = screen.getDisplayNearestPoint({ x: fn.x + Math.round(fn.w / 2), y: fn.y + Math.round(fn.h / 2) }); const fit = () => { try { if (child.isDestroyed()) return; child.setAlwaysOnTop(true, 'screen-saver'); child.setBounds(disp.bounds); child.setSimpleFullScreen(true); child.setBounds(disp.bounds); child.moveTop(); } catch {} }; fit(); child.once('ready-to-show', fit); setTimeout(fit, 400); setTimeout(fit, 1500); child.show(); } catch (e) { log('出力の全画面化に失敗', e.message); } } d.kids.add(child); child.on('closed', () => d.kids.delete(child)); });
+  win.on('focus', () => { lastActive = d; });
+  win.once('ready-to-show', () => { if (!SMOKE) win.show(); });
+  win.on('close', (e) => {
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
     if (d.dirty && !d.force) {
       e.preventDefault();
       const r = dialog.showMessageBoxSync(win, { type: 'warning', buttons: ['保存', '保存しない', 'キャンセル'], defaultId: 0, cancelId: 2, message: d.path ? nameOf(d.path) : '無題' });
@@ -287,8 +359,12 @@ function createWindow(initial) {
       else { quitting = false; clearTimeout(quitTimer); }
     }
   });
+<<<<<<< HEAD
   win.on('closed', () => { killKids(d); docs.delete(wcId); clearRecovery(d); if (lastActive === d) lastActive = [...docs.values()].filter((x) => !x.win.isDestroyed()).pop() || null; if (!docs.size) for (const w of BrowserWindow.getAllWindows()) { if (w !== homeWin && !w.isDestroyed()) { try { w.setAlwaysOnTop(false); w.destroy(); } catch {} } }
     if (!docs.size && ready && !quitting && !SMOKE) { if (IS_MAC) setTimeout(() => { if (!docs.size && !quitting) showHome(); }, 200); else showHome(); } });
+=======
+  win.on('closed', () => { for (const k of d.kids) { try { k.close(); } catch {} } docs.delete(wcId); clearRecovery(d); if (lastActive === d) lastActive = [...docs.values()].filter((x) => !x.win.isDestroyed()).pop() || null; });
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
   win.webContents.on('render-process-gone', (e, det) => log('画面が落ちた', det.reason));
   win.webContents.on('console-message', (e) => { const m = e.message || ''; if (SMOKE || /error/i.test(m)) log('console', m); });
   win.webContents.on('did-finish-load', () => win.webContents.executeJavaScript('VERSION').then((v) => { d.ver = v; log('画面の版', v, 'UI元', uiDir === BUNDLED ? 'bundled' : 'cache'); }).catch(() => {}));
@@ -303,6 +379,7 @@ function withRelative(json, file) {
   for (const m of Object.values(data.media || {})) if (m && m.path) m.rel = path.relative(dir, m.path).split(path.sep).join('/');
   return data;
 }
+<<<<<<< HEAD
 // プロジェクトは「パッケージ」（Logic の .logicx と同じ）：project.json と、スペースキー用の画面写真(QuickLook)が入る
 async function writeProject(file, text, win) {
   let st = null; try { st = await fsp.stat(file); } catch {}
@@ -320,6 +397,8 @@ async function writeProject(file, text, win) {
     }
   } catch (e) { log('プレビュー写真を作れない', e.message); }
 }
+=======
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
 async function writeAtomic(file, text) { const tmp = file + '.saving'; await fsp.writeFile(tmp, text); await fsp.rename(tmp, file); }
 async function doSave(d, json, saveAs, name) {
   let file = d.path;
@@ -328,15 +407,26 @@ async function doSave(d, json, saveAs, name) {
     if (r.canceled || !r.filePath) return { ok: false };
     const base = path.basename(r.filePath).replace(/\.alienlab(\.json)?$/i, '');
     let dir = path.dirname(r.filePath);
+<<<<<<< HEAD
     if (path.basename(dir) !== base) { dir = path.join(dir, base); } // 名前のフォルダを作り、その中にプロジェクトを入れる（バックアップも同じ場所に並ぶ）
     await fsp.mkdir(dir, { recursive: true });
+=======
+    if (path.basename(dir) !== base) { dir = path.join(dir, base); } // 名前のフォルダを作り、その中にプロジェクトと Backup を入れる
+    await fsp.mkdir(path.join(dir, 'Backup'), { recursive: true });
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
     stampFolder(dir);
     file = path.join(dir, base + '.' + EXT);
   }
   const data = withRelative(json, file); data.name = nameOf(file);
+<<<<<<< HEAD
   await writeProject(file, JSON.stringify(data, null, 1), d.win);
   stampIcon(file);
   d.path = file; d.dirty = false; d.win.setDocumentEdited(false); d.win.setRepresentedFilename(file); app.addRecentDocument(file); writeState({ last: file }); addRecent(file); clearRecovery(d); { const af = autoFile(file); if (af) try { fs.rmSync(af, { force: true }); } catch {} }
+=======
+  await writeAtomic(file, JSON.stringify(data, null, 1));
+  stampIcon(file);
+  d.path = file; d.dirty = false; d.win.setDocumentEdited(false); d.win.setRepresentedFilename(file); app.addRecentDocument(file); writeState({ last: file }); clearRecovery(d);
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
   log('保存', file);
   return { ok: true, path: file, name: nameOf(file) };
 }
@@ -345,7 +435,11 @@ ipcMain.on('al:initial', (e) => { const d = docOf(e); e.returnValue = d ? d.init
 ipcMain.on('al:version', (e) => { e.returnValue = app.getVersion(); });
 ipcMain.handle('al:save', async (e, json, saveAs, name) => { const d = docOf(e); if (!d) return { ok: false }; try { return await doSave(d, json, saveAs, name); } catch (err) { log('保存失敗', err.message); return { ok: false, error: err.message }; } });
 ipcMain.handle('al:open', async (e) => {
+<<<<<<< HEAD
   const d = docOf(e); const r = await dialog.showOpenDialog(d ? d.win : undefined, { properties: IS_MAC ? ['openFile', 'multiSelections'] : ['openDirectory', 'multiSelections'], filters: [{ name: 'Alien Lab', extensions: [EXT, 'json'] }] });
+=======
+  const d = docOf(e); const r = await dialog.showOpenDialog(d ? d.win : undefined, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Alien Lab', extensions: [EXT, 'json'] }] });
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
   if (!r.canceled) for (const f of r.filePaths) await openPath(f);
 });
 ipcMain.handle('al:new', () => { createWindow({}); });
@@ -354,6 +448,7 @@ ipcMain.handle('al:backup', async (e, json, name) => {
   try {
     if (!d.path) { const s = await doSave(d, json, false, name); if (!s.ok) return s; }
     const stamp = new Date(); const pad = (n) => String(n).padStart(2, '0');
+<<<<<<< HEAD
     const nm = nameOf(d.path), folder = path.join(path.dirname(d.path), `${nm}${BK_MARK}${stamp.getFullYear()}-${pad(stamp.getMonth() + 1)}-${pad(stamp.getDate())} ${pad(stamp.getHours())}${pad(stamp.getMinutes())}${pad(stamp.getSeconds())}.${EXT}`);
     await fsp.mkdir(path.dirname(folder), { recursive: true });
     // 素材は複製しない（容量がかさばるため）。元の場所を指したままにする。バックアップ自体も開けるプロジェクト
@@ -361,6 +456,16 @@ ipcMain.handle('al:backup', async (e, json, name) => {
     for (const m of Object.values(data.media || {})) if (m && m.path) { m.rel = path.relative(path.dirname(folder), m.path).split(path.sep).join('/'); n++; }
     data.name = nameOf(folder); await writeProject(folder, JSON.stringify(data, null, 1), d.win);
     stampIcon(folder);
+=======
+    const nm = nameOf(d.path), folder = path.join(path.dirname(d.path), 'Backup', `${nm} ${stamp.getFullYear()}-${pad(stamp.getMonth() + 1)}-${pad(stamp.getDate())} ${pad(stamp.getHours())}${pad(stamp.getMinutes())}${pad(stamp.getSeconds())}`);
+    await fsp.mkdir(path.join(folder, 'media'), { recursive: true });
+    const data = JSON.parse(json); let n = 0;
+    for (const [mname, m] of Object.entries(data.media || {})) {
+      if (!m || !m.path) continue;
+      try { await fsp.copyFile(m.path, path.join(folder, 'media', mname)); m.rel = 'media/' + mname; n++; } catch (err) { log('バックアップ: コピーできない', m.path, err.message); }
+    }
+    data.name = nm; await writeAtomic(path.join(folder, `${nm}.${EXT}`), JSON.stringify(data, null, 1));
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
     // 本体も保存しておく
     await doSave(d, json, false, name);
     log('バックアップ', folder, `素材 ${n}`);
@@ -378,7 +483,11 @@ ipcMain.handle('al:folder', async (e) => {
 function fitFs(win, b) {
   try { if (!win || win.isDestroyed()) return false;
     const disp = screen.getDisplayNearestPoint({ x: Math.round(b.x + b.w / 2), y: Math.round(b.y + b.h / 2) });
+<<<<<<< HEAD
     const fit = () => { try { if (win.isDestroyed()) return; win.setAlwaysOnTop(true, 'screen-saver'); if (IS_MAC) { /* Mac の全画面機能はメイン画面の Dock・メニューバーまで隠すので使わず、窓を画面ぴったりに置く */ if (isSfs(win)) sfs(win, false); win.setBounds(disp.bounds); } else { if (isSfs(win)) sfs(win, false); win.setBounds(disp.bounds); sfs(win, true); win.setBounds(disp.bounds); } win.moveTop(); } catch (err) { log('全画面化に失敗', err.message); } };
+=======
+    const fit = () => { try { if (win.isDestroyed()) return; win.setAlwaysOnTop(true, 'screen-saver'); if (win.isSimpleFullScreen()) win.setSimpleFullScreen(false); win.setBounds(disp.bounds); win.setSimpleFullScreen(true); win.setBounds(disp.bounds); win.moveTop(); } catch (err) { log('全画面化に失敗', err.message); } };
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
     fit(); setTimeout(fit, 500); log('出力窓を全画面化', disp.label || '', JSON.stringify(disp.bounds)); return true;
   } catch (err) { log('fitFs', err.message); return false; }
 }
@@ -392,10 +501,14 @@ ipcMain.handle('al:rec', async (e, buf, name) => {
 ipcMain.on('al:dirty', (e, v) => { const d = docOf(e); if (d) { d.dirty = !!v; d.win.setDocumentEdited(!!v); } });
 ipcMain.on('al:recovery', (e, json) => {
   const d = docOf(e); if (!d) return; const f = path.join(RECOVER(), d.id + '.json');
+<<<<<<< HEAD
   const af = autoFile(d.path);
   try { if (!json) { fs.rmSync(f, { force: true }); if (af) fs.rmSync(af, { force: true }); return; } fs.mkdirSync(RECOVER(), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ path: d.path, json })); } catch {}
   // 突然落ちたとき用：プロジェクトの中にも自動保存（保存すると消える）
   if (af) { try { fs.writeFileSync(af + '.tmp', json); fs.renameSync(af + '.tmp', af); } catch {} }
+=======
+  try { if (!json) { fs.rmSync(f, { force: true }); return; } fs.mkdirSync(RECOVER(), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ path: d.path, json })); } catch {}
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
 });
 ipcMain.on('al:close', (e) => { const d = docOf(e); if (d) { d.force = true; d.win.close(); if (quitting) setTimeout(() => app.quit(), 50); } });
 
@@ -415,6 +528,7 @@ async function copyDiag() {
 const send = (cmd) => { const w = BrowserWindow.getFocusedWindow(); const d = (w && !w.isDestroyed() && docs.get(w.webContents.id)) || lastActive; if (d && !d.win.isDestroyed()) d.win.webContents.send('al:menu', cmd); };
 function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
+<<<<<<< HEAD
     { label: 'Alien Lab', submenu: [{ role: 'about', label: 'Alien Lab について' }, { type: 'separator' }, { label: '設定…', accelerator: 'CmdOrCtrl+,', click: () => send('settings') }, { type: 'separator' }, { role: 'hide', label: 'Alien Lab を隠す' }, { role: 'hideOthers', label: 'ほかを隠す' }, { role: 'unhide', label: 'すべてを表示' }, { type: 'separator' }, { role: 'quit', label: 'Alien Lab を終了' }] },
     { label: 'ファイル', submenu: [
       { label: '新規', accelerator: 'CmdOrCtrl+N', click: () => { createWindow({}); closeHome(); } },
@@ -425,11 +539,27 @@ function buildMenu() {
       { label: '保存', accelerator: 'CmdOrCtrl+S', click: () => send('save') },
       { label: '別名で保存…', accelerator: 'Shift+CmdOrCtrl+S', click: () => send('saveAs') },
       { label: 'バックアップ', accelerator: 'Alt+CmdOrCtrl+B', click: () => send('backup') },
+=======
+    { label: 'Alien Lab', submenu: [{ role: 'about', label: 'Alien Lab について' }, { type: 'separator' }, { label: '設定…', accelerator: 'Cmd+,', click: () => send('settings') }, { type: 'separator' }, { role: 'hide', label: 'Alien Lab を隠す' }, { role: 'hideOthers', label: 'ほかを隠す' }, { role: 'unhide', label: 'すべてを表示' }, { type: 'separator' }, { role: 'quit', label: 'Alien Lab を終了' }] },
+    { label: 'ファイル', submenu: [
+      { label: '新規', accelerator: 'Cmd+N', click: () => createWindow({}) },
+      { label: '開く…', accelerator: 'Cmd+O', click: async () => { const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], filters: [{ name: 'Alien Lab', extensions: [EXT, 'json'] }] }); if (!r.canceled) for (const f of r.filePaths) await openPath(f); } },
+      { role: 'recentDocuments', label: '最近使った項目', submenu: [{ role: 'clearRecentDocuments', label: 'メニューを消去' }] },
+      { type: 'separator' },
+      { role: 'close', label: '閉じる' },
+      { label: '保存', accelerator: 'Cmd+S', click: () => send('save') },
+      { label: '別名で保存…', accelerator: 'Shift+Cmd+S', click: () => send('saveAs') },
+      { label: 'バックアップ', accelerator: 'Alt+Cmd+B', click: () => send('backup') },
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
     ] },
     { label: '編集', submenu: [{ role: 'undo', label: '取り消す' }, { role: 'redo', label: 'やり直す' }, { type: 'separator' }, { role: 'cut', label: 'カット' }, { role: 'copy', label: 'コピー' }, { role: 'paste', label: 'ペースト' }, { role: 'selectAll', label: 'すべてを選択' }] },
     { label: '表示', submenu: [{ role: 'togglefullscreen', label: 'フルスクリーン' }, { type: 'separator' }, { role: 'toggleDevTools', label: '開発者ツール' }] },
     { role: 'windowMenu', label: 'ウインドウ' },
+<<<<<<< HEAD
     { label: 'ヘルプ', submenu: [{ label: '診断情報をコピー', accelerator: 'Alt+CmdOrCtrl+D', click: () => copyDiag() }] },
+=======
+    { label: 'ヘルプ', submenu: [{ label: '診断情報をコピー', accelerator: 'Alt+Cmd+D', click: () => copyDiag() }] },
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
   ]));
 }
 
@@ -440,6 +570,7 @@ app.on('open-file', (e, file) => { e.preventDefault(); if (ready) openPath(file)
 app.on('activate', () => { if (!docs.size && ready) startDocs(); });
 app.on('before-quit', () => {
   quitting = true; clearTimeout(quitTimer);
+<<<<<<< HEAD
   for (const d of docs.values()) killKids(d);
   // 何かが閉じるのを邪魔しても、確認待ち（未保存）がなければ数秒で必ず終了する
   quitTimer = setTimeout(() => { if (quitting && ![...docs.values()].some((x) => x.dirty && !x.force)) { log('強制終了（閉じ待ち）'); try { applyShellUpdate(); remote.close(); } catch {} app.exit(0); } }, 4000);
@@ -473,6 +604,15 @@ ipcMain.handle('home:new', () => { createWindow({}); closeHome(); });
 ipcMain.handle('home:dialog', async () => { const r = await dialog.showOpenDialog(homeWin, { properties: IS_MAC ? ['openFile', 'multiSelections'] : ['openDirectory', 'multiSelections'], filters: [{ name: 'Alien Lab', extensions: [EXT, 'json'] }] }); if (!r.canceled) for (const f of r.filePaths) await openPath(f); });
 ipcMain.handle('home:version', () => { try { return verOf(fs.readFileSync(path.join(uiDir, 'index.html'), 'utf8')); } catch { return app.getVersion(); } });
 
+=======
+  for (const d of docs.values()) for (const k of d.kids) { try { if (!k.isDestroyed()) { k.setAlwaysOnTop(false); k.destroy(); } } catch {} }
+  // 何かが閉じるのを邪魔しても、確認待ち（未保存）がなければ数秒で必ず終了する
+  quitTimer = setTimeout(() => { if (quitting && ![...docs.values()].some((x) => x.dirty && !x.force)) { log('強制終了（閉じ待ち）'); try { applyShellUpdate(); remote.close(); } catch {} app.exit(0); } }, 4000);
+});
+app.on('window-all-closed', () => { if (SMOKE) app.quit(); });
+app.on('will-quit', () => { applyShellUpdate(); remote.close(); });
+
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
 async function startDocs() {
   if (pendingOpen.length) { for (const f of pendingOpen.splice(0)) await openPath(f); return; }
   // 落ちたときの続き
@@ -480,20 +620,36 @@ async function startDocs() {
   for (const f of rec) {
     try { const r = JSON.parse(fs.readFileSync(path.join(RECOVER(), f), 'utf8')); fs.rmSync(path.join(RECOVER(), f), { force: true });
       let media = {}; try { media = r.path ? await resolveMedia(r.path, JSON.parse(r.json)) : {}; } catch {}
+<<<<<<< HEAD
       const w = createWindow({ path: r.path, text: r.json, media, name: r.path ? nameOf(r.path) : '無題', dirty: r.dirty !== false }); log(String(f).startsWith('swap-') ? '更新後に開き直し' : '復旧', r.path || '無題');
     } catch {}
   }
   if (docs.size) return;
   if (SMOKE) { createWindow({ sample: true }); return; }
   showHome(); writeState({ launched: true });
+=======
+      const w = createWindow({ path: r.path, text: r.json, media, name: r.path ? nameOf(r.path) : '無題', dirty: true }); log('復旧', r.path || '無題');
+    } catch {}
+  }
+  if (docs.size) return;
+  const st = readState();
+  if (st.last && fs.existsSync(st.last)) { await openPath(st.last); return; }
+  createWindow({ sample: !st.launched }); writeState({ launched: true });
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
 }
 
 app.whenReady().then(async () => {
   const bcDisp = () => { for (const w of BrowserWindow.getAllWindows()) { try { w.webContents.send('al:displays'); } catch {} } };
   screen.on('display-added', bcDisp); screen.on('display-removed', bcDisp); screen.on('display-metrics-changed', bcDisp);
+<<<<<<< HEAD
   log('起動', app.getVersion(), 'build ' + BUILD_NO, bundlePath(), process.argv.slice(1).join(' '));
   // アイコン（アプリ・プロジェクトファイル）が古いまま残るのを防ぐ：版が変わったら Launch Services に登録し直す
   try { if (app.isPackaged && IS_MAC) { const mk = path.join(USER(), 'icon-ver'); let old = ''; try { old = fs.readFileSync(mk, 'utf8'); } catch {} if (old !== app.getVersion()) { const bp = bundlePath(); const ls = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'; try { fs.utimesSync(bp, new Date(), new Date()); } catch {} execFile(ls, ['-f', '-R', bp], () => { try { fs.writeFileSync(mk, app.getVersion()); } catch {} log('アイコン情報を更新'); try { for (const p of [...(readState().recent || []), readState().last].filter(Boolean)) if (fs.existsSync(p)) { stampIcon(p); if (isProjectFolder(p)) stampFolder(path.dirname(p)); } } catch {} }); } } } catch {}
+=======
+  log('起動', app.getVersion(), bundlePath(), process.argv.slice(1).join(' '));
+  // アイコン（アプリ・プロジェクトファイル）が古いまま残るのを防ぐ：版が変わったら Launch Services に登録し直す
+  try { if (app.isPackaged) { const mk = path.join(USER(), 'icon-ver'); let old = ''; try { old = fs.readFileSync(mk, 'utf8'); } catch {} if (old !== app.getVersion()) { const bp = bundlePath(); const ls = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'; try { fs.utimesSync(bp, new Date(), new Date()); } catch {} execFile(ls, ['-f', '-R', bp], () => { try { fs.writeFileSync(mk, app.getVersion()); } catch {} log('アイコン情報を更新'); }); } } } catch {}
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
   chooseUI(); registerProtocol(); buildMenu();
   const ok = new Set(['media', 'midi', 'midiSysex', 'fullscreen', 'local-fonts', 'clipboard-read', 'clipboard-sanitized-write', 'window-management', 'speaker-selection', 'pointerLock', 'keyboardLock']);
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(ok.has(perm)));
@@ -524,8 +680,13 @@ async function smokeTest() {
     const tmp = path.join(app.getPath('temp'), 'smoke-' + Date.now() + '.' + EXT);
     d.path = tmp;
     const s = await wc.executeJavaScript('saveProject(false)');
+<<<<<<< HEAD
     out('save', { ok: s, exists: fs.existsSync(path.join(tmp, 'project.json')), bytes: fs.existsSync(path.join(tmp, 'project.json')) ? fs.statSync(path.join(tmp, 'project.json')).size : 0 });
     const media = await wc.executeJavaScript(`(async()=>{ const r=await fetch(APP.mediaURL(${JSON.stringify(path.join(tmp, "project.json"))}),{headers:{Range:'bytes=0-9'}}); return {status:r.status, len:(await r.arrayBuffer()).byteLength}; })()`);
+=======
+    out('save', { ok: s, exists: fs.existsSync(tmp), bytes: fs.existsSync(tmp) ? fs.statSync(tmp).size : 0 });
+    const media = await wc.executeJavaScript(`(async()=>{ const r=await fetch(APP.mediaURL(${JSON.stringify(tmp)}),{headers:{Range:'bytes=0-9'}}); return {status:r.status, len:(await r.arrayBuffer()).byteLength}; })()`);
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
     out('media-range', media);
     out('remote', remote.srv);
     // 素材ファイルの音が Web Audio に流れるか（alien:// が同じ出どころとして扱われるか）
@@ -539,12 +700,21 @@ async function smokeTest() {
     out('audio', audio);
     // バックアップ → バックアップを開く
     await wc.executeJavaScript('doBackup()'); await new Promise((r) => setTimeout(r, 500));
+<<<<<<< HEAD
     const bdir = path.dirname(tmp); let bk = { ok: false };
     try { const f = fs.readdirSync(bdir).filter((x) => x.startsWith(nameOf(tmp) + BK_MARK)).sort().pop(); const folder = path.join(bdir, f);
       const hasMedia = !fs.existsSync(path.join(folder, 'media')) && fs.statSync(folder).isDirectory();
       const pj = folder; const data = JSON.parse(fs.readFileSync(path.join(folder, 'project.json'), 'utf8'));
       const resolved = await resolveMedia(pj, data);
       bk = { ok: hasMedia && resolved['smoke-tone.wav'] === data.media['smoke-tone.wav'].path, rel: data.media['smoke-tone.wav'] && data.media['smoke-tone.wav'].rel };
+=======
+    const bdir = path.join(path.dirname(tmp), 'Backup'); let bk = { ok: false };
+    try { const f = fs.readdirSync(bdir).filter((x) => x.startsWith(nameOf(tmp))).sort().pop(); const folder = path.join(bdir, f);
+      const hasMedia = fs.existsSync(path.join(folder, 'media', 'smoke-tone.wav'));
+      const pj = path.join(folder, nameOf(tmp) + '.' + EXT); const data = JSON.parse(fs.readFileSync(pj, 'utf8'));
+      const resolved = await resolveMedia(pj, data);
+      bk = { ok: hasMedia && resolved['smoke-tone.wav'] === path.join(folder, 'media', 'smoke-tone.wav'), rel: data.media['smoke-tone.wav'] && data.media['smoke-tone.wav'].rel };
+>>>>>>> d35afd2 (プレビュー下の台本/聞き取り切替ボタンを削除)
     } catch (e) { bk.error = e.message; }
     out('backup', bk);
     // 出力ウィンドウ（プロジェクター用）
