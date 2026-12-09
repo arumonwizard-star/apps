@@ -743,7 +743,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.92.0';
+const VERSION = '0.92.1';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -2264,7 +2264,7 @@ function eqCurve(p, n){
   if(B[7].on) add('lowpass',B[7].freq,20*Math.log10(Math.max(.1,B[7].q)),0,Math.round(B[7].slope/12));
   const g=p.gain||0; for(let i=0;i<n;i++) tot[i]+=g; return tot;
 }
-function eqBlockFor(cueId, fxId){ for(const r of running.values()) if(r.cue.id===cueId && r.player && r.player.ax) for(const b of r.player.ax.blocks) if(b.fx && b.fx.id===fxId) return b; return null; }
+function eqBlockFor(cueId, fxId){ const B=GBUS.get(cueId); if(B) for(const b of B.blocks) if(b.fx && b.fx.id===fxId) return b; for(const r of running.values()) if(r.cue.id===cueId && r.player && r.player.ax) for(const b of r.player.ax.blocks) if(b.fx && b.fx.id===fxId) return b; return null; }
 function eqBandPos(b, W, H){ const x=fx2x(b.freq,W); const y = (b.type==='hp'||b.type==='lp') ? g2y(0,H) : g2y(b.gain,H); return [x,y]; }
 function drawEQ(cv, c, f, big){
   const p=normalizeEq(f.p); const dpr=devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; if(!W||!H) return;
