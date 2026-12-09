@@ -357,6 +357,7 @@ function openCn(){ const el=$('cn'); const draw=()=>{ el.innerHTML='<div style="
     const it=e.target.closest('[data-i]'); if(it){ bi=+it.dataset.i; S.v=-1; S.lv=-1; draw(); } }; }
 $('st').addEventListener('click',openCn); $('dot').addEventListener('click',openCn);
 setStatus(); renderList(); poll();
+setTimeout(function(){ try{ const sc=$('scr'), cs=getComputedStyle(sc); const m=`D:${(S.list&&S.list.v)||'-'} r${document.querySelectorAll('.row').length} s${cs.display[0]}${(sc.style.backgroundColor||'').replace(/rgb|\s|\(|\)/g,'')} l${getComputedStyle($('lgt')).display[0]} e${$('ed').style.display[0]||'-'} ok${S.ok?1:0}`; const i=new Image(); i.src=base()+'/alien/api/poll?id=diag'+(Date.now()%997)+'&nm=ERR&md='+encodeURIComponent(m.slice(0,40))+'&v=0&lv=0&fv=0'; }catch(e){} }, 4000);
 </script>
 <div id="scr"></div><div id="lgt"></div>
 </body>
