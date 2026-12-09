@@ -135,7 +135,7 @@ def al_own_ips():
     return ips
 
 
-AL_CMDS = ("go", "stop", "panic", "pause", "prev", "next", "ph", "fire", "bo")
+AL_CMDS = ("go", "stop", "panic", "pause", "prev", "next", "ph", "fire", "bo", "ed")
 
 
 class AlienMixin:
@@ -318,7 +318,7 @@ class AlienMixin:
             if j.get("c") in AL_CMDS:
                 with al_cond:
                     AL["seq"] += 1
-                    AL["cmds"].append({"seq": AL["seq"], "c": j["c"], "id": str(j.get("id") or "")[:40], "from": str(j.get("from") or "")[:30], "at": time.time()})
+                    AL["cmds"].append({"seq": AL["seq"], "c": j["c"], "id": str(j.get("id") or "")[:40], "from": str(j.get("from") or "")[:30], "v": str(j.get("v") or "")[:4000], "at": time.time()})
                     del AL["cmds"][:-50]
                     al_cond.notify_all()
             return self._al_send(204)

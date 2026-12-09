@@ -158,11 +158,11 @@ async function alien(req, res, url, p, okKey) {
   if (p === '/alien/api/cmd' && req.method === 'POST') {
     if (!okKey && !local) { res.writeHead(403).end(); return; }
     const b = await alRaw(req, 1e4); let j = {}; try { j = JSON.parse(b); } catch {}
-    const ok = ['go', 'stop', 'panic', 'pause', 'prev', 'next', 'ph', 'fire', 'bo'];
+    const ok = ['go', 'stop', 'panic', 'pause', 'prev', 'next', 'ph', 'fire', 'bo', 'ed'];
     const nn = typeof j.n === 'string' ? j.n.slice(0, 12) : ''; AL.seenN = AL.seenN || new Map(); const tn = Date.now(); for (const [k, t] of AL.seenN) if (tn - t > 15000) AL.seenN.delete(k);
     if (ok.includes(j.c) && !(nn && AL.seenN.has(nn))) {
       if (nn) AL.seenN.set(nn, tn);
-      AL.cmds.push({ seq: ++AL.seq, c: j.c, id: typeof j.id === 'string' ? j.id.slice(0, 40) : '', from: String(j.from || '').slice(0, 30), at: Date.now() });
+      AL.cmds.push({ seq: ++AL.seq, c: j.c, id: typeof j.id === 'string' ? j.id.slice(0, 40) : '', from: String(j.from || '').slice(0, 30), v: typeof j.v === 'string' ? j.v.slice(0, 4000) : '', at: Date.now() });
       if (AL.cmds.length > 50) AL.cmds.splice(0, AL.cmds.length - 50);
       alWake(AL.waitM);
     }
