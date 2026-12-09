@@ -743,7 +743,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.90.0';
+const VERSION = '0.91.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1403,15 +1403,20 @@ function buildAudioGraph(p, el, c, node){
   rebuildChain(p, c);
 }
 function setP(param, v){ if(!isFinite(v)) return; if(Math.abs(param.value-v)>1e-4) param.setTargetAtTime(v, actx.currentTime, 0.02); }
-const afxKey = (c) => c.afx.filter(f=>f.on && AFX[f.type]).map(f=>f.id).join('|');
+function ancGroups(c){ const out=[]; for(let x=parentOf(c); x; x=parentOf(x)) if(x.type==='group') out.push(x); return out; }
+const effAfx = (c) => [...(c.afx||[]), ...ancGroups(c).flatMap(g=>g.afx||[])];
+const effVfx = (c) => [...(c.vfx||[]), ...ancGroups(c).flatMap(g=>g.vfx||[])];
+function grpGain(c){ let m=1; for(const g of ancGroups(c)) m*=dbToGain(+g.volume||0)*(g.muM?0:1); return m; }
+function grpLR(c,s){ let d=0; for(const g of ancGroups(c)) d+=(+g['lv'+s]||0); return d; }
+const afxKey = (c) => effAfx(c).filter(f=>f.on && AFX[f.type]).map(f=>f.id).join('|');
 function rebuildChain(p, c){
   const ax=p.ax; try{ ax.chainIn.disconnect(); }catch(e){}
   ax.blocks.forEach(b=>{ try{ b.dispose(); }catch(e){} });
-  ax.blocks = c.afx.filter(f=>f.on && AFX[f.type]).map(f=>{ const b=AFX_MAKE[f.type](actx, f.p); b.fx=f; b.update(f.p, true); return b; });
+  ax.blocks = effAfx(c).filter(f=>f.on && AFX[f.type]).map(f=>{ const b=AFX_MAKE[f.type](actx, f.p); b.fx=f; b.update(f.p, true); return b; });
   let prev=ax.chainIn; for(const b of ax.blocks){ prev.connect(b.in); prev=b.out; } prev.connect(ax.chainOut); ax.key=afxKey(c);
 }
 function applyFx(p, c){ const ax=p.ax; if(!ax||!actx) return; if((c.outPair||0)!==p.pair) routeOut(p, p.gain, c.outPair||0); if(ax.key!==afxKey(c)) rebuildChain(p, c);
-  for(const b of ax.blocks) b.update(b.fx.p); setP(ax.pan.pan, clamp(c.pan,-1,1)); setP(ax.gL.gain, dbToGain((c.lvL||0)+(c.inL||0)+(c.xpL||0))*chOn(c,'L')); setP(ax.gR.gain, dbToGain((c.lvR||0)+(c.inR||0)+(c.xpR||0))*chOn(c,'R')); }
+  for(const b of ax.blocks) b.update(b.fx.p); setP(ax.pan.pan, clamp(c.pan,-1,1)); setP(ax.gL.gain, dbToGain((c.lvL||0)+(c.inL||0)+(c.xpL||0)+grpLR(c,'L'))*chOn(c,'L')); setP(ax.gR.gain, dbToGain((c.lvR||0)+(c.inR||0)+(c.xpR||0)+grpLR(c,'R'))*chOn(c,'R')); }
 const disc = (...ns) => ns.forEach(n=>{ try{ n.disconnect(); }catch(e){} });
 function dryWet(ctx){ const i=ctx.createGain(), o=ctx.createGain(), dry=ctx.createGain(), w=ctx.createGain(); i.connect(dry); dry.connect(o); w.connect(o); return {i,o,dry,w}; }
 function setNow(param, v, first){ if(first) param.value=v; else setP(param, v); }
@@ -1488,10 +1493,10 @@ function cssFx(f){ const p=f.p;
     case 'shadow': return `drop-shadow(0 ${p.distance}px ${p.blur}px rgba(0,0,0,${p.opacity/100}))`;
   } return null; }
 function applyVfx(p, c){
-  const key = JSON.stringify(c.vfx); if(p.vfxKey===key) { if(p.grainEl) p.grainEl.style.backgroundPosition=`${Math.random()*200|0}px ${Math.random()*200|0}px`; return; }
+  const VF=effVfx(c); const key = JSON.stringify(VF); if(p.vfxKey===key) { if(p.grainEl) p.grainEl.style.backgroundPosition=`${Math.random()*200|0}px ${Math.random()*200|0}px`; return; }
   p.vfxKey=key; disposeSvgf(p); p.svgf=[];
   const parts=[]; let vg=null, gr=null;
-  for(const f of c.vfx){ if(!f.on || !VFX[f.type]) continue;
+  for(const f of VF){ if(!f.on || !VFX[f.type]) continue;
     const css=cssFx(f); if(css){ parts.push(css); continue; }
     if(f.type==='vignette'){ vg=f; continue; } if(f.type==='grain'){ gr=f; continue; }
     const body=svgFilterBody(f); if(body){ const id='svgf'+(svgfSeq++); const el=document.createElementNS(svgNS,'filter'); el.setAttribute('id',id); el.setAttribute('x','-20%'); el.setAttribute('y','-20%'); el.setAttribute('width','140%'); el.setAttribute('height','140%'); el.setAttribute('color-interpolation-filters','sRGB'); el.innerHTML=body; fxDefs().appendChild(el); p.svgf.push(el); parts.push(`url(#${id})`); } }
@@ -1525,7 +1530,7 @@ function softMask(S,w,h){ if(!(S.l||S.r||S.t||S.b)) return 'none'; const g=Math.
 /* ---- Mesh Warp (WebGL) ---- */
 const MESH_RES=40;
 const HSL_BANDS=[['red','赤',0],['orange','オレンジ',30],['yellow','黄',60],['green','緑',120],['aqua','水色',180],['blue','青',240],['purple','紫',275],['magenta','マゼンタ',315]].map(([k,l,h])=>[k,h,l]);
-function hslFx(c){ return (c&&c.vfx||[]).find(f=>f.on&&f.type==='hsl'&&HSL_BANDS.some(([k])=>(+f.p[k+'H']||0)||(+f.p[k+'S']||0)||(+f.p[k+'L']||0))) || null; }
+function hslFx(c){ return (c?effVfx(c):[]).find(f=>f.on&&f.type==='hsl'&&HSL_BANDS.some(([k])=>(+f.p[k+'H']||0)||(+f.p[k+'S']||0)||(+f.p[k+'L']||0))) || null; }
 function makeGL(p){
   const cv=document.createElement('canvas'); cv.style.display='block'; const gl=cv.getContext('webgl',{premultipliedAlpha:false,alpha:true}); if(!gl){ log('WebGL が使えないため Mesh Warp を表示できません'); toast('✕ WebGL', true); return null; }
   const sh=(t,src)=>{ const o=gl.createShader(t); gl.shaderSource(o,src); gl.compileShader(o); return o; };
@@ -1991,7 +1996,7 @@ let lvShowIn=true;
 function applyPlayer(r, a){
   const p=r.player, c=r.cue, m=envelope(r,a);
   const ea = (c.env&&c.env.length) ? dbToGain(envAt(c.env, p.el&&p.el.currentTime!=null ? p.el.currentTime : a, c.envSmooth)) : 1;
-  if(p.gain && actx) p.gain.gain.setTargetAtTime(dbToGain(p.level+(c.trim||0))*m*ea*(c.muM?0:1)*(c.type==='mic'&&c.micRelay===false?0:1), actx.currentTime, 0.015);
+  if(p.gain && actx) p.gain.gain.setTargetAtTime(dbToGain(p.level+(c.trim||0))*m*ea*grpGain(c)*(c.muM?0:1)*(c.type==='mic'&&c.micRelay===false?0:1), actx.currentTime, 0.015);
   if(p.ax) applyFx(p, c);
   const aop = (p.layer && p.kind!=='text' && (c.animOn || r.outSpec)) ? visAnim(p,c,a,r) : 1;
   if(p.kind==='text' && p.layer) textAnim(p, c, a, r); // 先に決めておく（遅れて1コマだけ全開で出るチカつき防止）
@@ -2484,7 +2489,7 @@ function tabsFor(c){
     case 'light': return [...base,'Levels','Curves'];
     case 'fade': { const t=tgt(c), ty=t&&t.type; const au=(ty==='audio'||ty==='mic'), vi=(ty==='image'||ty==='text'||ty==='camera'||ty==='video'); return [...base, ...(au||ty==='video'||!ty||(!au&&!vi)?['Audio Levels']:[]), ...(vi||!ty||(!au&&!vi)?['Geometry','Effects']:[]), 'Fade Curve']; }
     case 'network': case 'midi': case 'midifile': case 'timecode': return ['Settings','Basics','Triggers'];
-    case 'group': return c.flat ? [...base,'Timeline','I/O','Geometry','Effects','Animation'] : [...base,'Timeline'];
+    case 'group': return [...base,'Timeline','Audio Levels','Effects'];
     case 'script': return [...base,'Script'];
     case 'stop': return [...base,'Animation'];
     default: return base;
@@ -2900,7 +2905,7 @@ function knobSvg(d,v){ const t=clamp(knobPos(d,v),0,1), a0=-135, a=a0+270*t, R=2
   const [px,py]=pt(a,13);
   return `<svg viewBox="0 0 52 52" width="52" height="52"><path d="${arc(a0,135)}" stroke="#141310" stroke-width="5" fill="none" stroke-linecap="round"/>${t>0.002?`<path d="${arc(a0,a)}" stroke="#e8c53a" stroke-width="5" fill="none" stroke-linecap="round"/>`:''}<circle cx="26" cy="26" r="15" fill="url(#kng)" stroke="#000" stroke-opacity=".6"/><line x1="26" y1="26" x2="${px.toFixed(2)}" y2="${py.toFixed(2)}" stroke="#2a2618" stroke-width="2.4" stroke-linecap="round"/><defs><linearGradient id="kng" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e7e2d4"/><stop offset="1" stop-color="#8f8879"/></linearGradient></defs></svg>`; }
 function fxSliderVal(d,pos){ return d.log ? Math.round(d.min*Math.pow(d.max/d.min,pos/1000)) : +pos; }
-const fxKinds=c=>c.type==='video'?['v','a']:['audio','mic','fade'].includes(c.type)?['a']:['v'];
+const fxKinds=c=>c.type==='video'||c.type==='group'?['v','a']:['audio','mic','fade'].includes(c.type)?['a']:['v'];
 const fxLists=c=>fxKinds(c).map(k=>[k,k==='v'?c.vfx:c.afx]);
 function fxFind(c,id){ for(const [kind,list] of [['v',c.vfx||[]],['a',c.afx||[]]]){ const f=list.find(x=>x.id===id); if(f) return {kind,list,f,DEF:kind==='v'?VFX:AFX}; } return null; }
 const hslSel={};
