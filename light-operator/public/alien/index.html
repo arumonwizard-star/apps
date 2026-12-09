@@ -743,7 +743,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.94.1';
+const VERSION = '0.95.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -2060,12 +2060,22 @@ function finishAction(r){
   if(holds){ r.phase='hold'; r.holdAt=now(); if(r.player && r.player.el && r.player.kind==='video') r.player.el.pause(); }
   else stopRun(r);
 }
+let stopHard=false; const TAILS=new Set();
+function fxTail(c){ let t=0; for(const f of (c.afx||[])){ if(!f.on) continue; const P=f.p||{};
+    if(f.type==='reverb') t=Math.max(t,(+P.decay||2.5)+(+P.predelay||0)/1000+0.3);
+    else if(f.type==='delay'){ const fb=clamp((+P.feedback||0)/100,0,0.95); const n=fb>0.01?Math.log(0.001)/Math.log(fb):1; t=Math.max(t,Math.min(15,(+P.time||350)/1000*(n+1))); }
+    else if(f.type==='chorus') t=Math.max(t,0.15); }
+  return t; }
 function stopRun(r){
   if(!running.has(r.id)) return;
   running.delete(r.id);
   const p=r.player;
   if(p && p.mic) micStop(p);
-  if(p){ if(p.el && p.el.pause){ try{ p.el.pause(); }catch(e){} } if(p.gain){ try{ p.gain.disconnect(); }catch(e){} } if(p.ax) p.ax.blocks.forEach(b=>{ try{ b.dispose(); }catch(e){} }); disposeSvgf(p); if(p.layer) p.layer.remove(); }
+  if(p){ if(p.el && p.el.pause){ try{ p.el.pause(); }catch(e){} }
+    const tail = (!stopHard && panicT0==null && p.ax && p.gain && actx) ? fxTail(r.cue) : 0;
+    const kill=()=>{ TAILS.delete(kill); if(p.gain){ try{ p.gain.disconnect(); }catch(e){} } if(p.ax) p.ax.blocks.forEach(b=>{ try{ b.dispose(); }catch(e){} }); };
+    if(tail>0){ TAILS.add(kill); setTimeout(kill, tail*1000+200); } else kill();
+    disposeSvgf(p); if(p.layer) p.layer.remove(); }
   if(r.cue.type==='group') for(const x of [...running.values()]) if(isDesc(r.cue,x.cue)) stopRun(x);
 }
 function togglePause(r){
@@ -2073,7 +2083,7 @@ function togglePause(r){
   if(r.phase==='paused'){ const d=t-r.pausedAt; r.t0+=d; r.actStart+=d; r.phase=r.prevPhase; if(r.player&&r.player.el&&r.player.el.play&&r.player.kind!=='image') r.player.el.play().catch(()=>{}); log(`再開: ${cueLabel(r.cue)}`); }
   else { r.prevPhase=r.phase; r.phase='paused'; r.pausedAt=t; if(r.player&&r.player.el&&r.player.el.pause) r.player.el.pause(); log(`一時停止: ${cueLabel(r.cue)}`); }
 }
-function hardStop(){ for(const r of [...running.values()]) stopRun(r); pending=[]; if(panicT0!=null) phonesAllOff(0); panicT0=null; panicMult=1; $('btnPanic').classList.remove('on'); log('すべて停止'); render(); }
+function hardStop(){ stopHard=true; try{ for(const r of [...running.values()]) stopRun(r); } finally { stopHard=false; } [...TAILS].forEach(k=>k()); pending=[]; if(panicT0!=null) phonesAllOff(0); panicT0=null; panicMult=1; $('btnPanic').classList.remove('on'); log('すべて停止'); render(); }
 function escKey(){ panic(); }
 function panic(){
   if(panicT0!=null){ hardStop(); toast('■'); return; }
