@@ -130,6 +130,7 @@ button{font:inherit;color:inherit;border:0;background:none;touch-action:manipula
   <div class="list" id="list"></div>
 </div>
 <div class="gobar"><button class="go" data-c="go">GO</button></div>
+<script>window.addEventListener('error',function(e){try{var m=(e.message||'')+'@'+(e.lineno||'');var i=new Image();i.src='/alien/api/poll?id=diag'+(Date.now()%997)+'&nm=ERR&md='+encodeURIComponent(('ERR:'+m).slice(0,38))+'&v=0&lv=0&fv=0';}catch(_){}});</script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

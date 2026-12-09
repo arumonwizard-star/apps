@@ -743,7 +743,7 @@ body.inspOut #insp{display:none}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.93.0';
+const VERSION = '0.94.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1353,18 +1353,26 @@ function beginAction(r, t){
   }
 }
 function mediaActDur(c){
+  if(c.type==='stop') return (c.animOut&&c.animOut!=='none') ? (+c.animOutDur||0) : 0;
   if(c.type!=='audio' && c.type!=='video') return c.duration;
-  if(isImage(c)) return 0;
+  if(isImage(c)) return +c.duration||0;
   const md = c.mediaDur || 0; const end = c.endOff>0 ? Math.min(c.endOff, md||c.endOff) : md;
   const seg = Math.max(0, end - c.startOff); if(c.loop===0) return Infinity;
   return seg * Math.max(1,c.loop) / (c.rate||1);
 }
 function groupDur(c){
+  if(c.grpLen>0) return c.grpLen;
   if(!c.children || !c.children.length) return 0;
   const d = c.children.map(ch=>ch.preWait + actDur(ch));
   return Math.max(0,...d);
 }
-function actEditable(c){ return ['wait','fade','text','light','phone'].includes(c.type) || ((c.type==='audio'||c.type==='video') && !isImage(c) && c.mediaDur>0); }
+function actEditable(c){ return true; }
+function setActTime(c, v){ if(!isFinite(v) || v<0) return false; if(Math.abs(v-actDur(c))<1e-6) return false; snapshot();
+  if(c.type==='group'){ let natural=0; { const L=c.grpLen; c.grpLen=0; natural=groupDur(c); c.grpLen=L; } c.grpLen = Math.abs(v-natural)<1e-6 ? 0 : v; }
+  else if(c.type==='stop'){ if(v>0){ if(!c.animOut||c.animOut==='none') c.animOut='fade'; c.animOutDur=v; } else c.animOut='none'; }
+  else if((c.type==='audio'||c.type==='video') && !isImage(c)){ if(c.loop===0) c.loop=1; const rate=c.rate||1, loops=Math.max(1,c.loop||1), md=c.mediaDur||Infinity; c.endOff=Math.min(md, (c.startOff||0)+v*rate/loops); }
+  else c.duration=v;
+  return true; }
 function actDur(c){ return c.type==='group' ? groupDur(c) : mediaActDur(c); }
 
 function makePlayer(c){
@@ -2030,11 +2038,11 @@ function applyPlayer(r, a){
 function isDone(r, a){
   const c=r.cue;
   switch(c.type){
-    case 'audio': case 'video': return isImage(c) ? true : (r.player ? r.player.done : true);
+    case 'audio': case 'video': return isImage(c) ? (c.duration>0 ? a>=c.duration : true) : (r.player ? r.player.done : true);
     case 'text': return c.duration>0 ? a>=c.duration : true;
-    case 'camera': case 'mic': return true;
+    case 'camera': case 'mic': return c.duration>0 ? a>=c.duration : true;
     case 'timecode': return c.duration>0 && a>=c.duration;
-    case 'group': return a>0.02 && !groupBusy(c);
+    case 'group': if(c.grpLen>0){ if(a>=c.grpLen){ for(const x of [...running.values()]) if(x!==r && isDesc(c,x.cue)) stopRun(x); return true; } return false; } return a>0.02 && !groupBusy(c);
     default: return a >= c.duration;
   }
 }
@@ -2048,7 +2056,7 @@ function finishAction(r){
   if(r.chain && c.cont==='auto-follow' && panicT0==null){ const n=sequenceAfter(c.id); if(n) fire(n,true); }
   if(r.fade){ r.fade.forEach(f=>{ if(c.stopWhenDone) stopRun(f.tr); }); }
   const grpHold = c.type==='group' && [...running.values()].some(x=>x!==r && isDesc(c,x.cue));
-  const holds = grpHold || r.player && ( (c.type==='video' && (isImage(c) || c.holdLast)) || (c.type==='text' && !(c.duration>0)) || c.type==='camera' || c.type==='mic' );
+  const holds = grpHold || r.player && ( (c.type==='video' && ((isImage(c) && !(c.duration>0)) || (!isImage(c) && c.holdLast))) || (c.type==='text' && !(c.duration>0)) || ((c.type==='camera' || c.type==='mic') && !(c.duration>0)) );
   if(holds){ r.phase='hold'; r.holdAt=now(); if(r.player && r.player.el && r.player.kind==='video') r.player.el.pause(); }
   else stopRun(r);
 }
@@ -2538,7 +2546,7 @@ function drawTL(c){
   let step=1; for(const s of [0.1,0.25,0.5,1,2,5,10,30,60]){ step=s; if(s*tlZoom>=50) break; }
   let ticks=''; for(let t=0;t<=span+1e-6;t+=step) ticks+=`<div class="tltick" style="left:${t*tlZoom}px"><i>${fmtTick(t,step)}</i></div>`;
   const col=ch=>ch.color||({audio:'#3f8f5a',video:'#3b6fd8',text:'#8a5bd1',camera:'#2f8f9b',fade:'#c78a2a',wait:'#6b7280',phone:'#c0548a',light:'#c9b13a'}[ch.type]||'#5b6b8f');
-  const gEnd=Math.max(0,...kids.map((ch,i)=>st[i]+(isFinite(dur[i])?dur[i]:0)));
+  const gEnd=groupDur(c);
   host.innerHTML=`<div class="tlbar"><span class="segb"><button data-tz="-1">−</button><button data-tz="1">＋</button></span></div>
   <div class="tlwrap"><div class="tllab" style="width:${LBL}px"><div class="tlrl"></div><div class="tlname tlsum"><span class="tlsw" style="background:${col(c)}"></span><span class="tlno">${esc(c.number||'')}</span><span class="tlnm">${esc(dispName(c)||'Group')}</span></div>${kids.map(ch=>`<div class="tlname"><span class="tlsw" style="background:${col(ch)}"></span><span class="tlic">${ICON[ch.type]||''}</span><span class="tlno">${esc(ch.number||'')}</span><span class="tlnm" title="${esc(cueLabel(ch))}">${esc(dispName(ch))}</span></div>`).join('')}</div>
   <div class="tlscroll"><div class="tlin" style="width:${W}px"><div class="tlrl">${ticks}</div>
@@ -2688,6 +2696,7 @@ function tabBody(c, tab){
       ${target}
       ${field('', `<select class="sel2" data-k="cont">
           ${Object.entries(CONT_LABEL).map(([k,l])=>`<option value="${k}"${c.cont===k?' selected':''}>${l[0]}</option>`).join('')}</select>`)}
+      ${field('Action', `<input class="in time" data-act-in value="${esc(fmt(actDur(c)))}" spellcheck="false">`)}
       ${c.type==='fade' ? field('', chk('stopWhenDone', c.stopWhenDone, 'Stop target when done')) : ''}
       ${field('', chk('armed', c.armed, 'Armed') + '<span style="width:14px"></span>' + chk('flagged', c.flagged, 'Flagged') + '<span style="width:14px"></span>' + chk('locked', c.locked, '🔒 Locked'))}
     </div><div>
@@ -3690,7 +3699,7 @@ rowsEl.addEventListener('dblclick', e=>{
   const row=cell.closest('.row'); row.draggable=false; const c=find(row.dataset.id); const k=cell.dataset.edit;
   const TK=(k==='preWait'||k==='postWait'||k==='action'); cell.innerHTML = `<input class="inl${TK?' r':''}" value="${esc(k==='action'?fmt(actDur(c)):TK?fmt(c[k]):k==='name'?dispName(c):k==='snd'?sndLabel(c):k==='pg'?c.page:c[k])}" spellcheck="false">`;
   const i=cell.querySelector('input'); i.focus(); i.select(); let done=false;
-  const commit=(ok)=>{ if(done) return; done=true; if(ok && k==='snd'){ const m=toHalf(i.value).trim().toUpperCase().match(/^([A-Z]*)\s*(\d*)$/); if(m){ const cat=m[1], no=m[2]||(cat?String(nextSnd(cat)):''); if(cat!==c.sndCat||no!==c.sndNo){ snapshot(); c.sndCat=cat; c.sndNo=no; } } save(); render(); return; } if(ok && k==='pg'){ const v=toHalf(i.value).trim(); if(v!==c.page){ snapshot(); c.page=v; } save(); render(); return; } if(ok){ const v = k==='number'? toHalf(i.value).trim() : TK ? parseTime(i.value) : i.value; if(k==='name'){ if(v!==dispName(c)){ snapshot(); c.name=v; } } else if(k==='action'){ if(isFinite(v) && v>=0 && Math.abs(v-actDur(c))>1e-6){ snapshot(); if(c.type==='audio'||c.type==='video'){ const md=c.mediaDur||Infinity; c.endOff=Math.min(md, (c.startOff||0)+v*(c.rate||1)); } else c.duration=v; } } else if(v!==c[k]){ snapshot(); c[k]=v; } } save(); render(); };
+  const commit=(ok)=>{ if(done) return; done=true; if(ok && k==='snd'){ const m=toHalf(i.value).trim().toUpperCase().match(/^([A-Z]*)\s*(\d*)$/); if(m){ const cat=m[1], no=m[2]||(cat?String(nextSnd(cat)):''); if(cat!==c.sndCat||no!==c.sndNo){ snapshot(); c.sndCat=cat; c.sndNo=no; } } save(); render(); return; } if(ok && k==='pg'){ const v=toHalf(i.value).trim(); if(v!==c.page){ snapshot(); c.page=v; } save(); render(); return; } if(ok){ const v = k==='number'? toHalf(i.value).trim() : TK ? parseTime(i.value) : i.value; if(k==='name'){ if(v!==dispName(c)){ snapshot(); c.name=v; } } else if(k==='action'){ setActTime(c, v); } else if(v!==c[k]){ snapshot(); c[k]=v; } } save(); render(); };
   i.addEventListener('keydown', ev=>{ if(ev.isComposing) return; if(ev.key==='Enter'){ev.preventDefault();commit(true);} if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();commit(false);} });
   i.addEventListener('blur', ()=>commit(true));
 });
@@ -3757,6 +3766,7 @@ const NUMERIC = new Set(['bgPad','d3Shade','d3Shine','d3Light','d3Bevel','d3Beve
 const TIMES = new Set(['preWait','duration','postWait','startOff','endOff']);
 function commitField(el){
   const c=find(ibody.dataset.cue); if(!c) return;
+  if(el.hasAttribute&&el.hasAttribute('data-act-in')){ const v=parseTime(el.value); if(setActTime(c,v)) save(); setTimeout(()=>{ render(); renderInspector(); },0); return; }
   if(el.dataset.mk){ const M=getMap(c), path=el.dataset.mk.split('.'); let v=parseFloat(toHalf(el.value)); if(isNaN(v)) { renderInspector(); return; }
     if(['scale','sx','sy'].includes(path[0])) v=clamp(v,1,2000); if(path[0]==='soft') v = path[1]==='gamma' ? clamp(v,0.3,5) : Math.max(0,v); let o=M; for(let i=0;i<path.length-1;i++) o=o[path[i]]; const last=path[path.length-1];
     if(o[last]!==v){ snapshot(); o[last]=v; save(); } setTimeout(render,0); return; }
@@ -4289,7 +4299,7 @@ async function rmFrame(){
   if(APP){ try{ APP.remote.frame(await blob.arrayBuffer()); }catch(e){} return; }
   await fetch('/alien/api/frame',{method:'POST', body:blob}).catch(()=>{});
 }
-function setRmDevs(d){ if(!Array.isArray(d)) return; const k=JSON.stringify(d); if(k===RM.devKey) return; RM.devKey=k; RM.devs=d; buildPhones(); if(!$('mRemote').classList.contains('hide')) renderRemote(); if(find(selected)&&find(selected).type==='phone') renderInspector(); }
+function setRmDevs(d){ if(!Array.isArray(d)) return; d.forEach(x=>{ if(x&&x.nm==='ERR'&&x.md&&!RM['e'+x.md]){ RM['e'+x.md]=1; console.error('phone error '+x.md); log('スマホのエラー: '+x.md); } }); d=d.filter(x=>x&&x.nm!=='ERR'); const k=JSON.stringify(d); if(k===RM.devKey) return; RM.devKey=k; RM.devs=d; buildPhones(); if(!$('mRemote').classList.contains('hide')) renderRemote(); if(find(selected)&&find(selected).type==='phone') renderInspector(); }
 function identDev(id){ const P=phoneDsc[id]=Object.assign({},phoneScene,{scr:{t:'color',color:'#ffffff'},light:'off',fade:0,bright:100,seq:++SCN}); RM.lastLiveKey=''; setTimeout(()=>{ if(phoneDsc[id]===P){ delete phoneDsc[id]; SCN++; RM.lastLiveKey=''; } },1500); }
 function setRmPhones(n){ if(RM.phones===n) return; const was=RM.phones; RM.phones=n; const b=$('btnRemote'); if(b){ b.classList.toggle('on', n>0); $('rmCount').textContent = n>0 ? n : ''; }
   if(n>was) log(`スマホ連携: ${n}台が接続`); else if(n<was) log(`スマホ連携: ${n}台`); if(!$('mRemote').classList.contains('hide')) renderRemote(); }
