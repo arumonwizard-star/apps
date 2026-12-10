@@ -753,7 +753,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.98.1';
+const VERSION = '0.98.2';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -2596,11 +2596,12 @@ function drawTL(c){
   let ticks=''; for(let t=0;t<=span+1e-6;t+=step) ticks+=`<div class="tltick" style="left:${t*tlZoom}px"><i>${fmtTick(t,step)}</i></div>`;
   const col=ch=>ch.color||({audio:'#3f8f5a',video:'#3b6fd8',text:'#8a5bd1',camera:'#2f8f9b',fade:'#c78a2a',wait:'#6b7280',phone:'#c0548a',light:'#c9b13a'}[ch.type]||'#5b6b8f');
   const gEnd=(()=>{ const L=c.loop; c.loop=1; const v=groupDur(c); c.loop=L; return isFinite(v)?v:0; })();
-  host.innerHTML=`<div class="tlbar"><span class="segb"><button data-tz="-1">−</button><button data-tz="1">＋</button></span><span class="segb" style="margin-left:8px"><button data-tlplay="1" style="width:auto;padding:0 10px">▶</button><button data-tlcut="1" style="width:auto;padding:0 10px" title="カット">✂</button><button data-tldel="1" style="width:auto;padding:0 10px" title="削除">🗑</button></span></div>
-  <div class="tlwrap"><div class="tllab" style="width:${LBL}px"><div class="tlrl"></div><div class="tlname tlsum"><span class="tlsw" style="background:${col(c)}"></span><span class="tlno">${esc(c.number||'')}</span><span class="tlnm">${esc(dispName(c)||'Group')}</span></div>${kids.map(ch=>`<div class="tlname"><span class="tlsw" style="background:${col(ch)}"></span><span class="tlic">${ICON[ch.type]||''}</span><span class="tlno">${esc(ch.number||'')}</span><span class="tlnm" title="${esc(cueLabel(ch))}">${esc(dispName(ch))}</span></div>`).join('')}</div>
+  const LANES=(()=>{ if(!c.tlPack) return kids.map((_,i)=>[i]); const ord=kids.map((_,i)=>i).sort((a,b)=>st[a]-st[b]); const ends=[], out=[]; for(const i of ord){ const e=st[i]+(isFinite(dur[i])?dur[i]:1e9); let L=ends.findIndex(x=>x<=st[i]+1e-6); if(L<0){ L=ends.length; ends.push(0); out.push([]); } ends[L]=e; out[L].push(i); } return out.length?out:[[]]; })();
+  host.innerHTML=`<div class="tlbar"><span class="segb"><button data-tz="-1">−</button><button data-tz="1">＋</button></span><span class="segb" style="margin-left:8px"><button data-tlplay="1" style="width:auto;padding:0 10px">▶</button><button data-tlcut="1" style="width:auto;padding:0 10px" title="カット">✂</button><button data-tldel="1" style="width:auto;padding:0 10px" title="削除">🗑</button></span><span class="segb" style="margin-left:8px"><button data-tlpack="1" class="${c.tlPack?'on':''}" style="width:auto;padding:0 10px" title="重ならないものを同じ段に詰める">詰める</button></span></div>
+  <div class="tlwrap"><div class="tllab" style="width:${LBL}px"><div class="tlrl"></div><div class="tlname tlsum"><span class="tlsw" style="background:${col(c)}"></span><span class="tlno">${esc(c.number||'')}</span><span class="tlnm">${esc(dispName(c)||'Group')}</span></div>${LANES.map((ln,li)=> c.tlPack ? `<div class="tlname"><span class="tlsw" style="background:#5b6b8f"></span><span class="tlnm">${li+1}</span></div>` : (ch=>`<div class="tlname"><span class="tlsw" style="background:${col(ch)}"></span><span class="tlic">${ICON[ch.type]||''}</span><span class="tlno">${esc(ch.number||'')}</span><span class="tlnm" title="${esc(cueLabel(ch))}">${esc(dispName(ch))}</span></div>`)(kids[ln[0]])).join('')}</div>
   <div class="tlscroll"><div class="tlin" style="width:${W}px"><div class="tlrl">${ticks}</div>
   <div class="tllane tlsum"><div class="tlreg sum" style="left:0;width:${Math.max(6,gEnd*tlZoom)}px;--rc:${col(c)}"><span>${esc(dispName(c)||'Group')}</span></div></div>
-  ${kids.map((ch,i)=>{ const d=isFinite(dur[i])?dur[i]:Math.max(1,span-st[i]); return `<div class="tllane" data-i="${i}"><div class="tlclip tlreg${isFinite(dur[i])?'':' inf'}${tlSel.has(ch.id)?' sel':''}" data-i="${i}" style="left:${st[i]*tlZoom}px;width:${Math.max(6,d*tlZoom)}px;--rc:${col(ch)}"><span>${esc(cueLabel(ch))}</span>${edit&&isFinite(dur[i])?'<b class="tll"></b><b class="tlh"></b>':''}</div></div>`; }).join('')}
+  ${LANES.map((ln,li)=>`<div class="tllane" data-ln="${li}">`+ln.map(i=>{ const ch=kids[i]; const d=isFinite(dur[i])?dur[i]:Math.max(1,span-st[i]); return `<div class="tlclip tlreg${isFinite(dur[i])?'':' inf'}${tlSel.has(ch.id)?' sel':''}" data-i="${i}" style="left:${st[i]*tlZoom}px;width:${Math.max(6,d*tlZoom)}px;--rc:${col(ch)}"><span>${esc(cueLabel(ch))}</span>${edit&&isFinite(dur[i])?'<b class="tll"></b><b class="tlh"></b>':''}</div>`; }).join('')+'</div>').join('')}
   <div class="tlph" id="tlph"></div><div class="tlpos" id="tlpos"></div></div></div></div>`;
   const LVS=tlLevels(c);
   const sc0=host.querySelector('.tlscroll'); if(tlScroll[c.id]!=null) sc0.scrollLeft=tlScroll[c.id];
@@ -2662,6 +2663,7 @@ function drawTL(c){
       tlSel.clear(); base.forEach(x=>tlSel.add(x)); host.querySelectorAll('.tlclip').forEach(el=>{ const q=el.getBoundingClientRect(); const hit=q.right>l&&q.left<r&&q.bottom>t&&q.top<b; if(hit) tlSel.add(kids[+el.dataset.i].id); el.classList.toggle('sel', tlSel.has(kids[+el.dataset.i].id)); }); };
     const up=()=>{ box.remove(); removeEventListener('pointermove',mv); removeEventListener('pointerup',up); host.querySelectorAll('.tlclip').forEach(el=>el.classList.toggle('sel', tlSel.has(kids[+el.dataset.i].id))); };
     addEventListener('pointermove',mv); addEventListener('pointerup',up); mv(e); }));
+  const packB=host.querySelector('[data-tlpack]'); if(packB) packB.onclick=()=>{ packB.blur(); snapshot(); c.tlPack=!c.tlPack; save(); drawTL(c); };
   const cutB=host.querySelector('[data-tlcut]'); if(cutB) cutB.onclick=()=>{ cutB.blur(); tlSplit(c); };
   const delB=host.querySelector('[data-tldel]'); if(delB) delB.onclick=()=>{ delB.blur(); tlDelete(c); };
 }
