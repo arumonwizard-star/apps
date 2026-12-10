@@ -51,6 +51,22 @@ func videoURL(_ u: URL?) -> URL? {
     return nil
 }
 
+// 再生リストの ID（一覧のページ、またはリストの中の動画のページ）
+func playlistID(_ u: URL?) -> String? {
+    guard let u = u, let host = u.host?.lowercased(), host.hasSuffix("youtube.com") else { return nil }
+    guard u.path == "/watch" || u.path == "/playlist" else { return nil }
+    let v = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "list" })?.value
+    return (v?.isEmpty == false) ? v : nil
+}
+
+struct Entry { let id: String; let title: String; let duration: Double? }
+
+func durationText(_ d: Double?) -> String {
+    guard let d = d, d > 0 else { return "" }
+    let t = Int(d.rounded()); let h = t / 3600, m = (t % 3600) / 60, sec = t % 60
+    return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
+}
+
 func cleanName(_ t: String) -> String {
     var s = t
     if let r = s.range(of: #"^\(\d+\)\s*"#, options: .regularExpression) { s.removeSubrange(r) }
@@ -86,6 +102,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var running: Process?
     var jobProgress: Double = 0
     var pageLoading = false
+    var listLoading = false
+    var failCount = 0
+    var picker: NSWindow?
+    var pickerBoxes: [NSButton] = []
+    var pickerAll = NSButton()
+    var pickerCount = NSTextField(labelWithString: "")
     var editingAddress = false
 
     var binDir: URL { Bundle.main.resourceURL!.appendingPathComponent("bin") }
@@ -320,7 +342,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     func urlChanged() {
         if !editingAddress { address.stringValue = webView.url?.absoluteString ?? "" }
-        let ok = videoURL(webView.url) != nil
+        let ok = videoURL(webView.url) != nil || playlistID(webView.url) != nil
         audioBtn.isEnabled = ok; videoBtn.isEnabled = ok
         if let u = webView.url, u.scheme?.hasPrefix("http") == true { UserDefaults.standard.set(u.absoluteString, forKey: "lastURL") }
     }
@@ -329,7 +351,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     func refreshIndicator() {
         doneTimer?.invalidate(); doneTimer = nil
         let saving = running != nil || !queue.isEmpty
-        let busy = saving || pageLoading
+        let busy = saving || pageLoading || listLoading
         if saving {
             let n = queue.count + (running != nil ? 1 : 0)
             let pct = Int((jobProgress * 100).rounded())
@@ -337,18 +359,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             hudLabel.textColor = .white
             spinner.isHidden = false
             setBar(max(0.03, jobProgress), color: .systemBlue)
-        } else if pageLoading {
+        } else if pageLoading || listLoading {
             hudLabel.stringValue = "読み込み中"
             hudLabel.textColor = .white
             spinner.isHidden = false
-            setBar(max(0.05, webView.estimatedProgress), color: .systemBlue)
+            setBar(listLoading ? 0.3 : max(0.05, webView.estimatedProgress), color: .systemBlue)
         }
         if busy {
             if hud.alphaValue < 0.5 && hudTimer == nil {
                 hudTimer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: false) { [weak self] _ in
                     guard let self = self else { return }
                     self.hudTimer = nil
-                    guard self.running != nil || !self.queue.isEmpty || self.pageLoading else { return }
+                    guard self.running != nil || !self.queue.isEmpty || self.pageLoading || self.listLoading else { return }
                     self.spinner.startAnimation(nil)
                     self.fade(1)
                 }
@@ -387,7 +409,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         doneTimer = Timer.scheduledTimer(withTimeInterval: color == .white ? 2.0 : 4.0, repeats: false) { [weak self] _ in
             guard let self = self else { return }
             self.doneTimer = nil
-            if self.running == nil && self.queue.isEmpty && !self.pageLoading { self.fade(0) } else { self.refreshIndicator() }
+            if self.running == nil && self.queue.isEmpty && !self.pageLoading && !self.listLoading { self.fade(0) } else { self.refreshIndicator() }
         }
     }
 
@@ -428,11 +450,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     func askSave(_ kind: Kind) {
         window.makeFirstResponder(webView)
+        guard picker == nil, !listLoading else { return }
+        if let pl = playlistID(webView.url) { loadPlaylist(pl, kind); return }
         guard let u = videoURL(webView.url) else { return }
+        askSaveOne(kind, url: u, name: cleanName(webView.title ?? ""))
+    }
+
+    func askSaveOne(_ kind: Kind, url u: URL, name: String) {
         let panel = NSSavePanel()
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
-        let name = cleanName(webView.title ?? "")
         let key = kind == .audio ? "audioDir" : "videoDir"
         if kind == .audio {
             panel.allowedContentTypes = [UTType.wav]
@@ -448,6 +475,241 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             UserDefaults.standard.set(dest.deletingLastPathComponent(), forKey: key)
             self.queue.append(Job(kind: kind, url: u, dest: dest))
             log("予約: \(kind == .audio ? "音声" : "映像") \(u.absoluteString) → \(dest.path)")
+            self.jobProgress = 0
+            self.refreshIndicator()
+            self.startNext()
+        }
+    }
+
+    func finishBatch(_ lastError: String?) {
+        let n = failCount
+        failCount = 0
+        if n == 0 { flash("保存完了", .white) }
+        else if n == 1, let e = lastError { flash(e, .systemRed) }
+        else { flash("\(n)件 保存失敗", .systemRed) }
+    }
+
+    // MARK: 再生リスト
+    func loadPlaylist(_ list: String, _ kind: Kind) {
+        // リストの中の動画のページなら、そのページのアドレスのまま渡す（おまかせミックスにも対応）
+        var target = "https://www.youtube.com/playlist?list=\(list)"
+        if let u = webView.url, u.path == "/watch",
+           let v = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "v" })?.value, !v.isEmpty {
+            target = "https://www.youtube.com/watch?v=\(v)&list=\(list)"
+        }
+        let currentID = videoURL(webView.url).flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "v" })?.value }
+        listLoading = true
+        refreshIndicator()
+        exportCookies { [weak self] cookieFile in
+            guard let self = self else { return }
+            let deno = self.binDir.appendingPathComponent("deno").path
+            var args = ["--flat-playlist", "-J", "--no-warnings", "--no-config", "--yes-playlist",
+                        "--js-runtimes", "deno:\(deno)"]
+            if let c = cookieFile { args += ["--cookies", c.path] }
+            args.append(target)
+            let p = Process()
+            p.executableURL = self.ytdlp
+            p.arguments = args
+            var env = ProcessInfo.processInfo.environment
+            env["PATH"] = self.binDir.path + ":/usr/bin:/bin"
+            p.environment = env
+            let out = Pipe(), err = Pipe()
+            p.standardOutput = out; p.standardError = err
+            log("一覧の読み込み: \(target)")
+            DispatchQueue.global(qos: .userInitiated).async {
+                var title = "", entries: [Entry] = []
+                if (try? p.run()) != nil {
+                    var data = Data()
+                    let errData = err.fileHandleForReading
+                    DispatchQueue.global().async { _ = errData.readDataToEndOfFile() }
+                    data = out.fileHandleForReading.readDataToEndOfFile()
+                    p.waitUntilExit()
+                    if let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                        title = (j["title"] as? String) ?? ""
+                        for e in (j["entries"] as? [[String: Any]]) ?? [] {
+                            guard let id = e["id"] as? String, !id.isEmpty else { continue }
+                            let t = (e["title"] as? String) ?? ""
+                            if t == "[Private video]" || t == "[Deleted video]" { continue }
+                            entries.append(Entry(id: id, title: t.isEmpty ? id : t, duration: e["duration"] as? Double))
+                        }
+                    }
+                }
+                if let c = cookieFile { try? FileManager.default.removeItem(at: c) }
+                DispatchQueue.main.async {
+                    self.listLoading = false
+                    log("一覧: \(title)（\(entries.count)件）")
+                    if entries.isEmpty { self.flash("読み込み失敗", .systemRed); return }
+                    self.refreshIndicator()
+                    self.showPicker(title: title, entries: entries, kind: kind, currentID: currentID)
+                }
+            }
+        }
+    }
+
+    func showPicker(title: String, entries: [Entry], kind: Kind, currentID: String?) {
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 580, height: 560), styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        w.minSize = NSSize(width: 420, height: 320)
+        let root = NSView(); w.contentView = root
+
+        let head = NSTextField(labelWithString: title.isEmpty ? "再生リスト" : title)
+        head.font = .systemFont(ofSize: 15, weight: .semibold)
+        head.lineBreakMode = .byTruncatingTail
+        head.translatesAutoresizingMaskIntoConstraints = false
+
+        pickerAll = NSButton(checkboxWithTitle: "すべて", target: self, action: #selector(pickerToggleAll))
+        pickerAll.state = .on
+        pickerAll.refusesFirstResponder = true
+        pickerAll.translatesAutoresizingMaskIntoConstraints = false
+
+        let stack = NSStackView(); stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 2
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        pickerBoxes = []
+        var currentRow: NSView?
+        for (i, e) in entries.enumerated() {
+            let row = NSView(); row.translatesAutoresizingMaskIntoConstraints = false
+            let b = NSButton(checkboxWithTitle: e.title, target: self, action: #selector(pickerChanged))
+            b.state = .on; b.tag = i; b.refusesFirstResponder = true
+            b.lineBreakMode = .byTruncatingTail
+            b.translatesAutoresizingMaskIntoConstraints = false
+            b.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            if e.id == currentID { b.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold); currentRow = row }
+            let d = NSTextField(labelWithString: durationText(e.duration))
+            d.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular); d.textColor = .secondaryLabelColor
+            d.translatesAutoresizingMaskIntoConstraints = false
+            d.setContentHuggingPriority(.required, for: .horizontal)
+            d.setContentCompressionResistancePriority(.required, for: .horizontal)
+            row.addSubview(b); row.addSubview(d)
+            NSLayoutConstraint.activate([
+                row.heightAnchor.constraint(equalToConstant: 24),
+                b.leadingAnchor.constraint(equalTo: row.leadingAnchor),
+                b.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+                d.leadingAnchor.constraint(greaterThanOrEqualTo: b.trailingAnchor, constant: 10),
+                d.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+                d.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            ])
+            stack.addArrangedSubview(row)
+            row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+            pickerBoxes.append(b)
+        }
+        let doc = FlippedView(); doc.translatesAutoresizingMaskIntoConstraints = false
+        doc.addSubview(stack)
+        let scroll = NSScrollView(); scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.hasVerticalScroller = true; scroll.drawsBackground = false; scroll.borderType = .noBorder
+        scroll.documentView = doc
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: doc.leadingAnchor, constant: 4),
+            stack.trailingAnchor.constraint(equalTo: doc.trailingAnchor, constant: -8),
+            stack.topAnchor.constraint(equalTo: doc.topAnchor, constant: 4),
+            stack.bottomAnchor.constraint(equalTo: doc.bottomAnchor, constant: -4),
+            doc.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
+            doc.trailingAnchor.constraint(equalTo: scroll.contentView.trailingAnchor),
+            doc.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
+        ])
+
+        pickerCount.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        pickerCount.textColor = .secondaryLabelColor
+        pickerCount.translatesAutoresizingMaskIntoConstraints = false
+        let cancel = NSButton(title: "キャンセル", target: self, action: #selector(pickerCancel))
+        cancel.keyEquivalent = "\u{1b}"
+        let save = NSButton(title: kind == .audio ? "音声保存" : "映像保存", target: self, action: #selector(pickerSave))
+        save.keyEquivalent = "\r"
+        save.identifier = NSUserInterfaceItemIdentifier(kind == .audio ? "audio" : "video")
+        [cancel, save].forEach { $0.bezelStyle = .rounded; $0.translatesAutoresizingMaskIntoConstraints = false }
+
+        let sep1 = NSBox(); sep1.boxType = .separator; sep1.translatesAutoresizingMaskIntoConstraints = false
+        let sep2 = NSBox(); sep2.boxType = .separator; sep2.translatesAutoresizingMaskIntoConstraints = false
+        [head, pickerAll, sep1, scroll, sep2, pickerCount, cancel, save].forEach { root.addSubview($0) }
+        NSLayoutConstraint.activate([
+            head.topAnchor.constraint(equalTo: root.topAnchor, constant: 16),
+            head.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 18),
+            head.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -18),
+            pickerAll.topAnchor.constraint(equalTo: head.bottomAnchor, constant: 12),
+            pickerAll.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 18),
+            sep1.topAnchor.constraint(equalTo: pickerAll.bottomAnchor, constant: 8),
+            sep1.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 14),
+            sep1.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -14),
+            scroll.topAnchor.constraint(equalTo: sep1.bottomAnchor, constant: 4),
+            scroll.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 14),
+            scroll.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -10),
+            sep2.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: 4),
+            sep2.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 14),
+            sep2.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -14),
+            save.topAnchor.constraint(equalTo: sep2.bottomAnchor, constant: 12),
+            save.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -14),
+            save.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16),
+            cancel.trailingAnchor.constraint(equalTo: save.leadingAnchor, constant: -8),
+            cancel.centerYAnchor.constraint(equalTo: save.centerYAnchor),
+            pickerCount.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 18),
+            pickerCount.centerYAnchor.constraint(equalTo: save.centerYAnchor),
+        ])
+        pickerEntries = entries
+        pickerTitle = title
+        picker = w
+        pickerChanged()
+        window.beginSheet(w)
+        if let r = currentRow {
+            DispatchQueue.main.async { w.layoutIfNeeded(); r.scrollToVisible(r.bounds.insetBy(dx: 0, dy: -60)) }
+        }
+    }
+    var pickerEntries: [Entry] = []
+    var pickerTitle = ""
+
+    @objc func pickerToggleAll() {
+        let allOn = pickerBoxes.allSatisfy { $0.state == .on }
+        pickerBoxes.forEach { $0.state = allOn ? .off : .on }
+        pickerChanged()
+    }
+    @objc func pickerChanged() {
+        let n = pickerBoxes.filter { $0.state == .on }.count
+        pickerAll.allowsMixedState = true
+        pickerAll.state = n == pickerBoxes.count ? .on : (n == 0 ? .off : .mixed)
+        pickerCount.stringValue = "\(n)／\(pickerBoxes.count)件"
+        (picker?.contentView?.subviews.first { ($0 as? NSButton)?.keyEquivalent == "\r" } as? NSButton)?.isEnabled = n > 0
+    }
+    func closePicker() {
+        if let p = picker { window.endSheet(p); p.orderOut(nil) }
+        picker = nil; pickerBoxes = []
+    }
+    @objc func pickerCancel() { closePicker() }
+    @objc func pickerSave(_ sender: NSButton) {
+        let kind: Kind = sender.identifier?.rawValue == "audio" ? .audio : .video
+        let chosen = pickerBoxes.filter { $0.state == .on }.map { pickerEntries[$0.tag] }
+        let listName = cleanName(pickerTitle.isEmpty ? "再生リスト" : pickerTitle)
+        closePicker()
+        guard !chosen.isEmpty else { return }
+        if chosen.count == 1, let u = URL(string: "https://www.youtube.com/watch?v=\(chosen[0].id)") {
+            askSaveOne(kind, url: u, name: cleanName(chosen[0].title)); return
+        }
+        // 保存先（その中にリスト名のフォルダを作る）
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true; panel.canChooseFiles = false
+        panel.canCreateDirectories = true; panel.allowsMultipleSelection = false
+        panel.prompt = "保存"
+        let key = kind == .audio ? "audioDir" : "videoDir"
+        panel.directoryURL = UserDefaults.standard.url(forKey: key) ?? home.appendingPathComponent(kind == .audio ? "Music" : "Movies")
+        panel.beginSheetModal(for: window) { [weak self] r in
+            guard let self = self, r == .OK, let base = panel.url else { return }
+            UserDefaults.standard.set(base, forKey: key)
+            let fm = FileManager.default
+            let folder = base.appendingPathComponent(listName, isDirectory: true)
+            do { try fm.createDirectory(at: folder, withIntermediateDirectories: true) }
+            catch { log("フォルダを作れず: \(error)"); self.flash("保存失敗", .systemRed); return }
+            let ext = kind == .audio ? "wav" : "mp4"
+            var used = Set<String>()
+            var added = 0
+            for e in chosen {
+                guard let u = URL(string: "https://www.youtube.com/watch?v=\(e.id)") else { continue }
+                let base = cleanName(e.title)
+                var name = base, k = 2
+                while used.contains(name.lowercased()) { name = "\(base) (\(k))"; k += 1 }
+                used.insert(name.lowercased())
+                let dest = folder.appendingPathComponent("\(name).\(ext)")
+                if fm.fileExists(atPath: dest.path) { continue }   // 保存済みは飛ばす（途中から再開できる）
+                self.queue.append(Job(kind: kind, url: u, dest: dest))
+                added += 1
+            }
+            log("予約: 再生リスト \(listName) \(added)件 → \(folder.path)")
+            if added == 0 { self.flash("保存完了", .white); return }
             self.jobProgress = 0
             self.refreshIndicator()
             self.startNext()
@@ -565,11 +827,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                     if result {
                         log("完了: \(job.dest.path)")
                         self.jobProgress = 1
-                        if self.queue.isEmpty { self.flash("保存完了", .white) } else { self.refreshIndicator() }
+                        if self.queue.isEmpty { self.finishBatch(nil) } else { self.refreshIndicator() }
                     } else {
                         log("失敗（終了コード \(proc.terminationStatus)）")
+                        self.failCount += 1
                         let msg = errText.contains("Sign in") || errText.contains("confirm") ? "保存失敗 ログインが必要" : "保存失敗"
-                        if self.queue.isEmpty { self.flash(msg, .systemRed) } else { self.refreshIndicator() }
+                        if self.queue.isEmpty { self.finishBatch(msg) } else { self.refreshIndicator() }
                     }
                     self.startNext()
                     if !self.window.isVisible && self.running == nil && self.queue.isEmpty { NSApp.terminate(nil) }
