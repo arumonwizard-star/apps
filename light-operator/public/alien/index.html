@@ -457,7 +457,7 @@ input.hslr::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;
 
 .show .toolbar,.show .insp,.show .split{display:none}
 .rmbtn{position:relative;width:auto!important;padding:0 8px!important;gap:5px;display:inline-flex;align-items:center;border:1px solid #5fb0ff66!important;border-radius:6px}.rmlbl{font-size:11.5px;font-weight:600}.rmbtn.on{color:#5fb0ff}#rmCount{position:absolute;right:-2px;top:-3px;font-size:10.3px;font-weight:700;color:#5fb0ff}
-.rmstat{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13.7px}.rmdot{width:9px;height:9px;border-radius:50%;background:#e5484d}.rmdot.ok{background:#4a9eff}
+.rmoff.on{background:#4a9eff;color:#fff;border-color:#4a9eff}.rmstat{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13.7px}.rmdot{width:9px;height:9px;border-radius:50%;background:#e5484d}.rmdot.ok{background:#4a9eff}
 .rmurl{display:flex;gap:14px;align-items:center;margin:10px 0;padding:10px;background:#1c1d20;border-radius:8px}.rmqr svg{display:block;border-radius:4px}
 .rmbig{font-size:17.1px!important;font-weight:700;color:#fff!important}
 .rmtxt{font-family:var(--uif);font-variant-numeric:tabular-nums;font-size:12.5px;color:#ddd;word-break:break-all;margin:6px 0 8px;user-select:all}
@@ -753,7 +753,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.99.3';
+const VERSION = '0.99.4';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -4426,7 +4426,7 @@ function qrSVG(text, px){ const M=qrMatrix(text); if(!M) return ''; const n=M.le
 /*__AL_SRV__*/
 let SRV = window.__AL_SRV || null;
 const RM = { devs:[], devKey:'', phones:0, since:-1, lastList:'', lastLiveKey:'', lastPost:0, lastFrame:0, posting:false, fcv:null, ok:false };
-function remoteURLs(){ if(!SRV) return []; const u=[]; const lan=(SRV.lan||[]).slice().sort((a,b)=>(/\/\/192\.168\./.test(b)?1:0)-(/\/\/192\.168\./.test(a)?1:0)); lan.forEach(b=>u.push(b+'/alien')); if(SRV.url) u.push(SRV.url); if(SRV.tunnel) u.push(SRV.tunnel.replace(/\/$/,'')+'/alien'+(SRV.key?'?key='+encodeURIComponent(SRV.key):'')); return u; }
+function remoteURLs(){ if(!SRV) return []; const u=[]; if(SRV.url) u.push(SRV.url); const lan=(SRV.lan||[]).slice().sort((a,b)=>(/\/\/192\.168\./.test(b)?1:0)-(/\/\/192\.168\./.test(a)?1:0)); lan.forEach(b=>u.push(b+'/alien')); if(SRV.tunnel) u.push(SRV.tunnel.replace(/\/$/,'')+'/alien'+(SRV.key?'?key='+encodeURIComponent(SRV.key):'')); return u; }
 function rmList(){
   const out={v:VERSION, urls:remoteURLs(), lists:lists.map(l=>({id:l.id, name:l.name, type:l.type, cols:l.cols||0, rows:l.rows||0})), go:goListId, icons:{}, rows:[], cells:{}, vid:false};
   const used=new Set();
@@ -4516,18 +4516,19 @@ function renderRemote(){
   const box=$('rmBody'); if(box.contains(document.activeElement)&&document.activeElement.matches('input')) return;
   if(!SRV){ box.innerHTML=`<div class="small" style="line-height:1.7"><b style="color:#ddd;user-select:all">http://localhost:8787/alien</b></div>`; return; }
   const urls=remoteURLs(), main=urls[0]||'';
-  box.innerHTML = `<div class="rmstat"><span class="rmdot ${RM.ok?'ok':'ng'}"></span>${RM.ok?`📱 ${RM.phones}`:'✕'}</div>`+
+  box.innerHTML = `<div class="rmstat"><span class="rmdot ${RM.ok?'ok':'ng'}"></span>${RM.ok?`📱 ${RM.phones}`:'✕'}${APP&&APP.remote&&APP.remote.sharing?`<button class="btn rmoff${SRV.offline?' on':''}" id="rmOffline" style="margin-left:auto">オフライン</button>`:''}</div>`+
     `<div class="rmdevs">${phoneNames().map(id=>{ const d=(RM.devs||[]).find(x=>x.id===id); return `<div class="rmdev${d?'':' off'}"><span class="rmdot ${d?'ok':'ng'}"></span><input class="in" data-devnm="${esc(id)}" value="${esc((settings.devNames||{})[id]||'')}" placeholder="${esc(d?(d.nm||d.md||'端末'):'')}" spellcheck="false"><span class="small">${esc(d?d.md:'')}</span>${d?`<button class="btn" data-ident="${esc(id)}">光らせる</button>`:`<button class="btn" data-devdel="${esc(id)}">✕</button>`}</div>`; }).join('')}</div>`+
     (main?`<div class="rmurl"><div class="rmqr">${qrSVG(main,170)}</div><div><div class="small">Mac · iPhone · iPad · Wi-Fi</div><div class="rmtxt rmbig">${esc(main)}</div><button class="btn" data-copy="0">コピー</button></div></div>`:'<div class="small">✕ Wi-Fi</div>')+
     (urls.length>1?`<div class="small" style="margin-top:10px;line-height:1.8">${urls.slice(1).map((u,i)=>`<br><span class="rmtxt" style="margin:0">${esc(u)}</span> <button class="btn" data-copy="${i+1}" style="height:18px;font-size:10px">コピー</button>`).join('')}</div>`:'');
   box.querySelectorAll('[data-devnm]').forEach(el=>{ el.addEventListener('keydown',e=>{ if(e.isComposing) return; if(e.key==='Enter'){ e.preventDefault(); el.blur(); } }); el.addEventListener('blur',()=>{ const id=el.dataset.devnm, v=el.value.trim().slice(0,40); settings.devNames=settings.devNames||{}; if(v) settings.devNames[id]=v; else delete settings.devNames[id]; save(); buildPhones(); render(); }); });
   box.querySelectorAll('[data-ident]').forEach(b=>b.onclick=()=>{ b.blur(); identDev(b.dataset.ident); });
   box.querySelectorAll('[data-devdel]').forEach(b=>b.onclick=()=>{ b.blur(); if(settings.devNames) delete settings.devNames[b.dataset.devdel]; save(); renderRemote(); });
+  const ob=box.querySelector('#rmOffline'); if(ob) ob.onclick=()=>{ ob.blur(); APP.remote.sharing().catch(()=>{}); };
   box.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{ navigator.clipboard?.writeText(urls[+b.dataset.copy]).then(()=>toast('⧉')).catch(()=>{}); b.blur(); });
 }
 $('btnRemote').addEventListener('click', e=>{ e.currentTarget.blur(); renderRemote(); openModal('mRemote'); });
 if(SRV){ setInterval(rmPump, 250); rmCmdLoop(); }
-else if(APP){ const tryInfo=()=>APP.remote.info().then(sv=>{ if(!sv){ setTimeout(tryInfo,10000); return; } SRV=sv; setInterval(rmPump, 250); APP.remote.onCmd(m=>{ try{ rmExec(m); }catch(e){ log('スマホ操作エラー: '+e.message); } }); }).catch(()=>setTimeout(tryInfo,10000)); tryInfo(); }
+else if(APP){ const tryInfo=()=>APP.remote.info().then(sv=>{ if(!sv){ setTimeout(tryInfo,10000); return; } SRV=sv; setInterval(rmPump, 250); setInterval(()=>APP.remote.info().then(n=>{ if(!n) return; const k=JSON.stringify([SRV.lan,SRV.offline]); SRV=n; if(k!==JSON.stringify([n.lan,n.offline]) && !$('mRemote').classList.contains('hide')) renderRemote(); }).catch(()=>{}), 4000); APP.remote.onCmd(m=>{ try{ rmExec(m); }catch(e){ log('スマホ操作エラー: '+e.message); } }); }).catch(()=>setTimeout(tryInfo,10000)); tryInfo(); }
 
 document.querySelector('#mSettings .qside').addEventListener('click', e=>{ const b=e.target.closest('[data-spage]'); if(!b) return; b.blur();
   document.querySelectorAll('#mSettings .sside').forEach(x=>x.classList.toggle('on', x===b)); document.querySelectorAll('#mSettings .spage').forEach(x=>x.classList.toggle('hide', x.dataset.page!==b.dataset.spage)); });

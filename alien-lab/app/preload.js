@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('alienApp', {
   onMenu: (cb) => ipcRenderer.on('al:menu', (e, cmd) => cb(cmd)),
   remote: {
     info: () => ipcRenderer.invoke('al:rinfo'),
+    sharing: () => ipcRenderer.invoke('al:sharing'),
     state: (body) => ipcRenderer.invoke('al:rstate', body),
     frame: (buf) => ipcRenderer.send('al:rframe', buf),
     onCmd: (cb) => ipcRenderer.on('al:rcmd', (e, m) => cb(m)),

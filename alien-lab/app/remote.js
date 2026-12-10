@@ -29,6 +29,7 @@ class Remote {
     this.S = { list: null, lv: 0, live: null, v: 0, frame: null, fv: 0, phones: new Map(), devs: new Map() };
     this.waitP = new Set(); this.relayPhones = 0;
   }
+  info() { if (!this.srv) return null; const port = this.srv.port; const lan = lanIPs(); return { ...this.srv, lan: lan.map((ip) => `http://${ip}:${port}`), offline: lan.some((ip) => /^192\.168\.2\./.test(ip)) }; }
   phones() { if (this.mode === 'relay') return this.relayPhones; const now = Date.now(); for (const [k, t] of this.S.phones) if (now - t > 15000) this.S.phones.delete(k); return this.S.phones.size; }
   async start() {
     for (let i = 0; !this.closed; i++) {

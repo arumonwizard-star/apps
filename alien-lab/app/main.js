@@ -420,7 +420,8 @@ ipcMain.on('al:close', (e) => { const d = docOf(e); if (d) { d.force = true; d.w
 
 // ---------- スマホ連携 ----------
 const remote = new Remote({ uiDir: () => uiDir, log, onCmd: (m) => { const d = lastActive; if (d && !d.win.isDestroyed()) d.win.webContents.send('al:rcmd', m); } });
-ipcMain.handle('al:rinfo', async () => { await remote.ready; return remote.srv; });
+ipcMain.handle('al:rinfo', async () => { await remote.ready; return remote.info(); });
+ipcMain.handle('al:sharing', async () => { try { await shell.openExternal('x-apple.systempreferences:com.apple.Sharing-Settings.extension'); } catch {} return true; });
 ipcMain.handle('al:rstate', async (e, body) => { const d = docOf(e); if (d !== lastActive) return { phones: remote.phones() }; return remote.state(body); });
 ipcMain.on('al:rframe', (e, buf) => { const d = docOf(e); if (d === lastActive) remote.frame(Buffer.from(buf)); });
 
