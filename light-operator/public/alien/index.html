@@ -753,7 +753,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.99.0';
+const VERSION = '0.99.1';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -2064,6 +2064,7 @@ function isDone(r, a){
     case 'text': return c.duration>0 ? a>=c.duration : true;
     case 'camera': case 'mic': return c.duration>0 ? a>=c.duration : true;
     case 'timecode': return c.duration>0 && a>=c.duration;
+    case 'stop': return a >= actDur(c);
     case 'group': { let end=false;
       if(c.grpLen>0){ if(a>=c.grpLen){ for(const x of [...running.values()]) if(x!==r && isDesc(c,x.cue)) stopRun(x); end=true; } }
       else end = a>0.02 && !groupBusy(c);
