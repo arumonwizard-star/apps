@@ -338,7 +338,26 @@ async function doSave(d, json, saveAs, name) {
   stampIcon(file);
   d.path = file; d.dirty = false; d.win.setDocumentEdited(false); d.win.setRepresentedFilename(file); app.addRecentDocument(file); writeState({ last: file }); addRecent(file); clearRecovery(d); { const af = autoFile(file); if (af) try { fs.rmSync(af, { force: true }); } catch {} }
   log('保存', file);
+  autoBackup(file, data, d.win).catch((err) => log('自動バックアップ失敗', err.message));
   return { ok: true, path: file, name: nameOf(file) };
+}
+// 保存のたびに、10分以上あいていれば「Backup」フォルダに日時つきで複製を残す（新しい50個を残す）
+const lastAutoBk = new Map();
+async function autoBackup(file, data, win) {
+  if (SMOKE) return;
+  const dir = path.join(path.dirname(file), 'Backup'); const now = Date.now();
+  if (now - (lastAutoBk.get(file) || 0) < 10 * 60 * 1000) return;
+  await fsp.mkdir(dir, { recursive: true });
+  let list = []; try { list = (await fsp.readdir(dir)).filter((n) => n.endsWith('.' + EXT)).map((n) => ({ n, t: fs.statSync(path.join(dir, n)).mtimeMs })).sort((a, b) => b.t - a.t); } catch {}
+  if (!lastAutoBk.has(file) && list[0] && now - list[0].t < 10 * 60 * 1000) { lastAutoBk.set(file, list[0].t); return; }
+  lastAutoBk.set(file, now);
+  const st = new Date(); const pad = (x) => String(x).padStart(2, '0'); const nm = nameOf(file);
+  const folder = path.join(dir, `${nm}${BK_MARK}${st.getFullYear()}-${pad(st.getMonth() + 1)}-${pad(st.getDate())} ${pad(st.getHours())}${pad(st.getMinutes())}${pad(st.getSeconds())}.${EXT}`);
+  const copy = JSON.parse(JSON.stringify(data));
+  for (const m of Object.values(copy.media || {})) if (m && m.path) m.rel = path.relative(dir, m.path).split(path.sep).join('/');
+  copy.name = nameOf(folder); await writeProject(folder, JSON.stringify(copy, null, 1), win); try { stampIcon(folder); } catch {}
+  for (const old of list.slice(49)) { try { fs.rmSync(path.join(dir, old.n), { recursive: true, force: true }); } catch {} }
+  log('自動バックアップ', folder);
 }
 
 ipcMain.on('al:initial', (e) => { const d = docOf(e); e.returnValue = d ? d.initial : null; });

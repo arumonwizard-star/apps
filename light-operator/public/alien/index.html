@@ -753,7 +753,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.99.2';
+const VERSION = '0.99.3';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1354,7 +1354,7 @@ function beginAction(r, t){
       break; }
     case 'fade': {
       const tc0=tgt(c), tc=tc0&&FADEABLE.has(tc0.type)?tc0:null; const trs = tc ? runsUnder(tc).filter(x=>x.player) : [];
-      if(!trs.length) log(`Fade: 対象が再生されていません（Cue ${c.targetCue||'未設定'}）`);
+      if(!trs.length) log(`Fade: 対象が再生されていません（${tc0?cueLabel(tc0):'対象未設定'}）`);
       r.fade = trs.map(tr=>({tr, v0:tr.player.level, o0:tr.player.opacity, g0:cloneMap(tr.player.mapOv||cueMap(tr.cue))}));
       break; }
     case 'start': { const tc=tgt(c); if(tc) fire(tc,false); break; }
@@ -3158,7 +3158,16 @@ function addList(type){
   snapshot(); const n=lists.filter(l=>l.type===type).length+1;
   const L = type==='cart' ? {id:newListId(), name:'カート '+n, type:'cart', cols:4, rows:3, cues:[]} : {id:newListId(), name:'Cueリスト '+n, type:'list', cues:[]};
   lists.push(L); setActive(L.id); toast(`＋ ${L.name}`); }
-function dupList(id){ const L=lists.find(l=>l.id===id); if(!L) return; snapshot(); const N=JSON.parse(JSON.stringify(L)); N.id=newListId(); N.name=L.name+' のコピー'; N.cues=N.cues.map(o=>reid(mk(o))); delete N.playhead; delete N.selected; lists.splice(lists.indexOf(L)+1,0,N); setActive(N.id); toast('⧉ '+N.name); }
+/* コピーしたキューどうしの「対象」を、コピー先のキューに付け替える */
+function remapCopies(origs, copies){ const map=new Map(); const pair=(a,b)=>{ if(!a||!b) return; map.set(a.id,b); if(a.children&&b.children) a.children.forEach((x,i)=>pair(x,b.children[i])); }; origs.forEach((o,i)=>pair(o,copies[i]));
+  const fix=c=>{ if(c.targetId && map.has(c.targetId)){ const t=map.get(c.targetId); c.targetId=t.id; if(t.number) c.targetCue=t.number; } if(c.children) c.children.forEach(fix); }; copies.forEach(fix); }
+function repairProject(){ const out=[]; const listOfId=new Map(); lists.forEach(l=>walk(l.cues,x=>listOfId.set(x.id,l)));
+  lists.forEach(l=>walk(l.cues,c=>{ if(!HAS_TARGET_CUE.has(c.type)||!c.targetId) return; const t=find(c.targetId); if(!t) return; const tl=listOfId.get(t.id); if(tl===l) return;
+    let hit=null; walk(l.cues,x=>{ if(!hit && x!==c && x.type===t.type && (x.name||'')===(t.name||'') && (x.file||'')===(t.file||'')) hit=x; });
+    if(hit){ c.targetId=hit.id; if(hit.number) c.targetCue=hit.number; out.push(`対象を同じリストのキューに付け替え: ${l.name} / ${cueLabel(c)} → ${cueLabel(hit)}`); } }));
+  walkAll(c=>{ if(c.type==='fade' && c.stopWhenDone && c.fadeVolOn && (+c.fadeVol)>-50){ c.stopWhenDone=false; out.push(`「終わったら対象を停止」を外す: ${cueLabel(c)}（${c.fadeVol}dBへのフェード）`); } });
+  out.forEach(x=>log('点検: '+x)); return out.length; }
+function dupList(id){ const L=lists.find(l=>l.id===id); if(!L) return; snapshot(); const N=JSON.parse(JSON.stringify(L)); N.id=newListId(); N.name=L.name+' のコピー'; N.cues=N.cues.map(o=>reid(mk(o))); remapCopies(L.cues, N.cues); delete N.playhead; delete N.selected; lists.splice(lists.indexOf(L)+1,0,N); setActive(N.id); toast('⧉ '+N.name); }
 $('tabs').addEventListener('contextmenu', e=>{ const t=e.target.closest('[data-list]'); if(!t||mode!=='edit') return; e.preventDefault(); document.querySelectorAll('.ctxm').forEach(x=>x.remove()); const m=document.createElement('div'); m.className='ctxm'; m.innerHTML='<div data-dl="1">リストを複製</div>'; m.style.left=Math.min(e.clientX,innerWidth-200)+'px'; m.style.top=e.clientY+'px'; document.body.appendChild(m);
   m.addEventListener('click', ev=>{ if(ev.target.closest('[data-dl]')){ m.remove(); dupList(t.dataset.list); } });
   setTimeout(()=>addEventListener('mousedown', function off(ev){ if(!m.contains(ev.target)){ m.remove(); removeEventListener('mousedown', off); } }),0); });
@@ -3194,11 +3203,12 @@ function selIds(){ return multi.size ? [...multi] : (selected?[selected]:[]); }
 function sendToList(ids, L, copy){
   const items=ids.map(find).filter(Boolean).filter(c=>!ids.some(o=>o!==c.id && isDesc(find(o),c))); if(!items.length||!L) return;
   if(L.type==='cart' && items.length>1+0 && false) return;
-  snapshot(); let n=0;
+  snapshot(); let n=0; const cpO=[], cpN=[];
   for(const c0 of items){ let c=c0; const wasG=parentOf(c0)&&parentOf(c0).type==='group';
-    if(copy){ c=reid(mk(JSON.parse(JSON.stringify(c0)))); } else { const from=findParentList(c0.id); from.splice(from.indexOf(c0),1); }
+    if(copy){ c=reid(mk(JSON.parse(JSON.stringify(c0)))); cpO.push(c0); cpN.push(c); } else { const from=findParentList(c0.id); from.splice(from.indexOf(c0),1); }
     if(L.type==='cart'){ const sl=firstEmptySlot(L); if(sl==null){ if(!copy) findParentList; toast(`✕ ${L.name}`, true); break; } c.slot=sl; } else c.slot=null;
     if(wasG) c.preWait=0; L.cues.push(c); n++; }
+  if(cpN.length) remapCopies(cpO, cpN);
   const g=lists.find(l=>l.id===goListId); if(!find(selected)) selected=cues[0]?.id||null; if(!find(playhead)) playhead=g&&g.cues[0]?.id||null; multi.clear();
   log(`${copy?'コピー':'移動'}: ${n}個 → ${L.name}`); toast(`${n}個 → ${L.name}`); render(); save(); }
 $('rows').addEventListener('contextmenu', e=>{ if(mode!=='edit') return; const row=e.target.closest('.row,.cell[data-id]'); if(!row) return; e.preventDefault(); const id=row.dataset.id; if(!multi.has(id)&&selected!==id){ multi.clear(); selected=id; render(); }
@@ -3598,7 +3608,9 @@ function drawStrip(){
   // playhead
   const lbl=$('stripLbl'), tm=$('stripTime');
   if(c){ const dur=actDur(c); let pos=null, txt='';
-    if(r){ const el=r.player&&r.player.el, md=c.mediaDur||0;
+    if(c.type==='group' && (c.children||[]).length){ const one=Math.max(0.01,...c.children.map((k,i)=>{ const st=tlStarts(c)[i], d=actDur(k); return st+(isFinite(d)?d:0); }));
+      if(r && r.phase!=='pre'){ const a=Math.max(0,now()-r.actStart); pos=(a%one)/one; txt=`${fmt(a%one)} / ${fmt(one)}`; } else if(tlPos[c.id]!=null){ pos=tlPos[c.id]/one; txt=`長さ ${fmt(isFinite(dur)?dur:one)}`; } else { pos=0; txt=isFinite(dur)?`長さ ${fmt(dur)}`:'ループ'; } }
+    else if(r){ const el=r.player&&r.player.el, md=c.mediaDur||0;
       if(media && el && el.currentTime!=null && md>0 && !isImage(c)){ pos=(el.currentTime-stripRange(c)[0])/Math.max(0.01,stripRange(c)[1]-stripRange(c)[0]); const left=isFinite(dur)?Math.max(0,dur-runEl(r,now())):Infinity; txt=`${fmt(el.currentTime)} / ${fmt(md)}　残り ${fmt(left)}`; }
       else { const a=runEl(r,now()); if(isFinite(dur)&&dur>0){ pos=clamp(a/dur,0,1); txt=`残り ${fmt(Math.max(0,dur-a))}`; } else txt=r.phase==='hold'?'表示中':fmt(a); } }
     else { if(media && c.mediaDur>0 && !isImage(c)) pos=0; txt = isFinite(dur)&&dur>0 ? `長さ ${fmt(dur)}` : (dur===Infinity?'ループ':''); }
@@ -3649,7 +3661,7 @@ function openProjectText(text, fname){
   lists = d.lists.map(l=>({...l, cues:l.cues.map(mk)}));
   settings = Object.assign({projectName:'無題', showStart:'19:00:00', phoneCount:8, surfaces:{}}, d.settings||{});
   if(d.name) settings.projectName=d.name;
-  fixIds(); migrateSurfaces(); walkAll(c=>{ const m=d.media&&d.media[c.file]; if(m && !c.mediaDur) c.mediaDur=m.duration||0; });
+  fixIds(); migrateSurfaces(); try{ const nfix=repairProject(); if(nfix){ setTimeout(()=>{ setDirty(true); toast(`点検 ${nfix}件 修正`); },500); } }catch(e){} walkAll(c=>{ const m=d.media&&d.media[c.file]; if(m && !c.mediaDur) c.mediaDur=m.duration||0; });
   activeId = lists.some(l=>l.id===d.activeId) ? d.activeId : lists[0].id; cues=curList().cues;
   const gl = lists.find(l=>l.id===d.goListId && l.type==='list') || lists.find(l=>l.type==='list'); goListId = gl?gl.id:null;
   playhead = gl ? (gl.playhead && find(gl.playhead) ? gl.playhead : gl.cues[0]?.id||null) : null;
@@ -3891,7 +3903,7 @@ rowsEl.addEventListener('drop', e=>{
   if(p.ref && !copy && items.some(x=>x===p.ref || isDesc(x,p.ref))) return;
   snapshot();
   const parentBefore=new Map(items.map(x=>[x.id, parentOf(x)]));
-  let moved = copy ? items.map(x=>{ const k=reid(mk(JSON.parse(JSON.stringify(x)))); if(k.number){ k.number=nextNumber(); } return k; }) : items;
+  let moved = copy ? items.map(x=>{ const k=reid(mk(JSON.parse(JSON.stringify(x)))); if(k.number){ k.number=nextNumber(); } return k; }) : items; if(copy) remapCopies(items, moved);
   if(!copy) items.forEach(x=>{ const from=findParentList(x.id); from.splice(from.indexOf(x),1); });
   let list, at;
   if(p.where==='into'){ list=p.ref.children; at=list.length; p.ref.collapsed=false; }
@@ -4301,8 +4313,8 @@ function groupSelection(){
   multi.clear(); selected=g.id; if(!isCart()) playhead=g.id; log(`グループ化: ${items.length}個 → ${cueLabel(g)}`); render(); toast(`▣ ${items.length}`); }
 function selCues(){ let items = (multi.size>1) ? visible().map(x=>x.c).filter(x=>multi.has(x.id)) : [find(selected)].filter(Boolean); return items.filter(x=>!items.some(y=>y!==x && isDesc(y,x))); }
 function insertCopy(json){
-  let arr=JSON.parse(json); if(!Array.isArray(arr)) arr=[arr]; if(arr.length>1){ if(isCart()){ toast('✕ カート', true); return; } let nb=+nextNumber()||0; const made=arr.map(o=>{ const c=reid(mk(o)); if(c.number){ c.number=nb?String(nb++):''; if(c.children) c.children.forEach((ch,i)=>{ if(ch.number) ch.number=c.number+'.'+(i+1); }); } delete c.slot; return c; });
-    const anchor=multi.size>1 ? selCues().slice(-1)[0] : find(selected); const list=(anchor&&findParentList(anchor.id))||cues; const i=anchor?list.indexOf(anchor):-1; snapshot(); list.splice(i<0?list.length:i+1,0,...made);
+  let arr=JSON.parse(json); if(!Array.isArray(arr)) arr=[arr]; if(arr.length>1){ if(isCart()){ toast('✕ カート', true); return; } let nb=+nextNumber()||0; const made=arr.map(o=>{ const c=reid(mk(JSON.parse(JSON.stringify(o)))); if(c.number){ c.number=nb?String(nb++):''; if(c.children) c.children.forEach((ch,i)=>{ if(ch.number) ch.number=c.number+'.'+(i+1); }); } delete c.slot; return c; });
+    remapCopies(arr, made); const anchor=multi.size>1 ? selCues().slice(-1)[0] : find(selected); const list=(anchor&&findParentList(anchor.id))||cues; const i=anchor?list.indexOf(anchor):-1; snapshot(); list.splice(i<0?list.length:i+1,0,...made);
     multi.clear(); made.forEach(x=>multi.add(x.id)); selected=playhead=made[0].id; log(`複製: ${made.length}個`); render(); scrollToSel(); return; }
   json=JSON.stringify(arr[0]);
   const c=reid(mk(JSON.parse(json))); if(c.number){ c.number=nextNumber(); if(c.children) c.children.forEach((ch,i)=>{ if(ch.number) ch.number=c.number+'.'+(i+1); }); }
