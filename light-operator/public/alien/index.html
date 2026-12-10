@@ -753,7 +753,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.98.4';
+const VERSION = '0.98.5';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1068,7 +1068,7 @@ function targetText0(c){ if(c.type==='listsw'){ const L=lists.find(l=>l.id===c.t
   if(c.type==='phone') return `${devName(c.phoneTarget)} · ${PHONE_ACT[c.phoneAction]||''}`; return ''; }
 const LOG = [];
 function log(msg){ const d=new Date(); const line = `${d.toTimeString().slice(0,8)}.${String(d.getMilliseconds()).padStart(3,'0')}  ${msg}`; LOG.push(line); if(LOG.length>500) LOG.shift(); console.log('[AlienLab] '+line); if(window.APP) try{ console.error('uilog error-log '+msg); }catch(e){} }
-function dispName(c){ if(c.name) return c.name; if(c.type==='group') return ''; if(c.type==='text'){ const t=String(c.text||'').split('\n')[0].trim(); if(t) return t; } return TYPE_NAME[c.type]; }
+function dispName(c){ if(c.name) return c.name; if(c.noName) return ''; if(c.type==='group') return ''; if(c.type==='text'){ const t=String(c.text||'').split('\n')[0].trim(); if(t) return t; } return TYPE_NAME[c.type]; }
 function cueLabel(c){ return `${c.number?c.number+' ':''}${dispName(c)}`; }
 
 /* ================= persistence ================= */
@@ -3829,7 +3829,7 @@ rowsEl.addEventListener('dblclick', e=>{
   const row=cell.closest('.row'); row.draggable=false; const c=find(row.dataset.id); const k=cell.dataset.edit;
   const TK=(k==='preWait'||k==='postWait'||k==='action'); cell.innerHTML = `<input class="inl${TK?' r':''}" value="${esc(k==='action'?fmt(actDur(c)):TK?fmt(c[k]):k==='name'?dispName(c):k==='snd'?sndLabel(c):k==='pg'?c.page:c[k])}" spellcheck="false">`;
   const i=cell.querySelector('input'); i.focus(); i.select(); let done=false;
-  const commit=(ok)=>{ if(done) return; done=true; if(ok && k==='snd'){ const m=toHalf(i.value).trim().toUpperCase().match(/^([A-Z]*)\s*(\d*)$/); if(m){ const cat=m[1], no=m[2]||(cat?String(nextSnd(cat)):''); if(cat!==c.sndCat||no!==c.sndNo){ snapshot(); c.sndCat=cat; c.sndNo=no; } } save(); render(); return; } if(ok && k==='pg'){ const v=toHalf(i.value).trim().replace(/^[pPｐＰ]\s*/,''); if(v!==c.page){ snapshot(); c.page=v; } save(); render(); return; } if(ok){ const v = k==='number'? toHalf(i.value).trim() : TK ? parseTime(i.value) : i.value; if(k==='name'){ if(v!==dispName(c)){ snapshot(); c.name=v; } } else if(k==='action'){ setActTime(c, v); } else if(v!==c[k]){ snapshot(); c[k]=v; } } save(); render(); };
+  const commit=(ok)=>{ if(done) return; done=true; if(ok && k==='snd'){ const m=toHalf(i.value).trim().toUpperCase().match(/^([A-Z]*)\s*(\d*)$/); if(m){ const cat=m[1], no=m[2]||(cat?String(nextSnd(cat)):''); if(cat!==c.sndCat||no!==c.sndNo){ snapshot(); c.sndCat=cat; c.sndNo=no; } } save(); render(); return; } if(ok && k==='pg'){ const v=toHalf(i.value).trim().replace(/^[pPｐＰ]\s*/,''); if(v!==c.page){ snapshot(); c.page=v; } save(); render(); return; } if(ok){ const v = k==='number'? toHalf(i.value).trim() : TK ? parseTime(i.value) : i.value; if(k==='name'){ const vv=v.trim(); if(vv!==dispName(c)){ snapshot(); c.name=vv; c.noName=!vv; } } else if(k==='action'){ setActTime(c, v); } else if(v!==c[k]){ snapshot(); c[k]=v; } } save(); render(); };
   i.addEventListener('keydown', ev=>{ if(ev.isComposing) return; if(ev.key==='Enter'){ev.preventDefault();commit(true);} if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();commit(false);} });
   i.addEventListener('blur', ()=>commit(true));
 });
@@ -3923,6 +3923,8 @@ function commitField(el){
   if(k==='loopOn'){ snapshot(); c.loop = el.checked ? 0 : 1; runsOf(c).forEach(r=>{ if(r.player) r.player.loopsLeft=c.loop; }); save(); setTimeout(()=>{ render(); renderInspector(); },0); return; }
   if(k==='holdLast'){ snapshot(); c.holdLast = el.value==='1'; save(); setTimeout(render,0); return; }
   if(k==='loop' && /^(∞|inf|0)?$/i.test(toHalf(el.value).trim())){ snapshot(); c.loop=0; runsOf(c).forEach(r=>{ if(r.player) r.player.loopsLeft=0; }); save(); setTimeout(()=>{ render(); renderInspector(); },0); return; }
+  if(k==='name' && !el.value.trim() && el._typed){ el._typed=false; if(!c.noName || c.name){ snapshot(); c.name=''; c.noName=true; save(); setTimeout(()=>{ render(); renderInspector(); },0); } return; }
+  if(k==='name' && el.value.trim()) c.noName=false;
   if(k==='kernAt'){ const q=parseFloat(toHalf(el.value)); if(!isNaN(q)){ snapshot(); setKern(c,q); save(); } setTimeout(render,0); return; }
   let v;
   if(el.type==='checkbox') v=el.checked;
@@ -3945,6 +3947,7 @@ function onIb(type,fn,opt){ ibody.addEventListener(type,fn,opt); IBH.push([type,
 const animAct=e=>{ const k=e.target.dataset&&(e.target.dataset.k||e.target.dataset.live); if(!k||!/^(anim(In|Out)(Dur|Dir)?|animEase)$/.test(k)) return; const c=find(ibody.dataset.cue); if(c&&c.type==='stop'){ setTimeout(()=>{ c.duration = (c.animOut&&c.animOut!=='none') ? (+c.animOutDur||0) : 0; save(); render(); },0); return; } if(c&&c.type!=='text'&&!c.animOn){ c.animOn=true; c.animIn='none'; c.animOut='none'; } };
 onIb('input',animAct); onIb('change',animAct);
 onIb('change', e=>{ if(e.target.matches('select,input[type=checkbox],input[type=radio],input[type=color]')) commitField(e.target); });
+onIb('input', e=>{ if(e.target.matches&&e.target.matches('[data-k=name]')) e.target._typed=true; });
 onIb('focusout', e=>{ if(e.target.matches('input[data-fxn]')) return commitFx(e.target); if(e.target.id==='surfName') return renameSurface(e.target.value); if(e.target.matches('input.in,textarea.in')) commitField(e.target); });
 onIb('keydown', e=>{ if(e.isComposing) return;
   if(e.key==='Enter' && e.target.matches('input.in')){ e.preventDefault(); e.target.blur(); }
