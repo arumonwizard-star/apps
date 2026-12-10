@@ -753,7 +753,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.99.1';
+const VERSION = '0.99.2';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1327,7 +1327,8 @@ function go(){
   const c = find(playhead); if(!c) return;
   const b=$('go'); b.classList.add('flash'); setTimeout(()=>b.classList.remove('flash'),120);
   if(panicT0!=null) hardStop();
-  fire(c, true);
+  const gl0=goListId; fire(c, true);
+  if(goListId!==gl0){ render(); scrollToSel(); return; } // リスト切り替えキュー：新しいリストの位置を残す
   let nx = sequenceAfter(c.id), cur=c;
   while(nx && cur.cont!=='none'){ cur=nx; nx=sequenceAfter(nx.id); }
   playhead = nx ? nx.id : null; if(nx && !isCart()) selected=nx.id;
@@ -1366,7 +1367,7 @@ function beginAction(r, t){
     case 'network': sendNetCue(c); break;
     case 'midi': sendMidiCue(c); break;
     case 'timecode': startMTC(r); break;
-    case 'listsw': { const L=lists.find(l=>l.id===c.targetList && l.type==='list'); if(L){ if(L.id!==activeId) setActive(L.id); else { goListId=L.id; render(); } log(`リスト切替 → ${L.name}`); } break; }
+    case 'listsw': { const L=lists.find(l=>l.id===c.targetList && l.type==='list'); if(L){ { const cur=curList(); if(cur&&cur.type==='list'){ const nx=sequenceAfter(c.id); cur.playhead=nx?nx.id:cur.playhead; } } L.playhead=L.cues[0]?.id||null; L.selected=L.playhead; if(L.id!==activeId) setActive(L.id); else { goListId=L.id; playhead=L.playhead; selected=playhead; render(); } log(`リスト切替 → ${L.name}`); } break; }
     case 'memo': case 'wait': break;
     default: log(`${TYPE_NAME[c.type]} Cue は次の段階で実装`);
   }
