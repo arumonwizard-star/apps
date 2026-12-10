@@ -750,7 +750,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.97.1';
+const VERSION = '0.97.2';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1397,7 +1397,7 @@ function makePlayer(c){
   if(img){ const el=new Image(); el.src=m.url; el.draggable=false; p.el=el; }
   else {
     let el = takePreloaded(c, m); const pre=!!el; if(!el){ el = document.createElement(m.kind==='audio'?'audio':'video'); el.src=m.url; } else log(`Preload 済みから再生: ${cueLabel(c)}`);
-    el.playsInline=true; el.preload='auto'; el.playbackRate=c.rate||1;
+    el.playsInline=true; el.preload='auto'; el.playbackRate=clamp(+c.rate||1,0.1,4); try{ el.preservesPitch=c.keepPitch!==false; }catch(e){}
     el.addEventListener('loadedmetadata', ()=>{ if(c.startOff>0) el.currentTime=c.startOff; }, {once:true});
     el.addEventListener('ended', ()=>onMediaEnd(p, c));
     el.addEventListener('error', ()=>{ p.done=true; log(`再生エラー: ${c.file}（ブラウザ版では再生できない形式。Mac版で対応予定）`); toast(`✕ ${c.file}`, true); });
@@ -2042,6 +2042,7 @@ const chOn=(c,s)=> c['mu'+s] ? 0 : ((c.soL||c.soR) && !c['so'+s]) ? 0 : 1;
 let lvShowIn=true;
 function applyPlayer(r, a){
   const p=r.player, c=r.cue, m=envelope(r,a);
+  if(p.el && p.el.playbackRate!=null && p.kind!=='image'){ const rt=clamp(+c.rate||1,0.1,4); if(Math.abs(p.el.playbackRate-rt)>1e-4){ try{ const ct=p.el.currentTime; p.el.playbackRate=rt; r.actStart=now()-Math.max(0,ct-(c.startOff||0))/rt; }catch(e){} } const kp=c.keepPitch!==false; if(p.el.preservesPitch!==kp) try{ p.el.preservesPitch=kp; }catch(e){} }
   const ea = (c.env&&c.env.length) ? dbToGain(envAt(c.env, p.el&&p.el.currentTime!=null ? p.el.currentTime : a, c.envSmooth)) : 1;
   if(p.gain && actx) p.gain.gain.setTargetAtTime(dbToGain(p.level+(c.trim||0))*m*ea*(c.muM?0:1)*(c.type==='mic'&&c.micRelay===false?0:1), actx.currentTime, 0.015);
   if(p.ax) applyFx(p, c);
@@ -2739,6 +2740,7 @@ function tabBody(c, tab){
       ${target}
       ${field('', `<select class="sel2" data-k="cont">
           ${Object.entries(CONT_LABEL).map(([k,l])=>`<option value="${k}"${c.cont===k?' selected':''}>${l[0]}</option>`).join('')}</select>`)}
+      ${(c.type==='audio'||c.type==='video')&&!isImage(c) ? field('速度', inp('rate', c.rate||1, 'in num')+'<span class="small">倍</span>'+chk('keepPitch', c.keepPitch!==false, '音程を保つ')) : ''}
       ${field('Action', `<input class="in time" data-act-in value="${esc(fmt(actDur(c)))}" spellcheck="false">`)}
       ${c.type==='fade' ? field('', chk('stopWhenDone', c.stopWhenDone, '終わったら対象を停止')) : ''}
       ${field('', chk('armed', c.armed, 'Armed') + '<span style="width:14px"></span>' + chk('flagged', c.flagged, 'Flagged') + '<span style="width:14px"></span>' + chk('locked', c.locked, '🔒 Locked'))}
@@ -2768,7 +2770,7 @@ function tabBody(c, tab){
     return `${img?'':`<div class="wave"><canvas id="wave"></canvas><canvas id="waveCur" data-wavecur></canvas></div>`}
       ${img ? '' : `
       <div class="f"><label>開始</label>${inp('startOff', fmt(c.startOff),'in time')}<label class="w" style="margin-left:10px">終了</label>${inp('endOff', c.endOff?fmt(c.endOff):'','in time','placeholder="最後まで"')}
-        <label class="w" style="margin-left:18px">速度</label>${inp('rate', c.rate,'in num')}</div>
+        <label class="w" style="margin-left:18px">速度</label>${inp('rate', c.rate||1,'in num')}<span class="small">倍</span>${chk('keepPitch', c.keepPitch!==false, '音程を保つ')}</div>
       <div class="f"><label>ループ</label><label class="chk"><input type="checkbox" data-k="loopOn"${c.loop!==1?' checked':''}> する</label>
         ${c.loop!==1?`<label class="w" style="margin-left:14px">回数</label><input class="in num" data-k="loop" value="${c.loop===0?'∞':c.loop}" spellcheck="false"><span class="small">回</span>`:''}</div>
       ${c.type==='video'?`<div class="f"><label>終わったら</label><select class="sel2" data-k="holdLast"><option value="0"${c.holdLast?'':' selected'}>映像を消す</option><option value="1"${c.holdLast?' selected':''}>最後の絵を残す</option></select></div>`:''}
@@ -3879,7 +3881,7 @@ function commitField(el){
   if(el.type==='checkbox') v=el.checked;
   else if(el.type==='radio') v=el.value;
   else if(TIMES.has(k)) v=parseTime(el.value);
-  else if(NUMERIC.has(k)||DBK.has(k)){ const raw=toHalf(el.value).trim(); v=/^-?(∞|inf)/i.test(raw)?-60:parseFloat(raw); if(DBK.has(k)) v=isNaN(v)?c[k]:clamp(v,-60,12); if(isNaN(v)) v=c[k]; if(k==='loop') v=Math.max(0,Math.round(v)); if(k==='rate') v=clamp(v,0.1,4); if(k==='opacity'||k==='fadeOp') v=clamp(v,0,100); if(k==='volume'||k==='fadeVol') v=clamp(v,-60,12); }
+  else if(NUMERIC.has(k)||DBK.has(k)){ const raw=toHalf(el.value).trim(); v=/^-?(∞|inf)/i.test(raw)?-60:parseFloat(raw); if(DBK.has(k)) v=isNaN(v)?c[k]:clamp(v,-60,12); if(isNaN(v)) v=c[k]; if(k==='loop') v=Math.max(0,Math.round(v)); if(k==='rate') v=clamp(v||1,0.1,4); if(k==='rate') v=clamp(v,0.1,4); if(k==='opacity'||k==='fadeOp') v=clamp(v,0,100); if(k==='volume'||k==='fadeVol') v=clamp(v,-60,12); }
   else if(k==='targetCue'){ v=toHalf(el.value).trim(); delete c.targetId; if(v && !findByNumber(v)){ const all=[]; walkAll(x=>{ if(x!==c) all.push(x); }); const q=v.toLowerCase(); const ok=x=>c.type!=='fade'||FADEABLE.has(x.type); let hit=all.filter(x=>ok(x)&&dispName(x).toLowerCase()===q); if(!hit.length) hit=all.filter(x=>ok(x)&&(dispName(x).toLowerCase().includes(q)||(x.file||'').toLowerCase().includes(q))); if(hit.length===1){ setTarget(c,hit[0]); renderInspector(); render(); return; } if(hit.length>1){ toast(`候補 ${hit.length}件`, true); startPick(c); return; } } }
   else if(k==='number'){ v=toHalf(el.value).trim(); }
   else if(k==='tcTime'||k==='tcStart') v=normTC(el.value);
