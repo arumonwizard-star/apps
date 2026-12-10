@@ -594,6 +594,8 @@ body.placing #rows{cursor:copy}
 .row .disc.dr{margin-right:2px;margin-left:6px}
 @keyframes candp{0%,100%{box-shadow:inset 0 0 0 999px #4a9eff1c,inset 0 0 0 1px #4a9eff}50%{box-shadow:inset 0 0 0 999px #4a9eff38,inset 0 0 0 1px #8cc4ff}}
 .row.cand{animation:candp 1.1s ease-in-out infinite;cursor:pointer}body.picking .row:not(.cand){opacity:.45}
+.tlband{position:absolute;border:1px solid #8cc4ff;background:#4a9eff22;pointer-events:none;z-index:5}
+.tlreg{contain:paint}
 </style>
 </head>
 <body>
@@ -751,7 +753,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.98.0';
+const VERSION = '0.98.1';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -2570,7 +2572,7 @@ let inspFell='';
 function tabMarked(c,t){ const z=k=>+c[k]||0; switch(t){ case 'Audio Levels': return ['volume','lvL','lvR','inL','inR','xpL','xpR'].some(z); case 'Time & Loops': return (c.env&&c.env.length)||z('startOff')||z('endOff')||z('fadeIn')||z('fadeOut')||(c.type!=='text'&&((c.loop??1)!==1||(c.rate??1)!==1)); case 'Trim': return !!z('trim'); case 'Effects': return !!((c.afx&&c.afx.length)||(c.vfx&&c.vfx.length)); default: return false; } }
 
 /* ---- Group timeline editor ---- */
-let tlZoom=40, tlDrag=false; const tlPos={}, tlSel=new Set();
+let tlZoom=40, tlDrag=false; const tlPos={}, tlSel=new Set(), tlScroll={};
 function setLen(c, v){ if(!(v>0)) return; if((c.type==='audio'||c.type==='video') && !isImage(c)){ if(c.loop===0) c.loop=1; const rate=c.rate||1, loops=Math.max(1,c.loop||1), md=c.mediaDur||Infinity; c.endOff=Math.min(md,(c.startOff||0)+v*rate/loops); } else if(c.type==='group') c.grpLen=v; else c.duration=v; }
 function tlSplit(g){ const T=tlPos[g.id]; if(T==null){ toast('✕ 位置', true); return; } const st=tlStarts(g); let n=0; snapshot();
   for(let i=g.children.length-1;i>=0;i--){ const k=g.children[i], d=actDur(k); if(tlSel.size && !tlSel.has(k.id)) continue; if(!isFinite(d) || T<=st[i]+0.02 || T>=st[i]+d-0.02) continue; if(k.children) continue;
@@ -2590,7 +2592,7 @@ function drawTL(c){
   const fin=Math.max(5,...kids.map((ch,i)=>st[i]+(isFinite(dur[i])?dur[i]:0)));
   const span=Math.ceil(fin*1.25+1);
   const W=Math.max(300,span*tlZoom), LBL=130;
-  let step=1; for(const s of [0.1,0.25,0.5,1,2,5,10,30,60]){ step=s; if(s*tlZoom>=50) break; }
+  let step=1; for(const s of [0.01,0.02,0.05,0.1,0.25,0.5,1,2,5,10,30,60,120,300,600,1800,3600]){ step=s; if(s*tlZoom>=50) break; }
   let ticks=''; for(let t=0;t<=span+1e-6;t+=step) ticks+=`<div class="tltick" style="left:${t*tlZoom}px"><i>${fmtTick(t,step)}</i></div>`;
   const col=ch=>ch.color||({audio:'#3f8f5a',video:'#3b6fd8',text:'#8a5bd1',camera:'#2f8f9b',fade:'#c78a2a',wait:'#6b7280',phone:'#c0548a',light:'#c9b13a'}[ch.type]||'#5b6b8f');
   const gEnd=(()=>{ const L=c.loop; c.loop=1; const v=groupDur(c); c.loop=L; return isFinite(v)?v:0; })();
@@ -2601,15 +2603,20 @@ function drawTL(c){
   ${kids.map((ch,i)=>{ const d=isFinite(dur[i])?dur[i]:Math.max(1,span-st[i]); return `<div class="tllane" data-i="${i}"><div class="tlclip tlreg${isFinite(dur[i])?'':' inf'}${tlSel.has(ch.id)?' sel':''}" data-i="${i}" style="left:${st[i]*tlZoom}px;width:${Math.max(6,d*tlZoom)}px;--rc:${col(ch)}"><span>${esc(cueLabel(ch))}</span>${edit&&isFinite(dur[i])?'<b class="tll"></b><b class="tlh"></b>':''}</div></div>`; }).join('')}
   <div class="tlph" id="tlph"></div><div class="tlpos" id="tlpos"></div></div></div></div>`;
   const LVS=tlLevels(c);
-  host.querySelectorAll('.tlreg').forEach(el=>{ const sum=el.classList.contains('sum'), k=sum?c:kids[+el.dataset.i]; if(!k) return; let src=null, md=0;
-    if(sum||(k.children&&k.children.length)){ const gw=groupWave(k,600); src={d:gw,md:gw.md,sa:0,sb:gw.md,rate:1}; } else src=cueWaveSrc(k); if(!src||!src.d) return;
-    const w=el.clientWidth, h=el.clientHeight-14; if(w<2||h<4) return; const cv=document.createElement('canvas'); cv.className='tlwv'; const dp=Math.max(1,devicePixelRatio||1); cv.width=Math.round(w*dp); cv.height=Math.round(h*dp); cv.style.width=w+'px'; cv.style.height=h+'px';
-    const g=cv.getContext('2d'); g.scale(dp,dp); const i=sum?-1:+el.dataset.i, len=sum?src.md:(isFinite(dur[i])?dur[i]:(src.sb-src.sa)/src.rate);
-    let D=src.d; const lf=(!sum&&LVS[i])?LVS[i]:null;
-    if(lf){ const n=D.peaks.length, rr=D.rms||D.peaks, P=new Float32Array(n), Q=new Float32Array(n), base=+k.volume||0; for(let q=0;q<n;q++){ const mt=(q+.5)/n*src.md, t=st[i]+(mt-src.sa)/src.rate, gn=dbToGain(lf(t)-base); P[q]=D.peaks[q]*gn; Q[q]=rr[q]*gn; } D={peaks:P,rms:Q}; }
-    drawWaveShape(g,D,src.sa,Math.max(0.01,len*src.rate),src.md,w,h/2,h*.48,{peak:'rgba(255,255,255,.35)',rms:'rgba(255,255,255,.8)'});
-    if(lf){ const Y=db=>2+(1-clamp((db+60)/66,0,1))*(h-4); g.strokeStyle='#e8c53a'; g.lineWidth=1.5; g.beginPath(); for(let x=0;x<=w;x+=2){ const y=Y(lf(st[i]+x/tlZoom)); x?g.lineTo(x,y):g.moveTo(x,y); } g.stroke(); }
-    el.appendChild(cv); });
+  const sc0=host.querySelector('.tlscroll'); if(tlScroll[c.id]!=null) sc0.scrollLeft=tlScroll[c.id];
+  const gOne=(()=>{ const L=c.loop; c.loop=1; const v=groupDur(c); c.loop=L; return isFinite(v)?v:0; })();
+  const GW={}; const gwFor=k=>{ if(!GW[k.id]){ const L=k===c?gOne:Math.max(1,actDur(k)); GW[k.id]=groupWave(k, clamp(Math.round(L*tlZoom/2),300,12000)); } return GW[k.id]; };
+  const LF={}; const lfData=(i,k,src)=>{ if(LF[i]) return LF[i]; const lf=LVS[i]; let D=src.d; if(lf){ const n=D.peaks.length, rr=D.rms||D.peaks, P=new Float32Array(n), Q=new Float32Array(n), base=+k.volume||0; for(let q=0;q<n;q++){ const mt=(q+.5)/n*src.md, t=st[i]+(mt-src.sa)/src.rate, gn=dbToGain(lf(t)-base); P[q]=D.peaks[q]*gn; Q[q]=rr[q]*gn; } D={peaks:P,rms:Q}; } return LF[i]=D; };
+  const drawWaves=()=>{ const vl=sc0.scrollLeft-200, vr=sc0.scrollLeft+sc0.clientWidth+200; host.querySelectorAll('canvas.tlwv.w').forEach(x=>x.remove());
+    host.querySelectorAll('.tlreg').forEach(el=>{ const sum=el.classList.contains('sum'), k=sum?c:kids[+el.dataset.i]; if(!k) return; let src=null;
+      if(sum||(k.children&&k.children.length)){ const gw=gwFor(k); src={d:gw,md:gw.md,sa:0,sb:gw.md,rate:1}; } else src=cueWaveSrc(k); if(!src||!src.d) return;
+      const cl=el.offsetLeft, cw=el.clientWidth, h=el.clientHeight-14; if(cw<2||h<4) return; const a0=Math.max(0,vl-cl), a1=Math.min(cw,vr-cl); if(a1-a0<1) return;
+      const w=Math.round(a1-a0), cv=document.createElement('canvas'); cv.className='tlwv w'; const dp=Math.max(1,devicePixelRatio||1); cv.width=Math.round(w*dp); cv.height=Math.round(h*dp); cv.style.cssText=`width:${w}px;height:${h}px;position:absolute;left:${a0}px;top:14px`;
+      const g=cv.getContext('2d'); g.scale(dp,dp); const i=sum?-1:+el.dataset.i; const D=sum?src.d:lfData(i,k,src);
+      drawWaveShape(g,D,src.sa+(a0/tlZoom)*src.rate,Math.max(0.001,(w/tlZoom)*src.rate),src.md,w,h/2,h*.48,{peak:'rgba(255,255,255,.35)',rms:'rgba(255,255,255,.8)'});
+      const lf=(!sum&&LVS[i])?LVS[i]:null; if(lf){ const Y=db=>2+(1-clamp((db+60)/66,0,1))*(h-4); g.strokeStyle='#e8c53a'; g.lineWidth=1.5; g.beginPath(); for(let x=0;x<=w;x+=2){ const y=Y(lf(st[i]+(a0+x)/tlZoom)); x?g.lineTo(x,y):g.moveTo(x,y); } g.stroke(); }
+      el.appendChild(cv); }); };
+  drawWaves(); let wvRaf=0; sc0.addEventListener('scroll',()=>{ tlScroll[c.id]=sc0.scrollLeft; if(wvRaf) return; wvRaf=requestAnimationFrame(()=>{ wvRaf=0; drawWaves(); }); });
   host.querySelectorAll('.tlclip').forEach(el=>{ const i=+el.dataset.i, f=kids[i]; if(!f||f.type!=='fade'||!f.fadeVolOn) return; const t=tgt(f), ti=kids.indexOf(t); const w=el.clientWidth, h=el.clientHeight-14; if(w<2||h<4) return;
     let from=t?(+t.volume||0):0; if(ti>=0&&LVS[ti]) from=LVS[ti](Math.max(0,st[i]-1e-4)); const to=+f.fadeVol;
     const cv=document.createElement('canvas'); cv.className='tlwv'; const dp=Math.max(1,devicePixelRatio||1); cv.width=Math.round(w*dp); cv.height=Math.round(h*dp); cv.style.width=w+'px'; cv.style.height=h+'px'; const g=cv.getContext('2d'); g.scale(dp,dp);
@@ -2620,10 +2627,10 @@ function drawTL(c){
     rl.addEventListener('mousedown', e=>{ e.preventDefault(); const R0=rl.getBoundingClientRect(); const at=ev=>clamp((ev.clientX-R0.left)/tlZoom,0,1e6); setPos(at(e)); const mv=ev=>setPos(at(ev)); const up=()=>{ removeEventListener('mousemove',mv); removeEventListener('mouseup',up); }; addEventListener('mousemove',mv); addEventListener('mouseup',up); });
     rl.addEventListener('dblclick', e=>{ e.preventDefault(); playGroupFrom(c, tlPos[c.id]||0); });
     const pb=host.querySelector('[data-tlplay]'); if(pb) pb.onclick=()=>{ pb.blur(); playGroupFrom(c, tlPos[c.id]||0); }; }
-  host.querySelectorAll('[data-tz]').forEach(b=>b.onclick=()=>{ tlZoom=clamp(tlZoom*(+b.dataset.tz>0?1.5:1/1.5),6,400); b.blur(); drawTL(c); });
+  host.querySelectorAll('[data-tz]').forEach(b=>b.onclick=()=>{ const sc=host.querySelector('.tlscroll'); const mid=(sc.scrollLeft+sc.clientWidth/2)/tlZoom; tlZoom=clamp(tlZoom*(+b.dataset.tz>0?1.5:1/1.5),0.05,4000); tlScroll[c.id]=mid*tlZoom-sc.clientWidth/2; b.blur(); drawTL(c); });
   host.querySelector('.tlscroll').style.touchAction='pan-x';
   const sc=host.querySelector('.tlscroll');
-  const zoomAt=(f,cx)=>{ const t=(sc.scrollLeft+cx)/tlZoom; tlZoom=clamp(tlZoom*f,6,400); drawTL(c); const s2=$('tlHost').querySelector('.tlscroll'); s2.scrollLeft=t*tlZoom-cx; };
+  const zoomAt=(f,cx)=>{ const t=(sc.scrollLeft+cx)/tlZoom; tlZoom=clamp(tlZoom*f,0.05,4000); tlScroll[c.id]=t*tlZoom-cx; drawTL(c); };
   sc.addEventListener('wheel',e=>{ if(!(e.ctrlKey||e.metaKey||e.altKey)) return; e.preventDefault(); zoomAt(Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.004)), e.clientX-sc.getBoundingClientRect().left); },{passive:false});
   { const pts=new Map(); let d0=0; sc.addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse') return; pts.set(e.pointerId,[e.clientX,e.clientY]); if(pts.size===2){ const [a,b]=[...pts.values()]; d0=Math.hypot(a[0]-b[0],a[1]-b[1]); } });
     sc.addEventListener('pointermove',e=>{ if(!pts.has(e.pointerId)) return; pts.set(e.pointerId,[e.clientX,e.clientY]); if(pts.size===2&&d0>0){ const [a,b]=[...pts.values()], d=Math.hypot(a[0]-b[0],a[1]-b[1]); if(Math.abs(d/d0-1)>0.08){ const f=d/d0; d0=d; zoomAt(f,(a[0]+b[0])/2-sc.getBoundingClientRect().left); } } });
@@ -2636,17 +2643,25 @@ function drawTL(c){
       if(e.shiftKey||e.metaKey){ tlSel.has(ch.id)?tlSel.delete(ch.id):tlSel.add(ch.id); } else if(!tlSel.has(ch.id)){ tlSel.clear(); tlSel.add(ch.id); }
       host.querySelectorAll('.tlclip').forEach(x=>x.classList.toggle('sel', tlSel.has(kids[+x.dataset.i].id)));
       const x0=e.clientX, s0=ch.preWait, d0=isFinite(dur[i])?dur[i]:0, sa0=ch.startOff||0, rate=ch.rate||1, isMed=(ch.type==='audio'||ch.type==='video')&&!isImage(ch); let moved=false, snapped=false; tlDrag=true; el.setPointerCapture(e.pointerId);
-      const pts=[0]; if(tlPos[c.id]!=null) pts.push(tlPos[c.id]); kids.forEach((k,j)=>{ if(j===i) return; pts.push(st[j]); if(isFinite(dur[j])) pts.push(st[j]+dur[j]); });
+      const grp=(tlSel.size>1&&tlSel.has(ch.id)?kids.filter(k=>tlSel.has(k.id)):[ch]).map(k=>({k, p0:k.preWait, el:host.querySelector(`.tlclip[data-i="${kids.indexOf(k)}"]`)}));
+      const pts=[0]; if(tlPos[c.id]!=null) pts.push(tlPos[c.id]); kids.forEach((k,j)=>{ if(j===i||(tlSel.size>1&&tlSel.has(k.id))) return; pts.push(st[j]); if(isFinite(dur[j])) pts.push(st[j]+dur[j]); });
       const near=(v)=>{ let b=v, bd=7/tlZoom; for(const q of pts){ if(Math.abs(q-v)<bd){ bd=Math.abs(q-v); b=q; } } if(b===v){ const r=Math.round(v/step)*step; if(Math.abs(r-v)<5/tlZoom) b=r; } return b; };
       const mv=ev=>{ const dx=(ev.clientX-x0)/tlZoom; if(!moved && Math.abs(ev.clientX-x0)<3) return; if(!snapped){ snapshot(); snapped=true; } moved=true;
         if(side==='R'){ const end=near(s0+d0+dx); setLen(ch, Math.max(0.05,+(end-s0).toFixed(3))); el.style.width=Math.max(6,actDur(ch)*tlZoom)+'px'; }
         else if(side==='L'){ let ns=Math.max(0,near(s0+dx)); let dt=ns-s0; if(isMed){ const md=ch.mediaDur||Infinity, eo=ch.endOff>0?ch.endOff:md; dt=clamp(dt,-sa0/rate,(eo-sa0)/rate-0.05); ch.startOff=+(sa0+dt*rate).toFixed(3); } else { dt=Math.min(dt,d0-0.05); ch.duration=+(d0-dt).toFixed(3); } ch.preWait=+(s0+dt).toFixed(3); el.style.left=ch.preWait*tlZoom+'px'; el.style.width=Math.max(6,actDur(ch)*tlZoom)+'px'; }
-        else { let a=near(s0+dx); let b=near(s0+dx+d0); if(a!==s0+dx) ch.preWait=Math.max(0,+a.toFixed(3)); else if(b!==s0+dx+d0) ch.preWait=Math.max(0,+(b-d0).toFixed(3)); else ch.preWait=Math.max(0,+(s0+dx).toFixed(3)); el.style.left=ch.preWait*tlZoom+'px'; }
+        else { let a=near(s0+dx); let b=near(s0+dx+d0); let np; if(a!==s0+dx) np=a; else if(b!==s0+dx+d0) np=b-d0; else np=s0+dx; let dd=np-s0; dd=Math.max(dd, -Math.min(...grp.map(q=>q.p0)));
+          grp.forEach(q=>{ q.k.preWait=Math.max(0,+(q.p0+dd).toFixed(3)); if(q.el) q.el.style.left=q.k.preWait*tlZoom+'px'; }); }
       };
       const up=()=>{ tlDrag=false; el.removeEventListener('pointermove',mv); el.removeEventListener('pointerup',up); el.removeEventListener('pointercancel',up); if(moved){ save(); render(); } };
       el.addEventListener('pointermove',mv); el.addEventListener('pointerup',up); el.addEventListener('pointercancel',up);
     });
   });
+  host.querySelectorAll('.tllane:not(.tlsum)').forEach(ln=>ln.addEventListener('pointerdown', e=>{ if(e.target!==ln) return; e.preventDefault(); const R0=host.querySelector('.tlin').getBoundingClientRect(); const x0=e.clientX, y0=e.clientY; const box=document.createElement('div'); box.className='tlband'; host.querySelector('.tlin').appendChild(box);
+    if(!e.shiftKey&&!e.metaKey) tlSel.clear(); const base=new Set(tlSel);
+    const mv=ev=>{ const l=Math.min(x0,ev.clientX), r=Math.max(x0,ev.clientX), t=Math.min(y0,ev.clientY), b=Math.max(y0,ev.clientY); Object.assign(box.style,{left:(l-R0.left)+'px',top:(t-R0.top)+'px',width:(r-l)+'px',height:(b-t)+'px'});
+      tlSel.clear(); base.forEach(x=>tlSel.add(x)); host.querySelectorAll('.tlclip').forEach(el=>{ const q=el.getBoundingClientRect(); const hit=q.right>l&&q.left<r&&q.bottom>t&&q.top<b; if(hit) tlSel.add(kids[+el.dataset.i].id); el.classList.toggle('sel', tlSel.has(kids[+el.dataset.i].id)); }); };
+    const up=()=>{ box.remove(); removeEventListener('pointermove',mv); removeEventListener('pointerup',up); host.querySelectorAll('.tlclip').forEach(el=>el.classList.toggle('sel', tlSel.has(kids[+el.dataset.i].id))); };
+    addEventListener('pointermove',mv); addEventListener('pointerup',up); mv(e); }));
   const cutB=host.querySelector('[data-tlcut]'); if(cutB) cutB.onclick=()=>{ cutB.blur(); tlSplit(c); };
   const delB=host.querySelector('[data-tldel]'); if(delB) delB.onclick=()=>{ delB.blur(); tlDelete(c); };
 }
