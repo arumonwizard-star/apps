@@ -32,10 +32,11 @@ class Remote {
   phones() { if (this.mode === 'relay') return this.relayPhones; const now = Date.now(); for (const [k, t] of this.S.phones) if (now - t > 15000) this.S.phones.delete(k); return this.S.phones.size; }
   async start() {
     for (let i = 0; !this.closed; i++) {
-      const s = await this.tryRelay();
+      // macOS のローカルネットワーク許可は Alien Lab に付くので、スマホは Alien Lab 自身が受け付ける（Light Operator の python は許可されないことがある）
+      const s = null;
       if (s) { this.mode = 'relay'; this.srv = s; this.o.log('スマホ連携: Light Operator 経由', s.url || ''); this._ready(); this.cmdLoop(); return; }
-      if (!fs.existsSync(LO_DIR) || i >= 1) {
-        const port = await this.listen([8787, 8788, 8789]);
+      if (true) {
+        const port = await this.listen([8788, 8789, 8790, 8787]);
         if (port) { const h = hostName(); this.mode = 'embedded'; this.srv = { key: '', port, url: h ? `http://${h}:${port}/alien` : '', lan: lanIPs().map((ip) => `http://${ip}:${port}`), tunnel: '' }; this.o.log('スマホ連携: アプリで受付', port); }
         this._ready(); return;
       }
