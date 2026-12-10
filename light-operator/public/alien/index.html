@@ -753,7 +753,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.98.5';
+const VERSION = '0.98.6';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1067,7 +1067,7 @@ function targetText0(c){ if(c.type==='listsw'){ const L=lists.find(l=>l.id===c.t
   if(c.type==='camera'){ const cam=camOf(c); return cam ? cam.name : (c.camDevice?'✕':''); } if(HAS_TARGET_CUE.has(c.type)){ const t=tgt(c); return t ? `→ ${tgtLabel(t)}` : (c.targetCue?'→ '+c.targetCue:''); } if(c.type==='text') return c.text.split('\n')[0];
   if(c.type==='phone') return `${devName(c.phoneTarget)} · ${PHONE_ACT[c.phoneAction]||''}`; return ''; }
 const LOG = [];
-function log(msg){ const d=new Date(); const line = `${d.toTimeString().slice(0,8)}.${String(d.getMilliseconds()).padStart(3,'0')}  ${msg}`; LOG.push(line); if(LOG.length>500) LOG.shift(); console.log('[AlienLab] '+line); if(window.APP) try{ console.error('uilog error-log '+msg); }catch(e){} }
+function log(msg){ const d=new Date(); const line = `${d.toTimeString().slice(0,8)}.${String(d.getMilliseconds()).padStart(3,'0')}  ${msg}`; LOG.push(line); if(LOG.length>500) LOG.shift(); console.log('[AlienLab] '+line); if(window.alienApp) try{ console.error('uilog error-log '+msg); }catch(e){} }
 function dispName(c){ if(c.name) return c.name; if(c.noName) return ''; if(c.type==='group') return ''; if(c.type==='text'){ const t=String(c.text||'').split('\n')[0].trim(); if(t) return t; } return TYPE_NAME[c.type]; }
 function cueLabel(c){ return `${c.number?c.number+' ':''}${dispName(c)}`; }
 
@@ -1357,7 +1357,7 @@ function beginAction(r, t){
       r.fade = trs.map(tr=>({tr, v0:tr.player.level, o0:tr.player.opacity, g0:cloneMap(tr.player.mapOv||cueMap(tr.cue))}));
       break; }
     case 'start': { const tc=tgt(c); if(tc) fire(tc,false); break; }
-    case 'stop': { const tc=tgt(c); if(tc){ runsUnder(tc,true).forEach(x=>stopSoft(x,c)); pending=pending.filter(q=>{ const x=find(q.id); return !(x && (x===tc || isDesc(tc,x))); }); } break; }
+    case 'stop': { const tc=tgt(c); { const rs=tc?runsUnder(tc,true):[]; log(`Stop → ${tc?cueLabel(tc)+'（'+(listOf(tc.id)?.name||'')+'）':'対象なし'}：再生中 ${rs.length}`); } if(tc){ runsUnder(tc,true).forEach(x=>stopSoft(x,c)); pending=pending.filter(q=>{ const x=find(q.id); return !(x && (x===tc || isDesc(tc,x))); }); } break; }
     case 'pause': { const tc=tgt(c); if(tc) runsUnder(tc).filter(x=>x.cue.type!=='group').forEach(togglePause); break; }
     case 'goto': { const tc=tgt(c); if(tc){ playhead=tc.id; selected=tc.id; render(); } break; }
     case 'arm': case 'disarm': { const tc=tgt(c); if(tc){ tc.armed = c.type==='arm'; render(); } break; }
