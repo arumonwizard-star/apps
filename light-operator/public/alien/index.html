@@ -582,6 +582,7 @@ body.inspOut #insp{display:none}
 .tlreg>span{display:block;height:14px;line-height:14px;padding:0 5px;background:var(--rc);overflow:hidden;text-overflow:ellipsis}
 .tlreg.sum{opacity:.85}.tlwv{display:block;pointer-events:none}
 .tlclip{cursor:grab;touch-action:none}.tlclip.inf{-webkit-mask-image:linear-gradient(90deg,#000 70%,transparent)}
+.tll{position:absolute;left:0;top:0;bottom:0;width:7px;cursor:ew-resize;background:#ffffff30;z-index:1}.tlclip.sel{outline:2px solid #fff;outline-offset:-1px}
 .tlh{position:absolute;right:0;top:0;bottom:0;width:7px;cursor:ew-resize;background:#ffffff30}
 .tlpos{position:absolute;top:0;bottom:0;width:2px;background:#4a9eff;display:none;pointer-events:none;z-index:2}.tlpos::before{content:'';position:absolute;top:0;left:-5px;border:6px solid transparent;border-top-color:#4a9eff}
 .tlin>.tlrl{cursor:pointer}
@@ -750,7 +751,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.97.3';
+const VERSION = '0.98.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1377,6 +1378,7 @@ function mediaActDur(c){
   return seg * Math.max(1,c.loop) / (c.rate||1);
 }
 function groupDur(c){
+  if(c.loop===0) return Infinity; if(c.loop>1){ const L=c.loop; c.loop=1; const one=groupDur(c); c.loop=L; return one*L; }
   if(c.grpLen>0) return c.grpLen;
   if(!c.children || !c.children.length) return 0;
   const d = c.children.map(ch=>ch.preWait + actDur(ch));
@@ -1455,7 +1457,8 @@ function busRoute(B,g){ const up=ancGroups(g)[0], to=up?up.id:'';
   B.to=to; }
 function tickBuses(){ if(!actx) return; for(const [id,B] of GBUS){ const g=find(id); if(!g){ try{ B.out.disconnect(); }catch(e){} GBUS.delete(id); continue; }
   if(B.key!==afxKey(g)) busChain(B,g); for(const b of B.blocks) b.update(b.fx.p); busRoute(B,g);
-  setP(B.out.gain, dbToGain(+g.volume||0)*(g.muM?0:1)); setP(B.gL.gain, dbToGain(+g.lvL||0)*chOn(g,'L')); setP(B.gR.gain, dbToGain(+g.lvR||0)*chOn(g,'R')); } }
+  let ge=1; { const gr=[...running.values()].find(x=>x.cue===g && x.phase!=='pre'); if(gr){ const a=now()-gr.actStart, dur=groupDur(g); if(g.fadeIn>0) ge*=clamp(a/g.fadeIn,0,1); if(g.fadeOut>0 && isFinite(dur) && dur>0 && g.loop===1) ge*=clamp((dur-a)/g.fadeOut,0,1); if(gr.outT0!=null && gr.outSpec && gr.outSpec.dur>0) ge*=clamp(1-(now()-gr.outT0)/gr.outSpec.dur,0,1); } }
+  setP(B.out.gain, dbToGain(+g.volume||0)*(g.muM?0:1)*ge); setP(B.gL.gain, dbToGain(+g.lvL||0)*chOn(g,'L')); setP(B.gR.gain, dbToGain(+g.lvR||0)*chOn(g,'R')); } }
 function cueRoute(p, c){ const g=ancGroups(c)[0], to=g?g.id:'';
   if(p.busTo===to && (to || (c.outPair||0)===p.pair)) return;
   if(p.busTo){ const B=GBUS.get(p.busTo); if(B) try{ p.gain.disconnect(B.inp); }catch(e){} }
@@ -2059,7 +2062,13 @@ function isDone(r, a){
     case 'text': return c.duration>0 ? a>=c.duration : true;
     case 'camera': case 'mic': return c.duration>0 ? a>=c.duration : true;
     case 'timecode': return c.duration>0 && a>=c.duration;
-    case 'group': if(c.grpLen>0){ if(a>=c.grpLen){ for(const x of [...running.values()]) if(x!==r && isDesc(c,x.cue)) stopRun(x); return true; } return false; } return a>0.02 && !groupBusy(c);
+    case 'group': { let end=false;
+      if(c.grpLen>0){ if(a>=c.grpLen){ for(const x of [...running.values()]) if(x!==r && isDesc(c,x.cue)) stopRun(x); end=true; } }
+      else end = a>0.02 && !groupBusy(c);
+      if(!end) return false;
+      if(r.loopsLeft==null) r.loopsLeft = c.loop===0 ? Infinity : Math.max(1,c.loop|0);
+      if(--r.loopsLeft>0 && r.outT0==null && panicT0==null){ r.actStart=now(); r.tlOff=0; c.children.forEach(ch=>fire(ch,false)); log(`ループ: ${cueLabel(c)}`); return false; }
+      return true; }
     default: return a >= c.duration;
   }
 }
@@ -2548,7 +2557,7 @@ function tabsFor(c){
     case 'light': return [...base,'Levels','Curves'];
     case 'fade': { const t=tgt(c), ty=t&&t.type; const au=(ty==='audio'||ty==='mic'), vi=(ty==='image'||ty==='text'||ty==='camera'||ty==='video'); return [...base, ...(au||ty==='video'||!ty||(!au&&!vi)?['Audio Levels']:[]), ...(vi||!ty||(!au&&!vi)?['Geometry','Effects']:[]), 'Fade Curve']; }
     case 'network': case 'midi': case 'midifile': case 'timecode': return ['Settings','Basics','Triggers'];
-    case 'group': return [...base,'Timeline','Audio Levels','Effects'];
+    case 'group': return [...base,'Timeline','Time & Loops','Audio Levels','Effects'];
     case 'script': return [...base,'Script'];
     case 'stop': return [...base,'Animation'];
     default: return base;
@@ -2561,7 +2570,16 @@ let inspFell='';
 function tabMarked(c,t){ const z=k=>+c[k]||0; switch(t){ case 'Audio Levels': return ['volume','lvL','lvR','inL','inR','xpL','xpR'].some(z); case 'Time & Loops': return (c.env&&c.env.length)||z('startOff')||z('endOff')||z('fadeIn')||z('fadeOut')||(c.type!=='text'&&((c.loop??1)!==1||(c.rate??1)!==1)); case 'Trim': return !!z('trim'); case 'Effects': return !!((c.afx&&c.afx.length)||(c.vfx&&c.vfx.length)); default: return false; } }
 
 /* ---- Group timeline editor ---- */
-let tlZoom=40, tlDrag=false; const tlPos={};
+let tlZoom=40, tlDrag=false; const tlPos={}, tlSel=new Set();
+function setLen(c, v){ if(!(v>0)) return; if((c.type==='audio'||c.type==='video') && !isImage(c)){ if(c.loop===0) c.loop=1; const rate=c.rate||1, loops=Math.max(1,c.loop||1), md=c.mediaDur||Infinity; c.endOff=Math.min(md,(c.startOff||0)+v*rate/loops); } else if(c.type==='group') c.grpLen=v; else c.duration=v; }
+function tlSplit(g){ const T=tlPos[g.id]; if(T==null){ toast('✕ 位置', true); return; } const st=tlStarts(g); let n=0; snapshot();
+  for(let i=g.children.length-1;i>=0;i--){ const k=g.children[i], d=actDur(k); if(tlSel.size && !tlSel.has(k.id)) continue; if(!isFinite(d) || T<=st[i]+0.02 || T>=st[i]+d-0.02) continue; if(k.children) continue;
+    const loc=T-st[i]; const b=reid(mk(JSON.parse(JSON.stringify(k)))); if(b.number) b.number=nextNumber();
+    if((k.type==='audio'||k.type==='video') && !isImage(k)){ const rate=k.rate||1, cut=(k.startOff||0)+loc*rate; k.endOff=+cut.toFixed(3); b.startOff=+cut.toFixed(3); b.fadeIn=0; k.fadeOut=0; }
+    else { b.duration=+(d-loc).toFixed(3); k.duration=+loc.toFixed(3); }
+    b.preWait=+T.toFixed(3); g.children.splice(i+1,0,b); n++; }
+  if(!n){ undoStack.pop(); toast('✕', true); return; } log(`カット: ${n}個 @${fmt(T)}`); save(); render(); }
+function tlDelete(g){ if(!tlSel.size) return; snapshot(); const n0=g.children.length; g.children=g.children.filter(k=>!tlSel.has(k.id)); for(const r of [...running.values()]) if(tlSel.has(r.cue.id)) stopRun(r); log(`削除: ${n0-g.children.length}個`); tlSel.clear(); save(); render(); }
 function playGroupFrom(g, off){ ac(); for(const r of [...running.values()]) if(r.cue===g || isDesc(g,r.cue)) stopRun(r); pending=pending.filter(q=>{ const x=find(q.id); return !(x && (x===g || isDesc(g,x))); });
   if(panicT0!=null) return; const r={id:runSeq++, cue:g, chain:false, t0:now()-(g.preWait||0)-off, phase:'pre', actStart:0, actDone:false, player:null, fade:null, pausedAt:0, tlOff:off}; running.set(r.id,r); log(`GO（${fmt(off)}から）: ${cueLabel(g)}`); beginAction(r, now()-off); render(); }
 function tlStarts(c){ const seq=false; let acc=0; return c.children.map(ch=>{ const st=seq?acc+ch.preWait:ch.preWait; if(seq) acc=st+(isFinite(actDur(ch))?actDur(ch):0); return st; }); }
@@ -2575,12 +2593,12 @@ function drawTL(c){
   let step=1; for(const s of [0.1,0.25,0.5,1,2,5,10,30,60]){ step=s; if(s*tlZoom>=50) break; }
   let ticks=''; for(let t=0;t<=span+1e-6;t+=step) ticks+=`<div class="tltick" style="left:${t*tlZoom}px"><i>${fmtTick(t,step)}</i></div>`;
   const col=ch=>ch.color||({audio:'#3f8f5a',video:'#3b6fd8',text:'#8a5bd1',camera:'#2f8f9b',fade:'#c78a2a',wait:'#6b7280',phone:'#c0548a',light:'#c9b13a'}[ch.type]||'#5b6b8f');
-  const gEnd=groupDur(c);
-  host.innerHTML=`<div class="tlbar"><span class="segb"><button data-tz="-1">−</button><button data-tz="1">＋</button></span><span class="segb" style="margin-left:8px"><button data-tlplay="1" style="width:auto;padding:0 10px">▶</button></span></div>
+  const gEnd=(()=>{ const L=c.loop; c.loop=1; const v=groupDur(c); c.loop=L; return isFinite(v)?v:0; })();
+  host.innerHTML=`<div class="tlbar"><span class="segb"><button data-tz="-1">−</button><button data-tz="1">＋</button></span><span class="segb" style="margin-left:8px"><button data-tlplay="1" style="width:auto;padding:0 10px">▶</button><button data-tlcut="1" style="width:auto;padding:0 10px" title="カット">✂</button><button data-tldel="1" style="width:auto;padding:0 10px" title="削除">🗑</button></span></div>
   <div class="tlwrap"><div class="tllab" style="width:${LBL}px"><div class="tlrl"></div><div class="tlname tlsum"><span class="tlsw" style="background:${col(c)}"></span><span class="tlno">${esc(c.number||'')}</span><span class="tlnm">${esc(dispName(c)||'Group')}</span></div>${kids.map(ch=>`<div class="tlname"><span class="tlsw" style="background:${col(ch)}"></span><span class="tlic">${ICON[ch.type]||''}</span><span class="tlno">${esc(ch.number||'')}</span><span class="tlnm" title="${esc(cueLabel(ch))}">${esc(dispName(ch))}</span></div>`).join('')}</div>
   <div class="tlscroll"><div class="tlin" style="width:${W}px"><div class="tlrl">${ticks}</div>
   <div class="tllane tlsum"><div class="tlreg sum" style="left:0;width:${Math.max(6,gEnd*tlZoom)}px;--rc:${col(c)}"><span>${esc(dispName(c)||'Group')}</span></div></div>
-  ${kids.map((ch,i)=>{ const d=isFinite(dur[i])?dur[i]:Math.max(1,span-st[i]); return `<div class="tllane" data-i="${i}"><div class="tlclip tlreg${isFinite(dur[i])?'':' inf'}" data-i="${i}" style="left:${st[i]*tlZoom}px;width:${Math.max(6,d*tlZoom)}px;--rc:${col(ch)}"><span>${esc(cueLabel(ch))}</span>${edit&&actEditable(ch)&&isFinite(dur[i])?'<b class="tlh"></b>':''}</div></div>`; }).join('')}
+  ${kids.map((ch,i)=>{ const d=isFinite(dur[i])?dur[i]:Math.max(1,span-st[i]); return `<div class="tllane" data-i="${i}"><div class="tlclip tlreg${isFinite(dur[i])?'':' inf'}${tlSel.has(ch.id)?' sel':''}" data-i="${i}" style="left:${st[i]*tlZoom}px;width:${Math.max(6,d*tlZoom)}px;--rc:${col(ch)}"><span>${esc(cueLabel(ch))}</span>${edit&&isFinite(dur[i])?'<b class="tll"></b><b class="tlh"></b>':''}</div></div>`; }).join('')}
   <div class="tlph" id="tlph"></div><div class="tlpos" id="tlpos"></div></div></div></div>`;
   const LVS=tlLevels(c);
   host.querySelectorAll('.tlreg').forEach(el=>{ const sum=el.classList.contains('sum'), k=sum?c:kids[+el.dataset.i]; if(!k) return; let src=null, md=0;
@@ -2612,24 +2630,30 @@ function drawTL(c){
     const end=e=>{ pts.delete(e.pointerId); d0=0; }; sc.addEventListener('pointerup',end); sc.addEventListener('pointercancel',end); }
   if(!edit) return;
   host.querySelectorAll('.tlclip').forEach(el=>{
+    el.addEventListener('dblclick', e=>{ const ch=kids[+el.dataset.i]; if(!ch) return; c.collapsed=false; selected=ch.id; inspTab='Basics'; render(); scrollToSel(); });
     el.addEventListener('pointerdown', e=>{
-      e.preventDefault(); const i=+el.dataset.i, ch=kids[i], trim=e.target.classList.contains('tlh');
-      const x0=e.clientX, s0=ch.preWait, d0=isFinite(dur[i])?dur[i]:0; snapshot(); tlDrag=true; el.setPointerCapture(e.pointerId);
-      const pts=[0]; kids.forEach((k,j)=>{ if(j===i) return; pts.push(k.preWait); if(isFinite(dur[j])) pts.push(k.preWait+dur[j]); });
-      const near=(v)=>{ let b=v, bd=7/tlZoom; for(const q of pts){ if(Math.abs(q-v)<bd){ bd=Math.abs(q-v); b=q; } } if(b===v){ const g=step>=1?step:step; const r=Math.round(v/g)*g; if(Math.abs(r-v)<5/tlZoom) b=r; } return b; };
-      const mv=ev=>{ const dx=(ev.clientX-x0)/tlZoom;
-        if(trim){ let end=near(s0+d0+dx); ch.duration=Math.max(0.05,+(end-s0).toFixed(3)); el.style.width=Math.max(6,ch.duration*tlZoom)+'px'; }
+      e.preventDefault(); const i=+el.dataset.i, ch=kids[i], side=e.target.classList.contains('tlh')?'R':e.target.classList.contains('tll')?'L':'';
+      if(e.shiftKey||e.metaKey){ tlSel.has(ch.id)?tlSel.delete(ch.id):tlSel.add(ch.id); } else if(!tlSel.has(ch.id)){ tlSel.clear(); tlSel.add(ch.id); }
+      host.querySelectorAll('.tlclip').forEach(x=>x.classList.toggle('sel', tlSel.has(kids[+x.dataset.i].id)));
+      const x0=e.clientX, s0=ch.preWait, d0=isFinite(dur[i])?dur[i]:0, sa0=ch.startOff||0, rate=ch.rate||1, isMed=(ch.type==='audio'||ch.type==='video')&&!isImage(ch); let moved=false, snapped=false; tlDrag=true; el.setPointerCapture(e.pointerId);
+      const pts=[0]; if(tlPos[c.id]!=null) pts.push(tlPos[c.id]); kids.forEach((k,j)=>{ if(j===i) return; pts.push(st[j]); if(isFinite(dur[j])) pts.push(st[j]+dur[j]); });
+      const near=(v)=>{ let b=v, bd=7/tlZoom; for(const q of pts){ if(Math.abs(q-v)<bd){ bd=Math.abs(q-v); b=q; } } if(b===v){ const r=Math.round(v/step)*step; if(Math.abs(r-v)<5/tlZoom) b=r; } return b; };
+      const mv=ev=>{ const dx=(ev.clientX-x0)/tlZoom; if(!moved && Math.abs(ev.clientX-x0)<3) return; if(!snapped){ snapshot(); snapped=true; } moved=true;
+        if(side==='R'){ const end=near(s0+d0+dx); setLen(ch, Math.max(0.05,+(end-s0).toFixed(3))); el.style.width=Math.max(6,actDur(ch)*tlZoom)+'px'; }
+        else if(side==='L'){ let ns=Math.max(0,near(s0+dx)); let dt=ns-s0; if(isMed){ const md=ch.mediaDur||Infinity, eo=ch.endOff>0?ch.endOff:md; dt=clamp(dt,-sa0/rate,(eo-sa0)/rate-0.05); ch.startOff=+(sa0+dt*rate).toFixed(3); } else { dt=Math.min(dt,d0-0.05); ch.duration=+(d0-dt).toFixed(3); } ch.preWait=+(s0+dt).toFixed(3); el.style.left=ch.preWait*tlZoom+'px'; el.style.width=Math.max(6,actDur(ch)*tlZoom)+'px'; }
         else { let a=near(s0+dx); let b=near(s0+dx+d0); if(a!==s0+dx) ch.preWait=Math.max(0,+a.toFixed(3)); else if(b!==s0+dx+d0) ch.preWait=Math.max(0,+(b-d0).toFixed(3)); else ch.preWait=Math.max(0,+(s0+dx).toFixed(3)); el.style.left=ch.preWait*tlZoom+'px'; }
       };
-      const up=()=>{ tlDrag=false; el.removeEventListener('pointermove',mv); el.removeEventListener('pointerup',up); el.removeEventListener('pointercancel',up); save(); render(); };
+      const up=()=>{ tlDrag=false; el.removeEventListener('pointermove',mv); el.removeEventListener('pointerup',up); el.removeEventListener('pointercancel',up); if(moved){ save(); render(); } };
       el.addEventListener('pointermove',mv); el.addEventListener('pointerup',up); el.addEventListener('pointercancel',up);
     });
   });
+  const cutB=host.querySelector('[data-tlcut]'); if(cutB) cutB.onclick=()=>{ cutB.blur(); tlSplit(c); };
+  const delB=host.querySelector('[data-tldel]'); if(delB) delB.onclick=()=>{ delB.blur(); tlDelete(c); };
 }
 function tlTick(byCue){
   const ph=document.getElementById('tlph'); if(!ph) return; const c=find(selected); if(!c||c.type!=='group') return;
   const r=byCue.get(c.id); if(!r){ ph.style.display='none'; return; }
-  const t=Math.max(0,now()-r.t0-(c.preWait||0)); ph.style.display='block'; ph.style.left=(t*tlZoom)+'px';
+  const t=r.phase==='pre'?0:Math.max(0,now()-r.actStart); ph.style.display='block'; ph.style.left=(t*tlZoom)+'px';
 }
 function renderInspector(){
   const c = find(selected); const tabs=$('itabs'), body=$('ibody'); 
@@ -2763,6 +2787,10 @@ function tabBody(c, tab){
     const m=(v,t,d)=>`<label class="chk" style="margin-bottom:10px;align-items:flex-start"><input type="radio" name="gm" data-k="groupMode" value="${v}"${c.groupMode===v?' checked':''}> <span><b style="font-weight:600">${t}</b><br><span class="small">${d}</span></span></label>`;
     return m('all','同時に開始','中のCueをすべて同時に動かす') + m('first','順に開始','最初のCueだけ開始。以降は各Cueの継続設定');
   }
+  if(tab==='Time & Loops' && c.type==='group'){
+    return `<div class="f"><label>ループ</label><label class="chk"><input type="checkbox" data-k="loopOn"${c.loop!==1?' checked':''}> する</label>
+        ${c.loop!==1?`<label class="w" style="margin-left:14px">回数</label><input class="in num" data-k="loop" value="${c.loop===0?'∞':c.loop}" spellcheck="false"><span class="small">回</span>`:''}</div>
+      <div class="f"><label>フェードイン</label>${inp('fadeIn', c.fadeIn, 'in num')}<span class="small">秒</span><label class="w" style="margin-left:14px">フェードアウト</label>${inp('fadeOut', c.fadeOut, 'in num')}<span class="small">秒</span></div>`; }
   if(tab==='Time & Loops'){
     if(c.type==='text') return field('長さ', inp('duration', fmt(c.duration), 'in time') + '<span class="small">0 = ∞</span>')  +
       `<div class="f"><label>フェードイン</label>${inp('fadeIn', c.fadeIn, 'in num')}<span class="small">秒</span><label class="w" style="margin-left:14px">フェードアウト</label>${inp('fadeOut', c.fadeOut, 'in num')}<span class="small">秒</span></div>`;
