@@ -759,7 +759,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.99.14';
+const VERSION = '0.99.15';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -4654,7 +4654,7 @@ makeTestTone(); makeTestPattern(); buildPhones();
 renderToolbar(); render(); updateRuntime();
 ensureOutputs(); setShown(0);
 log(`Alien Lab v${VERSION} 起動`);
-{ const vl=$('verLbl'); if(vl) vl.textContent='v'+VERSION; }
+{ const vl=$('verLbl'); if(vl){ const bv=APP&&APP.version||''; const old=bv && (bv.split('.').map(Number).reduce((a,x)=>a*1000+x,0) < 99*1000+0 + 0*1000000); vl.innerHTML='v'+VERSION+(bv&&bv!==VERSION?` · <span style="${old?'color:#ff9f43;font-weight:700':''}">本体 ${esc(bv)}</span>`:''); } }
 if(APP) appBoot();
 if(settings.midiEnabled) initMIDI(false);
 if(settings.audioSink) addEventListener('pointerdown', function once(){ removeEventListener('pointerdown', once, true); applySink(); }, true);
