@@ -77,7 +77,7 @@ button{font:inherit;color:inherit}
 .rtbox .run.before{color:var(--warn)}
 .rtbtns{display:flex;gap:6px;flex:1}
 .rtbtns button{flex:1;border-radius:6px;border:1px solid #555;background:#262626;font-weight:700;font-size:12.5px;letter-spacing:.5px;cursor:pointer}
-.rtbtns .panic{border-color:#8a2b2e;color:#ff8a8d}
+.rtbtns .edpause{flex:none;width:40px;display:flex;align-items:center;justify-content:center;color:#ddd}.rtbtns .edpause.on{background:#e8b13a;color:#111;border-color:#e8b13a}.show .rtbtns .edpause{display:none}.rtbtns .panic{border-color:#8a2b2e;color:#ff8a8d}
 .rtbtns .panic.on{background:#8a2b2e;color:#fff}
 .rtbtns .bo{color:#ddd}
 .rtbtns .bo.on{background:#ddd;color:#111}
@@ -232,7 +232,7 @@ textarea.in{height:auto;padding:6px;resize:none;width:100%}
 .perfbar button:active{background:#444}
 .perfbar .stop{color:#ff8a8d;border-color:#7a3436}
 .perfbar .pause.on{background:#e8b13a;color:#111;border-color:#e8b13a}
-.perfbar .info{flex:2;cursor:default;font-weight:600;font-size:13.7px;color:#aaa;background:#1b1b1b}
+.perfbar .pause,.perfbar .stop{flex:none;width:96px}.perfbar .info{flex:2;cursor:default;font-weight:600;font-size:13.7px;color:#aaa;background:#1b1b1b}
 .perfbar .info b{color:#3ec36b;font-size:18.2px}
 .show .row{}
 .show .standby .nm{font-size:29.6px}
@@ -625,6 +625,7 @@ body.placing #rows{cursor:copy}
         <div class="run" id="runtime"><small>RUNTIME</small>00:00:00</div>
       </div>
       <div class="rtbtns">
+        <button class="edpause" id="btnEdPause" title="一時停止（P）"><svg viewBox="0 0 16 16" width="18" height="18"><rect x="3.5" y="2.5" width="3" height="11" rx=".8" fill="currentColor"/><rect x="9.5" y="2.5" width="3" height="11" rx=".8" fill="currentColor"/></svg></button>
         <button class="panic" id="btnPanic" title="RESET（Esc）">RESET</button>
         <button class="bo" id="btnBO" title="BLACKOUT（B）">BLACKOUT</button>
       </div>
@@ -633,10 +634,8 @@ body.placing #rows{cursor:copy}
 
   <div class="split top" id="splitTop"></div>
   <div class="perfbar" id="perfbar">
-    <button class="prev" id="pfPrev" title="PREV（↑）">◀ PREV</button>
-    <button class="next" id="pfNext" title="次（↓）">NEXT ▶</button>
-    <button class="pause" id="pfPause" title="PAUSE（P）">❚❚ PAUSE</button>
-    <button class="stop" id="pfStop" title="STOP">■ STOP</button>
+    <button class="pause" id="pfPause" title="一時停止（P）"><svg viewBox="0 0 16 16" width="18" height="18"><rect x="3.5" y="2.5" width="3" height="11" rx=".8" fill="currentColor"/><rect x="9.5" y="2.5" width="3" height="11" rx=".8" fill="currentColor"/></svg></button>
+    <button class="stop" id="pfStop" title="停止"><svg viewBox="0 0 16 16" width="17" height="17"><rect x="3" y="3" width="10" height="10" rx="1.2" fill="currentColor"/></svg></button>
     <button class="info" id="pfInfo"></button>
   </div>
   <div class="toolbar" id="toolbar"></div>
@@ -759,7 +758,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.99.6';
+const VERSION = '0.99.7';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -3653,12 +3652,11 @@ function topOf(id){ const seq=goSeq(); let t=null; for(const c of seq){ if(c.id=
 function stepPlayhead(dir){ const seq=goSeq(); if(!seq.length) return; const cur=topOf(playhead); let i = cur ? seq.indexOf(cur) : (dir>0?-1:seq.length);
   i=clamp(i+dir,0,seq.length-1); playhead=seq[i].id; if(curList().id===goListId) selected=playhead; render(); scrollToSel(); }
 function stopAll(){ if(!running.size) return; for(const r of [...running.values()]) stopRun(r); pending=[]; panicT0=null; $('btnPanic').classList.remove('on'); log('STOP（すべて停止）'); toast('■'); render(); }
-$('pfPrev').addEventListener('click', e=>{ e.currentTarget.blur(); stepPlayhead(-1); });
-$('pfNext').addEventListener('click', e=>{ e.currentTarget.blur(); stepPlayhead(1); });
 $('pfPause').addEventListener('click', e=>{ e.currentTarget.blur(); pauseAll(); });
+$('btnEdPause').addEventListener('click', e=>{ e.currentTarget.blur(); pauseAll(); render(); });
 $('pfStop').addEventListener('click', e=>{ e.currentTarget.blur(); stopAll(); });
 let pfLast='';
-function updatePerf(){ if(mode!=='show') return; const rs=[...running.values()].filter(r=>r.phase!=='hold'); const paused=rs.length && rs.every(r=>r.phase==='paused');
+function updatePerf(){ const rs=[...running.values()].filter(r=>r.phase!=='hold'); const paused=rs.length && rs.every(r=>r.phase==='paused'); $('btnEdPause').classList.toggle('on', !!paused); if(mode!=='show') return;
   const html = rs.length ? `再生中 <b>${rs.length}</b>　${esc(rs.slice(-2).map(r=>cueLabel(r.cue)).join(' / '))}` : '—';
   if(html!==pfLast){ $('pfInfo').innerHTML=html; pfLast=html; } $('pfPause').classList.toggle('on', !!paused); }
 
