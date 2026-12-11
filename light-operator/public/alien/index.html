@@ -276,7 +276,7 @@ input[type=color]{width:24px;height:24px;border:1px solid #666;background:#1a1a1
 
 /* stage window (video output) */
 .stagewin{z-index:30;position:absolute;right:16px;bottom:44px;width:448px;height:282px;background:#111;border:1px solid #444;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.6);display:flex;flex-direction:column;z-index:30;resize:both;overflow:hidden;min-width:240px;min-height:160px}
-.stagewin.hide{display:none}.stagewin,.modal,#cwpop,.dialpop{-webkit-app-region:no-drag}
+.stagewin.hide{display:none}.stagewin,.modal,#cwpop,.dialpop,.plugwin{-webkit-app-region:no-drag}
 .oseBar{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:none;gap:2px;padding:3px;background:rgba(24,24,24,.92);border:1px solid #4a4a4a;border-radius:8px;z-index:8;white-space:nowrap}
 .oseBar.on{display:flex}
 .fbtn.mastb.on{color:#ff7a59}
@@ -759,7 +759,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.99.9';
+const VERSION = '0.99.10';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
