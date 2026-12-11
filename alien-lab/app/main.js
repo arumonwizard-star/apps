@@ -7,7 +7,7 @@ const fsp = fs.promises;
 const path = require('path');
 const os = require('os');
 const { Readable } = require('stream');
-const { spawn, execFile } = require('child_process');
+const { spawn, execFile, execFileSync } = require('child_process');
 const Remote = require('./remote');
 
 const SMOKE = process.argv.includes('--smoke'); // 動作確認用（CI）
@@ -508,10 +508,37 @@ async function startDocs() {
   showHome(); writeState({ launched: true });
 }
 
+// 自動更新できない場所（ダウンロードのまま・ディスクイメージ・書き込めない場所）で開かれたら、
+// ~/Applications に自分を置いてそちらで開き直す。入れ直しを人にさせないため。
+function relocateIfNeeded() {
+  try {
+    if (!IS_MAC || !app.isPackaged || SMOKE) return false;
+    const bp = bundlePath(), dest = path.join(os.homedir(), 'Applications', 'Alien Lab.app');
+    if (bp === dest) return false;
+    let writable = true; try { fs.accessSync(path.dirname(bp), fs.constants.W_OK); } catch { writable = false; }
+    if (writable && !bp.includes('/AppTranslocation/') && !bp.startsWith('/Volumes/')) return false;
+    const buildOf = (b) => { for (const r of ['app.asar', 'app']) { try { return +JSON.parse(fs.readFileSync(path.join(b, 'Contents', 'Resources', r, 'package.json'), 'utf8')).alienBuild || 0; } catch {} } return -1; };
+    const db = fs.existsSync(dest) ? buildOf(dest) : -1;
+    if (db < BUILD_NO) {
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      const tmp = dest + '.new'; try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
+      execFileSync('/usr/bin/ditto', [bp, tmp]);
+      try { execFileSync('/usr/bin/xattr', ['-dr', 'com.apple.quarantine', tmp]); } catch {}
+      if (fs.existsSync(dest)) { try { fs.rmSync(dest + '.old', { recursive: true, force: true }); } catch {} fs.renameSync(dest, dest + '.old'); }
+      fs.renameSync(tmp, dest); try { fs.rmSync(dest + '.old', { recursive: true, force: true }); } catch {}
+      log('自動更新できる場所へ移動', bp, '→', dest);
+    } else log('自動更新できる場所の本体で開き直し', dest);
+    const files = [...process.argv.slice(1), ...(typeof pendingOpen !== 'undefined' ? pendingOpen : [])].filter((a) => /\.alienlab\/?$/i.test(a) && fs.existsSync(a));
+    const sh = `while kill -0 ${process.pid} 2>/dev/null; do sleep 0.2; done; sleep 0.3; open ${JSON.stringify(dest)}${files.map((f) => ' ' + JSON.stringify(f)).join('')}`;
+    spawn('/bin/bash', ['-c', sh], { detached: true, stdio: 'ignore' }).unref();
+    app.exit(0); return true;
+  } catch (e) { log('移動できず', e.message); return false; }
+}
 app.whenReady().then(async () => {
   const bcDisp = () => { for (const w of BrowserWindow.getAllWindows()) { try { w.webContents.send('al:displays'); } catch {} } };
   screen.on('display-added', bcDisp); screen.on('display-removed', bcDisp); screen.on('display-metrics-changed', bcDisp);
   log('起動', app.getVersion(), 'build ' + BUILD_NO, bundlePath(), process.argv.slice(1).join(' '));
+  if (relocateIfNeeded()) return;
   // アイコン（アプリ・プロジェクトファイル）が古いまま残るのを防ぐ：版が変わったら Launch Services に登録し直す
   try { if (app.isPackaged && IS_MAC) { const mk = path.join(USER(), 'icon-ver'); let old = ''; try { old = fs.readFileSync(mk, 'utf8'); } catch {} if (old !== app.getVersion()) { const bp = bundlePath(); const ls = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'; try { fs.utimesSync(bp, new Date(), new Date()); } catch {} execFile(ls, ['-f', '-R', bp], () => { try { fs.writeFileSync(mk, app.getVersion()); } catch {} log('アイコン情報を更新'); try { for (const p of [...(readState().recent || []), readState().last].filter(Boolean)) if (fs.existsSync(p)) { stampIcon(p); if (isProjectFolder(p)) stampFolder(path.dirname(p)); } } catch {} }); } } } catch {}
   chooseUI(); registerProtocol(); buildMenu();
