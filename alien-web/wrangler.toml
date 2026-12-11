@@ -1,0 +1,7 @@
+# Alien Lab Web版（iPad などで Mac なしに使う）。中身は Mac 版と同じ画面ファイルをそのまま配る
+name = "alien-lab"
+compatibility_date = "2025-06-01"
+
+[assets]
+directory = "../light-operator/public/alien"
+not_found_handling = "single-page-application"

@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alien Lab</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151a17'/%3E%3Cellipse cx='32' cy='30' rx='18' ry='21' fill='%233ec36b'/%3E%3Cellipse cx='24' cy='30' rx='6' ry='9' transform='rotate(-25 24 30)' fill='%23151a17'/%3E%3Cellipse cx='40' cy='30' rx='6' ry='9' transform='rotate(25 40 30)' fill='%23151a17'/%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151a17'/%3E%3Cellipse cx='32' cy='30' rx='18' ry='21' fill='%233ec36b'/%3E%3C/svg%3E">
+<link rel="manifest" href="app.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Alien Lab">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="alternate icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23151a17'/%3E%3Cellipse cx='32' cy='30' rx='18' ry='21' fill='%233ec36b'/%3E%3C/svg%3E">
 <style>
 :root{--uif:Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif;
   --bg:#1f1f1f; --panel:#262626; --panel2:#2c2c2c; --line:#141414;
@@ -356,6 +359,8 @@ input[type=color]{width:24px;height:24px;border:1px solid #666;background:#1a1a1
 .kn{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:76px}.kn.sel{justify-content:center}
 .knl{font-size:11.5px;color:#d8d2c2;white-space:nowrap;height:16px;line-height:16px}
 .knob{cursor:ns-resize;line-height:0}
+.touch .tlclip,.touch .tllane,.touch .ftrack,.touch .knob,.touch #eqcv,.touch #eqFader,.touch #stripBox,.touch .split,.touch #split,.touch #splitTop,.touch #splitPgm,.touch #splitSb,.touch #splitRt,.touch .ovl,.touch .ruler{touch-action:none}
+.touch body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.touch input,.touch textarea{-webkit-user-select:text;user-select:text}
 .knv{display:flex;align-items:center;gap:3px}.knv input{width:58px;text-align:center;background:#171613;border:1px solid #4a4538;color:#f2e3b8}
 .aplug.ds{min-width:520px}
 .aplug.hslp{min-width:360px}
@@ -759,7 +764,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.99.16';
+const VERSION = '1.0.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -4659,6 +4664,73 @@ if(APP) appBoot();
 if(settings.midiEnabled) initMIDI(false);
 if(settings.audioSink) addEventListener('pointerdown', function once(){ removeEventListener('pointerdown', once, true); applySink(); }, true);
 requestAnimationFrame(()=>tick());
+</script>
+<script>
+/* ================= Web版（iPad など Mac アプリなしで動かすとき） ================= */
+(function(){
+  if(APP) return;
+  const WEB = location.protocol==='https:' || location.hostname==='localhost';
+  const TOUCH = navigator.maxTouchPoints>0 && !matchMedia('(hover:hover) and (pointer:fine)').matches || /iPad|iPhone/.test(navigator.userAgent) || (navigator.maxTouchPoints>1 && /Macintosh/.test(navigator.userAgent));
+  if(TOUCH) document.documentElement.classList.add('touch');
+  // 画面が狭い端末は全体を縮めて Mac と同じ並びで見せる
+  if(TOUCH){ const vp=document.querySelector('meta[name=viewport]'); const fit=()=>{ const w=Math.max(screen.width,screen.height); vp.setAttribute('content', w<1366 ? 'width=1280, viewport-fit=cover, user-scalable=no' : 'width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no'); }; fit(); addEventListener('orientationchange', fit); }
+  if(!WEB) return;
+  try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
+  // ---- 素材を端末に保存して、次に開いたときも使えるように ----
+  const MDB={ db:null,
+    open(){ return this.db ? Promise.resolve(this.db) : new Promise((res,rej)=>{ const r=indexedDB.open('alienlab-media',1); r.onupgradeneeded=()=>r.result.createObjectStore('files'); r.onsuccess=()=>{ this.db=r.result; res(this.db); }; r.onerror=()=>rej(r.error); }); },
+    async put(k,v){ const db=await this.open(); return new Promise(res=>{ const t=db.transaction('files','readwrite'); t.objectStore('files').put(v,k); t.oncomplete=()=>res(true); t.onerror=()=>res(false); }); },
+    async all(){ const db=await this.open(); return new Promise(res=>{ const out=[]; const q=db.transaction('files').objectStore('files').openCursor(); q.onsuccess=()=>{ const cu=q.result; if(cu){ out.push([cu.key, cu.value]); cu.continue(); } else res(out); }; q.onerror=()=>res(out); }); } };
+  window.fileURL = function(f){ MDB.put(f.name, f).then(ok=>{ if(!ok) log('素材を端末に保存できず: '+f.name); }); return [URL.createObjectURL(f), null]; };
+  MDB.all().then(list=>{ let n=0; for(const [name,b] of list){ if(media.has(name)) continue; const k=kindOf({type:b.type||'', name}); if(k){ registerMedia(name, URL.createObjectURL(b), k); n++; } } if(n){ render(); log(`端末に保存した素材: ${n}件`); } }).catch(()=>{});
+  // ---- 保存はファイルとして書き出す（「ファイル」アプリに保存できる） ----
+  window.saveProject = async function(){
+    const json = JSON.stringify(projectData(), null, 1), name = projectFileName();
+    const file = new File([json], name, {type:'application/octet-stream'});
+    try{ if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file]}); setDirty(false); log(`保存: ${name}`); toast('✓ 保存'); return; } }
+    catch(e){ if(e && e.name==='AbortError') return; }
+    const a=document.createElement('a'); a.href=URL.createObjectURL(file); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    setDirty(false); log(`保存: ${name}`); toast('✓ 保存'); };
+  // ---- オフラインで開けるように・新しい版は何も再生していないときに入れ替え ----
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+  const vnum=v=>String(v).split('.').map(Number); const newer=(a,b)=>{ const x=vnum(a), y=vnum(b); for(let i=0;i<Math.max(x.length,y.length);i++){ if((x[i]||0)!==(y[i]||0)) return (x[i]||0)>(y[i]||0); } return false; };
+  let nextV=null;
+  async function check(){ try{ const t=await (await fetch('index.html?v='+Date.now(), {cache:'no-store'})).text(); const m=t.match(/const VERSION = '([^']+)'/); if(m && newer(m[1], VERSION)) nextV=m[1]; }catch(e){} }
+  function swap(){ if(!nextV || running.size || pending.length) return; const a=document.activeElement; if(a && a.matches && a.matches('input,textarea,select,[contenteditable]')) return;
+    try{ const l=curList(); if(l){ l.selected=selected; if(l.type==='list') l.playhead=playhead; } localStorage.setItem(KEY, JSON.stringify({lists,activeId,goListId,settings})); }catch(e){} location.reload(); }
+  setTimeout(check, 5000); setInterval(check, 60000); setInterval(swap, 2000);
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) check(); });
+})();
+/* ================= タッチ操作（長押し＝右クリック、ドラッグ） ================= */
+(function(){
+  if(!document.documentElement.classList.contains('touch')) return;
+  const IMM='.ruler,.tlruler,.plughd,#stagehd,#phonehd,.mhd'; // 指を置いてすぐドラッグ（マウス操作で作られている所）
+  const mev=(type,t,x,y)=>{ const ev=new MouseEvent(type,{bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:type==='mouseup'?0:1}); t.dispatchEvent(ev); return ev; };
+  let st=null;
+  document.addEventListener('touchstart', e=>{
+    if(e.touches.length!==1){ if(st&&st.timer) clearTimeout(st.timer); st=null; return; }
+    const t0=e.touches[0], tg=e.target; if(!(tg instanceof Element)) return;
+    if(tg.closest('input,textarea,select')) return;
+    const imm=tg.closest(IMM);
+    st={x:t0.clientX, y:t0.clientY, tg, drag:false, moved:false, imm:!!imm, timer:0, cm:false};
+    tg.addEventListener('touchmove', mvH, {passive:false}); tg.addEventListener('touchend', end, {passive:false}); tg.addEventListener('touchcancel', end, {passive:false}); /* 押した要素が描き直しで外れても受け取れるように */
+    if(st.imm){ e.preventDefault(); st.drag=true; mev('mousedown', tg, st.x, st.y); return; }
+    st.timer=setTimeout(()=>{ if(!st||st.moved) return; st.cm=true; tg.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,view:window,clientX:st.x,clientY:st.y,button:2})); try{ navigator.vibrate&&navigator.vibrate(10); }catch(_){} }, 520);
+  }, {passive:false, capture:true});
+  const mvH=e=>{ if(!st || st.lastEv===e) return; st.lastEv=e; const t=e.touches[0]; if(Math.hypot(t.clientX-st.x,t.clientY-st.y)>8){ st.moved=true; if(st.timer){ clearTimeout(st.timer); st.timer=0; } }
+    if(st.drag){ e.preventDefault(); const el=document.elementFromPoint(t.clientX,t.clientY)||st.tg; mev('mousemove', el, t.clientX, t.clientY); } };
+  document.addEventListener('touchmove', e=>{ if(st && st.tg.isConnected) mvH(e); }, {passive:false, capture:true});
+  const end=e=>{ if(!st) return; if(e.currentTarget===document && !st.tg.isConnected) return; st.tg.removeEventListener('touchmove', mvH); st.tg.removeEventListener('touchend', end); st.tg.removeEventListener('touchcancel', end); if(st.timer) clearTimeout(st.timer); const t=e.changedTouches[0];
+    if(st.drag){ e.preventDefault(); const el=document.elementFromPoint(t.clientX,t.clientY)||st.tg; mev('mouseup', el, t.clientX, t.clientY); if(!st.moved) mev('click', st.tg, t.clientX, t.clientY); }
+    else if(st.cm){ e.preventDefault(); supUntil=performance.now()+700; } st=null; };
+  let supUntil=0; ['mousedown','mouseup','click'].forEach(t=>addEventListener(t, ev=>{ if(ev.isTrusted && performance.now()<supUntil){ ev.preventDefault(); ev.stopImmediatePropagation(); } }, true));
+  document.addEventListener('touchend', end, {passive:false, capture:true}); document.addEventListener('touchcancel', end, {passive:false, capture:true});
+  addEventListener('dragstart', ()=>{ if(st&&st.timer){ clearTimeout(st.timer); st.timer=0; } }, true);
+  // ダブルタップ＝ダブルクリック
+  let lastTap=null; document.addEventListener('touchend', e=>{ if(e.touches.length) return; const t=e.changedTouches[0], now=performance.now(), tg=e.target;
+    if(lastTap && now-lastTap.t<350 && Math.hypot(t.clientX-lastTap.x,t.clientY-lastTap.y)<20 && tg instanceof Element && !tg.closest('input,textarea,select')){ tg.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true,view:window,clientX:t.clientX,clientY:t.clientY})); lastTap=null; e.preventDefault(); return; }
+    lastTap={t:now,x:t.clientX,y:t.clientY}; }, {passive:false});
+})();
 </script>
 </body>
 </html>
