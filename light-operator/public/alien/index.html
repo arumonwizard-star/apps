@@ -64,6 +64,11 @@ button{font:inherit;color:inherit}
 .notes{flex:1;resize:none;border-radius:6px;background:#161616;border:1px solid #333;color:#d8d8d8;padding:6px 10px;font:inherit;font-size:14.8px;outline:none;user-select:text;-webkit-user-select:text}
 .notes:focus{border-color:#4d78b4}
 .notes::placeholder{color:var(--dimmer)}
+.omtr{flex:none;display:flex;gap:6px;padding:0 8px 0 2px;align-items:stretch}.omtr:empty{display:none}
+.om{display:flex;flex-direction:column;align-items:center;gap:3px;width:30px}.om .omb{flex:1;width:12px;display:flex;gap:1px}
+.om .omb i{flex:1;background:#151515;border-radius:2px;position:relative;overflow:hidden}.om .omb i b{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(to top,#2fa75a 0,#3ec36b 60%,#e0c040 82%,#e8a33a 100%);background-size:100% var(--h,60px);background-position:bottom}
+.om .omb i.over b{background:#e5484d}.om span{font-size:10.5px;color:#9a9aa0;white-space:nowrap;max-width:40px;overflow:hidden;text-overflow:ellipsis}
+.acue .a2{display:flex;align-items:center;gap:6px;margin-top:5px}.acue .am{flex:none;width:70px;display:flex;flex-direction:column;gap:1px}.acue .am i{height:3px;background:#151515;border-radius:2px;overflow:hidden;display:block}.acue .am i b{display:block;height:100%;background:linear-gradient(to right,#2fa75a,#3ec36b 60%,#e0c040 82%,#e8a33a);background-size:70px 100%}.acue .am i.over b{background:#e5484d}.acue .adb{font-size:11.5px;color:#cfcfd2;font-variant-numeric:tabular-nums;min-width:46px;text-align:right}
 .rt{width:var(--rt-w);flex:none;display:flex;flex-direction:column;gap:6px}
 .rtbox{height:58px;border-radius:6px;background:#161616;border:1px solid #333;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;padding:0 10px;cursor:pointer}
 .rtbox .clock{color:var(--dim);font-size:13.7px;font-variant-numeric:tabular-nums}
@@ -613,6 +618,7 @@ body.placing #rows{cursor:copy}
       <textarea class="notes" id="notes" style="display:none"></textarea>
     </div>
     <div class="vsplit" id="splitRt"></div>
+    <div class="omtr" id="omtr"></div>
     <div class="rt">
       <div class="rtbox" id="rtbox" title="開演時刻">
         <div class="clock" id="clock">--:--:--</div>
@@ -753,7 +759,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.99.5';
+const VERSION = '0.99.6';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -2544,7 +2550,10 @@ function renderSide(t){
   const tt=now();
   for(const r of running.values()){ const c=r.cue, dur=actDur(c), a=runEl(r,tt);
     const label = r.phase==='hold'?('HOLD '+fmt(Math.max(0,(r.cue.type==='group'&&r.holdAt?r.holdAt:tt)-r.actStart))):r.phase==='paused'?'PAUSE':r.phase==='pre'?'WAIT':fmt(isFinite(dur)&&dur>0?Math.max(0,dur-a):a);
-    h += `<div class="acue"><div class="a1"><span>${esc(cueLabel(c))}</span><span class="small">${label}</span></div><div class="bar"><i style="width:${r.phase==='hold'?100:isFinite(dur)&&dur>0?clamp(a/dur,0,1)*100:0}%"></i></div></div>`; }
+    let au=''; const P=r.player; if(P && P.ax && P.gain){ const st=r._mt||(r._mt={}), tm=performance.now()/1000; const g=P.gain.gain.value; const db=g>0.00001?20*Math.log10(g):-Infinity;
+      const L=[P.ax.anL,P.ax.anR].map((an,i)=>{ const m=ballistic(st,'c'+i,peakOf(an),tm); return `<i class="${tm-(st['c'+i+'o']||-9)<0.15?'over':''}"><b style="width:${mtrPos(m)*100}%"></b></i>`; }).join('');
+      au=`<div class="a2"><span class="am">${L}</span><span class="adb">${isFinite(db)?(db>0?'+':'')+db.toFixed(1):'-∞'} dB</span></div>`; }
+    h += `<div class="acue"><div class="a1"><span>${esc(cueLabel(c))}</span><span class="small">${label}</span></div>${au}<div class="bar"><i style="width:${r.phase==='hold'?100:isFinite(dur)&&dur>0?clamp(a/dur,0,1)*100:0}%"></i></div></div>`; }
   $('sbody').innerHTML = h;
 }
 
@@ -3297,6 +3306,18 @@ let camDelArmed=0;
 $('camList').addEventListener('click', e=>{ const b=e.target.closest('[data-camdel]'); if(!b) return; b.blur(); if(Date.now()-camDelArmed>2000){ camDelArmed=Date.now(); b.classList.add('armed'); b.textContent='削除'; return; }
   camDelArmed=0; const x=settings.cameras.splice(+b.dataset.camdel,1)[0]; releaseCam(x); walkAll(c=>{ if(c.type==='camera' && c.camDevice===x.id) runsOf(c).forEach(stopRun); }); setDirty(true); save(); renderCams(); render(); toast(`🗑 ${x.name}`); });
 
+/* ================= meters ================= */
+const MTR_FLOOR=-60, mtrPos=(a)=>{ if(!(a>0)) return 0; const d=20*Math.log10(a); return clamp((d-MTR_FLOOR)/(-MTR_FLOOR),0,1); };
+function peakOf(an){ const b=an._b||(an._b=new Float32Array(an.fftSize)); an.getFloatTimeDomainData(b); let m=0; for(let j=0;j<b.length;j++){ const v=b[j]<0?-b[j]:b[j]; if(v>m) m=v; } return m; }
+function ballistic(o,k,v,t){ const prev=o[k]||0, last=o[k+'t']||t, dt=Math.max(0,t-last); o[k+'t']=t; const dec=prev*Math.pow(10,-(20*dt)/20); /* 20dB/秒で落ちる */ o[k]=Math.max(v,dec); if(v>=1) o[k+'o']=t; return o[k]; }
+let mTap=null;
+function ensureTap(){ if(!actx||!master) return null; const n=Math.max(2,outBusN||2); if(mTap&&mTap.n===n) return mTap; try{ if(mTap){ try{ master.disconnect(mTap.sp); }catch(e){} } const sp=actx.createChannelSplitter(n); master.connect(sp); const an=[]; for(let i=0;i<n;i++){ const a=actx.createAnalyser(); a.fftSize=512; sp.connect(a,i); an.push(a); } mTap={n,sp,an,st:{}}; }catch(e){ mTap=null; } return mTap; }
+function renderOutMeters(){ const box=$('omtr'); if(!box) return; const t=performance.now()/1000, tp=ensureTap(); const pairs=Math.max(1,Math.floor((tp?tp.n:Math.max(2,audioChannels()))/2));
+  const items=[]; if(pairs>1) items.push({k:'all',nm:'全体'}); for(let i=0;i<pairs;i++) items.push({k:'p'+i,nm:(settings.outNames&&settings.outNames[i])||`${i*2+1}-${i*2+2}`,i});
+  const key=items.map(x=>x.nm).join('|'); if(box.dataset.k!==key){ box.dataset.k=key; box.innerHTML=items.map(x=>`<div class="om" data-om="${x.k}"><div class="omb"><i><b></b></i><i><b></b></i></div><span>${esc(x.nm)}</span></div>`).join(''); }
+  const lv=tp?tp.an.map(peakOf):[]; const st=tp?tp.st:{};
+  items.forEach(x=>{ const el=box.querySelector(`[data-om="${x.k}"]`); if(!el) return; const bars=el.querySelectorAll('i'); for(let s2=0;s2<2;s2++){ let v=0; if(x.k==='all'){ for(let ch=s2;ch<lv.length;ch+=2) v=Math.max(v,lv[ch]); } else v=lv[x.i*2+s2]||0; const k=x.k+s2, m=ballistic(st,k,v,t), over=t-(st[k+'o']||-9)<0.15; const b=bars[s2]; b.firstChild.style.height=(mtrPos(m)*100)+'%'; b.classList.toggle('over',over); b.style.setProperty('--h',b.clientHeight+'px'); } }); }
+setInterval(renderOutMeters, 50);
 /* ================= audio output routing ================= */
 let outBus=null, outBusN=0;
 function audioChannels(){ try{ return actx ? Math.min(32, actx.destination.maxChannelCount||2) : 2; }catch(e){ return 2; } }
