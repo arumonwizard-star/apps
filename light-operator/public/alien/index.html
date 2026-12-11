@@ -65,10 +65,10 @@ button{font:inherit;color:inherit}
 .notes:focus{border-color:#4d78b4}
 .notes::placeholder{color:var(--dimmer)}
 .omtr{flex:none;display:flex;gap:6px;padding:0 8px 0 2px;align-items:stretch}.omtr:empty{display:none}
-.om{display:flex;flex-direction:column;align-items:center;gap:3px;width:30px}.om .omb{flex:1;width:12px;display:flex;gap:1px}
+.om{display:flex;flex-direction:column;align-items:center;gap:2px;width:38px}.om em{font-style:normal;font-size:10.5px;font-variant-numeric:tabular-nums;color:#cfcfd2;white-space:nowrap}.om em.over{color:#e5484d;font-weight:700}.om .omb{flex:1;width:12px;display:flex;gap:1px}
 .om .omb i{flex:1;background:#151515;border-radius:2px;position:relative;overflow:hidden}.om .omb i b{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(to top,#2fa75a 0,#3ec36b 60%,#e0c040 82%,#e8a33a 100%);background-size:100% var(--h,60px);background-position:bottom}
 .om .omb i.over b{background:#e5484d}.om span{font-size:10.5px;color:#9a9aa0;white-space:nowrap;max-width:40px;overflow:hidden;text-overflow:ellipsis}
-.acue .a2{display:flex;align-items:center;gap:6px;margin-top:5px}.acue .am{flex:none;width:70px;display:flex;flex-direction:column;gap:1px}.acue .am i{height:3px;background:#151515;border-radius:2px;overflow:hidden;display:block}.acue .am i b{display:block;height:100%;background:linear-gradient(to right,#2fa75a,#3ec36b 60%,#e0c040 82%,#e8a33a);background-size:70px 100%}.acue .am i.over b{background:#e5484d}.acue .adb{font-size:11.5px;color:#cfcfd2;font-variant-numeric:tabular-nums;min-width:46px;text-align:right}
+.acue .a2{display:flex;align-items:center;gap:6px;margin-top:5px}.acue .am{flex:none;width:70px;display:flex;flex-direction:column;gap:1px}.acue .am i{height:3px;background:#151515;border-radius:2px;overflow:hidden;display:block}.acue .am i b{display:block;height:100%;background:linear-gradient(to right,#2fa75a,#3ec36b 60%,#e0c040 82%,#e8a33a);background-size:70px 100%}.acue .am i.over b{background:#e5484d}.acue .apk{font-size:11px;color:#9a9aa0;font-variant-numeric:tabular-nums;min-width:34px}.acue .apk.over{color:#e5484d;font-weight:700}.acue .adb small{color:#8a8a90;font-size:10.5px;margin-right:2px}.acue .adb{margin-left:auto;font-size:11.5px;color:#cfcfd2;font-variant-numeric:tabular-nums;min-width:46px;text-align:right}
 .rt{width:var(--rt-w);flex:none;display:flex;flex-direction:column;gap:6px}
 .rtbox{height:58px;border-radius:6px;background:#161616;border:1px solid #333;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;padding:0 10px;cursor:pointer}
 .rtbox .clock{color:var(--dim);font-size:13.7px;font-variant-numeric:tabular-nums}
@@ -78,7 +78,7 @@ button{font:inherit;color:inherit}
 .rtbtns{display:flex;gap:6px;flex:1}
 .rtbtns button{flex:1;border-radius:6px;border:1px solid #555;background:#262626;font-weight:700;font-size:12.5px;letter-spacing:.5px;cursor:pointer}
 .rtbtns .edpause{flex:none;width:40px;display:flex;align-items:center;justify-content:center;color:#ddd}.rtbtns .edpause.on{background:#e8b13a;color:#111;border-color:#e8b13a}.show .rtbtns .edpause{display:none}.rtbtns .panic{border-color:#8a2b2e;color:#ff8a8d}
-.rtbtns .panic.on{background:#8a2b2e;color:#fff}
+.rtbtns .panic.hit{animation:rsthit .7s ease-out}@keyframes rsthit{0%{background:#ff5a5f;color:#fff;box-shadow:0 0 14px 2px #ff5a5f}100%{}}.rtbtns .panic.on{background:#8a2b2e;color:#fff}
 .rtbtns .bo{color:#ddd}
 .rtbtns .bo.on{background:#ddd;color:#111}
 
@@ -758,7 +758,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.99.7';
+const VERSION = '0.99.8';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -2121,6 +2121,7 @@ function togglePause(r){
 function hardStop(){ stopHard=true; try{ for(const r of [...running.values()]) stopRun(r); } finally { stopHard=false; } [...TAILS].forEach(k=>k()); pending=[]; if(panicT0!=null) phonesAllOff(0); panicT0=null; panicMult=1; $('btnPanic').classList.remove('on'); log('すべて停止'); render(); }
 function escKey(){ panic(); }
 function panic(){
+  { const b=$('btnPanic'); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); }
   if(panicT0!=null){ hardStop(); toast('■'); return; }
   pending=[];
   for(const r of [...running.values()]) if(running.has(r.id) && r.cue.type!=='group' && (r.phase==='pre' || r.phase==='paused' || !r.player)) stopRun(r);
@@ -2550,8 +2551,8 @@ function renderSide(t){
   for(const r of running.values()){ const c=r.cue, dur=actDur(c), a=runEl(r,tt);
     const label = r.phase==='hold'?('HOLD '+fmt(Math.max(0,(r.cue.type==='group'&&r.holdAt?r.holdAt:tt)-r.actStart))):r.phase==='paused'?'PAUSE':r.phase==='pre'?'WAIT':fmt(isFinite(dur)&&dur>0?Math.max(0,dur-a):a);
     let au=''; const P=r.player; if(P && P.ax && P.gain){ const st=r._mt||(r._mt={}), tm=performance.now()/1000; const g=P.gain.gain.value; const db=g>0.00001?20*Math.log10(g):-Infinity;
-      const L=[P.ax.anL,P.ax.anR].map((an,i)=>{ const m=ballistic(st,'c'+i,peakOf(an),tm); return `<i class="${tm-(st['c'+i+'o']||-9)<0.15?'over':''}"><b style="width:${mtrPos(m)*100}%"></b></i>`; }).join('');
-      au=`<div class="a2"><span class="am">${L}</span><span class="adb">${isFinite(db)?(db>0?'+':'')+db.toFixed(1):'-∞'} dB</span></div>`; }
+      let pk=0; const L=[P.ax.anL,P.ax.anR].map((an,i)=>{ const pv=peakOf(an); pk=Math.max(pk,pv); const m=ballistic(st,'c'+i,pv,tm); return `<i class="${tm-(st['c'+i+'o']||-9)<0.15?'over':''}"><b style="width:${mtrPos(m)*100}%"></b></i>`; }).join('');
+      au=`<div class="a2"><span class="am">${L}</span><span class="apk${pk>=1?' over':''}">${dbTxt(heldNum(st,'cp',pk,tm))}</span><span class="adb"><small>音量</small> ${isFinite(db)?(db>0?'+':'')+db.toFixed(1):'-∞'} dB</span></div>`; }
     h += `<div class="acue"><div class="a1"><span>${esc(cueLabel(c))}</span><span class="small">${label}</span></div>${au}<div class="bar"><i style="width:${r.phase==='hold'?100:isFinite(dur)&&dur>0?clamp(a/dur,0,1)*100:0}%"></i></div></div>`; }
   $('sbody').innerHTML = h;
 }
@@ -3310,12 +3311,14 @@ const MTR_FLOOR=-60, mtrPos=(a)=>{ if(!(a>0)) return 0; const d=20*Math.log10(a)
 function peakOf(an){ const b=an._b||(an._b=new Float32Array(an.fftSize)); an.getFloatTimeDomainData(b); let m=0; for(let j=0;j<b.length;j++){ const v=b[j]<0?-b[j]:b[j]; if(v>m) m=v; } return m; }
 function ballistic(o,k,v,t){ const prev=o[k]||0, last=o[k+'t']||t, dt=Math.max(0,t-last); o[k+'t']=t; const dec=prev*Math.pow(10,-(20*dt)/20); /* 20dB/秒で落ちる */ o[k]=Math.max(v,dec); if(v>=1) o[k+'o']=t; return o[k]; }
 let mTap=null;
+const dbTxt=(a)=>{ if(!(a>0)) return '-∞'; const d=20*Math.log10(a); return d<MTR_FLOOR?'-∞':(d>0?'+':'')+d.toFixed(1); };
+function heldNum(o,k,v,t){ const h=o[k+'h']||{v:0,t:0}; if(v>h.v || t-h.t>0.35){ h.v=v; h.t=t; } o[k+'h']=h; if(!o[k+'u'] || t-o[k+'u']>0.2){ o[k+'u']=t; o[k+'s']=h.v; } return o[k+'s']; }
 function ensureTap(){ if(!actx||!master) return null; const n=Math.max(2,outBusN||2); if(mTap&&mTap.n===n) return mTap; try{ if(mTap){ try{ master.disconnect(mTap.sp); }catch(e){} } const sp=actx.createChannelSplitter(n); master.connect(sp); const an=[]; for(let i=0;i<n;i++){ const a=actx.createAnalyser(); a.fftSize=512; sp.connect(a,i); an.push(a); } mTap={n,sp,an,st:{}}; }catch(e){ mTap=null; } return mTap; }
 function renderOutMeters(){ const box=$('omtr'); if(!box) return; const t=performance.now()/1000, tp=ensureTap(); const pairs=Math.max(1,Math.floor((tp?tp.n:Math.max(2,audioChannels()))/2));
   const items=[]; if(pairs>1) items.push({k:'all',nm:'全体'}); for(let i=0;i<pairs;i++) items.push({k:'p'+i,nm:(settings.outNames&&settings.outNames[i])||`${i*2+1}-${i*2+2}`,i});
-  const key=items.map(x=>x.nm).join('|'); if(box.dataset.k!==key){ box.dataset.k=key; box.innerHTML=items.map(x=>`<div class="om" data-om="${x.k}"><div class="omb"><i><b></b></i><i><b></b></i></div><span>${esc(x.nm)}</span></div>`).join(''); }
+  const key=items.map(x=>x.nm).join('|'); if(box.dataset.k!==key){ box.dataset.k=key; box.innerHTML=items.map(x=>`<div class="om" data-om="${x.k}"><em>-∞</em><div class="omb"><i><b></b></i><i><b></b></i></div><span>${esc(x.nm)}</span></div>`).join(''); }
   const lv=tp?tp.an.map(peakOf):[]; const st=tp?tp.st:{};
-  items.forEach(x=>{ const el=box.querySelector(`[data-om="${x.k}"]`); if(!el) return; const bars=el.querySelectorAll('i'); for(let s2=0;s2<2;s2++){ let v=0; if(x.k==='all'){ for(let ch=s2;ch<lv.length;ch+=2) v=Math.max(v,lv[ch]); } else v=lv[x.i*2+s2]||0; const k=x.k+s2, m=ballistic(st,k,v,t), over=t-(st[k+'o']||-9)<0.15; const b=bars[s2]; b.firstChild.style.height=(mtrPos(m)*100)+'%'; b.classList.toggle('over',over); b.style.setProperty('--h',b.clientHeight+'px'); } }); }
+  items.forEach(x=>{ const el=box.querySelector(`[data-om="${x.k}"]`); if(!el) return; const bars=el.querySelectorAll('i'); let pk=0; for(let s2=0;s2<2;s2++){ let v=0; if(x.k==='all'){ for(let ch=s2;ch<lv.length;ch+=2) v=Math.max(v,lv[ch]); } else v=lv[x.i*2+s2]||0; pk=Math.max(pk,v); const k=x.k+s2, m=ballistic(st,k,v,t), over=t-(st[k+'o']||-9)<0.15; const b=bars[s2]; b.firstChild.style.height=(mtrPos(m)*100)+'%'; b.classList.toggle('over',over); b.style.setProperty('--h',b.clientHeight+'px'); } const em=el.querySelector('em'), tx=dbTxt(heldNum(st,x.k,pk,t)); if(em.textContent!==tx){ em.textContent=tx; } em.classList.toggle('over', pk>=1); }); }
 setInterval(renderOutMeters, 50);
 /* ================= audio output routing ================= */
 let outBus=null, outBusN=0;
