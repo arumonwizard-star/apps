@@ -133,7 +133,7 @@ button{font:inherit;color:inherit}
 .cols>div{padding:0 6px;border-right:1px solid #2e2e2e;height:100%;display:flex;align-items:center;overflow:hidden;white-space:nowrap}
 .cols>div.r{justify-content:flex-end}
 .listtab.dropL{box-shadow:inset 3px 0 0 #ffd60a}.listtab.dropR{box-shadow:inset -3px 0 0 #ffd60a}
-.ctxm{position:fixed;z-index:9999;background:#2b2b2b;border:1px solid #555;border-radius:8px;padding:4px;min-width:200px;box-shadow:0 8px 24px #000a;font-size:13px}.ctxm div{padding:6px 12px;border-radius:5px;cursor:pointer;white-space:nowrap}.ctxm div:hover{background:#3b8ee8}.ctxm .hd{color:#9a9a9a;font-size:11.5px;cursor:default}.ctxm .hd:hover{background:none}
+.ctxm{position:fixed;z-index:9999;background:#2b2b2b;border:1px solid #555;border-radius:8px;padding:4px;min-width:200px;box-shadow:0 8px 24px #000a;font-size:13px}.ctxm div{padding:6px 12px;border-radius:5px;cursor:pointer;white-space:nowrap}.ctxm div:hover{background:#3b8ee8}.ctxm div.armed,.ctxm div.armed:hover{background:#e5484d;color:#fff}.ctxm .hd{color:#9a9a9a;font-size:11.5px;cursor:default}.ctxm .hd:hover{background:none}
 .row .sn.has{color:#ffd60a;font-weight:600}.row .pg{color:#bdbdbd}
 .rows{flex:1;overflow:auto;position:relative}
 .row{height:var(--row);border-bottom:1px solid #222;position:relative;cursor:default}
@@ -169,7 +169,7 @@ button{font:inherit;color:inherit}
 .row.colored .zero{color:#c9c9c9}
 .row .tgt{color:#bdbdbd}
 .row .tgt.bad{color:var(--err)}
-.row [data-act].glow{box-shadow:inset 0 0 0 1.5px #3ec36b,0 0 7px 1px rgba(62,195,107,.65);border-radius:3px;background:rgba(62,195,107,.28);color:#fff}
+.row .t.cnt{color:#ffb340!important;font-weight:700;opacity:1}.row [data-act].glow{box-shadow:inset 0 0 0 1.5px #3ec36b,0 0 7px 1px rgba(62,195,107,.65);border-radius:3px;background:rgba(62,195,107,.28);color:#fff}
 .row.playing{background:rgba(62,195,107,.10)}
 .row [data-act]{isolation:isolate}.row .prog{position:absolute;left:0;top:0;bottom:0;z-index:-1;background:rgba(62,195,107,.6);border-radius:2px;pointer-events:none}
 .row .cont{justify-content:center;padding:0;color:#cfcfcf}
@@ -753,7 +753,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '0.99.4';
+const VERSION = '0.99.5';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -854,7 +854,7 @@ const FADEABLE=new Set(['audio','video','mic','camera','text','group','light']);
 function fadeFlags(f,t){ if(!t) return; const k=t.type==='video'?(mediaOf(t)?.kind||'video'):t.type; f.fadeVolOn = ['audio','video','mic','group'].includes(k); f.fadeOpOn = !['audio','mic'].includes(k); }
 function fadeTargetFor(sc){ if(!sc) return null; if(FADEABLE.has(sc.type)) return sc; const via=HAS_TARGET_CUE.has(sc.type)&&tgt(sc); if(via&&FADEABLE.has(via.type)) return via; const v=visible().map(x=>x.c); const i=v.indexOf(sc); for(let j=i-1;j>=0;j--) if(FADEABLE.has(v[j].type)) return v[j]; return null; }
 function tgt(c){ return (c.targetId && find(c.targetId)) || (c.targetCue ? findByNumber(c.targetCue) : null); }
-const DEFAULT_DUR = {fade:0,wait:5};
+const DEFAULT_DUR = {fade:3,wait:5};
 const COLORS = [null,'#e5484d','#f08c2e','#e8c53a','#3ec36b','#2fb8b0','#3b8ee8','#9a62e0','#e05a9c','#8a8a8a'];
 const CONT_LABEL = {'none':['Do not continue'], 'auto-continue':['Auto-continue'], 'auto-follow':['Auto-follow']};
 const CART_ICON = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1"/><rect x="9" y="9" width="5.5" height="5.5" rx="1"/></svg>`;
@@ -2446,7 +2446,7 @@ function rowHTML({c,d}){
     <div class="tgt${bad?' bad':''}" title="${esc(problem(c)||'')}">${esc(tgtTxt) || (bad?"✕":"")}</div>
     <div class="r t${c.preWait?'':' zero'}" data-pre data-edit="preWait">${fmt(c.preWait)}</div>
     <div class="r t${dur?'':' zero'}" data-act${actEditable(c)?' data-edit="action"':''}>${fmt(dur)}</div>
-    <div class="r t${c.postWait?'':' zero'}" data-edit="postWait">${fmt(c.postWait)}</div>
+    <div class="r t${c.postWait?'':' zero'}" data-post data-edit="postWait">${fmt(c.postWait)}</div>
     <div class="cont" data-cont="${c.id}" title="${CONT_LABEL[c.cont][0]}">${c.cont==='auto-continue'?CONT_AC:c.cont==='auto-follow'?CONT_AF:''}</div>
   </div>`;
 }
@@ -2507,7 +2507,7 @@ function updateRunning(t, force){
     else { pr.style.width = r && r.phase==='hold' ? '100%' : '0'; tm.textContent = isFinite(dur)&&dur>0?fmt(dur):(r&&r.phase==='hold'?'HOLD':''); } });
   document.querySelectorAll('.row').forEach(row=>{
     const c=find(row.dataset.id); if(!c) return; const r=byCue.get(c.id);
-    const act=row.querySelector('[data-act]'), pre=row.querySelector('[data-pre]'), st=row.querySelector('[data-st]');
+    const act=row.querySelector('[data-act]'), pre=row.querySelector('[data-pre]'), post=row.querySelector('[data-post]'), st=row.querySelector('[data-st]');
     let bar=act.querySelector('.prog'); const dur=actDur(c);
     let stHTML = baseStatus(c), preT=c.preWait, actT=dur, prog=null;
     if(r){
@@ -2522,6 +2522,8 @@ function updateRunning(t, force){
     }
     if(st.dataset.v!==stHTML){ st.innerHTML=stHTML; st.dataset.v=stHTML; }
     pre.firstChild.nodeValue=fmt(preT); act.firstChild.nodeValue=fmt(actT);
+    pre.classList.toggle('cnt', !!r && (r.phase==='pre' || (r.phase==='paused' && r.prevPhase==='pre')));
+    if(post){ const pq=pending.find(q=>q.id===c.id); post.firstChild.nodeValue=fmt(pq?Math.max(0,pq.at-t):c.postWait); post.classList.toggle('cnt', !!pq); }
     act.classList.toggle('glow', !!r && (r.phase==='act'||r.phase==='hold')); row.classList.toggle('playing', !!r && (r.phase==='act'||r.phase==='hold'));
     if(prog!=null){ if(!bar){ bar=document.createElement('span'); bar.className='prog'; act.appendChild(bar);} bar.style.width=prog+'%'; } else if(bar) bar.remove();
   });
@@ -3145,7 +3147,7 @@ function drawWaveCursor(){ const cv=$('waveCur'); if(!cv) return; const c=find(i
 
 /* ================= lists & carts ================= */
 function renderTabs(){
-  $('tabs').innerHTML = lists.map(l=>`<div class="listtab${l.id===activeId?' on':''}" data-list="${l.id}" draggable="${mode==='edit'}">${l.type==='cart'?CART_ICON:''}<span>${esc(l.name)}</span>${l.id===activeId&&lists.length>1?`<button class="tx" data-dellist="${l.id}" title="削除">×</button>`:''}</div>`).join('');
+  $('tabs').innerHTML = lists.map(l=>`<div class="listtab${l.id===activeId?' on':''}" data-list="${l.id}" draggable="${mode==='edit'}">${l.type==='cart'?CART_ICON:''}<span>${esc(l.name)}</span></div>`).join('');
 }
 function setActive(id){
   const cur=curList(); if(cur){ cur.selected=selected; if(cur.type==='list') cur.playhead=playhead; }
@@ -3168,16 +3170,18 @@ function repairProject(){ const out=[]; const listOfId=new Map(); lists.forEach(
   walkAll(c=>{ if(c.type==='fade' && c.stopWhenDone && c.fadeVolOn && (+c.fadeVol)>-50){ c.stopWhenDone=false; out.push(`「終わったら対象を停止」を外す: ${cueLabel(c)}（${c.fadeVol}dBへのフェード）`); } });
   out.forEach(x=>log('点検: '+x)); return out.length; }
 function dupList(id){ const L=lists.find(l=>l.id===id); if(!L) return; snapshot(); const N=JSON.parse(JSON.stringify(L)); N.id=newListId(); N.name=L.name+' のコピー'; N.cues=N.cues.map(o=>reid(mk(o))); remapCopies(L.cues, N.cues); delete N.playhead; delete N.selected; lists.splice(lists.indexOf(L)+1,0,N); setActive(N.id); toast('⧉ '+N.name); }
-$('tabs').addEventListener('contextmenu', e=>{ const t=e.target.closest('[data-list]'); if(!t||mode!=='edit') return; e.preventDefault(); document.querySelectorAll('.ctxm').forEach(x=>x.remove()); const m=document.createElement('div'); m.className='ctxm'; m.innerHTML='<div data-dl="1">リストを複製</div>'; m.style.left=Math.min(e.clientX,innerWidth-200)+'px'; m.style.top=e.clientY+'px'; document.body.appendChild(m);
-  m.addEventListener('click', ev=>{ if(ev.target.closest('[data-dl]')){ m.remove(); dupList(t.dataset.list); } });
+$('tabs').addEventListener('contextmenu', e=>{ const t=e.target.closest('[data-list]'); if(!t||mode!=='edit') return; e.preventDefault(); document.querySelectorAll('.ctxm').forEach(x=>x.remove()); const m=document.createElement('div'); m.className='ctxm'; m.innerHTML='<div data-dl="1">複製</div>'+(lists.length>1?'<div data-dx="1">削除</div>':''); m.style.left=Math.min(e.clientX,innerWidth-200)+'px'; m.style.top=e.clientY+'px'; document.body.appendChild(m);
+  m.addEventListener('click', ev=>{ if(ev.target.closest('[data-dl]')){ m.remove(); dupList(t.dataset.list); return; }
+    const dx=ev.target.closest('[data-dx]'); if(dx){ if(!dx.classList.contains('armed')){ dx.classList.add('armed'); return; } m.remove(); delList(t.dataset.list); } });
   setTimeout(()=>addEventListener('mousedown', function off(ev){ if(!m.contains(ev.target)){ m.remove(); removeEventListener('mousedown', off); } }),0); });
 let delListArmed=0;
+function delList(id){ const L=lists.find(l=>l.id===id); if(!L||lists.length<2) return; walk(L.cues,c=>runsOf(c).forEach(stopRun)); snapshot(); lists=lists.filter(l=>l!==L);
+  if(goListId===L.id){ const g=lists.find(l=>l.type==='list'); goListId=g?g.id:null; playhead=g?g.cues[0]?.id||null:null; }
+  activeId=null; setActive(lists[0].id); toast(`🗑 ${L.name}`); }
 $('tabs').addEventListener('click', e=>{
   const del=e.target.closest('[data-dellist]');
   if(del){ e.stopPropagation(); if(Date.now()-delListArmed>2000){ delListArmed=Date.now(); del.classList.add('armed'); del.textContent='削除'; setTimeout(()=>{ if(del.isConnected){ del.classList.remove('armed'); del.textContent='×'; } },2000); return; }
-    delListArmed=0; const L=lists.find(l=>l.id===del.dataset.dellist); walk(L.cues,c=>runsOf(c).forEach(stopRun)); snapshot(); lists=lists.filter(l=>l!==L);
-    if(goListId===L.id){ const g=lists.find(l=>l.type==='list'); goListId=g?g.id:null; playhead=g?g.cues[0]?.id||null:null; }
-    activeId=null; setActive(lists[0].id); toast(`🗑 ${L.name}`); return; }
+    delListArmed=0; delList(del.dataset.dellist); return; }
   const t=e.target.closest('[data-list]'); if(t && t.dataset.list!==activeId && !e.target.closest('input')) setActive(t.dataset.list);
 });
 $('tabs').addEventListener('dblclick', e=>{ const t=e.target.closest('[data-list]'); if(!t || mode!=='edit') return; const L=lists.find(l=>l.id===t.dataset.list); const sp=t.querySelector('span');
