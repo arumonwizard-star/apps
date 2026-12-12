@@ -369,7 +369,7 @@ function itemUrl(it) {
   return it.page_url || it.image_url;
 }
 // ---- Google ドライブに毎日バックアップ（アプリが動かなくなっても、中身を全部取り出せるように） ----
-// 「X-FILE バックアップ」フォルダに、①ブラウザで開ける一覧（HTML）②全部のデータ（JSON、毎日の分を14日ぶん）③Mac から届いた PDF を置く
+// 「X-FILE バックアップ」フォルダ1つに、①ブラウザで開ける一覧（HTML）②全部のデータ（JSON、毎回上書き）③Mac から届いた PDF を置く
 const BK_SAFE_SETTINGS = /^(about|about_at|admin_names)$/;   // 背景とカラー（人ごとの見た目）は入れない
 async function bkUpload(env, { name, mime, body, id, parent }) {
   const meta = id ? {} : { name, parents: [parent] };
@@ -414,6 +414,21 @@ ${owners.map((o) => `<h2>マイドライブ（${e(o)}）</h2>${tree('me:' + o)}`
 <h2>アルバム</h2>${albums || '<p class="m">なし</p>'}
 </body></html>`;
 }
+// 過去のバックアップを「X-FILE バックアップ」1つのフォルダにまとめる（日付ごとのファイル・PDF 用のフォルダ・重複したフォルダをなくす）
+async function bkConsolidate(env, folder, b) {
+  const list = async (q) => { const r = await driveFetch(env, 'drive/v3/files?pageSize=1000&fields=files(id)&q=' + encodeURIComponent(q)); return r.ok ? (await r.json()).files.map((f) => f.id) : []; };
+  const trash = (id) => driveFetch(env, `drive/v3/files/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ trashed: true }) }).catch(() => {});
+  const move = (id, from) => driveFetch(env, `drive/v3/files/${id}?addParents=${folder}&removeParents=${from}`, { method: 'PATCH' }).catch(() => {});
+  // ほかのフォルダ（PDF 用・重複）の中身を、このフォルダへ移す
+  const others = new Set((await list("name='X-FILE バックアップ' and mimeType='application/vnd.google-apps.folder' and trashed=false")).filter((x) => x !== folder));
+  if (b.pdf_folder && b.pdf_folder !== folder) others.add(b.pdf_folder);
+  for (const o of others) {
+    for (const id of await list(`'${o}' in parents and trashed=false`)) await move(id, o);
+    await trash(o);
+  }
+  // 日付ごとのデータは、最新のデータ（ドライブの「版の履歴」で戻せる）にまとめる
+  for (const id of Object.values(b.days || {})) await trash(id);
+}
 async function driveBackup(env, force = false) {
   const b = sj(await getSetting(env, 'backup'), {}) || {};
   if (!force && b.at && Date.now() - b.at < 20 * 3600e3) return { skipped: true };
@@ -436,20 +451,16 @@ async function driveBackup(env, force = false) {
     const html_id = await bkUpload(env, { name: 'X-FILE 一覧（ブラウザで開く）.html', mime: 'text/html', body: bkHtml(d), id: folder === b.folder ? b.html_id : null, parent: folder });
     const json = JSON.stringify(d);
     const json_id = await bkUpload(env, { name: 'X-FILE データ（最新）.json', mime: 'application/json', body: json, id: folder === b.folder ? b.json_id : null, parent: folder });
-    const days = (folder === b.folder ? b.days : null) || {};
-    if (!days[day]) days[day] = await bkUpload(env, { name: `X-FILE データ ${day}.json`, mime: 'application/json', body: json, parent: folder });
-    // 14日より前の日ごとの分は消す
-    for (const k of Object.keys(days).sort().slice(0, -14)) { await driveFetch(env, `drive/v3/files/${days[k]}`, { method: 'DELETE' }).catch(() => {}); delete days[k]; }
-    // Mac から届いた PDF（変わったものだけ）
-    const pdf_folder = await bkFolder(env, 'PDF', folder, folder === b.folder ? b.pdf_folder : null);
-    const pdfs = (pdf_folder === b.pdf_folder ? b.pdfs : null) || {};
+    if (!b.flat) await bkConsolidate(env, folder, b).catch((e) => writeLog(env, 'system', 'sync', 'backup-error', 'まとめ直し：' + String(e && e.message || e)));
+    // Mac から届いた PDF（変わったものだけ）も、同じフォルダに置く
+    const pdfs = (folder === b.folder ? b.pdfs : null) || {};
     for (const it of d.items.filter((i) => i.pdf_at)) {
       const was = pdfs[it.id]; if (was && was.at === it.pdf_at) continue;
       const buf = await env.PDFS?.get('pdf:' + it.id, 'arrayBuffer'); if (!buf) continue;
-      const id = await bkUpload(env, { name: String(it.name).replace(/\.pdf$/i, '') + '.pdf', mime: 'application/pdf', body: buf, id: was?.id, parent: pdf_folder });
+      const id = await bkUpload(env, { name: String(it.name).replace(/\.pdf$/i, '') + '.pdf', mime: 'application/pdf', body: buf, id: was?.id, parent: folder });
       pdfs[it.id] = { id, at: it.pdf_at };
     }
-    await save({ at: Date.now(), error: null, folder, html_id, json_id, days, pdf_folder, pdfs, n: d.items.length });
+    await save({ at: Date.now(), error: null, flat: true, folder, html_id, json_id, days: null, pdf_folder: null, pdfs, n: d.items.length });
     return { ok: true, n: d.items.length, folder };
   } catch (e) {
     await save({ error: String(e.message || e), tried_at: Date.now() });
@@ -2677,7 +2688,7 @@ async function requestAccess(env, name, it, origin, bg) {
     if (role !== 'admin') return fail('管理者だけができます', 403);
     if (m === 'POST') return json(await driveBackup(env, true));
     const b = sj(await getSetting(env, 'backup'), {}) || {};
-    return json({ at: b.at || null, error: b.error || null, folder: b.folder || null, n: b.n || 0, days: Object.keys(b.days || {}).length, pdfs: Object.keys(b.pdfs || {}).length, driveConnected: !!(await getDrive(env))?.refresh_token });
+    return json({ at: b.at || null, error: b.error || null, folder: b.folder || null, n: b.n || 0, pdfs: Object.keys(b.pdfs || {}).length, driveConnected: !!(await getDrive(env))?.refresh_token });
   }
   if (p === '/api/admin/cosense/export' && m === 'GET') {
     if (role !== 'admin') return fail('管理者だけができます', 403);
