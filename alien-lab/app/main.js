@@ -48,7 +48,7 @@ function chooseUI() {
 const API_RAW = 'https://api.github.com/repos/arumonwizard-star/apps/contents/light-operator/public/alien/';
 // 更新をその場で入れ替えるのは「直してすぐ届いた」ときだけ（チャットで直している最中）。
 // 時間がたってから届いた更新（ネットにつながっていなかった等）は、次に開いたときに入る
-const FRESH_MS = 20 * 60 * 1000;
+const FRESH_MS = 3 * 60 * 1000; // 画面の更新は直して数十秒で届く。それより遅れたものはその場では入れ替えない
 async function uiCommitTime() { try { const r = await net.fetch('https://api.github.com/repos/arumonwizard-star/apps/commits?path=light-operator/public/alien/index.html&per_page=1', { headers: { 'User-Agent': 'AlienLab' }, cache: 'no-store' }); if (!r.ok) return 0; const j = await r.json(); return Date.parse(j[0].commit.committer.date) || 0; } catch { return 0; } }
 let uiLiveOK = false;
 let uiEtag = '', uiBusy = false;
@@ -120,7 +120,7 @@ async function updateShell() {
         if (!vr) { log('新しいアプリの署名が不正のため見送り', j.version); return; }
       }
       try { await fsp.rm(zip, { force: true }); } catch {}
-      const live = !!j.t && Date.now() - j.t * 1000 < FRESH_MS + 15 * 60 * 1000; const oldP = pendingApp; pendingApp = { version: j.ver || j.version, build: jb, path: nb, live }; log('新しいアプリを用意', j.ver || j.version, live ? '（すぐ入れ替え）' : '（次に開いたときに入れ替え）');
+      const live = false; /* 本体の入れ替えは組み立てに時間がかかるので、その場ではしない（終了したとき・次に開いたときに入る） */ const oldP = pendingApp; pendingApp = { version: j.ver || j.version, build: jb, path: nb, live }; log('新しいアプリを用意', j.ver || j.version, '（次に開いたときに入れ替え）');
       if (oldP) { try { await fsp.rm(IS_WIN ? path.dirname(oldP.path) : path.dirname(path.dirname(oldP.path)), { recursive: true, force: true }); } catch {} }
     } finally { shellBusy = false; }
   } catch (e) { log('アプリ更新を確認できず', e.message); }
