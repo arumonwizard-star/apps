@@ -54,7 +54,7 @@ async function getUIFile(f, etag) {
   const r = await net.fetch(REPO_RAW + encodeURIComponent(f) + '?t=' + Date.now(), { cache: 'no-store' }); return r.ok ? { r, etag: '' } : null;
 }
 async function updateUI() {
-  if (uiBusy) return; uiBusy = true;
+  if (uiBusy) return; if (await anyShow()) return; uiBusy = true;
   try {
     const g = await getUIFile('index.html', uiEtag); if (!g || g.same) return;
     const html = await g.r.text(); const v = verOf(html);
@@ -88,8 +88,10 @@ async function download(url, file) {
   }
   throw new Error('ダウンロードを完了できず');
 }
+async function anyShow() { for (const d of docs.values()) { if (d.win.isDestroyed()) continue; try { if (await d.win.webContents.executeJavaScript("typeof mode!=='undefined'&&mode==='show'")) return true; } catch {} } return false; }
 async function updateShell() {
   try {
+    if (await anyShow()) return; // SHOW 中は本体の更新を落とすことも含めて何もしない
     const bp = bundlePath();
     if (!app.isPackaged || bp.includes('/AppTranslocation/') || bp.startsWith('/Volumes/')) { if (!shellWarned) { shellWarned = true; log('本体の自動更新できない場所で起動中（~/Applications か /Applications に置いて開き直してください）', bp); } return; }
     try { fs.accessSync(IS_WIN ? bp : path.dirname(bp), fs.constants.W_OK); } catch { if (!shellWarned) { shellWarned = true; log('本体の置き場所に書き込めず自動更新できない', bp); } return; }
@@ -140,7 +142,7 @@ ${relaunchAfter ? 'sleep 1; open "$B"' : ''}
 }
 
 // ---------- ⌘Q なしで更新を反映（何も再生していないときだけ） ----------
-const SNAP_JS = `(()=>{ try{ if(running.size||pending.length) return null; const m=[]; for(const [n,v] of media.entries()) if(v&&v.path) m.push([n,v.path]); return JSON.stringify({text:JSON.stringify(projectData()),name:settings.projectName||'',dirty:!!dirty,media:m}); }catch(e){ return null; } })()`;
+const SNAP_JS = `(()=>{ try{ if(running.size||pending.length||(typeof mode!=='undefined'&&mode==='show')) return null; const m=[]; for(const [n,v] of media.entries()) if(v&&v.path) m.push([n,v.path]); return JSON.stringify({text:JSON.stringify(projectData()),name:settings.projectName||'',dirty:!!dirty,media:m}); }catch(e){ return null; } })()`;
 async function snapDoc(d) { try { const r = await d.win.webContents.executeJavaScript(SNAP_JS); return r ? JSON.parse(r) : null; } catch { return null; } }
 let liveBusy = false;
 async function liveTick() {
@@ -164,7 +166,6 @@ async function liveTick() {
       const sts = []; for (const d of list) { const st = await snapDoc(d); if (!st) { sts.length = 0; break; } sts.push([d, st]); }
       if (sts.length === list.length) {
         // 未保存のプロジェクトがあるときは入れ替えない（保存したあとに入れ替える）
-        if (sts.some(([d, st]) => st.dirty || d.dirty)) { if (!pendingApp.waitLogged) { pendingApp.waitLogged = true; log('未保存のプロジェクトがあるため、保存後に入れ替え', pendingApp.version); } liveBusy = false; return; }
         for (const [d, st] of sts) { try { fs.mkdirSync(RECOVER(), { recursive: true }); fs.writeFileSync(path.join(RECOVER(), 'swap-' + d.id + '.json'), JSON.stringify({ path: d.path, json: st.text, dirty: !!st.dirty })); } catch {} d.force = true; }
         log('アプリを入れ替えて開き直し', pendingApp.version); relaunchAfter = true; app.quit();
       }
@@ -290,7 +291,11 @@ function createWindow(initial) {
   });
   win.on('closed', () => { killKids(d); docs.delete(wcId); clearRecovery(d); if (lastActive === d) lastActive = [...docs.values()].filter((x) => !x.win.isDestroyed()).pop() || null; if (!docs.size) for (const w of BrowserWindow.getAllWindows()) { if (w !== homeWin && !w.isDestroyed()) { try { w.setAlwaysOnTop(false); w.destroy(); } catch {} } }
     if (!docs.size && ready && !quitting && !SMOKE) { if (IS_MAC) setTimeout(() => { if (!docs.size && !quitting) showHome(); }, 200); else showHome(); } });
-  win.webContents.on('render-process-gone', (e, det) => log('画面が落ちた', det.reason));
+  win.webContents.on('render-process-gone', (e, det) => { log('画面が落ちた', det.reason, det.exitCode);
+    // 落ちたら直前の状態（自動保存）から即座に開き直す。窓は閉じない
+    if (win.isDestroyed() || det.reason === 'clean-exit') return;
+    try { const f = path.join(RECOVER(), d.id + '.json'); if (fs.existsSync(f)) { const j = JSON.parse(fs.readFileSync(f, 'utf8')); if (j.json) d.initial = { ...d.initial, text: j.json, dirty: true, sample: false }; } } catch {}
+    d.ver = null; setTimeout(() => { if (!win.isDestroyed()) { log('画面を開き直し（落ちたあと）'); win.webContents.reload(); } }, 200); });
   win.webContents.on('console-message', (e) => { const m = e.message || ''; if (SMOKE || /error|^camcap/i.test(m)) log('console', m); });
   win.webContents.on('did-finish-load', () => win.webContents.executeJavaScript('VERSION').then((v) => { d.ver = v; log('画面の版', v, 'UI元', uiDir === BUNDLED ? 'bundled' : 'cache'); }).catch(() => {}));
   win.loadURL('alien://app/index.html');
