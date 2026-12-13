@@ -51,7 +51,7 @@ jobs:
         run: |
           ditto -c -k --keepParent "dist/mac-universal/Alien Lab.app" Alien-Lab.zip
           V=$(node -p "require('./package.json').version")
-          echo "{\"version\":\"1.0.${{ github.run_number }}\",\"ver\":\"$V\",\"build\":${{ github.run_number }},\"file\":\"Alien-Lab.zip\"}" > latest.json
+          echo "{\"version\":\"1.0.${{ github.run_number }}\",\"ver\":\"$V\",\"build\":${{ github.run_number }},\"t\":$(git log -1 --format=%ct),\"file\":\"Alien-Lab.zip\"}" > latest.json
           gh release view alien-lab >/dev/null 2>&1 || gh release create alien-lab --title "Alien Lab" --notes "Mac 用 Alien Lab。Alien-Lab.zip をダウンロードして開く。"
           gh release upload alien-lab Alien-Lab.zip latest.json --clobber
 
@@ -91,6 +91,6 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           V=$(node -p "require('./package.json').version")
-          echo "{\"version\":\"1.0.${{ github.run_number }}\",\"ver\":\"$V\",\"build\":${{ github.run_number }},\"file\":\"Alien-Lab-win.zip\"}" > latest-win.json
+          echo "{\"version\":\"1.0.${{ github.run_number }}\",\"ver\":\"$V\",\"build\":${{ github.run_number }},\"t\":$(git log -1 --format=%ct),\"file\":\"Alien-Lab-win.zip\"}" > latest-win.json
           gh release view alien-lab >/dev/null 2>&1 || gh release create alien-lab --title "Alien Lab" --notes "Alien Lab。Mac は Alien-Lab.zip、Windows は Alien-Lab-win.zip をダウンロードして開く。"
           gh release upload alien-lab dist/Alien-Lab-win.zip latest-win.json --clobber

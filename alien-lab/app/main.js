@@ -46,6 +46,11 @@ function chooseUI() {
   log('UI', uiDir === BUNDLED ? 'bundled' : 'cache', verOf(fs.readFileSync(path.join(uiDir, 'index.html'), 'utf8')));
 }
 const API_RAW = 'https://api.github.com/repos/arumonwizard-star/apps/contents/light-operator/public/alien/';
+// 更新をその場で入れ替えるのは「直してすぐ届いた」ときだけ（チャットで直している最中）。
+// 時間がたってから届いた更新（ネットにつながっていなかった等）は、次に開いたときに入る
+const FRESH_MS = 20 * 60 * 1000;
+async function uiCommitTime() { try { const r = await net.fetch('https://api.github.com/repos/arumonwizard-star/apps/commits?path=light-operator/public/alien/index.html&per_page=1', { headers: { 'User-Agent': 'AlienLab' }, cache: 'no-store' }); if (!r.ok) return 0; const j = await r.json(); return Date.parse(j[0].commit.committer.date) || 0; } catch { return 0; } }
+let uiLiveOK = false;
 let uiEtag = '', uiBusy = false;
 // GitHub API は raw と違って配信キャッシュが無く、ETag で変化なしなら 304（無料）。数秒で最新を拾える
 async function getUIFile(f, etag) {
@@ -65,7 +70,7 @@ async function updateUI() {
     await fsp.writeFile(path.join(tmp, 'index.html'), html);
     for (const f of UI_FILES.slice(1)) { const x = await getUIFile(f, ''); if (!x || !x.r) return; await fsp.writeFile(path.join(tmp, f), Buffer.from(await x.r.arrayBuffer())); }
     await fsp.rm(CACHE(), { recursive: true, force: true }); await fsp.rename(tmp, CACHE());
-    uiDir = CACHE(); log('UI を更新', v); setTimeout(liveTick, 100); // すぐ開いている窓にも反映
+    uiDir = CACHE(); const ct = await uiCommitTime(); uiLiveOK = !!ct && Date.now() - ct < FRESH_MS; log('UI を更新', v, uiLiveOK ? '（すぐ反映）' : '（次に開いたときに反映）'); if (uiLiveOK) setTimeout(liveTick, 100);
   } catch (e) { log('UI 更新できず', e.message); } finally { uiBusy = false; }
 }
 
@@ -115,7 +120,7 @@ async function updateShell() {
         if (!vr) { log('新しいアプリの署名が不正のため見送り', j.version); return; }
       }
       try { await fsp.rm(zip, { force: true }); } catch {}
-      const oldP = pendingApp; pendingApp = { version: j.ver || j.version, build: jb, path: nb }; log('新しいアプリを用意', j.ver || j.version);
+      const live = !!j.t && Date.now() - j.t * 1000 < FRESH_MS + 15 * 60 * 1000; const oldP = pendingApp; pendingApp = { version: j.ver || j.version, build: jb, path: nb, live }; log('新しいアプリを用意', j.ver || j.version, live ? '（すぐ入れ替え）' : '（次に開いたときに入れ替え）');
       if (oldP) { try { await fsp.rm(IS_WIN ? path.dirname(oldP.path) : path.dirname(path.dirname(oldP.path)), { recursive: true, force: true }); } catch {} }
     } finally { shellBusy = false; }
   } catch (e) { log('アプリ更新を確認できず', e.message); }
@@ -124,6 +129,7 @@ let relaunchAfter = false, swapping = false, fsNext = null;
 function applyShellUpdate() {
   if (!pendingApp || swapping) return; swapping = true;
   const bp = bundlePath(), nb = pendingApp.path, pid = process.pid;
+  if (pendingApp.relaunchOnly && !relaunchAfter) { swapping = false; return; }
   if (pendingApp.relaunchOnly) { spawn('/bin/bash', ['-c', `while kill -0 ${pid} 2>/dev/null; do sleep 0.3; done; sleep 0.5; open ${JSON.stringify(bp)}`], { detached: true, stdio: 'ignore' }).unref(); log('終了後に開き直し', pendingApp.version); return; }
   if (IS_WIN) {
     const ps = `$ErrorActionPreference='SilentlyContinue'; while (Get-Process -Id ${pid}) { Start-Sleep -Milliseconds 500 }; Start-Sleep -Seconds 1; robocopy '${nb}' '${bp}' /E /R:10 /W:1 /NFL /NDL /NJH /NJS | Out-Null; ${relaunchAfter ? `Start-Process -FilePath '${path.join(bp, 'Alien Lab.exe')}'` : ''}`;
@@ -152,7 +158,7 @@ async function liveTick() {
     const list = [...docs.values()].filter((d) => !d.win.isDestroyed());
     // 1) 画面（UI）だけの更新 … その場で読み直す
     for (const d of list) {
-      if (d.ver && newer(cur, d.ver)) {
+      if (uiLiveOK && d.ver && newer(cur, d.ver)) {
         const st = await snapDoc(d); if (!st) continue;
         d.initial = { ...d.initial, text: st.text, name: st.name || d.initial.name, dirty: st.dirty, media: Object.fromEntries(st.media), sample: false };
         d.ver = null; log('画面を読み直し', cur); d.win.webContents.reloadIgnoringCache();
@@ -161,7 +167,8 @@ async function liveTick() {
     // 1.5) 置き場所の本体だけ新しくなっていて、動いているのが古い本体のまま → 開き直すだけ
     if (!pendingApp && !swapping && app.isPackaged && IS_MAC) { try { const pl = fs.readFileSync(path.join(bundlePath(), 'Contents', 'Info.plist'), 'utf8'); const mv = /CFBundleShortVersionString<\/key>\s*<string>([^<]+)</.exec(pl); if (mv && mv[1] !== app.getVersion()) { pendingApp = { version: mv[1], build: 0, path: null, relaunchOnly: true }; log('置き場所の本体が新しいので開き直す', mv[1]); } } catch {} }
     // 2) アプリ本体の更新 … 全部のウィンドウが静かなときに入れ替えて開き直す
-    if (pendingApp && !list.length && !swapping) { log('ウィンドウなし（ホーム画面のみ）のため本体を入れ替えて開き直し', pendingApp.version); relaunchAfter = true; app.quit(); }
+    if (pendingApp && !pendingApp.live) { /* 終了したときに入れ替える */ }
+    else if (pendingApp && !list.length && !swapping) { log('ウィンドウなし（ホーム画面のみ）のため本体を入れ替えて開き直し', pendingApp.version); relaunchAfter = true; app.quit(); }
     else if (pendingApp && list.length) {
       const sts = []; for (const d of list) { const st = await snapDoc(d); if (!st) { sts.length = 0; break; } sts.push([d, st]); }
       if (sts.length === list.length) {
