@@ -13,7 +13,7 @@ const Remote = require('./remote');
 const SMOKE = process.argv.includes('--smoke'); // 動作確認用（CI）
 const REPO_RAW = 'https://raw.githubusercontent.com/arumonwizard-star/apps/main/light-operator/public/alien/';
 const RELEASE = 'https://github.com/arumonwizard-star/apps/releases/download/alien-lab/';
-const UI_FILES = ['index.html', 'remote.html', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const UI_FILES = ['index.html', 'remote.html', 'cam.html', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 const EXT = 'alienlab';
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'alien', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true, codeCache: true } }]);
@@ -21,6 +21,7 @@ app.setName('Alien Lab');
 
 let BUILD_NO = 0; try { BUILD_NO = +require('./package.json').alienBuild || 0; } catch {}
 // 本番中にアプリが休止・間引きされないように（フェードが飛ぶのを防ぐ）
+app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns'); // スマホカメラと LAN 内で直接つながるように
 app.commandLine.appendSwitch('disable-renderer-backgrounding'); app.commandLine.appendSwitch('disable-background-timer-throttling'); app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.whenReady().then(() => { try { require('electron').powerSaveBlocker.start('prevent-app-suspension'); } catch {} });
 const IS_MAC = process.platform === 'darwin', IS_WIN = process.platform === 'win32';
@@ -419,7 +420,12 @@ ipcMain.on('al:recovery', (e, json) => {
 ipcMain.on('al:close', (e) => { const d = docOf(e); if (d) { d.force = true; d.win.close(); if (quitting) setTimeout(() => app.quit(), 50); } });
 
 // ---------- スマホ連携 ----------
-const remote = new Remote({ uiDir: () => uiDir, log, onCmd: (m) => { const d = lastActive; if (d && !d.win.isDestroyed()) d.win.webContents.send('al:rcmd', m); } });
+const camWait = new Map(); let camSeq = 0;
+const remote = new Remote({ uiDir: () => uiDir, log, certDir: () => USER(), onCmd: (m) => { const d = lastActive; if (d && !d.win.isDestroyed()) d.win.webContents.send('al:rcmd', m); },
+  onCamOffer: (o) => new Promise((res, rej) => { const d = lastActive; if (!d || d.win.isDestroyed()) return rej(new Error('no window')); const rid = ++camSeq;
+    const t = setTimeout(() => { camWait.delete(rid); rej(new Error('timeout')); }, 10000); camWait.set(rid, (a) => { clearTimeout(t); camWait.delete(rid); a && a.sdp ? res(a) : rej(new Error('no answer')); });
+    d.win.webContents.send('al:camOffer', { ...o, rid }); }) });
+ipcMain.on('al:camAnswer', (e, rid, a) => { const f = camWait.get(rid); if (f) f(a); });
 ipcMain.handle('al:rinfo', async () => { await remote.ready; return remote.info(); });
 ipcMain.handle('al:sharing', async () => { try { await shell.openExternal('x-apple.systempreferences:com.apple.Sharing-Settings.extension'); } catch {} return true; });
 ipcMain.handle('al:rstate', async (e, body) => { const d = docOf(e); if (d !== lastActive) return { phones: remote.phones() }; return remote.state(body); });
@@ -612,6 +618,7 @@ async function smokeTest() {
       phone = { rows: pr.list && pr.list.rows && pr.list.rows.length, moved: before !== after, page };
       out('phone', phone);
     }
+    try { await new Promise((r) => setTimeout(r, 1500)); const cp = remote.camPort; const cam = cp ? await new Promise((res) => { const r = require('https').get({ host: '127.0.0.1', port: cp, path: '/cam', rejectUnauthorized: false }, (x) => { let b = ''; x.on('data', (d) => b += d); x.on('end', () => res({ status: x.statusCode, ok: b.includes('alien/cam/offer') })); }); r.on('error', (e) => res({ err: e.message })); }) : { err: 'no port' }; out('cam', cam); } catch (e) { out('cam', e.message); }
     out('result', res.app && res.rows > 0 && s && media.status === 206 && audio.frame && outWin.ok && bk.ok && (remote.mode !== 'embedded' || (phone.rows > 0 && phone.moved && phone.page)) ? 'OK' : 'NG');
   } catch (e) { out('error', e.message); out('result', 'NG'); }
   setTimeout(() => app.exit(0), 500);

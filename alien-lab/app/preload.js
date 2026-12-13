@@ -29,5 +29,7 @@ contextBridge.exposeInMainWorld('alienApp', {
     state: (body) => ipcRenderer.invoke('al:rstate', body),
     frame: (buf) => ipcRenderer.send('al:rframe', buf),
     onCmd: (cb) => ipcRenderer.on('al:rcmd', (e, m) => cb(m)),
+    onCamOffer: (cb) => ipcRenderer.on('al:camOffer', (e, m) => cb(m)),
+    camAnswer: (rid, a) => ipcRenderer.send('al:camAnswer', rid, a),
   },
 });

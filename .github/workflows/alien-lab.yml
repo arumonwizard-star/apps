@@ -21,7 +21,7 @@ jobs:
       - name: 画面を入れる
         run: |
           mkdir -p alien-lab/app/ui
-          cp light-operator/public/alien/{index.html,remote.html,icon-180.png,icon-192.png,icon-512.png} alien-lab/app/ui/
+          cp light-operator/public/alien/{index.html,remote.html,cam.html,icon-180.png,icon-192.png,icon-512.png} alien-lab/app/ui/
       - name: 作成
         working-directory: alien-lab/app
         env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
@@ -67,7 +67,7 @@ jobs:
       - name: 画面を入れる
         run: |
           mkdir -p alien-lab/app/ui
-          cp light-operator/public/alien/{index.html,remote.html,icon-180.png,icon-192.png,icon-512.png} alien-lab/app/ui/
+          cp light-operator/public/alien/{index.html,remote.html,cam.html,icon-180.png,icon-192.png,icon-512.png} alien-lab/app/ui/
       - name: 作成
         working-directory: alien-lab/app
         env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }

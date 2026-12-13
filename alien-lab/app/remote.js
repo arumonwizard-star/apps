@@ -2,6 +2,7 @@
 //  Light Operator が入っている Mac：Light Operator のサーバー（8787）を通す
 //  入っていない Mac：アプリが自分で 8787 番で受け付ける（同じ Wi-Fi の端末だけ）
 const http = require('http');
+const https = require('https');
 const os = require('os');
 const fs = require('fs');
 const path = require('path');
@@ -29,7 +30,7 @@ class Remote {
     this.S = { list: null, lv: 0, live: null, v: 0, frame: null, fv: 0, phones: new Map(), devs: new Map() };
     this.waitP = new Set(); this.relayPhones = 0;
   }
-  info() { if (!this.srv) return null; const port = this.srv.port; const lan = lanIPs(); return { ...this.srv, lan: lan.map((ip) => `http://${ip}:${port}`), offline: lan.some((ip) => /^192\.168\.2\./.test(ip)) }; }
+  info() { if (!this.srv) return null; const port = this.srv.port; const lan = lanIPs(); const h = hostName(); const cp = this.camPort; return { ...this.srv, lan: lan.map((ip) => `http://${ip}:${port}`), offline: lan.some((ip) => /^192\.168\.2\./.test(ip)), cam: cp ? { url: h ? `https://${h}:${cp}/cam` : '', lan: lan.map((ip) => `https://${ip}:${cp}/cam`) } : null }; }
   phones() { if (this.mode === 'relay') return this.relayPhones; const now = Date.now(); for (const [k, t] of this.S.phones) if (now - t > 15000) this.S.phones.delete(k); return this.S.phones.size; }
   async start() {
     for (let i = 0; !this.closed; i++) {
@@ -38,14 +39,44 @@ class Remote {
       if (s) { this.mode = 'relay'; this.srv = s; this.o.log('スマホ連携: Light Operator 経由', s.url || ''); this._ready(); this.cmdLoop(); return; }
       if (true) {
         const port = await this.listen([8788, 8789, 8790, 8787]);
-        if (port) { const h = hostName(); this.mode = 'embedded'; this.srv = { key: '', port, url: h ? `http://${h}:${port}/alien` : '', lan: lanIPs().map((ip) => `http://${ip}:${port}`), tunnel: '' }; this.o.log('スマホ連携: アプリで受付', port); }
+        if (port) { this.startCam(); const h = hostName(); this.mode = 'embedded'; this.srv = { key: '', port, url: h ? `http://${h}:${port}/alien` : '', lan: lanIPs().map((ip) => `http://${ip}:${port}`), tunnel: '' }; this.o.log('スマホ連携: アプリで受付', port); }
         this._ready(); return;
       }
       if (i === 0) this._ready();
       await sleep(5000);
     }
   }
-  close() { this.closed = true; try { this.server && this.server.close(); } catch {} }
+  close() { this.closed = true; try { this.server && this.server.close(); } catch {} try { this.camServer && this.camServer.close(); } catch {} }
+  // スマホをカメラにする：ブラウザでカメラを使うには https が要るので、自分で作った証明書で受け付ける
+  certs() {
+    const dir = this.o.certDir && this.o.certDir(); if (!dir) return null;
+    const k = path.join(dir, 'cam-key.pem'), c = path.join(dir, 'cam-cert.pem');
+    try { if (!fs.existsSync(k) || !fs.existsSync(c)) { fs.mkdirSync(dir, { recursive: true }); execSync(`/usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -keyout "${k}" -out "${c}" -days 3650 -subj "/CN=Alien Lab"`, { stdio: 'ignore' }); } return { key: fs.readFileSync(k), cert: fs.readFileSync(c) }; }
+    catch (e) { this.o.log('カメラ用の証明書を作れず', e.message); return null; }
+  }
+  startCam() {
+    const kc = this.certs(); if (!kc) return;
+    const ports = [8800, 8801, 8802, 8803];
+    const tryPort = (i) => { if (i >= ports.length) { this.o.log('スマホカメラ: 受付できず'); return; }
+      const srv = https.createServer(kc, (q, s) => this.handleCam(q, s).catch(() => { try { s.writeHead(500).end(); } catch {} }));
+      srv.once('error', () => tryPort(i + 1));
+      srv.listen(ports[i], '0.0.0.0', () => { this.camServer = srv; this.camPort = ports[i]; this.o.log('スマホカメラ: 受付', ports[i]); }); };
+    tryPort(0);
+  }
+  async handleCam(q, s) {
+    const u = new URL(q.url, 'https://x'), p = u.pathname;
+    s.setHeader('Cache-Control', 'no-store');
+    const body = async () => { const ch = []; let n = 0; for await (const d of q) { n += d.length; if (n > 2e5) break; ch.push(d); } try { return JSON.parse(Buffer.concat(ch).toString()); } catch { return {}; } };
+    if (p === '/alien/cam/offer' && q.method === 'POST') {
+      const j = await body(); if (typeof j.sdp !== 'string' || typeof j.id !== 'string') { s.writeHead(400).end(); return; }
+      try { const a = await this.o.onCamOffer({ id: j.id.slice(0, 40), nm: String(j.nm || '').slice(0, 30), sdp: j.sdp.slice(0, 1.5e5), ip: (q.socket.remoteAddress || '').replace(/^::ffff:/, '') });
+        s.writeHead(200, { 'Content-Type': 'application/json' }); s.end(JSON.stringify({ sdp: a.sdp })); }
+      catch (e) { s.writeHead(503).end(); }
+      return;
+    }
+    if (['/cam', '/alien/cam', '/alien/cam/'].includes(p)) { try { const b = fs.readFileSync(path.join(this.o.uiDir(), 'cam.html')); s.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); s.end(b); } catch { s.writeHead(404).end(); } return; }
+    return this.handle(q, s);
+  }
   async tryRelay() { try { const r = await req('GET', 'http://127.0.0.1:8787/alien/api/srv', null, 1500); if (r.status === 200) return JSON.parse(r.body); } catch {} return null; }
 
   // 画面からの状態

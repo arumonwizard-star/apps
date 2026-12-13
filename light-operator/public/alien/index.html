@@ -764,7 +764,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1049,7 +1049,7 @@ function allCount(){ let n=0; walkAll(()=>n++); return n; }
 function mediaOf(c){ return HAS_FILE.has(c.type) && c.file ? media.get(c.file) : null; }
 function isImage(c){ const m=mediaOf(c); return c.type==='video' && (m ? m.kind==='image' : /\.(png|jpe?g|gif|tiff?|svg|webp)$/i.test(c.file)); }
 function isBroken(c){ return (c.type==='audio'||c.type==='video') && !mediaOf(c); }
-const CAM_TYPES = {sim:'シミュレーション', usb:'USB カメラ', capture:'HDMI / SDI キャプチャー', ndi:'NDI（ネットワーク）', iphone:'iPhone（連係カメラ）'};
+const CAM_TYPES = {sim:'シミュレーション', usb:'USB カメラ', capture:'HDMI / SDI キャプチャー', ndi:'NDI（ネットワーク）', iphone:'iPhone（連係カメラ）', phone:'スマホ（ブラウザ）'};
 function camOf(c){ return (settings.cameras||[]).find(x=>x.id===c.camDevice) || null; }
 function problem(c){
   if(c.type==='audio'||c.type==='video'){ if(!c.file) return 'ファイルが未設定'; if(!mediaOf(c)) return `素材が見つかりません：${c.file}`; }
@@ -1665,6 +1665,7 @@ async function camFocus(cam, tr){ if(!tr||!tr.getCapabilities) return; let cap={
   try{ await tr.applyConstraints({advanced:[{focusMode:want}]}); log(`カメラ ${cam.name}: ${cam.af===false?'AF固定':'AF'}`); }catch(e){ log(`カメラ ${cam.name}: AF切替失敗 ${e.message||e}`); } }
 async function getCamStream(cam){
   const cur=camStreams.get(cam.id); if(cur && cur.active) return cur;
+  if(cam.type==='phone'){ const st=phoneSt.get(cam.phoneId); if(st && st.active){ camStreams.set(cam.id, st); return st; } throw new Error('スマホカメラが未接続'); }
   if(!camAPI()) throw new Error('この画面ではカメラを使えません');
   const [w,h]=(cam.res||'1920x1080').split('x').map(Number);
   const open=()=>navigator.mediaDevices.getUserMedia({audio:false, video:{deviceId: cam.deviceId?{exact:cam.deviceId}:undefined, width:{ideal:w}, height:{ideal:h}, frameRate:{ideal:60}}});
@@ -1676,7 +1677,7 @@ async function getCamStream(cam){
     walkAll(c=>{ if(c.type==='camera' && c.camDevice===cam.id && runsOf(c).length){ camLost.add(c.id); runsOf(c).forEach(stopRun); } }); render(); });
   return st;
 }
-function releaseCam(cam){ const st=camStreams.get(cam.id); if(st){ st.getTracks().forEach(t=>t.stop()); camStreams.delete(cam.id); } }
+function releaseCam(cam){ if(cam.type==='phone') return; const st=camStreams.get(cam.id); if(st){ st.getTracks().forEach(t=>t.stop()); camStreams.delete(cam.id); } }
 async function scanCameras(){
   if(!camAPI()){ toast('✕ カメラ', true); log('カメラ検出: mediaDevices が使えない環境'); return; }
   try{ const tmp=await navigator.mediaDevices.getUserMedia({video:true}); tmp.getTracks().forEach(t=>t.stop()); }
@@ -1686,14 +1687,38 @@ async function scanCameras(){
   for(const d of devs){ let cam=cams.find(x=>x.type!=='sim' && (x.deviceId===d.deviceId || (x.label && x.label===d.label)));
     if(!cam){ cam={id:'cam'+Date.now().toString(36)+added, name:(d.label||'Camera').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i,''), type:guessCamType(d.label), res:'1920x1080', online:true, deviceId:d.deviceId, label:d.label}; cams.push(cam); added++; }
     else { cam.deviceId=d.deviceId; cam.label=d.label; cam.online=true; } }
-  for(const x of cams) if(x.type!=='sim' && !devs.some(d=>d.deviceId===x.deviceId)) x.online=false;
+  for(const x of cams) if(x.type!=='sim' && x.type!=='phone' && !devs.some(d=>d.deviceId===x.deviceId)) x.online=false;
   log(`カメラ検出: ${devs.length}台（新規 ${added}台）`); toast(devs.length ? `● Camera ×${devs.length}` : '✕ Camera', !devs.length);
   setDirty(true); save(); renderCams(); render();
 }
 if(camAPI() && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', async ()=>{
   try{ const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'); let ch=false;
-    for(const x of (settings.cameras||[])){ if(x.type==='sim') continue; const dm=camMatch(x,devs), on=!!dm; if(dm&&dm.deviceId!==x.deviceId){ x.deviceId=dm.deviceId; ch=true; } if(on!==x.online){ x.online=on; ch=true; log(`カメラ ${x.name}: ${on?'接続':'切断'}`); toast(`${on?'●':'✕'} ${x.name}`, !on); if(on) setTimeout(()=>resumeLost(x), 800); } }
+    for(const x of (settings.cameras||[])){ if(x.type==='sim'||x.type==='phone') continue; const dm=camMatch(x,devs), on=!!dm; if(dm&&dm.deviceId!==x.deviceId){ x.deviceId=dm.deviceId; ch=true; } if(on!==x.online){ x.online=on; ch=true; log(`カメラ ${x.name}: ${on?'接続':'切断'}`); toast(`${on?'●':'✕'} ${x.name}`, !on); if(on) setTimeout(()=>resumeLost(x), 800); } }
     if(ch){ save(); renderCams(); render(); } }catch(e){} });
+/* ---- スマホをカメラに（ブラウザのカメラを WebRTC で受け取る。アプリ不要・誰のスマホでも） ---- */
+var phoneSt=new Map(), phonePc=new Map();
+function attachCam(cam, st){ walkAll(c=>{ if(c.type==='camera' && c.camDevice===cam.id) runsOf(c).forEach(r=>{ const p=r.player; if(p && p.real && p.el && p.el.srcObject!==st){ p.el.srcObject=st; p.el.play().catch(()=>{}); } }); }); }
+if(APP && APP.remote && APP.remote.onCamOffer){
+  (settings.cameras||[]).forEach(x=>{ if(x.type==='phone') x.online=false; });
+  APP.remote.onCamOffer(async o=>{
+    try{
+      const cams=settings.cameras||(settings.cameras=[]);
+      let cam=cams.find(x=>x.type==='phone' && x.phoneId===o.id);
+      if(!cam){ cam={id:'cam'+Date.now().toString(36), name:o.nm||'スマホカメラ', phoneNm:o.nm||'', type:'phone', phoneId:o.id, res:'1920x1080', online:false}; cams.push(cam); setDirty(true); save(); log(`スマホカメラを追加: ${cam.name}`); }
+      else if(o.nm && cam.phoneNm!==o.nm){ if(cam.name===cam.phoneNm || !cam.name) cam.name=o.nm; cam.phoneNm=o.nm; save(); }
+      const old=phonePc.get(o.id); if(old){ try{ old.close(); }catch(e){} }
+      const pc=new RTCPeerConnection({iceServers:[]}); phonePc.set(o.id, pc);
+      pc.ontrack=e=>{ const st=(e.streams&&e.streams[0])||new MediaStream([e.track]); phoneSt.set(o.id, st); camStreams.set(cam.id, st); const was=cam.online; cam.online=true; attachCam(cam, st);
+        if(!was){ log(`スマホカメラ接続: ${cam.name}（${o.ip||''}）`); toast(`● ${cam.name}`); } renderCams(); render(); resumeLost(cam); };
+      pc.onconnectionstatechange=()=>{ if(phonePc.get(o.id)!==pc) return; const s=pc.connectionState; log(`スマホカメラ ${cam.name}: ${s}`);
+        if((s==='failed'||s==='closed') && cam.online){ cam.online=false; toast(`✕ ${cam.name}`, true); renderCams(); render(); } };
+      await pc.setRemoteDescription({type:'offer', sdp:o.sdp});
+      const ans=await pc.createAnswer(); await pc.setLocalDescription(ans);
+      await new Promise(res=>{ if(pc.iceGatheringState==='complete') return res(); const t=setTimeout(res,1500); pc.addEventListener('icegatheringstatechange',()=>{ if(pc.iceGatheringState==='complete'){ clearTimeout(t); res(); } }); });
+      APP.remote.camAnswer(o.rid, {sdp:pc.localDescription.sdp});
+    }catch(e){ log('スマホカメラ接続エラー: '+(e.message||e)); APP.remote.camAnswer(o.rid, null); }
+  });
+}
 function preloadCam(c){ if(!c || c.type!=='camera') return; const cam=camOf(c); if(cam && cam.type!=='sim' && cam.online && !camStreams.get(cam.id)) getCamStream(cam).catch(()=>{}); }
 function drawCam(p, c){
   const cam=camOf(c); const cv=p.el; const W=cv.width, H=cv.height, g=p.ctx||(p.ctx=cv.getContext('2d')); const t=performance.now()/1000;
@@ -3184,6 +3209,7 @@ function repairProject(){ const out=[]; const listOfId=new Map(); lists.forEach(
     let hit=null; walk(l.cues,x=>{ if(!hit && x!==c && x.type===t.type && (x.name||'')===(t.name||'') && (x.file||'')===(t.file||'')) hit=x; });
     if(hit){ c.targetId=hit.id; if(hit.number) c.targetCue=hit.number; out.push(`対象を同じリストのキューに付け替え: ${l.name} / ${cueLabel(c)} → ${cueLabel(hit)}`); } }));
   walkAll(c=>{ if(c.type==='fade' && c.stopWhenDone && c.fadeVolOn && (+c.fadeVol)>-50){ c.stopWhenDone=false; out.push(`「終わったら対象を停止」を外す: ${cueLabel(c)}（${c.fadeVol}dBへのフェード）`); } });
+  (settings.cameras||[]).forEach(x=>{ if(x.type==='phone'){ const st=window.phoneSt&&window.phoneSt.get(x.phoneId); x.online=!!(st&&st.active); } });
   if(!settings.curveLin1){ let n=0; walkAll(c=>{ if(c.type==='fade' && c.fadeCurve!=='linear'){ c.fadeCurve='linear'; n++; } }); settings.curveLin1=true; if(n) out.push(`フェードのカーブを Linear に: ${n}個`); }
   out.forEach(x=>log('点検: '+x)); return out.length; }
 function dupList(id){ const L=lists.find(l=>l.id===id); if(!L) return; snapshot(); const N=JSON.parse(JSON.stringify(L)); N.id=newListId(); N.name=L.name+' のコピー'; N.cues=N.cues.map(o=>reid(mk(o))); remapCopies(L.cues, N.cues); delete N.playhead; delete N.selected; lists.splice(lists.indexOf(L)+1,0,N); setActive(N.id); toast('⧉ '+N.name); }
@@ -4557,11 +4583,13 @@ function renderRemote(){
   box.innerHTML = `<div class="rmstat"><span class="rmdot ${RM.ok?'ok':'ng'}"></span>${RM.ok?`📱 ${RM.phones}`:'✕'}${APP&&APP.remote&&APP.remote.sharing?`<button class="btn rmoff${SRV.offline?' on':''}" id="rmOffline" style="margin-left:auto">オフライン</button>`:''}</div>`+
     `<div class="rmdevs">${phoneNames().map(id=>{ const d=(RM.devs||[]).find(x=>x.id===id); return `<div class="rmdev${d?'':' off'}"><span class="rmdot ${d?'ok':'ng'}"></span><input class="in" data-devnm="${esc(id)}" value="${esc((settings.devNames||{})[id]||'')}" placeholder="${esc(d?(d.nm||d.md||'端末'):'')}" spellcheck="false"><span class="small">${esc(d?d.md:'')}</span>${d?`<button class="btn" data-ident="${esc(id)}">光らせる</button>`:`<button class="btn" data-devdel="${esc(id)}">✕</button>`}</div>`; }).join('')}</div>`+
     (main?`<div class="rmurl"><div class="rmqr">${qrSVG(main,170)}</div><div><div class="small">Mac · iPhone · iPad · Wi-Fi</div><div class="rmtxt rmbig">${esc(main)}</div><button class="btn" data-copy="0">コピー</button></div></div>`:'<div class="small">✕ Wi-Fi</div>')+
-    (urls.length>1?`<div class="small" style="margin-top:10px;line-height:1.8">${urls.slice(1).map((u,i)=>`<br><span class="rmtxt" style="margin:0">${esc(u)}</span> <button class="btn" data-copy="${i+1}" style="height:18px;font-size:10px">コピー</button>`).join('')}</div>`:'');
+    (urls.length>1?`<div class="small" style="margin-top:10px;line-height:1.8">${urls.slice(1).map((u,i)=>`<br><span class="rmtxt" style="margin:0">${esc(u)}</span> <button class="btn" data-copy="${i+1}" style="height:18px;font-size:10px">コピー</button>`).join('')}</div>`:'')+
+    (SRV.cam&&SRV.cam.url?`<div class="rmurl" style="margin-top:14px"><div class="rmqr">${qrSVG(SRV.cam.url,170)}</div><div><div class="small">📷 カメラ</div><div class="rmtxt rmbig">${esc(SRV.cam.url)}</div><button class="btn" data-copycam="1">コピー</button></div></div>`:'');
   box.querySelectorAll('[data-devnm]').forEach(el=>{ el.addEventListener('keydown',e=>{ if(e.isComposing) return; if(e.key==='Enter'){ e.preventDefault(); el.blur(); } }); el.addEventListener('blur',()=>{ const id=el.dataset.devnm, v=el.value.trim().slice(0,40); settings.devNames=settings.devNames||{}; if(v) settings.devNames[id]=v; else delete settings.devNames[id]; save(); buildPhones(); render(); }); });
   box.querySelectorAll('[data-ident]').forEach(b=>b.onclick=()=>{ b.blur(); identDev(b.dataset.ident); });
   box.querySelectorAll('[data-devdel]').forEach(b=>b.onclick=()=>{ b.blur(); if(settings.devNames) delete settings.devNames[b.dataset.devdel]; save(); renderRemote(); });
   const ob=box.querySelector('#rmOffline'); if(ob) ob.onclick=()=>{ ob.blur(); APP.remote.sharing().catch(()=>{}); };
+  box.querySelectorAll('[data-copycam]').forEach(b=>b.onclick=()=>{ b.blur(); navigator.clipboard.writeText(SRV.cam.url).then(()=>toast('✓ コピー')).catch(()=>{}); });
   box.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{ navigator.clipboard?.writeText(urls[+b.dataset.copy]).then(()=>toast('⧉')).catch(()=>{}); b.blur(); });
 }
 $('btnRemote').addEventListener('click', e=>{ e.currentTarget.blur(); renderRemote(); openModal('mRemote'); });
