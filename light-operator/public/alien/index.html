@@ -764,8 +764,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.26';
-const BUILT_AT = 1797232758000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.27';
+const BUILT_AT = 1797232788000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1789,14 +1789,14 @@ if(APP && APP.remote && APP.remote.onCamOffer){
   (settings.cameras||[]).forEach(x=>{ if(x.type==='phone') x.online=false; });
   APP.remote.onCamOffer(async o=>{
     try{
-      { const pr=String(o.id||'').split('~'); o.id=pr[0]; o.inst=pr[1]||''; }
+      { const pr=String(o.id||'').split('~'); o.id=pr[0]; o.inst=pr[1]||''; o.dflt=pr[2]==='d'; }
       const cams=settings.cameras||(settings.cameras=[]);
       let cam=cams.find(x=>x.type==='phone' && x.phoneId===o.id);
       if(!cam && o.ip){ cam=cams.find(x=>x.type==='phone' && x.lastIp===o.ip);
         { const op=phonePc.get(cam&&cam.phoneId); if(cam && cam.online && op && op.connectionState==='connected' && Date.now()-(op._rx||0)<4000){ throw new Error('同じスマホで別の画面がすでにつながっています'); } } if(cam){ const op=phonePc.get(cam.phoneId); if(op){ try{ op.close(); }catch(e){} phonePc.delete(cam.phoneId); } cam.phoneId=o.id; log(`スマホカメラ ${cam.name}: 同じスマホとして引き継ぎ`); } }
       if(cam && o.ip) cam.lastIp=o.ip;
       if(!cam){ cam={id:'cam'+Date.now().toString(36), name:o.nm||'スマホカメラ', phoneNm:o.nm||'', type:'phone', phoneId:o.id, lastIp:o.ip||'', res:'1920x1080', online:false}; cams.push(cam); setDirty(true); save(); log(`スマホカメラを追加: ${cam.name}`); }
-      else if(o.nm && cam.phoneNm!==o.nm){ phoneRename(cam, o.nm); }
+      else if(o.nm && !o.dflt && cam.phoneNm!==o.nm){ phoneRename(cam, o.nm); }  // 付けていない（初期の）名前では、今のカメラ名を上書きしない
       const old=phonePc.get(o.id);
       // 映像が届いている最中に、同じスマホの別の画面が来ても奪わせない（奪い合いで映像がチカチカ途切れるのを防ぐ）
       if(old && old._inst!==o.inst && old.connectionState==='connected' && Date.now()-(old._rx||0)<4000) throw new Error('同じスマホの別の画面（今の画面が映っている間は切り替えない）');
@@ -1806,7 +1806,7 @@ if(APP && APP.remote && APP.remote.onCamOffer){
       pc.ontrack=e=>{ const st=(e.streams&&e.streams[0])||new MediaStream([e.track]); phoneSt.set(o.id, st); camStreams.set(cam.id, st); const was=cam.online; cam.online=true; attachCam(cam, st);
         if(!was){ log(`スマホカメラ接続: ${cam.name}（${o.ip||''}）`); toast(`● ${cam.name}`); } renderCams(); render(); resumeLost(cam); };
       pc.ondatachannel=ev=>{ phoneDc.set(o.id, ev.channel); ev.channel._ck=''; ev.channel.onmessage=m=>{ if(phonePc.get(o.id)!==pc) return; let j; try{ j=JSON.parse(m.data); }catch(e){ return; }
-        if(j.nm && j.nm!==cam.phoneNm) phoneRename(cam, String(j.nm).slice(0,30));
+        if(j.nm && !j.dflt && j.nm!==cam.phoneNm) phoneRename(cam, String(j.nm).slice(0,30));
         if(j.caps){ const k=JSON.stringify(j.caps); if(cam._capk!==k){ cam._capk=k; log(`スマホカメラ ${cam.name} の機能: ${k}`); } } }; };
       pc.onconnectionstatechange=()=>{ if(phonePc.get(o.id)!==pc) return; const s=pc.connectionState; log(`スマホカメラ ${cam.name}: ${s}`);
         if((s==='failed'||s==='closed') && cam.online){ cam.online=false; toast(`✕ ${cam.name}`, true); renderCams(); render(); } };

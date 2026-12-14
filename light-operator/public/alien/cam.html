@@ -121,7 +121,7 @@ async function connect(){
     try{ const d=p.createDataChannel('al'); dc=d; d.onopen=()=>{ if(dc===d) sendInfo(); }; d.onmessage=m=>{ try{ const j=JSON.parse(m.data); if(Array.isArray(j.crop)){ CROP=j.crop.map(x=>Math.min(0.45,Math.max(0,+x||0))); lay(); } }catch(e){} }; }catch(e){}
 
     const off=await p.createOffer(); await p.setLocalDescription(off); await waitIce(p, 2500);
-    const r=await fetch('/alien/cam/offer', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:ID+'~'+INST, nm:$('nm').value.trim().slice(0,30), sdp:p.localDescription.sdp})});
+    const r=await fetch('/alien/cam/offer', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:ID+'~'+INST+(LS('alcam.nm')?'':'~d'), nm:$('nm').value.trim().slice(0,30), sdp:p.localDescription.sdp})});
     if(!r.ok) throw new Error('offer '+r.status);
     const a=await r.json(); if(pc!==p) return; await p.setRemoteDescription({type:'answer', sdp:a.sdp});
     try{ const pr=snd.getParameters(); pr.encodings=pr.encodings&&pr.encodings.length?pr.encodings:[{}]; pr.encodings[0].maxBitrate=12000000; pr.encodings[0].maxFramerate=24; pr.encodings[0].scaleResolutionDownBy=1; pr.degradationPreference='balanced'; await snd.setParameters(pr); }catch(e){}
@@ -134,7 +134,7 @@ async function connect(){
 let dc=null;
 function capInfo(){ const tr=stream&&stream.getVideoTracks()[0]; let c={}; try{ c=tr&&tr.getCapabilities?tr.getCapabilities():{}; }catch(e){}
   return {lens:tr?tr.label:'', focusMode:c.focusMode||null, focusDistance:c.focusDistance||null, poi:c.pointsOfInterest!==undefined, zoom:c.zoom||null, lenses:lenses.map(d=>d.label)}; }
-function sendInfo(){ try{ if(dc && dc.readyState==='open') dc.send(JSON.stringify({nm:$('nm').value.trim().slice(0,30), caps:capInfo()})); }catch(e){} }
+function sendInfo(){ try{ if(dc && dc.readyState==='open') dc.send(JSON.stringify({nm:$('nm').value.trim().slice(0,30), dflt:!LS('alcam.nm'), caps:capInfo()})); }catch(e){} }
 function later(ms, onlyIfNot){ clearTimeout(retryT); retryT=setTimeout(()=>{ if(onlyIfNot && pc && pc.connectionState==='connected') return; connect(); }, ms); }
 // Mac が名前を受け取れるよう、変えたら繋ぎ直す
 $('nm').addEventListener('change', ()=>{ LS('alcam.nm', $('nm').value.trim()); try{ if(parent!==window) parent.postMessage({alcam:{nm:$('nm').value.trim()}}, '*'); }catch(e){} $('nm').blur(); if(dc && dc.readyState==='open') sendInfo(); else connect(); });
