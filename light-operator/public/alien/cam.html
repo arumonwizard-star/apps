@@ -22,7 +22,7 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
 .setup{position:fixed;inset:0;background:#111;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:28px;box-sizing:border-box}
 .setup[hidden]{display:none}.setup .st{font-size:22px}.setup ol{margin:0;padding-left:1.4em;font-size:16px;line-height:1.5;color:#ddd}.setup li{margin:14px 0}
 .setup a.big{display:inline-block;background:#4a9eff;color:#fff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:12px}
-.setup a.small{color:#8a8a90;font-size:13px;align-self:center}
+.setup .diag{font:12px ui-monospace,Menlo,monospace;color:#8a8a90;text-align:center;white-space:pre-line}.setup a.small{color:#8a8a90;font-size:13px;align-self:center}
 .spin{width:22px;height:22px;border:3px solid #333;border-top-color:#4a9eff;border-radius:50%;animation:sp 1s linear infinite;align-self:center}@keyframes sp{to{transform:rotate(360deg)}}
 </style>
 </head>
@@ -39,6 +39,7 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
   </ol>
   <div class="spin" id="spin"></div>
   <a id="skip" class="small" href="#">このまま進む</a>
+  <div id="diag" class="diag"></div>
 </div>
 <script>
 const $=id=>document.getElementById(id);
@@ -97,11 +98,13 @@ async function setupFirst(){
   if(android){ $('s2i').textContent='ダウンロードした AlienLab.crt を開いて、名前を付けて OK'; $('s3i').hidden=true; }
   $('setup').hidden=false;
   const tf=(u,ms)=>{ const ac=new AbortController(); const t=setTimeout(()=>ac.abort(), ms); return fetch(u,{cache:'no-store', signal:ac.signal}).finally(()=>clearTimeout(t)); };
-  let port=0; for(let i=0;i<5 && !port;i++){ try{ port=(await (await tf('/alien/cam/info',3000)).json()).port; }catch(e){ await new Promise(r=>setTimeout(r,1000)); } }
+  const D=(k,v)=>{ D.s=D.s||{}; D.s[k]=v; $('diag').textContent=Object.entries(D.s).map(([a,b])=>a+' '+b).join('\n'); };
+  D('Mac','…');
+  let port=0; for(let i=0;i<5 && !port;i++){ try{ port=(await (await tf('/alien/cam/info',3000)).json()).port; D('Mac','✓ '+port); }catch(e){ D('Mac','✕ '+(e.name||'')); await new Promise(r=>setTimeout(r,1000)); } }
   if(!port) port=8800;
   const H=location.hostname, target=`https://${H}:${port}/alien/cam`;
   $('skip').href=target;
-  const trusted=async()=>{ try{ const r=await tf(`https://${H}:${port}/alien/cam/ping?t=${Date.now()}`,2500); return r.ok; }catch(e){ return false; } };
+  const trusted=async()=>{ const t0=Date.now(); try{ const r=await tf(`https://${H}:${port}/alien/cam/ping?t=${Date.now()}`,2500); D('カメラ受付', r.ok?'✓':'✕ '+r.status); return r.ok; }catch(e){ D('カメラ受付', (e.name==='AbortError'?'✕ 時間切れ':'✕ 信頼されていない/届かない')+' '+(Date.now()-t0)+'ms'); return false; } };
   if(await trusted()){ location.replace(target); return; }
   setInterval(async()=>{ if(await trusted()) location.replace(target); }, 2500);
 }
