@@ -764,8 +764,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.15';
-const BUILT_AT = 1797223191000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.16';
+const BUILT_AT = 1797223831000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1361,7 +1361,7 @@ function beginAction(r, t){
       r.player = makePlayer(c); break; }
     case 'text': r.player = makeTextPlayer(c); break;
     case 'mic': r.player = makeMicPlayer(c); break;
-    case 'camera': { if(problem(c)){ log(`カメラを表示できません（${problem(c)}）: ${cueLabel(c)}`); break; } r.player = makeCameraLayer(c, false); showStage(outIdx(c)); log(`Camera: ${camOf(c).name} を表示`); break; }
+    case 'camera': { const pcam=camOf(c); if(problem(c) && !(pcam && pcam.type==='phone')){ log(`カメラを表示できません（${problem(c)}）: ${cueLabel(c)}`); break; } r.player = makeCameraLayer(c, false); showStage(outIdx(c)); log(`Camera: ${camOf(c).name} を表示`); break; }
     case 'group': {
       if(!c.children || !c.children.length) break;
       if(c.flat){ const L=document.createElement('div'); L.className='layer'; L.style.opacity=0; const el=document.createElement('div'); el.style.cssText='position:relative;width:1920px;height:1080px;overflow:visible'; L.appendChild(el); r.player={kind:'flat', el, layer:L, level:0, opacity:1, done:false}; addLayer(L, c); }
@@ -1655,7 +1655,7 @@ function makeCameraLayer(c, isPreview){
   if(cam && cam.type!=='sim'){
     const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.autoplay=true; L.appendChild(v); if(isPreview) pvLayer(L, c); else addLayer(L, c);
     const p={kind:'camera', real:true, el:v, layer:L, level:0, opacity:1, done:false, gain:null};
-    getCamStream(cam).then(st=>{ v.srcObject=st; v.play().catch(()=>{}); }).catch(e=>{ log(`カメラを開けません: ${cam.name}（${e.name||e}）`); toast(`✕ ${cam.name}`, true); });
+    getCamStream(cam).then(st=>{ v.srcObject=st; v.play().catch(()=>{}); }).catch(e=>{ if(cam.type==='phone'){ log(`スマホカメラ待ち: ${cam.name}（つながったら映る）`); return; } log(`カメラを開けません: ${cam.name}（${e.name||e}）`); toast(`✕ ${cam.name}`, true); });
     return p;
   }
   const [w,h]=(cam&&cam.res||'1920x1080').split('x').map(Number);
@@ -1734,6 +1734,8 @@ function boostSdp(sdp){ const L=sdp.split('\r\n'); const out=[]; let vid=false; 
     if(vid && l.startsWith('c=')) out.push('b=AS:12000');
     if(vid && /^a=fmtp:\d+ /.test(l) && !/apt=/.test(l)) out[out.length-1]=l+';x-google-start-bitrate=3000;x-google-max-bitrate=12000'; }
   return out.join('\r\n'); }
+// スマホ側で付けた名前を、そのままこのカメラの名前にする
+function phoneRename(cam, nm){ cam.phoneNm=nm; if(cam.name===nm) return; log(`スマホカメラの名前: ${cam.name} → ${nm}`); cam.name=nm; setDirty(true); save(); renderCams(); render(); }
 function attachCam(cam, st){ walkAll(c=>{ if(c.type==='camera' && c.camDevice===cam.id) runsOf(c).forEach(r=>{ const p=r.player; if(p && p.slow) slowOff(r); if(p && p.real && p.el && p.el.srcObject!==st){ p.el.srcObject=st; p.el.play().catch(()=>{}); } }); }); }
 if(APP && APP.remote && APP.remote.onCamOffer){
   (settings.cameras||[]).forEach(x=>{ if(x.type==='phone') x.online=false; });
@@ -1745,11 +1747,14 @@ if(APP && APP.remote && APP.remote.onCamOffer){
         if(cam && cam.online && phonePc.get(cam.phoneId) && phonePc.get(cam.phoneId).connectionState==='connected'){ throw new Error('同じスマホで別の画面がすでにつながっています'); } if(cam){ const op=phonePc.get(cam.phoneId); if(op){ try{ op.close(); }catch(e){} phonePc.delete(cam.phoneId); } cam.phoneId=o.id; log(`スマホカメラ ${cam.name}: 同じスマホとして引き継ぎ`); } }
       if(cam && o.ip) cam.lastIp=o.ip;
       if(!cam){ cam={id:'cam'+Date.now().toString(36), name:o.nm||'スマホカメラ', phoneNm:o.nm||'', type:'phone', phoneId:o.id, lastIp:o.ip||'', res:'1920x1080', online:false}; cams.push(cam); setDirty(true); save(); log(`スマホカメラを追加: ${cam.name}`); }
-      else if(o.nm && cam.phoneNm!==o.nm){ if(cam.name===cam.phoneNm || !cam.name) cam.name=o.nm; cam.phoneNm=o.nm; save(); }
+      else if(o.nm && cam.phoneNm!==o.nm){ phoneRename(cam, o.nm); }
       const old=phonePc.get(o.id); if(old){ try{ old.close(); }catch(e){} }
       const pc=new RTCPeerConnection({iceServers:[]}); phonePc.set(o.id, pc);
       pc.ontrack=e=>{ const st=(e.streams&&e.streams[0])||new MediaStream([e.track]); phoneSt.set(o.id, st); camStreams.set(cam.id, st); const was=cam.online; cam.online=true; attachCam(cam, st);
         if(!was){ log(`スマホカメラ接続: ${cam.name}（${o.ip||''}）`); toast(`● ${cam.name}`); } renderCams(); render(); resumeLost(cam); };
+      pc.ondatachannel=ev=>{ ev.channel.onmessage=m=>{ if(phonePc.get(o.id)!==pc) return; let j; try{ j=JSON.parse(m.data); }catch(e){ return; }
+        if(j.nm && j.nm!==cam.phoneNm) phoneRename(cam, String(j.nm).slice(0,30));
+        if(j.caps){ const k=JSON.stringify(j.caps); if(cam._capk!==k){ cam._capk=k; log(`スマホカメラ ${cam.name} の機能: ${k}`); } } }; };
       pc.onconnectionstatechange=()=>{ if(phonePc.get(o.id)!==pc) return; const s=pc.connectionState; log(`スマホカメラ ${cam.name}: ${s}`);
         if((s==='failed'||s==='closed') && cam.online){ cam.online=false; toast(`✕ ${cam.name}`, true); renderCams(); render(); } };
       await pc.setRemoteDescription({type:'offer', sdp:o.sdp});
