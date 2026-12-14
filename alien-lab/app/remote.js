@@ -57,7 +57,7 @@ class Remote {
       fs.mkdirSync(dir, { recursive: true });
       if (!fs.existsSync(P('ca-key.pem')) || !fs.existsSync(P('ca-cert.pem'))) {
         fs.writeFileSync(P('ca.cnf'), '[req]\ndistinguished_name=dn\n[dn]\n[v3_ca]\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\n');
-        const nm = (hostName() || 'Mac').replace(/\.local$/, '').replace(/[^\w.-]/g, '');
+        const nm = (hostName() || 'Mac').replace(/\.local$/, '').replace(/[^\w.-]/g, '').slice(0, 40);
         sh(`/usr/bin/openssl req -x509 -new -nodes -newkey rsa:2048 -sha256 -days 3650 -keyout ca-key.pem -out ca-cert.pem -subj "/CN=Alien Lab ${nm}" -config ca.cnf -extensions v3_ca`);
         try { fs.rmSync(P('leaf-cert.pem'), { force: true }); } catch {}
       }
@@ -67,12 +67,12 @@ class Remote {
         const all = [...new Set([...have, ...want])].slice(-24);
         const san = all.map((x) => (/^\d+\.\d+\.\d+\.\d+$/.test(x) ? 'IP:' : 'DNS:') + x).join(',');
         fs.writeFileSync(P('leaf.cnf'), `basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=${san}\n`);
-        sh(`/usr/bin/openssl req -new -nodes -newkey rsa:2048 -sha256 -keyout leaf-key.pem -out leaf.csr -subj "/CN=${host || 'alien-lab'}"`);
+        sh(`/usr/bin/openssl req -new -nodes -newkey rsa:2048 -sha256 -keyout leaf-key.pem -out leaf.csr -subj "/CN=${(host || 'alien-lab').slice(0, 60)}"`);
         sh(`/usr/bin/openssl x509 -req -sha256 -days 800 -in leaf.csr -CA ca-cert.pem -CAkey ca-key.pem -CAcreateserial -out leaf-cert.pem -extfile leaf.cnf`);
         fs.writeFileSync(P('leaf.json'), JSON.stringify(all)); this.o.log('カメラ用の証明書を作成', all.join(' '));
       }
       return { key: fs.readFileSync(P('leaf-key.pem')), cert: fs.readFileSync(P('leaf-cert.pem')) + fs.readFileSync(P('ca-cert.pem')) };
-    } catch (e) { this.o.log('カメラ用の証明書を作れず', e.message); return null; }
+    } catch (e) { this.camErr = e.message; this.o.log('カメラ用の証明書を作れず', e.message); return null; }
   }
   caDer() { try { const pem = fs.readFileSync(path.join(this.o.certDir(), 'ca-cert.pem'), 'utf8'); return Buffer.from(pem.replace(/-----[^-]+-----|\s/g, ''), 'base64'); } catch { return null; } }
   mobileconfig() {

@@ -630,7 +630,7 @@ async function smokeTest() {
       phone = { rows: pr.list && pr.list.rows && pr.list.rows.length, moved: before !== after, page };
       out('phone', phone);
     }
-    try { await new Promise((r) => setTimeout(r, 1500)); const cp = remote.camPort; const cam = cp ? await new Promise((res) => { const r = require('https').get({ host: '127.0.0.1', port: cp, path: '/cam', rejectUnauthorized: false }, (x) => { let b = ''; x.on('data', (d) => b += d); x.on('end', () => res({ status: x.statusCode, ok: b.includes('alien/cam/offer') })); }); r.on('error', (e) => res({ err: e.message })); }) : { err: 'no port' }; out('cam', cam); } catch (e) { out('cam', e.message); }
+    try { await new Promise((r) => setTimeout(r, 1500)); const cp = remote.camPort; const cam = cp ? await new Promise((res) => { const r = require('https').get({ host: '127.0.0.1', port: cp, path: '/cam', rejectUnauthorized: false }, (x) => { let b = ''; x.on('data', (d) => b += d); x.on('end', () => res({ status: x.statusCode, ok: b.includes('alien/cam/offer') })); }); r.on('error', (e) => res({ err: e.message })); }) : { err: 'no port', why: remote.camErr || '' }; out('cam', cam); } catch (e) { out('cam', e.message); }
     out('result', res.app && res.rows > 0 && s && media.status === 206 && audio.frame && outWin.ok && bk.ok && (remote.mode !== 'embedded' || (phone.rows > 0 && phone.moved && phone.page)) ? 'OK' : 'NG');
   } catch (e) { out('error', e.message); out('result', 'NG'); }
   setTimeout(() => app.exit(0), 500);
