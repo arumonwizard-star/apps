@@ -63,12 +63,14 @@ async function connect(){
     if(pc){ try{ pc.close(); }catch(e){} }
     const p=pc=new RTCPeerConnection({iceServers:[]});
     const tr=stream.getVideoTracks()[0]; const snd=p.addTrack(tr, stream);
-    try{ tr.contentHint='motion'; }catch(e){}
+    try{ tr.contentHint='detail'; }catch(e){}
+    // 画質優先：H.264（スマホのハードウェアで綺麗に・軽く）を先に、解像度を落とさない
+    try{ const tc=p.getTransceivers().find(t=>t.sender===snd); const caps=RTCRtpSender.getCapabilities&&RTCRtpSender.getCapabilities('video'); if(tc && caps && tc.setCodecPreferences){ const h=caps.codecs.filter(c=>/h264/i.test(c.mimeType)), o=caps.codecs.filter(c=>!/h264/i.test(c.mimeType)); if(h.length) tc.setCodecPreferences([...h, ...o]); } }catch(e){}
     const off=await p.createOffer(); await p.setLocalDescription(off); await waitIce(p, 2500);
     const r=await fetch('/alien/cam/offer', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:ID, nm:$('nm').value.trim().slice(0,30), sdp:p.localDescription.sdp})});
     if(!r.ok) throw new Error('offer '+r.status);
     const a=await r.json(); if(pc!==p) return; await p.setRemoteDescription({type:'answer', sdp:a.sdp});
-    try{ const pr=snd.getParameters(); pr.encodings=pr.encodings&&pr.encodings.length?pr.encodings:[{}]; pr.encodings[0].maxBitrate=8000000; pr.degradationPreference='maintain-framerate'; await snd.setParameters(pr); }catch(e){}
+    try{ const pr=snd.getParameters(); pr.encodings=pr.encodings&&pr.encodings.length?pr.encodings:[{}]; pr.encodings[0].maxBitrate=20000000; pr.encodings[0].maxFramerate=30; pr.encodings[0].scaleResolutionDownBy=1; pr.degradationPreference='maintain-resolution'; await snd.setParameters(pr); }catch(e){}
     const onSt=()=>{ if(pc!==p) return; const s=p.connectionState; if(s==='connected'){ setDot('on'); lastOK=Date.now(); } else if(s==='failed'||s==='closed'){ setDot('off'); later(500); } else if(s==='disconnected'){ setDot('wait'); later(3000); } };
     p.addEventListener('connectionstatechange', onSt); onSt();
     later(8000, true);

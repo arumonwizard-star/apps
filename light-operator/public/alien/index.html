@@ -764,7 +764,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.4';
+const VERSION = '1.1.5';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1697,6 +1697,11 @@ if(camAPI() && navigator.mediaDevices.addEventListener) navigator.mediaDevices.a
     if(ch){ save(); renderCams(); render(); } }catch(e){} });
 /* ---- スマホをカメラに（ブラウザのカメラを WebRTC で受け取る。アプリ不要・誰のスマホでも） ---- */
 var phoneSt=new Map(), phonePc=new Map();
+// スマホに「最初から高いビットレートで送って」と伝える（受け側の答えに書き添える）
+function boostSdp(sdp){ const L=sdp.split('\r\n'); const out=[]; let vid=false; for(const l of L){ if(l.startsWith('m=')) vid=l.startsWith('m=video'); out.push(l);
+    if(vid && l.startsWith('c=')) out.push('b=AS:20000');
+    if(vid && /^a=fmtp:\d+ /.test(l) && !/apt=/.test(l)) out[out.length-1]=l+';x-google-start-bitrate=8000;x-google-min-bitrate=3000;x-google-max-bitrate=20000'; }
+  return out.join('\r\n'); }
 function attachCam(cam, st){ walkAll(c=>{ if(c.type==='camera' && c.camDevice===cam.id) runsOf(c).forEach(r=>{ const p=r.player; if(p && p.real && p.el && p.el.srcObject!==st){ p.el.srcObject=st; p.el.play().catch(()=>{}); } }); }); }
 if(APP && APP.remote && APP.remote.onCamOffer){
   (settings.cameras||[]).forEach(x=>{ if(x.type==='phone') x.online=false; });
@@ -1715,7 +1720,9 @@ if(APP && APP.remote && APP.remote.onCamOffer){
       await pc.setRemoteDescription({type:'offer', sdp:o.sdp});
       const ans=await pc.createAnswer(); await pc.setLocalDescription(ans);
       await new Promise(res=>{ if(pc.iceGatheringState==='complete') return res(); const t=setTimeout(res,1500); pc.addEventListener('icegatheringstatechange',()=>{ if(pc.iceGatheringState==='complete'){ clearTimeout(t); res(); } }); });
-      APP.remote.camAnswer(o.rid, {sdp:pc.localDescription.sdp});
+      APP.remote.camAnswer(o.rid, {sdp:boostSdp(pc.localDescription.sdp)});
+      // 画質の記録（10秒ごと）：解像度・fps・ビットレート
+      let lastB=0, lastT=0; const stT=setInterval(async()=>{ if(phonePc.get(o.id)!==pc || pc.connectionState==='closed'){ clearInterval(stT); return; } try{ const st=await pc.getStats(); st.forEach(x=>{ if(x.type==='inbound-rtp' && x.kind==='video'){ const now=x.timestamp, b=x.bytesReceived; if(lastT){ const mbps=((b-lastB)*8/((now-lastT)/1000)/1e6).toFixed(1); cam.q=`${x.frameWidth||'?'}x${x.frameHeight||'?'} ${Math.round(x.framesPerSecond||0)}fps ${mbps}Mbps`; log(`スマホカメラ ${cam.name}: ${cam.q}`); } lastB=b; lastT=now; } }); }catch(e){} }, 10000);
     }catch(e){ log('スマホカメラ接続エラー: '+(e.message||e)); APP.remote.camAnswer(o.rid, null); }
   });
 }
