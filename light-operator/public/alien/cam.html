@@ -12,6 +12,7 @@ html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-sys
 #app{position:fixed;left:50%;top:50%;width:100%;height:100%;transform:translate(-50%,-50%);transform-origin:50% 50%;overflow:hidden}
 #box{position:fixed;overflow:hidden;background:#000;left:0;top:0;width:100%;height:100%}
 #v{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;background:#000}
+#v{pointer-events:none}#vt{position:absolute;inset:0;touch-action:none}
 #box i{position:absolute;background:rgba(255,255,255,.45);pointer-events:none}#gx{left:0;right:0;top:50%;height:1px}#gy{top:0;bottom:0;left:50%;width:1px}
 video::-webkit-media-controls,video::-webkit-media-controls-start-playback-button,video::-webkit-media-controls-overlay-play-button{display:none!important;-webkit-appearance:none;opacity:0}
 .bar{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:none;pointer-events:none}.bar>*{pointer-events:auto}
@@ -39,7 +40,7 @@ video::-webkit-media-controls,video::-webkit-media-controls-start-playback-butto
 </head>
 <body>
 <div id="app">
-<div id="box"><video id="v" autoplay playsinline muted></video><i id="gx"></i><i id="gy"></i></div>
+<div id="box"><video id="v" autoplay playsinline muted disablepictureinpicture disableremoteplayback x-webkit-airplay="deny"></video><i id="gx"></i><i id="gy"></i><div id="vt"></div></div>
 <div class="bar"><span class="dot" id="dot"></span><input id="nm" type="hidden"><span id="nmv"></span><button class="bt" id="flip" aria-label="切り替え"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><path d="M9 13a3 3 0 0 1 5.6-1.5M15 13a3 3 0 0 1-5.6 1.5"/><path d="M14.5 9.5v2h-2M9.5 16.5v-2h2"/></svg></button></div>
 <div class="live" id="live">LIVE</div>
 <div class="zm fc" id="fc" hidden><button class="bt" id="fcN">−</button><span id="fcV">AF</span><button class="bt" id="fcF">＋</button></div>
@@ -210,12 +211,12 @@ for(const [id,dir] of [['zmIn',1],['zmOut',-1]]){ const b=$(id); let t0=0;
 $('lens').addEventListener('click', async e=>{ e.currentTarget.blur(); if(!lenses.length) return; const st=stream.getVideoTracks()[0].getSettings(); const i=lenses.findIndex(d=>d.deviceId===(st.deviceId||lensId)); const n=lenses[(i+1)%lenses.length]; lensId=n.deviceId; LS('alcam.lens', lensId);
   try{ await openCam(); const tr=curSend(); const s=pc && pc.getSenders().find(x=>x.track && x.track.kind==='video'); if(s && tr) await s.replaceTrack(tr); else connect(); }catch(err){ connect(); } });
 // 2本指でズーム
-let pz=null; $('v').addEventListener('touchstart', e=>{ if(e.touches.length===2){ const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY); pz={d, z:zGoal}; } }, {passive:true});
-$('v').addEventListener('touchmove', e=>{ if(pz && e.touches.length===2){ e.preventDefault(); const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY); setZoom(pz.z*d/pz.d); } }, {passive:false});
-$('v').addEventListener('touchend', e=>{ if(e.touches.length<2) pz=null; });
+let pz=null; $('vt').addEventListener('touchstart', e=>{ if(e.touches.length===2){ const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY); pz={d, z:zGoal}; } }, {passive:true});
+$('vt').addEventListener('touchmove', e=>{ if(pz && e.touches.length===2){ e.preventDefault(); const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY); setZoom(pz.z*d/pz.d); } }, {passive:false});
+$('vt').addEventListener('touchend', e=>{ if(e.touches.length<2) pz=null; });
 // タップでピント（対応している機種だけ）。iPhone は自動でピントを合わせ続ける
 const canFocus=()=>caps.pointsOfInterest!==undefined || (caps.focusMode && caps.focusMode.some(m=>m==='single-shot'||m==='manual'));
-$('v').addEventListener('click', async e=>{ if(!canFocus()) return; const r=$('fring'); r.style.left=e.clientX+'px'; r.style.top=e.clientY+'px'; r.classList.add('on'); setTimeout(()=>r.classList.remove('on'), 700);
+$('vt').addEventListener('click', async e=>{ if(!canFocus()) return; const r=$('fring'); r.style.left=e.clientX+'px'; r.style.top=e.clientY+'px'; r.classList.add('on'); setTimeout(()=>r.classList.remove('on'), 700);
   const tr=stream&&stream.getVideoTracks()[0]; if(!tr) return; const rc=$('v').getBoundingClientRect(); const x=(e.clientX-rc.left)/rc.width, y=(e.clientY-rc.top)/rc.height;
   const adv={}; if(caps.pointsOfInterest!==undefined) adv.pointsOfInterest=[{x,y}]; if(caps.focusMode && caps.focusMode.includes('single-shot')) adv.focusMode='single-shot'; else if(caps.focusMode && caps.focusMode.includes('continuous')) adv.focusMode='continuous';
   if(caps.exposureMode && caps.exposureMode.includes('single-shot')) adv.exposureMode='single-shot';
