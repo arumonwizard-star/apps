@@ -54,12 +54,15 @@ const $=id=>document.getElementById(id);
 const LS=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){} return null; };
 const QP=new URLSearchParams(location.search);
 // 入口（Alien Lab カメラ）から開いたときは、入口が覚えている番号・名前を使う（Wi-Fi が変わっても同じカメラのまま）
-let ID=(QP.get('pid')||'').replace(/[^\w-]/g,'').slice(0,40)||LS('alcam.id'); if(!ID){ ID='p'+Math.random().toString(36).slice(2,10); } LS('alcam.id',ID);
+const PID=(QP.get('pid')||'').replace(/[^\w-]/g,'').slice(0,30);
+let ID=PID||LS('alcam.id'); if(!ID){ ID='p'+Math.random().toString(36).slice(2,10); } if(!PID) LS('alcam.id',ID);
+// この画面1枚ごとの印。同じスマホの別の画面が、映っている画面を横取りしないように Mac が見分ける
+const INST=Math.random().toString(36).slice(2,8);
 if(QP.get('nm')) LS('alcam.nm', QP.get('nm').slice(0,30));
 const model=/iPhone/.test(navigator.userAgent)?'iPhone':/iPad/.test(navigator.userAgent)?'iPad':/Android/.test(navigator.userAgent)?'Android':'カメラ';
 $('nm').value=LS('alcam.nm')||(model+' '+ID.slice(1,4).toUpperCase());
 let lensId=LS('alcam.lens')||'', zoomV=1, facing=LS('alcam.face')||'environment', stream=null, pc=null, busy=false, retryT=0, lastOK=0;
-const setDot=(s)=>{ $('dot').className='dot'+(s==='on'?' on':s==='wait'?' wait':''); $('live').classList.toggle('on', s==='on'); };
+const setDot=(s)=>{ $('dot').className='dot'+(s==='on'?' on':s==='wait'?' wait':''); $('live').classList.toggle('on', s==='on'); try{ if(parent!==window) parent.postMessage({alcam:{st:s}}, '*'); }catch(e){} };
 async function openCam(){
   if(stream) stream.getTracks().forEach(t=>t.stop());
   const vc={width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:24, max:24}};
@@ -83,7 +86,7 @@ async function connect(){
     try{ const d=p.createDataChannel('al'); dc=d; d.onopen=()=>{ if(dc===d) sendInfo(); }; }catch(e){}
 
     const off=await p.createOffer(); await p.setLocalDescription(off); await waitIce(p, 2500);
-    const r=await fetch('/alien/cam/offer', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:ID, nm:$('nm').value.trim().slice(0,30), sdp:p.localDescription.sdp})});
+    const r=await fetch('/alien/cam/offer', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:ID+'~'+INST, nm:$('nm').value.trim().slice(0,30), sdp:p.localDescription.sdp})});
     if(!r.ok) throw new Error('offer '+r.status);
     const a=await r.json(); if(pc!==p) return; await p.setRemoteDescription({type:'answer', sdp:a.sdp});
     try{ const pr=snd.getParameters(); pr.encodings=pr.encodings&&pr.encodings.length?pr.encodings:[{}]; pr.encodings[0].maxBitrate=12000000; pr.encodings[0].maxFramerate=24; pr.encodings[0].scaleResolutionDownBy=1; pr.degradationPreference='balanced'; await snd.setParameters(pr); }catch(e){}
@@ -172,6 +175,7 @@ async function setupFirst(){
   if(await trusted()){ location.replace(target); return; }
   setInterval(async()=>{ if(await trusted()) location.replace(target); }, 2500);
 }
+setInterval(()=>{ try{ if(parent!==window && pc && pc.connectionState==='connected') parent.postMessage({alcam:{st:'on'}}, '*'); }catch(e){} }, 2000);
 if(!CAMMODE) setupFirst(); else { keepAwake(); connect(); }
 </script>
 </body>

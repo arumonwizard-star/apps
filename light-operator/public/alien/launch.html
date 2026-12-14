@@ -64,11 +64,12 @@ async function find(){ if(finding) return; finding=true; $('w').classList.remove
     }
   } finally { finding=false; } }
 // 開いている Mac に届かなくなったら（Wi-Fi が変わった等）探し直す
-setInterval(async()=>{ if(!cur || finding || document.hidden) return; try{ await probe(cur); misses=0; }catch(e){ if(++misses>=3){ cur=null; $('f').style.display='none'; $('w').style.display='flex'; find(); } } }, 3000);
+setInterval(async()=>{ if(!cur || finding || document.hidden) return; try{ await probe(cur); misses=0; }catch(e){ if(Date.now()-camOnT<8000){ misses=0; return; } if(++misses>=4){ cur=null; $('f').style.display='none'; $('w').style.display='flex'; find(); } } }, 3000);
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && !cur) find(); });
 window.addEventListener('online', ()=>{ if(!cur) find(); });
 // カメラのページで名前を変えたら覚えておく（次に別の Wi-Fi で開いても同じ名前・同じカメラ）
-window.addEventListener('message', e=>{ const d=e.data&&e.data.alcam; if(d && typeof d.nm==='string') LS('algo.nm', d.nm.slice(0,30)); });
+let camOnT=0;
+window.addEventListener('message', e=>{ const d=e.data&&e.data.alcam; if(!d) return; if(typeof d.nm==='string') LS('algo.nm', d.nm.slice(0,30)); if(d.st==='on') camOnT=Date.now(); });
 if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').then(()=>fetch(location.pathname).catch(()=>{})).catch(()=>{});
 find();
 </script>
