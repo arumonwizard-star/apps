@@ -1,7 +1,19 @@
 # Alien Lab Web版（iPad などで Mac なしに使う）。中身は Mac 版と同じ画面ファイルをそのまま配る
+# /c と /r は「同じWi-Fiの Mac を探して開く」入口（スマホのカメラ・スマホ操作）。/api は Mac の居場所の受け渡し
 name = "alien-lab"
+main = "worker.js"
 compatibility_date = "2025-06-01"
 
 [assets]
 directory = "../light-operator/public/alien"
+binding = "ASSETS"
 not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/c", "/r"]
+
+[[durable_objects.bindings]]
+name = "REG"
+class_name = "Reg"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Reg"]

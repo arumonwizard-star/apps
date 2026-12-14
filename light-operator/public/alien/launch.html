@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<script>
+// 入口：/c はスマホのカメラ、/r はスマホ操作。名前とアイコンを入口ごとに合わせる
+var MODE = location.pathname.indexOf('/r') === 0 ? 'r' : 'c';
+var TITLE = MODE === 'r' ? 'Alien Lab スマホ操作' : 'Alien Lab カメラ';
+document.write('<title>' + TITLE + '</title><meta name="apple-mobile-web-app-title" content="' + TITLE + '"><link rel="manifest" href="/launch-' + MODE + '.webmanifest">');
+</script>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+#f{position:fixed;inset:0;width:100%;height:100%;border:0;display:none;background:#000}
+#w{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#w i{width:14px;height:14px;border-radius:50%;background:#0a84ff;animation:p 1.2s ease-in-out infinite}
+#w.off i{background:#ff453a}
+@keyframes p{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+</style>
+</head>
+<body>
+<div id="w"><i></i></div>
+<iframe id="f" allow="camera; microphone; screen-wake-lock; fullscreen; autoplay; clipboard-write"></iframe>
+<script>
+// 同じ Wi-Fi にいる Mac を探して開く。Mac は自分の今の番号（IP）をクラウドに知らせている。
+// 見つからないときは、前に使った番号や Mac の Wi-Fi（192.168.2.1）も試す。Wi-Fi が変わったら自動で探し直す
+const qs=new URLSearchParams(location.search), $=id=>document.getElementById(id);
+const LS=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } };
+if(qs.get('m')){ LS('algo.mac', qs.get('m')); }
+if(location.search) history.replaceState(null,'',location.pathname);
+let PID=LS('algo.pid'); if(!PID){ PID='p'+Math.random().toString(36).slice(2,10); LS('algo.pid',PID); }
+const tf=(u,ms,o)=>{ const ac=new AbortController(); const t=setTimeout(()=>ac.abort(), ms); return fetch(u,Object.assign({cache:'no-store', signal:ac.signal},o||{})).finally(()=>clearTimeout(t)); };
+let cur=null, finding=false, misses=0;
+function known(){ try{ return JSON.parse(LS('algo.last')||'[]'); }catch(e){ return []; } }
+async function candidates(){
+  const out=[], seen=new Set(), add=(c)=>{ const k=c.ip+':'+(c.cp||8800); if(!seen.has(k)){ seen.add(k); out.push(c); } };
+  let found=false;
+  try{ const j=await (await tf('/api/find?id='+encodeURIComponent(LS('algo.mac')||''), 4000)).json();
+    for(const m of (j.macs||[])) for(const ip of (m.ips||[])){ found=true; add({ip, cp:m.cp||8800, hp:m.hp||8788, id:m.id}); } }catch(e){}
+  known().forEach(add); add({ip:'192.168.2.1', cp:8800, hp:8788});
+  return {list:out, found};
+}
+async function probe(c){ const r=await tf(`https://${c.ip}:${c.cp||8800}/alien/cam/ping?t=${Date.now()}`, 2000); if(!r.ok) throw new Error(r.status); return c; }
+function remember(c){ LS('algo.ok','1'); const l=known().filter(x=>x.ip!==c.ip); l.unshift({ip:c.ip, cp:c.cp, hp:c.hp, id:c.id}); LS('algo.last', JSON.stringify(l.slice(0,6))); if(c.id) LS('algo.mac', c.id); }
+function open(c){ cur=c; misses=0; remember(c);
+  const base=`https://${c.ip}:${c.cp||8800}`;
+  const src = MODE==='r' ? base+'/alien/remote' : base+'/alien/cam?pid='+encodeURIComponent(PID)+(LS('algo.nm')?'&nm='+encodeURIComponent(LS('algo.nm')):'')+'&in=1';
+  const f=$('f'); if(f.src!==src) f.src=src; f.style.display='block'; $('w').style.display='none'; }
+async function find(){ if(finding) return; finding=true; $('w').classList.remove('off');
+  try{
+    for(;;){
+      const {list, found}=await candidates();
+      try{ const c=await Promise.any(list.map(probe)); open(c); return; }catch(e){}
+      // Mac は見つかったのに https がつながらない＝このスマホがまだ Mac を信頼していない → 最初の準備のページへ（終わったらここに戻る）
+      if(found && list[0] && !LS('algo.ok')){ const c=list[0];
+        if(MODE==='r'){ location.replace(`http://${c.ip}:${c.hp||8788}/alien/`); return; }
+        location.replace(`http://${c.ip}:${c.hp||8788}/alien/cam?back=${encodeURIComponent(location.origin+location.pathname)}`); return; }
+      $('w').classList.add('off'); await new Promise(r=>setTimeout(r, 3000)); $('w').classList.remove('off');
+    }
+  } finally { finding=false; } }
+// 開いている Mac に届かなくなったら（Wi-Fi が変わった等）探し直す
+setInterval(async()=>{ if(!cur || finding || document.hidden) return; try{ await probe(cur); misses=0; }catch(e){ if(++misses>=3){ cur=null; $('f').style.display='none'; $('w').style.display='flex'; find(); } } }, 3000);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && !cur) find(); });
+window.addEventListener('online', ()=>{ if(!cur) find(); });
+// カメラのページで名前を変えたら覚えておく（次に別の Wi-Fi で開いても同じ名前・同じカメラ）
+window.addEventListener('message', e=>{ const d=e.data&&e.data.alcam; if(d && typeof d.nm==='string') LS('algo.nm', d.nm.slice(0,30)); });
+if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').then(()=>fetch(location.pathname).catch(()=>{})).catch(()=>{});
+find();
+</script>
+</body>
+</html>

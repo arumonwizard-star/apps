@@ -52,7 +52,10 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
 <script>
 const $=id=>document.getElementById(id);
 const LS=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){} return null; };
-let ID=LS('alcam.id'); if(!ID){ ID='p'+Math.random().toString(36).slice(2,10); LS('alcam.id',ID); }
+const QP=new URLSearchParams(location.search);
+// 入口（Alien Lab カメラ）から開いたときは、入口が覚えている番号・名前を使う（Wi-Fi が変わっても同じカメラのまま）
+let ID=(QP.get('pid')||'').replace(/[^\w-]/g,'').slice(0,40)||LS('alcam.id'); if(!ID){ ID='p'+Math.random().toString(36).slice(2,10); } LS('alcam.id',ID);
+if(QP.get('nm')) LS('alcam.nm', QP.get('nm').slice(0,30));
 const model=/iPhone/.test(navigator.userAgent)?'iPhone':/iPad/.test(navigator.userAgent)?'iPad':/Android/.test(navigator.userAgent)?'Android':'カメラ';
 $('nm').value=LS('alcam.nm')||(model+' '+ID.slice(1,4).toUpperCase());
 let lensId=LS('alcam.lens')||'', zoomV=1, facing=LS('alcam.face')||'environment', stream=null, pc=null, busy=false, retryT=0, lastOK=0;
@@ -96,7 +99,7 @@ function capInfo(){ const tr=stream&&stream.getVideoTracks()[0]; let c={}; try{ 
 function sendInfo(){ try{ if(dc && dc.readyState==='open') dc.send(JSON.stringify({nm:$('nm').value.trim().slice(0,30), caps:capInfo()})); }catch(e){} }
 function later(ms, onlyIfNot){ clearTimeout(retryT); retryT=setTimeout(()=>{ if(onlyIfNot && pc && pc.connectionState==='connected') return; connect(); }, ms); }
 // Mac が名前を受け取れるよう、変えたら繋ぎ直す
-$('nm').addEventListener('change', ()=>{ LS('alcam.nm', $('nm').value.trim()); $('nm').blur(); if(dc && dc.readyState==='open') sendInfo(); else connect(); });
+$('nm').addEventListener('change', ()=>{ LS('alcam.nm', $('nm').value.trim()); try{ if(parent!==window) parent.postMessage({alcam:{nm:$('nm').value.trim()}}, '*'); }catch(e){} $('nm').blur(); if(dc && dc.readyState==='open') sendInfo(); else connect(); });
 $('pen').addEventListener('click', ()=>{ $('nm').focus(); $('nm').select(); });
 $('nm').addEventListener('keydown', e=>{ if(e.key==='Enter') $('nm').blur(); });
 $('flip').addEventListener('click', async e=>{ e.currentTarget.blur(); facing = facing==='environment'?'user':'environment'; LS('alcam.face', facing);
@@ -163,7 +166,7 @@ async function setupFirst(){
   D('Mac','…');
   let port=0; for(let i=0;i<5 && !port;i++){ try{ port=(await (await tf('/alien/cam/info',3000)).json()).port; D('Mac','✓ '+port); }catch(e){ D('Mac','✕ '+(e.name||'')); await new Promise(r=>setTimeout(r,1000)); } }
   if(!port) port=8800;
-  const H=location.hostname, target=`https://${H}:${port}/alien/cam`;
+  const back=QP.get('back')||''; const H=location.hostname, target=/^https:\/\/alien-lab\.arumonwizard\.workers\.dev\//.test(back) ? back : `https://${H}:${port}/alien/cam`;
   $('skip').href=target;
   const trusted=async()=>{ const t0=Date.now(); try{ const r=await tf(`https://${H}:${port}/alien/cam/ping?t=${Date.now()}`,2500); D('カメラ受付', r.ok?'✓':'✕ '+r.status); return r.ok; }catch(e){ D('カメラ受付', (e.name==='AbortError'?'✕ 時間切れ':'✕ 信頼されていない/届かない')+' '+(Date.now()-t0)+'ms'); return false; } };
   if(await trusted()){ location.replace(target); return; }
