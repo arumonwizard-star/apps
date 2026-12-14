@@ -209,6 +209,10 @@ button{font:inherit;color:inherit}
 .in:focus,.sel2:focus{border-color:#4d78b4}
 .in:disabled,.sel2:disabled{color:#777}
 .in.time{width:86px;font-variant-numeric:tabular-nums;text-align:right}
+.dial{display:inline-flex;align-items:center;gap:4px;margin-left:10px;position:relative;background:#1b1b1b;border-radius:8px;padding:0 8px}.dial.off{opacity:.3;pointer-events:none}
+.dial::before{content:'';position:absolute;left:4px;right:4px;top:26px;height:26px;border-radius:6px;background:rgba(255,255,255,.09);pointer-events:none}
+.dcol{height:78px;width:40px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;font-variant-numeric:tabular-nums;font-size:17px;font-weight:700;text-align:center;mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.dcol::-webkit-scrollbar{display:none}.dcol div{height:26px;line-height:26px;scroll-snap-align:center}.dcol .pad{scroll-snap-align:none}.dial b{font-size:17px}
 .in.num{width:70px;text-align:right}
 .in.grow{flex:1}
 textarea.in{height:auto;padding:6px;resize:none;width:100%}
@@ -706,7 +710,7 @@ body.placing #rows{cursor:copy}
     <div class="qsetb"><div class="qside"><button class="sside on" data-spage="general"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg><span>一般</span></button><button class="sside" data-spage="audio"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 6h2.5l3-2.5v9L5 10H2.5z"/><path d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.3 6.3 0 0 1 0 9"/></svg><span>音声</span></button><button class="sside" data-spage="video"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="3" width="13" height="8.5" rx="1"/><path d="M5.5 14h5"/></svg><span>映像</span></button><button class="sside" data-spage="media"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1.5 4.5h4l1.5 1.5h7.5v7h-13z"/></svg><span>素材</span></button><button class="sside" data-spage="camera"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="4.5" width="9" height="7" rx="1"/><path d="M10.5 7l4-2v6l-4-2"/></svg><span>カメラ</span></button><button class="sside" data-spage="midi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6.3"/><circle cx="5" cy="7" r=".7" fill="currentColor"/><circle cx="11" cy="7" r=".7" fill="currentColor"/><circle cx="8" cy="5" r=".7" fill="currentColor"/><circle cx="6" cy="10" r=".7" fill="currentColor"/><circle cx="10" cy="10" r=".7" fill="currentColor"/></svg><span>MIDI</span></button><button class="sside" data-spage="devices"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="1.5" width="6" height="13" rx="1.3"/><path d="M7 12.5h2"/></svg><span>デバイス</span></button></div><div class="qmain"><div class="spage" data-page="general"><div class="sptitle">一般</div>      <div class="f"><label>プロジェクト名</label><input class="in" id="setName" style="width:220px" spellcheck="false"><span class="small">.alienlab</span></div>
       <div class="f"><label>フォント</label><select class="sel2" id="uiFont" style="display:none"></select><button class="in" id="uiFontBtn" style="flex:1;min-width:0;max-width:300px;text-align:left;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"></button><button class="btn" id="uiFontReset" title="標準">↺</button></div>
       <div class="f"><label>フェードのカーブ</label><span class="segb" id="defCurve"></span></div>
-      <div class="f"><label>開演時刻</label><input class="in time" id="setStart" spellcheck="false" placeholder="--:--:--"></div>
+      <div class="f"><label>開演時刻</label><input type="checkbox" id="setStartOn"><div class="dial" id="dialStart"><div class="dcol" id="dH"></div><b>:</b><div class="dcol" id="dM"></div></div></div>
       <div class="f"><label>GO 連打防止</label><input class="in num" id="setGuard" spellcheck="false"><span class="small">秒</span></div>
       <div class="f"><label>キュー番号</label><label class="chk"><input type="checkbox" id="setAutoNum"> 自動で付ける</label></div>
       <div class="f"><label>RESET</label><span class="small">Esc　1s FO + BLACKOUT ／ Esc×2　■</span></div>
@@ -764,8 +768,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.30';
-const BUILT_AT = 1797242410000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.31';
+const BUILT_AT = 1797243482000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1784,6 +1788,12 @@ function holdFrame(p){ const v=p&&p.el; if(!v || !(v instanceof HTMLVideoElement
     const done=()=>{ if(p.frz===c){ c.remove(); p.frz=null; } };
     if(v.requestVideoFrameCallback){ const go=()=>v.requestVideoFrameCallback(()=>setTimeout(done, 60)); v.addEventListener('loadeddata', go, {once:true}); } else v.addEventListener('playing', ()=>setTimeout(done,100), {once:true});
     setTimeout(done, 8000); }catch(e){} }
+// もうつながっていないスマホカメラは自動で消す（どのキューにも使われていないものだけ。切れてから2分たったら）
+function prunePhoneCams(){ const L=settings.cameras||[]; const used=new Set(); walkAll(c=>{ if(c.type==='camera' && c.camDevice) used.add(c.camDevice); });
+  const keep=L.filter(x=>x.type!=='phone' || x.online || used.has(x.id) || (x.offT && Date.now()-x.offT<120000));
+  if(keep.length===L.length) return; const gone=L.filter(x=>!keep.includes(x)); gone.forEach(x=>{ phoneSt.delete(x.phoneId); }); settings.cameras=keep;
+  log(`使っていないスマホカメラを消去: ${gone.map(x=>x.name).join('、')}`); save(); renderCams(); render(); }
+setInterval(()=>{ try{ prunePhoneCams(); }catch(e){} }, 30000); setTimeout(()=>{ try{ prunePhoneCams(); }catch(e){} }, 15000);
 function attachCam(cam, st){ walkAll(c=>{ if(c.type==='camera' && c.camDevice===cam.id) runsOf(c).forEach(r=>{ const p=r.player; if(!p || !p.real || !p.el) return; if(p.slow){ if(p.slow.live===st) return; slowOff(r, null); } if((p.rateOv!=null?p.rateOv:camRate(c))<1){ if(slowOn(p, c, st)) return; } if(p.el.srcObject!==st){ holdFrame(p); p.el.removeAttribute('src'); p.el.srcObject=st; p.el.play().catch(()=>{}); } }); }); }
 // スマホカメラの申し込みを受けて答えを返す（Mac の受付から来ても、クラウド経由で来ても同じ）
 const camOfferCore = async (o, reply)=>{
@@ -1808,7 +1818,7 @@ const camOfferCore = async (o, reply)=>{
         if(j.nm && !j.dflt && j.nm!==cam.phoneNm) phoneRename(cam, String(j.nm).slice(0,30));
         if(j.caps){ const k=JSON.stringify(j.caps); if(cam._capk!==k){ cam._capk=k; log(`スマホカメラ ${cam.name} の機能: ${k}`); } } }; };
       pc.onconnectionstatechange=()=>{ if(phonePc.get(o.id)!==pc) return; const s=pc.connectionState; log(`スマホカメラ ${cam.name}: ${s}`);
-        if((s==='failed'||s==='closed') && cam.online){ cam.online=false; toast(`✕ ${cam.name}`, true); renderCams(); render(); } };
+        if((s==='failed'||s==='closed') && cam.online){ cam.online=false; cam.offT=Date.now(); toast(`✕ ${cam.name}`, true); renderCams(); render(); } };
       await pc.setRemoteDescription({type:'offer', sdp:o.sdp});
       const ans=await pc.createAnswer(); await pc.setLocalDescription(ans);
       await new Promise(res=>{ if(pc.iceGatheringState==='complete') return res(); const t=setTimeout(res,1500); pc.addEventListener('icegatheringstatechange',()=>{ if(pc.iceGatheringState==='complete'){ clearTimeout(t); res(); } }); });
@@ -2419,13 +2429,15 @@ ovl.addEventListener('pointerdown', e=>{
         const tryX=[[cx,960],[Math.min(...xs),0],[Math.max(...xs),1920],[Math.min(...xs),960],[Math.max(...xs),960]], tryY=[[cy,540],[Math.min(...ys),0],[Math.max(...ys),1080],[Math.min(...ys),540],[Math.max(...ys),540]];
         for(const [v,t] of tryX) if(Math.abs(v-t)<th){ M.x=r1(M.x+(t-v)); snapGuides.push({x:t}); break; }
         for(const [v,t] of tryY) if(Math.abs(v-t)<th){ M.y=r1(M.y-(t-v)); snapGuides.push({y:t}); break; } } }
-    else if((h==='scale'||h==='sx'||h==='sy') && ev.shiftKey && ev.altKey){ // Shift＋Option：触っていない側の辺（角）を動かさずに大きさを変える
+    else if((h==='scale'||h==='sx'||h==='sy') && ev.shiftKey && ev.altKey){ // Shift＋Option：比率はそのまま、触っていない側の辺（角）を動かさずに大きさを変える
       const a=-M0.rot*Math.PI/180, ax=[Math.cos(a),Math.sin(a)], ay=[-Math.sin(a),Math.cos(a)], pj=(q,v)=>(q[0]-center[0])*v[0]+(q[1]-center[1])*v[1];
       const q=quadOf({...M0, dist:[[0,0],[0,0],[0,0],[0,0]]},W,HH), mid=(i,j)=>[(q[i][0]+q[j][0])/2,(q[i][1]+q[j][1])/2];
-      const hw=Math.abs(pj(mid(1,2),ax))||1, hh=Math.abs(pj(mid(2,3),ay))||1; let lx=0, ly=0;
-      if(h!=='sy'){ const x0=pj(p0,ax), x1=pj(p,ax), sg=x0<0?-1:1, e=sg*hw+(x1-x0), k=Math.max(0.01,(e*sg+hw)/(2*hw)); M.sx=r1(clamp((M0.sx??100)*k,1,2000)); lx=sg*hw*(M.sx/(M0.sx??100)-1); }
-      if(h!=='sx'){ const y0=pj(p0,ay), y1=pj(p,ay), sg=y0<0?-1:1, e=sg*hh+(y1-y0), k=Math.max(0.01,(e*sg+hh)/(2*hh)); M.sy=r1(clamp((M0.sy??100)*k,1,2000)); ly=sg*hh*(M.sy/(M0.sy??100)-1); }
-      M.x=r1(M0.x+lx*ax[0]+ly*ay[0]); M.y=r1(M0.y-(lx*ax[1]+ly*ay[1])); }
+      const hw=Math.abs(pj(mid(1,2),ax))||1, hh=Math.abs(pj(mid(2,3),ay))||1;
+      const x0=pj(p0,ax), y0=pj(p0,ay), dx=pj(p,ax)-x0, dy=pj(p,ay)-y0, sgx=x0<0?-1:1, sgy=y0<0?-1:1;
+      const cx=h==='sy'?0:sgx*hw, cy=h==='sx'?0:sgy*hh, fx=-cx, fy=-cy;          // 動かす角（辺の中点）と、動かさない反対側
+      const vx=cx-fx, vy=cy-fy, k=Math.max(0.01, ((cx+dx-fx)*vx+(cy+dy-fy)*vy)/((vx*vx+vy*vy)||1));
+      M.sx=r1(clamp((M0.sx??100)*k,1,2000)); M.sy=r1(clamp((M0.sy??100)*k,1,2000)); const kk=M.sx/(M0.sx??100);
+      const lx=fx*(1-kk), ly=fy*(1-kk); M.x=r1(M0.x+lx*ax[0]+ly*ay[0]); M.y=r1(M0.y-(lx*ax[1]+ly*ay[1])); }
     else if(h==='scale' && !ev.shiftKey){ const a=-M0.rot*Math.PI/180, ax=[Math.cos(a),Math.sin(a)], ay=[-Math.sin(a),Math.cos(a)], pj=(q,v)=>(q[0]-center[0])*v[0]+(q[1]-center[1])*v[1];
       const x0=pj(p0,ax), y0=pj(p0,ay), x1=pj(p,ax), y1=pj(p,ay); if(Math.abs(x0)>1) M.sx=r1(clamp((M0.sx??100)*x1/x0,1,2000)); if(Math.abs(y0)>1) M.sy=r1(clamp((M0.sy??100)*y1/y0,1,2000)); }
     else if(h==='scale'){ const d0=Math.hypot(p0[0]-center[0],p0[1]-center[1])||1, d=Math.hypot(p[0]-center[0],p[1]-center[1]); M.scale=r1(clamp(M0.scale*d/d0,1,2000));
@@ -2723,7 +2735,7 @@ function tabsFor(c){
     case 'light': return [...base,'Levels','Curves'];
     case 'fade': { const t=tgt(c), ty=t&&t.type; const au=(ty==='audio'||ty==='mic'), vi=(ty==='image'||ty==='text'||ty==='camera'||ty==='video'); return [...base, ...(au||ty==='video'||!ty||(!au&&!vi)?['Audio Levels']:[]), ...(vi||!ty||(!au&&!vi)?['Geometry','Effects']:[]), 'Fade Curve']; }
     case 'network': case 'midi': case 'midifile': case 'timecode': return ['Settings','Basics','Triggers'];
-    case 'group': return [...base,'Timeline','Time & Loops','Audio Levels','Effects'];
+    case 'group': return [...base,...(hasLive(c)?[]:['Timeline']),'Time & Loops','Audio Levels','Effects'];
     case 'script': return [...base,'Script'];
     case 'stop': return [...base,'Animation'];
     default: return base;
@@ -3757,6 +3769,8 @@ function stripTarget(){
   if(best){ const gs=ancGroups(best.cue); for(let i=gs.length-1;i>=0;i--){ const gr=[...running.values()].find(r=>r.cue===gs[i]); if(gr) return {c:gs[i], r:gr}; } }
   return best ? {c:best.cue, r:best} : {c:find(playhead), r:null};
 }
+// 中継カメラが入ったグループは長さが決まらないので、タイムラインは出さない
+function hasLive(g){ let f=false; (function w(k){ for(const x of (k.children||[])){ if(x.type==='camera'){ f=true; return; } if(x.children) w(x); if(f) return; } })(g); return f; }
 function drawStrip(){
   const cv=$('strip'), W=cv.clientWidth, H=cv.clientHeight; if(!W||!H) return; const dpr=devicePixelRatio||1;
   if(cv.width!==W*dpr||cv.height!==H*dpr){ cv.width=W*dpr; cv.height=H*dpr; stripKey=''; }
@@ -3775,11 +3789,11 @@ function drawStrip(){
         drawWaveShape(b,dd,sa,Math.max(0.01,sb-sa),md>0?md:1,W,top+hh/2,hh*.46,c.type==='video'?{peak:'rgba(120,200,140,.75)',rms:'rgba(120,200,140,.95)',gain:G}:{peak:'rgba(94,194,122,.75)',rms:'#5ec27a',gain:G}); }
       }
       if(md>0 && !img){ b.fillStyle='rgba(255,255,255,.18)'; b.font='9px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif'; const sa2=c.startOff||0, sb2=c.endOff>0?c.endOff:md, sp=Math.max(0.01,sb2-sa2), st=sp>120?30:sp>30?10:sp>8?5:1; for(let t=Math.ceil(sa2/st)*st;t<sb2;t+=st){ const x=(t-sa2)/sp*W; b.fillRect(x,H-6,1,6); } } }
-    else if(c.type==='group' && (c.children||[]).length){ const gw=groupWave(c, Math.max(200,Math.round(W))); b.fillStyle='#101a12'; b.fillRect(0,0,W,H);
+    else if(c.type==='group' && (c.children||[]).length && !hasLive(c)){ const gw=groupWave(c, Math.max(200,Math.round(W))); b.fillStyle='#101a12'; b.fillRect(0,0,W,H);
       { let mx=0; for(let q=0;q<gw.peaks.length;q++) if(gw.peaks[q]>mx) mx=gw.peaks[q]; drawWaveShape(b,gw,0,gw.md,gw.md,W,H/2,H*.46,{peak:'rgba(94,194,122,.75)',rms:'#5ec27a',gain:mx>0?Math.min(1000,0.92/mx):1}); }
       const st=tlStarts(c); b.fillStyle='rgba(255,255,255,.35)'; st.forEach(t=>{ b.fillRect(Math.round(t/gw.md*W),0,1,H); }); }
-    else { const label = c.type==='text' ? (c.text||'').split('\n')[0] : c.type==='camera' ? `● ライブ  ${camOf(c)?.name||''}` : `${TYPE_NAME[c.type]} Cue`;
-      b.fillStyle = c.type==='camera' ? '#2a1414' : '#1a1d24'; b.fillRect(0,0,W,H); b.fillStyle = c.type==='camera' ? '#ff6b63' : '#cfd6e6';
+    else { const live=c.type==='camera'||(c.type==='group'&&hasLive(c)); const label = c.type==='text' ? (c.text||'').split('\n')[0] : c.type==='camera' ? `● ライブ  ${camOf(c)?.name||''}` : live ? `● ライブ  ${dispName(c)||'Group'}` : `${TYPE_NAME[c.type]} Cue`;
+      b.fillStyle = live ? '#2a1414' : '#1a1d24'; b.fillRect(0,0,W,H); b.fillStyle = live ? '#ff6b63' : '#cfd6e6';
       b.font=`600 ${Math.min(22,H*0.4)}px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif`; b.textBaseline='middle'; if(!problem(c)) b.fillText(label.slice(0,80), 90, H/2);
       const dur=actDur(c); if(isFinite(dur)&&dur>0){ b.fillStyle='rgba(107,155,224,.35)'; b.fillRect(0,H-5,W,5); } }
     if(c && problem(c)){ b.fillStyle='rgba(120,20,20,.55)'; b.fillRect(0,0,W,H); b.fillStyle='#ff8a8d'; b.font='600 13px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif'; b.textBaseline='middle'; b.fillText('✕ '+problem(c), 90, H/2); }
@@ -3789,7 +3803,7 @@ function drawStrip(){
   // playhead
   const lbl=$('stripLbl'), tm=$('stripTime');
   if(c){ const dur=actDur(c); let pos=null, txt='';
-    if(c.type==='group' && (c.children||[]).length){ const one=Math.max(0.01,...c.children.map((k,i)=>{ const st=tlStarts(c)[i], d=actDur(k); return st+(isFinite(d)?d:0); }));
+    if(c.type==='group' && (c.children||[]).length && !hasLive(c)){ const one=Math.max(0.01,...c.children.map((k,i)=>{ const st=tlStarts(c)[i], d=actDur(k); return st+(isFinite(d)?d:0); }));
       if(r && r.phase!=='pre'){ const a=Math.max(0,now()-r.actStart); pos=(a%one)/one; txt=`${fmt(a%one)} / ${fmt(one)}`; } else if(tlPos[c.id]!=null){ pos=tlPos[c.id]/one; txt=`長さ ${fmt(isFinite(dur)?dur:one)}`; } else { pos=0; txt=isFinite(dur)?`長さ ${fmt(dur)}`:'ループ'; } }
     else if(r){ const el=r.player&&r.player.el, md=c.mediaDur||0;
       if(media && el && el.currentTime!=null && md>0 && !isImage(c)){ pos=(el.currentTime-stripRange(c)[0])/Math.max(0.01,stripRange(c)[1]-stripRange(c)[0]); const left=isFinite(dur)?Math.max(0,dur-runEl(r,now())):Infinity; txt=`${fmt(el.currentTime)} / ${fmt(md)}　残り ${fmt(left)}`; }
@@ -4370,7 +4384,7 @@ onIb('click', e=>{
   if(t.id==='midiTest'){ t.blur(); const c=find(ibody.dataset.cue); ac(); sendMidiCue(c); return; }
   if(t.id==='netTest'){ t.blur(); const c=find(ibody.dataset.cue); sendNetCue(c); return; }
   if(t.id==='btnCamScanTab'){ t.blur(); scanCameras(); return; }
-  if(t.id==='btnCamSettings'){ t.blur(); renderCams(); $('setGuard').value=String((settings.goGuard??300)/1000); $('setAutoNum').checked=settings.autoNumber!==false; $('setName').value=settings.projectName; $('setStart').value=settings.showStart; $('setPhones').value=settings.phoneCount; openModal('mSettings'); return; }
+  if(t.id==='btnCamSettings'){ t.blur(); renderCams(); $('setGuard').value=String((settings.goGuard??300)/1000); $('setAutoNum').checked=settings.autoNumber!==false; $('setName').value=settings.projectName; requestAnimationFrame(()=>setDial(settings.showStart)); $('setPhones').value=settings.phoneCount; openModal('mSettings'); return; }
   if(t.id==='lvDef'){ t.blur(); const c=find(ibody.dataset.cue); if(!c||c.locked) return; snapshot(); ['volume','lvL','lvR','inL','inR','xpL','xpR'].forEach(k=>c[k]=0); runsOf(c).forEach(r=>{ if(r.player) r.player.level=0; }); save(); renderInspector(); return; }
   if(t.id==='fdSil'){ t.blur(); const c=find(ibody.dataset.cue); if(!c||c.locked) return; snapshot(); c.fadeVol=-60; save(); renderInspector(); return; }
   if(t.id==='lvSil'){ t.blur(); const c=find(ibody.dataset.cue); if(!c||c.locked) return; snapshot(); c.lvL=-60; c.lvR=-60; save(); renderInspector(); return; }
@@ -4431,14 +4445,19 @@ $('btnFull').addEventListener('click', e=>{ e.currentTarget.blur(); try{ const v
 function openModal(id){ $(id).classList.remove('hide'); }
 function closeModals(){ document.querySelectorAll('.modal').forEach(m=>m.classList.add('hide')); }
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('mousedown', e=>{ if(e.target===m || e.target.closest('[data-close]')) closeModals(); }));
-$('btnSettings').addEventListener('click', e=>{ e.currentTarget.blur(); fillUIFont(); if(APP) loadSysFonts().then(fillUIFont); renderDirInfo(); renderOutSettings(); renderCams(); renderMidiSettings(); renderAudioSettings(); $('setGuard').value=String((settings.goGuard??300)/1000); $('setAutoNum').checked=settings.autoNumber!==false; $('setName').value=settings.projectName; $('setStart').value=settings.showStart; $('setPhones').value=settings.phoneCount; openModal('mSettings'); });
+$('btnSettings').addEventListener('click', e=>{ e.currentTarget.blur(); fillUIFont(); if(APP) loadSysFonts().then(fillUIFont); renderDirInfo(); renderOutSettings(); renderCams(); renderMidiSettings(); renderAudioSettings(); $('setGuard').value=String((settings.goGuard??300)/1000); $('setAutoNum').checked=settings.autoNumber!==false; $('setName').value=settings.projectName; requestAnimationFrame(()=>setDial(settings.showStart)); $('setPhones').value=settings.phoneCount; openModal('mSettings'); });
 $('setPhones').addEventListener('keydown', e=>{ if(e.isComposing) return; if(e.key==='Enter'){ e.preventDefault(); e.target.blur(); } });
 $('setPhones').addEventListener('blur', e=>{ const n=clamp(parseInt(toHalf(e.target.value))||0,0,60); e.target.value=n; if(n!==settings.phoneCount){ settings.phoneCount=n; buildPhones(); save(); renderInspector(); } });
-$('rtbox').addEventListener('click', ()=>{ $('setStart').value=settings.showStart; openModal('mSettings'); setTimeout(()=>$('setStart').select(),0); });
-function commitStart(){ const v=toHalf($('setStart').value).trim(); if(!v){ settings.showStart=''; lastSec=-1; save(); return; } const s=parseTime(/^\d{1,2}[:.]\d{1,2}$/.test(v)?v.replace('.',':')+':00':/^\d{3,4}$/.test(v)?v.slice(0,-2)+':'+v.slice(-2)+':00':v); const h=Math.floor(s/3600)%24, m=Math.floor(s/60)%60, sec=Math.floor(s%60);
-  settings.showStart=[h,m,sec].map(x=>String(x).padStart(2,'0')).join(':'); $('setStart').value=settings.showStart; lastSec=-1; save(); }
-$('setStart').addEventListener('keydown', e=>{ if(e.isComposing) return; if(e.key==='Enter'){ e.preventDefault(); $('setStart').blur(); } });
-$('setStart').addEventListener('blur', commitStart);
+$('rtbox').addEventListener('click', ()=>{ openModal('mSettings'); requestAnimationFrame(()=>setDial(settings.showStart)); });
+// 開演時刻：時・分のダイヤル（回すと決まる）。チェックを外すと開演時刻なし
+(function(){ const mk=(el,n)=>{ el.innerHTML='<div class="pad"></div>'+Array.from({length:n},(_,i)=>`<div>${String(i).padStart(2,'0')}</div>`).join('')+'<div class="pad"></div>'; }; mk($('dH'),24); mk($('dM'),60); })();
+let dialLock=false, dialT=0;
+function setDial(v){ const on=!!v; $('setStartOn').checked=on; $('dialStart').classList.toggle('off',!on); const m=String(v||settings.lastStart||'19:00:00').match(/^(\d+):(\d+)/)||[0,19,0];
+  dialLock=true; $('dH').scrollTop=(+m[1]%24)*26; $('dM').scrollTop=(+m[2]%60)*26; setTimeout(()=>{ dialLock=false; }, 200); }
+function commitDial(){ if(!$('setStartOn').checked) return; const h=Math.round($('dH').scrollTop/26)%24, m=Math.round($('dM').scrollTop/26)%60;
+  const v=[h,m,0].map(x=>String(x).padStart(2,'0')).join(':'); if(v!==settings.showStart){ settings.showStart=v; settings.lastStart=v; lastSec=-1; save(); } }
+['dH','dM'].forEach(id=>$(id).addEventListener('scroll', ()=>{ if(dialLock) return; clearTimeout(dialT); dialT=setTimeout(commitDial, 150); }));
+$('setStartOn').addEventListener('change', e=>{ e.currentTarget.blur(); if(e.currentTarget.checked){ settings.showStart=settings.lastStart||'19:00:00'; setDial(settings.showStart); } else { if(settings.showStart) settings.lastStart=settings.showStart; settings.showStart=''; $('dialStart').classList.add('off'); } lastSec=-1; save(); });
 let resetArmed=0;
 $('btnReset').addEventListener('click', e=>{ const b=e.currentTarget; b.blur();
   if(Date.now()-resetArmed>2000){ resetArmed=Date.now(); b.classList.add('armed'); setTimeout(()=>b.classList.remove('armed'),2000); return; }

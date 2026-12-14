@@ -23,6 +23,7 @@ video::-webkit-media-controls,video::-webkit-media-controls-start-playback-butto
 .bt:active{background:rgba(255,255,255,.3)}
 .live{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);font-size:12px;font-weight:800;letter-spacing:.08em;padding:4px 8px;border-radius:5px;background:#e5484d;display:none}
 .live.on{display:block}
+.zm.fc{bottom:calc(env(safe-area-inset-bottom) + 66px)}
 .zm{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.45);border-radius:26px;padding:4px}
 .zm[hidden]{display:none}.zm button{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.zm span{min-width:52px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
 .lens{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);width:auto;padding:0 14px;font-weight:800;font-size:14px}.lens[hidden]{display:none}
@@ -40,6 +41,7 @@ video::-webkit-media-controls,video::-webkit-media-controls-start-playback-butto
 <div id="box"><video id="v" autoplay playsinline muted></video><i id="gx"></i><i id="gy"></i></div>
 <div class="bar"><span class="dot" id="dot"></span><input id="nm" autocomplete="off" enterkeyhint="done"><svg id="pen" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><button class="bt" id="flip" aria-label="切り替え"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><path d="M9 13a3 3 0 0 1 5.6-1.5M15 13a3 3 0 0 1-5.6 1.5"/><path d="M14.5 9.5v2h-2M9.5 16.5v-2h2"/></svg></button></div>
 <div class="live" id="live">LIVE</div>
+<div class="zm fc" id="fc" hidden><button class="bt" id="fcN">−</button><span id="fcV">AF</span><button class="bt" id="fcF">＋</button></div>
 <div class="zm" id="zm" hidden><button class="bt" id="zmOut">−</button><span id="zmV">1.0×</span><button class="bt" id="zmIn">＋</button></div>
 <button class="bt lens" id="lens" hidden></button>
 <div class="fring" id="fring"></div>
@@ -141,6 +143,12 @@ async function connect(){
 let dc=null;
 function capInfo(){ const tr=stream&&stream.getVideoTracks()[0]; let c={}; try{ c=tr&&tr.getCapabilities?tr.getCapabilities():{}; }catch(e){}
   return {lens:tr?tr.label:'', focusMode:c.focusMode||null, focusDistance:c.focusDistance||null, poi:c.pointsOfInterest!==undefined, zoom:c.zoom||null, lenses:lenses.map(d=>d.label)}; }
+let fcV=0, fcT=0, fcBusy=false;
+async function setFocus(mul){ const fd=caps.focusDistance; if(!fd) return; fcV=Math.min(fd.max, Math.max(fd.min, (fcV||fd.min)*mul)); $('fcV').textContent=(fcV<1?Math.round(fcV*100)+'cm':fcV.toFixed(1)+'m');
+  if(fcBusy) return; fcBusy=true; try{ await stream.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:'manual', focusDistance:fcV}]}); }catch(e){} fcBusy=false; }
+function fcHold(id, mul){ const b=$(id); let t=0; const go=()=>{ setFocus(mul); t=setTimeout(go, 80); }; b.addEventListener('pointerdown', e=>{ e.preventDefault(); go(); }); ['pointerup','pointerleave','pointercancel'].forEach(k=>b.addEventListener(k, ()=>{ clearTimeout(t); })); }
+fcHold('fcN', 0.94); fcHold('fcF', 1.06);
+$('fcV').addEventListener('click', async ()=>{ $('fcV').textContent='AF'; try{ await stream.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:'continuous'}]}); }catch(e){} });
 function sendInfo(){ try{ if(dc && dc.readyState==='open') dc.send(JSON.stringify({nm:$('nm').value.trim().slice(0,30), dflt:!LS('alcam.nm'), caps:capInfo()})); }catch(e){} }
 // 同じ Wi-Fi（同じインターネットの出口）にいて、クラウドにつながっている Mac を探す
 async function findMac(){ try{ const j=await (await fetch('/api/find?id='+encodeURIComponent(MAC),{cache:'no-store'})).json(); const m=(j.macs||[]).find(x=>x.live && x.id===MAC)||(j.macs||[]).find(x=>x.live); if(m && m.id){ const ch=m.id!==MAC; MAC=m.id; LS('algo.mac',MAC); return ch; } }catch(e){} return false; }
@@ -164,6 +172,8 @@ async function setupControls(){
   const tr=stream&&stream.getVideoTracks()[0]; if(!tr) return;
   try{ caps=tr.getCapabilities?tr.getCapabilities():{}; }catch(e){ caps={}; }
   const st=tr.getSettings?tr.getSettings():{};
+  // ピント（手で合わせられる機種だけ。iPhone のブラウザはピントを動かせない）
+  const fd=caps.focusDistance; if(fd && fd.max>fd.min && caps.focusMode && caps.focusMode.includes('manual')){ fcV=st.focusDistance||fd.min; $('fc').hidden=false; $('fcV').textContent='AF'; } else $('fc').hidden=true;
   if(caps.zoom && caps.zoom.max>caps.zoom.min){ zoomV=zGoal=st.zoom||caps.zoom.min||1; $('zm').hidden=false; showZoom(); } else $('zm').hidden=true;
   // 背面のレンズ一覧（超広角・広角・望遠）
   try{ const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput' && /背面|back|rear/i.test(d.label)); lenses=ds; }catch(e){ lenses=[]; }
