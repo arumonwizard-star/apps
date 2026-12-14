@@ -9,6 +9,7 @@
 <title>Alien Lab カメラ</title>
 <style>
 html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,"Hiragino Sans",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#app{position:fixed;left:50%;top:50%;width:100%;height:100%;transform:translate(-50%,-50%);transform-origin:50% 50%;overflow:hidden}
 #box{position:fixed;overflow:hidden;background:#000;left:0;top:0;width:100%;height:100%}
 #v{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;background:#000}
 #box i{position:absolute;background:rgba(255,255,255,.45);pointer-events:none}#gx{left:0;right:0;top:50%;height:1px}#gy{top:0;bottom:0;left:50%;width:1px}
@@ -35,6 +36,7 @@ video::-webkit-media-controls,video::-webkit-media-controls-start-playback-butto
 </style>
 </head>
 <body>
+<div id="app">
 <div id="box"><video id="v" autoplay playsinline muted></video><i id="gx"></i><i id="gy"></i></div>
 <div class="bar"><span class="dot" id="dot"></span><input id="nm" autocomplete="off" enterkeyhint="done"><svg id="pen" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><button class="bt" id="flip" aria-label="切り替え"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><path d="M9 13a3 3 0 0 1 5.6-1.5M15 13a3 3 0 0 1-5.6 1.5"/><path d="M14.5 9.5v2h-2M9.5 16.5v-2h2"/></svg></button></div>
 <div class="live" id="live">LIVE</div>
@@ -51,6 +53,7 @@ video::-webkit-media-controls,video::-webkit-media-controls-start-playback-butto
   <div class="spin" id="spin"></div>
   <a id="skip" class="small" href="#">このまま進む</a>
   <div id="diag" class="diag"></div>
+</div>
 </div>
 <script>
 const $=id=>document.getElementById(id);
@@ -80,8 +83,9 @@ async function openCam(){
 // ---- 横画面で固定：いつも「スピーカー側が右手」の横向きとして送る。縦持ちなどのときは回してから送る ----
 const rv=document.createElement('video'); rv.muted=true; rv.playsInline=true; rv.setAttribute('playsinline','');
 const rcv=document.createElement('canvas'); let rctx=null, rotTrack=null, rotOn=null;
-function ori(){ const o=(typeof window.orientation==='number')?window.orientation:((screen.orientation&&screen.orientation.angle)||0); return ((o%360)+360)%360; }
-function rotNeed(vw,vh){ const o=ori(); if(vh>vw) return o===180?-90:90; return o===90?180:0; }
+function ori(){ if(typeof window.orientation!=='number') return 90; const o=window.orientation; return ((o%360)+360)%360; }
+// 固定の向き＝スマホの下（スピーカー側）が右に来る横持ち（window.orientation 90）。ほかの持ち方では、その向きのまま見えるよう回して送る
+function rotNeed(vw,vh){ const o=ori(); if(vh>vw) return o===180?90:-90; return o===270?180:0; }
 const rawTrack=()=>stream&&stream.getVideoTracks()[0];
 const curSend=()=>rotOn?rotTrack:rawTrack();
 let rotLast=0;
@@ -95,8 +99,13 @@ async function evalRot(){ const vw=rv.videoWidth, vh=rv.videoHeight; if(!vw||!vh
 setInterval(()=>{ evalRot(); if(rotTrack && performance.now()-rotLast>1500) rotDraw(); }, 500); window.addEventListener('orientationchange', ()=>setTimeout(evalRot, 300)); rv.addEventListener('resize', evalRot);
 // ---- 画面：Alien Lab で実際に出る範囲だけを、その比率で見せる（切り取り・はみ出しは Mac から届く）＋中央の十字 ----
 let CROP=[0,0,0,0];
+// スマホの画面は回さない：いつも固定の横持ちで見たときの向きに、画面ごと逆に回して見せる
+let APPW=innerWidth, APPH=innerHeight;
+function applyRot(){ const o=ori(); let r=o-90; if(r>180) r-=360; if(r<=-180) r+=360; const sw=(r%180)?innerHeight:innerWidth, sh=(r%180)?innerWidth:innerHeight; APPW=sw; APPH=sh;
+  const a=$('app'); if(!a) return; a.style.width=sw+'px'; a.style.height=sh+'px'; a.style.transform=`translate(-50%,-50%) rotate(${r}deg)`; lay(); }
+window.addEventListener('orientationchange', ()=>setTimeout(applyRot, 200)); window.addEventListener('resize', applyRot);
 function lay(){ const v=$('v'), fw=v.videoWidth||1920, fh=v.videoHeight||1080, [l,t,r,b]=CROP, cw=Math.max(0.05,1-l-r), ch=Math.max(0.05,1-t-b), A=(fw*cw)/(fh*ch);
-  const W=innerWidth, H=innerHeight; let bw=Math.min(W, H*A), bh=bw/A; const B=$('box').style; B.width=bw+'px'; B.height=bh+'px'; B.left=(W-bw)/2+'px'; B.top=(H-bh)/2+'px';
+  const W=APPW, H=APPH; let bw=Math.min(W, H*A), bh=bw/A; const B=$('box').style; B.width=bw+'px'; B.height=bh+'px'; B.left=(W-bw)/2+'px'; B.top=(H-bh)/2+'px';
   const vw=bw/cw, vh=bh/ch, S=v.style; S.width=vw+'px'; S.height=vh+'px'; S.left=(-l*vw)+'px'; S.top=(-t*vh)+'px'; }
 $('v').addEventListener('resize', lay); $('v').addEventListener('loadedmetadata', lay); window.addEventListener('resize', lay); setInterval(lay, 1000);
 function waitIce(p, ms){ return new Promise(res=>{ if(p.iceGatheringState==='complete') return res(); const t=setTimeout(res, ms); p.addEventListener('icegatheringstatechange', ()=>{ if(p.iceGatheringState==='complete'){ clearTimeout(t); res(); } }); }); }
@@ -202,6 +211,7 @@ async function setupFirst(){
   setInterval(async()=>{ if(await trusted()) location.replace(target); }, 2500);
 }
 setInterval(()=>{ try{ if(parent!==window && pc && pc.connectionState==='connected') parent.postMessage({alcam:{st:'on'}}, '*'); }catch(e){} }, 2000);
+applyRot();
 if(!CAMMODE) setupFirst(); else { keepAwake(); connect(); }
 </script>
 </body>
