@@ -20,7 +20,7 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
 .live{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);font-size:12px;font-weight:800;letter-spacing:.08em;padding:4px 8px;border-radius:5px;background:#e5484d;display:none}
 .live.on{display:block}
 .zm{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.45);border-radius:26px;padding:4px}
-.zm[hidden]{display:none}.zm span{min-width:52px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
+.zm[hidden]{display:none}.zm button{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.zm span{min-width:52px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
 .lens{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);width:auto;padding:0 14px;font-weight:800;font-size:14px}.lens[hidden]{display:none}
 .fring{position:fixed;width:70px;height:70px;margin:-35px 0 0 -35px;border:2px solid #ffd60a;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .4s}
 .fring.on{opacity:1;transition:none}
@@ -114,7 +114,7 @@ async function setupControls(){
   const tr=stream&&stream.getVideoTracks()[0]; if(!tr) return;
   try{ caps=tr.getCapabilities?tr.getCapabilities():{}; }catch(e){ caps={}; }
   const st=tr.getSettings?tr.getSettings():{};
-  if(caps.zoom && caps.zoom.max>caps.zoom.min){ zoomV=st.zoom||caps.zoom.min||1; $('zm').hidden=false; showZoom(); } else $('zm').hidden=true;
+  if(caps.zoom && caps.zoom.max>caps.zoom.min){ zoomV=zGoal=st.zoom||caps.zoom.min||1; $('zm').hidden=false; showZoom(); } else $('zm').hidden=true;
   // 背面のレンズ一覧（超広角・広角・望遠）
   try{ const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput' && /背面|back|rear/i.test(d.label)); lenses=ds; }catch(e){ lenses=[]; }
   const cur=st.deviceId||lensId; const L=lenses.find(d=>d.deviceId===cur);
@@ -122,13 +122,26 @@ async function setupControls(){
   if(facing==='environment' && lenses.length>1){ $('lens').hidden=false; $('lens').textContent=L?LENS_NM(L.label):'1×'; } else $('lens').hidden=true;
 }
 function showZoom(){ $('zmV').textContent=(Math.round(zoomV*10)/10).toFixed(1)+'×'; }
-let zT=0; function setZoom(z){ if(!caps.zoom) return; zoomV=Math.min(caps.zoom.max, Math.max(caps.zoom.min, z)); showZoom(); if(zT) return; zT=setTimeout(async()=>{ zT=0; const tr=stream&&stream.getVideoTracks()[0]; try{ await tr.applyConstraints({advanced:[{zoom:zoomV}]}); }catch(e){} }, 120); }
-$('zmIn').addEventListener('click', e=>{ e.currentTarget.blur(); setZoom(zoomV*1.25); });
-$('zmOut').addEventListener('click', e=>{ e.currentTarget.blur(); setZoom(zoomV/1.25); });
+// ズームはなめらかに：目標の倍率へ毎コマ少しずつ近づける。カメラへの指示は前の指示が終わってから次を出す（溜まって重くならない）
+let zGoal=1, zBusy=false, zRaf=0, zLast=0, zHold=0;
+const zClamp=z=>caps.zoom?Math.min(caps.zoom.max, Math.max(caps.zoom.min, z)):1;
+function setZoom(z){ if(!caps.zoom) return; zGoal=zClamp(z); zKick(); }
+function zKick(){ if(!zRaf) zRaf=requestAnimationFrame(zStep); }
+function zStep(t){ zRaf=0; const dt=zLast?Math.min(0.1,(t-zLast)/1000):1/60; zLast=t;
+  if(zHold) zGoal=zClamp(zGoal*Math.pow(1.7, zHold*dt));
+  const lv=Math.log(zoomV), lg=Math.log(zGoal); let nl=lv+(lg-lv)*(1-Math.exp(-dt*10)); if(Math.abs(lg-nl)<0.003) nl=lg; zoomV=Math.exp(nl); showZoom(); zPush();
+  if(nl!==lg || zHold) zKick(); else zLast=0; }
+async function zPush(){ if(zBusy) return; const tr=stream&&stream.getVideoTracks()[0]; if(!tr) return; zBusy=true; const v=zoomV;
+  try{ await tr.applyConstraints({advanced:[{zoom:v}]}); }catch(e){} zBusy=false; if(Math.abs(zoomV-v)>0.001) zPush(); }
+// ＋−：押してすぐ離すと 1 段、押しっぱなしでなめらかに寄る／引く
+for(const [id,dir] of [['zmIn',1],['zmOut',-1]]){ const b=$(id); let t0=0;
+  b.addEventListener('pointerdown', e=>{ e.preventDefault(); t0=performance.now(); zHold=dir; zKick(); });
+  const up=()=>{ if(!t0) return; const quick=performance.now()-t0<250; t0=0; zHold=0; if(quick) setZoom(zGoal*(dir>0?1.25:0.8)); b.blur(); };
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up); }
 $('lens').addEventListener('click', async e=>{ e.currentTarget.blur(); if(!lenses.length) return; const st=stream.getVideoTracks()[0].getSettings(); const i=lenses.findIndex(d=>d.deviceId===(st.deviceId||lensId)); const n=lenses[(i+1)%lenses.length]; lensId=n.deviceId; LS('alcam.lens', lensId);
   try{ await openCam(); const tr=stream.getVideoTracks()[0]; const s=pc && pc.getSenders().find(x=>x.track && x.track.kind==='video'); if(s) await s.replaceTrack(tr); else connect(); }catch(err){ connect(); } });
 // 2本指でズーム
-let pz=null; $('v').addEventListener('touchstart', e=>{ if(e.touches.length===2){ const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY); pz={d, z:zoomV}; } }, {passive:true});
+let pz=null; $('v').addEventListener('touchstart', e=>{ if(e.touches.length===2){ const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY); pz={d, z:zGoal}; } }, {passive:true});
 $('v').addEventListener('touchmove', e=>{ if(pz && e.touches.length===2){ e.preventDefault(); const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY); setZoom(pz.z*d/pz.d); } }, {passive:false});
 $('v').addEventListener('touchend', e=>{ if(e.touches.length<2) pz=null; });
 // タップでピント（対応している機種だけ）。iPhone は自動でピントを合わせ続ける
