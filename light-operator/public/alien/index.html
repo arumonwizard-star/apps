@@ -764,8 +764,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.25';
-const BUILT_AT = 1797232654000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.26';
+const BUILT_AT = 1797232758000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1793,7 +1793,7 @@ if(APP && APP.remote && APP.remote.onCamOffer){
       const cams=settings.cameras||(settings.cameras=[]);
       let cam=cams.find(x=>x.type==='phone' && x.phoneId===o.id);
       if(!cam && o.ip){ cam=cams.find(x=>x.type==='phone' && x.lastIp===o.ip);
-        if(cam && cam.online && phonePc.get(cam.phoneId) && phonePc.get(cam.phoneId).connectionState==='connected'){ throw new Error('同じスマホで別の画面がすでにつながっています'); } if(cam){ const op=phonePc.get(cam.phoneId); if(op){ try{ op.close(); }catch(e){} phonePc.delete(cam.phoneId); } cam.phoneId=o.id; log(`スマホカメラ ${cam.name}: 同じスマホとして引き継ぎ`); } }
+        { const op=phonePc.get(cam&&cam.phoneId); if(cam && cam.online && op && op.connectionState==='connected' && Date.now()-(op._rx||0)<4000){ throw new Error('同じスマホで別の画面がすでにつながっています'); } } if(cam){ const op=phonePc.get(cam.phoneId); if(op){ try{ op.close(); }catch(e){} phonePc.delete(cam.phoneId); } cam.phoneId=o.id; log(`スマホカメラ ${cam.name}: 同じスマホとして引き継ぎ`); } }
       if(cam && o.ip) cam.lastIp=o.ip;
       if(!cam){ cam={id:'cam'+Date.now().toString(36), name:o.nm||'スマホカメラ', phoneNm:o.nm||'', type:'phone', phoneId:o.id, lastIp:o.ip||'', res:'1920x1080', online:false}; cams.push(cam); setDirty(true); save(); log(`スマホカメラを追加: ${cam.name}`); }
       else if(o.nm && cam.phoneNm!==o.nm){ phoneRename(cam, o.nm); }
