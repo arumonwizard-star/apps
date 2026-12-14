@@ -259,7 +259,7 @@ input[type=color]{width:24px;height:24px;border:1px solid #666;background:#1a1a1
 .sitem{padding:5px 8px;border-radius:4px;display:flex;align-items:center;gap:6px}
 .sitem.on{background:#3a3a3a}
 .acue{padding:6px 8px;border-radius:4px;background:#2b2b2b;margin-bottom:5px}
-.acue .a1{display:flex;justify-content:space-between;gap:6px}
+.acue .a1{display:flex;justify-content:space-between;gap:6px}.acue .a1r{display:flex;align-items:center;gap:6px}.aslow{white-space:nowrap;flex:none;cursor:pointer;padding:0 7px;border-radius:9px;background:#3a3a3a;color:#bbb;font-weight:800;font-size:12px;line-height:18px;user-select:none}.aslow.on{background:#ff9f0a;color:#000}.aslow small{font-weight:600}
 .acue .bar{height:4px;background:#151515;border-radius:2px;margin-top:5px;overflow:hidden}
 .acue .bar i{display:block;height:100%;background:var(--run)}
 
@@ -764,8 +764,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.14';
-const BUILT_AT = 1797222559000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.15';
+const BUILT_AT = 1797223191000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1688,6 +1688,27 @@ async function getCamStream(cam){
     walkAll(c=>{ if(c.type==='camera' && c.camDevice===cam.id && runsOf(c).length){ camLost.add(c.id); runsOf(c).forEach(stopRun); } }); render(); });
   return st;
 }
+// ---- ライブ中継を 1/2 倍速に：録りながら半分の速さで流す（止めるとライブに戻る） ----
+const SLOW_MIME=(()=>{ try{ return ['video/webm;codecs=vp8','video/webm;codecs=vp9','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m)&&window.MediaSource&&MediaSource.isTypeSupported(m))||''; }catch(e){ return ''; } })();
+function slowOn(r){ const p=r&&r.player; if(!p||!p.real||p.slow||!SLOW_MIME) return; const live=p.el.srcObject; if(!live||!live.active) return;
+  const S={live, q:[], ms:new MediaSource(), sb:null, url:'', started:false, busy:false, t0:0};
+  try{ S.rec=new MediaRecorder(live,{mimeType:SLOW_MIME, videoBitsPerSecond:12000000}); }catch(e){ log('スロー: 録画できません '+(e.message||e)); return; }
+  p.slow=S; const v=p.el;
+  const pump=async()=>{ if(S.busy||!S.sb||S.sb.updating||!S.q.length||p.slow!==S) return; S.busy=true;
+    try{ const b=await S.q.shift().arrayBuffer(); if(p.slow===S && !S.sb.updating) S.sb.appendBuffer(b); }catch(e){ log('スロー: '+(e.message||e)); } finally{ S.busy=false; } };
+  S.ms.addEventListener('sourceopen', ()=>{ try{ S.sb=S.ms.addSourceBuffer(SLOW_MIME); S.sb.mode='sequence';
+    S.sb.addEventListener('updateend', ()=>{ if(p.slow!==S) return; const ct=v.currentTime, bf=S.sb.buffered; // 見終わった分は捨てる（メモリが増え続けないように）
+      if(!S.sb.updating && bf.length && ct-bf.start(0)>40){ try{ S.sb.remove(0, ct-20); return; }catch(e){} } pump(); }); pump(); }catch(e){ log('スロー: '+(e.message||e)); } }, {once:true});
+  S.rec.ondataavailable=ev=>{ if(!ev.data||!ev.data.size||p.slow!==S) return; S.q.push(ev.data);
+    if(!S.started && S.q.length>=2){ S.started=true; S.url=URL.createObjectURL(S.ms); v.defaultPlaybackRate=0.5; v.srcObject=null; v.src=S.url; v.playbackRate=0.5; v.play().catch(()=>{}); }
+    pump(); };
+  v.addEventListener('playing', S.onPlay=()=>{ if(p.slow===S && v.playbackRate!==0.5) v.playbackRate=0.5; });
+  S.t0=performance.now(); S.rec.start(200); log(`スロー 1/2: ${cueLabel(r.cue)}`); }
+function slowOff(r, st){ const p=r&&r.player, S=p&&p.slow; if(!S) return; p.slow=null; try{ S.rec.stop(); }catch(e){} const v=p.el;
+  if(S.onPlay) v.removeEventListener('playing', S.onPlay);
+  if(st!==null){ const cam=camOf(r.cue), live=(cam&&camStreams.get(cam.id))||S.live; v.removeAttribute('src'); v.defaultPlaybackRate=1; v.playbackRate=1; v.srcObject=live; v.play().catch(()=>{}); }
+  setTimeout(()=>{ try{ if(S.url) URL.revokeObjectURL(S.url); }catch(e){} }, 1000); log(`スロー解除: ${cueLabel(r.cue)}`); }
+function slowLag(p){ const S=p.slow; if(!S||!S.started) return 0; return Math.max(0, (performance.now()-S.t0)/1000 - p.el.currentTime - 0.4); }
 function releaseCam(cam){ if(cam.type==='phone') return; const st=camStreams.get(cam.id); if(st){ st.getTracks().forEach(t=>t.stop()); camStreams.delete(cam.id); } }
 async function scanCameras(){
   if(!camAPI()){ toast('✕ カメラ', true); log('カメラ検出: mediaDevices が使えない環境'); return; }
@@ -1713,7 +1734,7 @@ function boostSdp(sdp){ const L=sdp.split('\r\n'); const out=[]; let vid=false; 
     if(vid && l.startsWith('c=')) out.push('b=AS:12000');
     if(vid && /^a=fmtp:\d+ /.test(l) && !/apt=/.test(l)) out[out.length-1]=l+';x-google-start-bitrate=3000;x-google-max-bitrate=12000'; }
   return out.join('\r\n'); }
-function attachCam(cam, st){ walkAll(c=>{ if(c.type==='camera' && c.camDevice===cam.id) runsOf(c).forEach(r=>{ const p=r.player; if(p && p.real && p.el && p.el.srcObject!==st){ p.el.srcObject=st; p.el.play().catch(()=>{}); } }); }); }
+function attachCam(cam, st){ walkAll(c=>{ if(c.type==='camera' && c.camDevice===cam.id) runsOf(c).forEach(r=>{ const p=r.player; if(p && p.slow) slowOff(r); if(p && p.real && p.el && p.el.srcObject!==st){ p.el.srcObject=st; p.el.play().catch(()=>{}); } }); }); }
 if(APP && APP.remote && APP.remote.onCamOffer){
   (settings.cameras||[]).forEach(x=>{ if(x.type==='phone') x.online=false; });
   APP.remote.onCamOffer(async o=>{
@@ -2106,7 +2127,7 @@ const chOn=(c,s)=> c['mu'+s] ? 0 : ((c.soL||c.soR) && !c['so'+s]) ? 0 : 1;
 let lvShowIn=true;
 function applyPlayer(r, a){
   const p=r.player, c=r.cue, m=envelope(r,a);
-  if(p.el && p.el.playbackRate!=null && p.kind!=='image'){ const rt=clamp(+c.rate||1,0.1,4); if(Math.abs(p.el.playbackRate-rt)>1e-4){ try{ const ct=p.el.currentTime; p.el.playbackRate=rt; r.actStart=now()-Math.max(0,ct-(c.startOff||0))/rt; }catch(e){} } const kp=c.keepPitch!==false; if(p.el.preservesPitch!==kp) try{ p.el.preservesPitch=kp; }catch(e){} }
+  if(p.el && p.el.playbackRate!=null && p.kind!=='image' && p.kind!=='camera'){ const rt=clamp(+c.rate||1,0.1,4); if(Math.abs(p.el.playbackRate-rt)>1e-4){ try{ const ct=p.el.currentTime; p.el.playbackRate=rt; r.actStart=now()-Math.max(0,ct-(c.startOff||0))/rt; }catch(e){} } const kp=c.keepPitch!==false; if(p.el.preservesPitch!==kp) try{ p.el.preservesPitch=kp; }catch(e){} }
   const ea = (c.env&&c.env.length) ? dbToGain(envAt(c.env, p.el&&p.el.currentTime!=null ? p.el.currentTime : a, c.envSmooth)) : 1;
   if(p.gain && actx) p.gain.gain.setTargetAtTime(dbToGain(p.level+(c.trim||0))*m*ea*(c.muM?0:1)*(c.type==='mic'&&c.micRelay===false?0:1), actx.currentTime, 0.015);
   if(p.ax) applyFx(p, c);
@@ -2159,6 +2180,7 @@ function stopRun(r){
   running.delete(r.id);
   const p=r.player;
   if(p && p.mic) micStop(p);
+  if(p && p.slow) slowOff(r, null);
   if(p){ if(p.el && p.el.pause){ try{ p.el.pause(); }catch(e){} }
     const tail = (!stopHard && panicT0==null && p.ax && p.gain && actx) ? fxTail(r.cue) : 0;
     const kill=()=>{ TAILS.delete(kill); if(p.gain){ try{ p.gain.disconnect(); }catch(e){} } if(p.ax) p.ax.blocks.forEach(b=>{ try{ b.dispose(); }catch(e){} }); };
@@ -2606,7 +2628,8 @@ function renderSide(t){
     let au=''; const P=r.player; if(P && P.ax && P.gain){ const st=r._mt||(r._mt={}), tm=performance.now()/1000; const g=P.gain.gain.value; const db=g>0.00001?20*Math.log10(g):-Infinity;
       let pk=0; const L=[P.ax.anL,P.ax.anR].map((an,i)=>{ const pv=peakOf(an); pk=Math.max(pk,pv); const m=ballistic(st,'c'+i,pv,tm); return `<i class="${tm-(st['c'+i+'o']||-9)<0.15?'over':''}"><b style="width:${mtrPos(m)*100}%"></b></i>`; }).join('');
       au=`<div class="a2"><span class="am">${L}</span><span class="apk${pk>=1?' over':''}">${dbTxt(heldNum(st,'cp',pk,tm))}</span><span class="adb"><small>音量</small> ${isFinite(db)?(db>0?'+':'')+db.toFixed(1):'-∞'} dB</span></div>`; }
-    h += `<div class="acue"><div class="a1"><span>${esc(cueLabel(c))}</span><span class="small">${label}</span></div>${au}<div class="bar"><i style="width:${r.phase==='hold'?100:isFinite(dur)&&dur>0?clamp(a/dur,0,1)*100:0}%"></i></div></div>`; }
+    const sl = (P && P.kind==='camera' && P.real && SLOW_MIME) ? `<span class="aslow${P.slow?' on':''}" data-slow="${r.id}">½${P.slow?` <small>+${slowLag(P).toFixed(1)}s</small>`:''}</span>` : '';
+    h += `<div class="acue"><div class="a1"><span>${esc(cueLabel(c))}</span><span class="a1r">${sl}<span class="small">${label}</span></span></div>${au}<div class="bar"><i style="width:${r.phase==='hold'?100:isFinite(dur)&&dur>0?clamp(a/dur,0,1)*100:0}%"></i></div></div>`; }
   $('sbody').innerHTML = h;
 }
 
@@ -3290,6 +3313,7 @@ $('tabAdd').addEventListener('click', e=>{ e.currentTarget.blur(); const old=doc
   m.innerHTML='<div data-addlist="list">＋ Cueリストを追加</div><div data-addlist="cart">＋ カートを追加</div>'; $('win').appendChild(m);
   m.addEventListener('click', ev=>{ const a=ev.target.closest('[data-addlist]'); if(a){ m.remove(); addList(a.dataset.addlist); } });
   setTimeout(()=>addEventListener('mousedown', function off(ev){ if(!m.contains(ev.target)){ m.remove(); removeEventListener('mousedown', off); } }),0); });
+$('sbody').addEventListener('pointerdown', e=>{ const t=e.target.closest('[data-slow]'); if(!t) return; e.preventDefault(); const r=running.get(+t.dataset.slow); if(!r||!r.player) return; if(r.player.slow) slowOff(r); else slowOn(r); render(); });
 $('sbody').addEventListener('click', e=>{ const t=e.target.closest('[data-golist]'); if(t && t.dataset.golist!==activeId) setActive(t.dataset.golist); });
 function fireCart(c){ const rs=runsOf(c); if(rs.length){ rs.forEach(stopRun); log(`カート停止: ${cueLabel(c)}`); } else { ac(); fire(c,false); } }
 
