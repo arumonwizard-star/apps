@@ -764,8 +764,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.7';
-const BUILT_AT = 1797214939000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.8';
+const BUILT_AT = 1797215126000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1644,7 +1644,12 @@ function drawMesh(p, M, w, h, HF){
   if(ready && !G.texOK && p.kind==='image'){ try{ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el); G.texOK=true; }catch(e){} }
   gl.uniform2f(G.uS,G.bw,G.bh); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); if(G.texOK) gl.drawElements(gl.TRIANGLES,G.n,gl.UNSIGNED_SHORT,0);
 }
-function contentSize(p){ if(p.kind==='flat') return [1920,1080]; if(p.kind==='text') return p.el?[p.el._lw||p.el.width, p.el._lh||p.el.height]:[0,0]; const el=p.el; if(p.kind==='camera') return p.real ? [el.videoWidth||0, el.videoHeight||0] : [el.width, el.height]; return [el.naturalWidth||el.videoWidth||0, el.naturalHeight||el.videoHeight||0]; }
+// 中継カメラは画質に合わせて解像度が上下するので、大きさは縦横比だけで決めて固定する（映像の大きさがガクガク変わらないように）
+function camBox(el){ const vw=el.videoWidth, vh=el.videoHeight; if(!vw||!vh) return el._box||[0,0]; let a=vw/vh; for(const s2 of [16/9,9/16,4/3,3/4,1]) if(Math.abs(a/s2-1)<0.04){ a=s2; break; }
+  const b = a>=1 ? [1920, Math.round(1920/a)] : [Math.round(1920*a), 1920];
+  if(!el._box || el._box[0]!==b[0] || el._box[1]!==b[1]){ el._box=b; el.style.width=b[0]+'px'; el.style.height=b[1]+'px'; el.style.objectFit='fill'; }
+  return el._box; }
+function contentSize(p){ if(p.kind==='flat') return [1920,1080]; if(p.kind==='text') return p.el?[p.el._lw||p.el.width, p.el._lh||p.el.height]:[0,0]; const el=p.el; if(p.kind==='camera') return p.real ? camBox(el) : [el.width, el.height]; return [el.naturalWidth||el.videoWidth||0, el.naturalHeight||el.videoHeight||0]; }
 function makeCameraLayer(c, isPreview){
   const cam=camOf(c); const L=document.createElement('div'); L.className='layer'; if(!isPreview) L.style.opacity=0;
   if(cam && cam.type!=='sim'){
