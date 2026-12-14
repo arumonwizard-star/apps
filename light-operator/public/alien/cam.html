@@ -19,6 +19,11 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
 .bt:active{background:rgba(255,255,255,.3)}
 .live{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);font-size:12px;font-weight:800;letter-spacing:.08em;padding:4px 8px;border-radius:5px;background:#e5484d;display:none}
 .live.on{display:block}
+.zm{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.45);border-radius:26px;padding:4px}
+.zm[hidden]{display:none}.zm span{min-width:52px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
+.lens{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);width:auto;padding:0 14px;font-weight:800;font-size:14px}.lens[hidden]{display:none}
+.fring{position:fixed;width:70px;height:70px;margin:-35px 0 0 -35px;border:2px solid #ffd60a;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .4s}
+.fring.on{opacity:1;transition:none}
 .setup{position:fixed;inset:0;background:#111;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:28px;box-sizing:border-box}
 .setup[hidden]{display:none}.setup .st{font-size:22px}.setup ol{margin:0;padding-left:1.4em;font-size:16px;line-height:1.5;color:#ddd}.setup li{margin:14px 0}
 .setup a.big{display:inline-block;background:#4a9eff;color:#fff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:12px}
@@ -30,6 +35,9 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
 <video id="v" autoplay playsinline muted></video>
 <div class="bar"><span class="dot" id="dot"></span><input id="nm" autocomplete="off" enterkeyhint="done"><button class="bt" id="flip" aria-label="切り替え"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><path d="M9 13a3 3 0 0 1 5.6-1.5M15 13a3 3 0 0 1-5.6 1.5"/><path d="M14.5 9.5v2h-2M9.5 16.5v-2h2"/></svg></button></div>
 <div class="live" id="live">LIVE</div>
+<div class="zm" id="zm" hidden><button class="bt" id="zmOut">−</button><span id="zmV">1.0×</span><button class="bt" id="zmIn">＋</button></div>
+<button class="bt lens" id="lens" hidden></button>
+<div class="fring" id="fring"></div>
 <div id="setup" class="setup" hidden>
   <div class="st"><b>Alien カメラ</b></div>
   <ol>
@@ -47,11 +55,15 @@ const LS=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); localSt
 let ID=LS('alcam.id'); if(!ID){ ID='p'+Math.random().toString(36).slice(2,10); LS('alcam.id',ID); }
 const model=/iPhone/.test(navigator.userAgent)?'iPhone':/iPad/.test(navigator.userAgent)?'iPad':/Android/.test(navigator.userAgent)?'Android':'カメラ';
 $('nm').value=LS('alcam.nm')||(model+' '+ID.slice(1,4).toUpperCase());
-let facing=LS('alcam.face')||'environment', stream=null, pc=null, busy=false, retryT=0, lastOK=0;
+let lensId=LS('alcam.lens')||'', zoomV=1, facing=LS('alcam.face')||'environment', stream=null, pc=null, busy=false, retryT=0, lastOK=0;
 const setDot=(s)=>{ $('dot').className='dot'+(s==='on'?' on':s==='wait'?' wait':''); $('live').classList.toggle('on', s==='on'); };
 async function openCam(){
   if(stream) stream.getTracks().forEach(t=>t.stop());
-  stream=await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:facing}, width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:24, max:24}}});
+  const vc={width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:24, max:24}};
+  if(lensId && facing==='environment') vc.deviceId={exact:lensId}; else vc.facingMode={ideal:facing};
+  try{ stream=await navigator.mediaDevices.getUserMedia({audio:false, video:vc}); }
+  catch(e){ lensId=''; LS('alcam.lens',''); delete vc.deviceId; vc.facingMode={ideal:facing}; stream=await navigator.mediaDevices.getUserMedia({audio:false, video:vc}); }
+  setupControls();
   $('v').srcObject=stream; $('v').play().catch(()=>{});
   $('v').style.transform = facing==='user' ? 'scaleX(-1)' : '';
 }
@@ -89,6 +101,35 @@ document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ keepAw
 document.addEventListener('touchend', keepAwake, {passive:true});
 // 定期点検：つながっていなければ繋ぎ直す
 setInterval(()=>{ if(!busy && (!pc || !['connected','connecting','new'].includes(pc.connectionState))) connect(); if(stream && !stream.active) connect(); }, 4000);
+// ---- ズーム・レンズ・ピント ----
+let caps={}, lenses=[];
+const LENS_NM=(l)=>/超広角|ultra/i.test(l)?'0.5×':/望遠|tele/i.test(l)?'望遠':/デュアル|トリプル|dual|triple/i.test(l)?'自動':'1×';
+async function setupControls(){
+  const tr=stream&&stream.getVideoTracks()[0]; if(!tr) return;
+  try{ caps=tr.getCapabilities?tr.getCapabilities():{}; }catch(e){ caps={}; }
+  const st=tr.getSettings?tr.getSettings():{};
+  if(caps.zoom && caps.zoom.max>caps.zoom.min){ zoomV=st.zoom||caps.zoom.min||1; $('zm').hidden=false; showZoom(); } else $('zm').hidden=true;
+  // 背面のレンズ一覧（超広角・広角・望遠）
+  try{ const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput' && /背面|back|rear/i.test(d.label)); lenses=ds; }catch(e){ lenses=[]; }
+  const cur=st.deviceId||lensId; const L=lenses.find(d=>d.deviceId===cur);
+  if(facing==='environment' && lenses.length>1){ $('lens').hidden=false; $('lens').textContent=L?LENS_NM(L.label):'1×'; } else $('lens').hidden=true;
+}
+function showZoom(){ $('zmV').textContent=(Math.round(zoomV*10)/10).toFixed(1)+'×'; }
+let zT=0; function setZoom(z){ if(!caps.zoom) return; zoomV=Math.min(caps.zoom.max, Math.max(caps.zoom.min, z)); showZoom(); if(zT) return; zT=setTimeout(async()=>{ zT=0; const tr=stream&&stream.getVideoTracks()[0]; try{ await tr.applyConstraints({advanced:[{zoom:zoomV}]}); }catch(e){} }, 120); }
+$('zmIn').addEventListener('click', e=>{ e.currentTarget.blur(); setZoom(zoomV*1.25); });
+$('zmOut').addEventListener('click', e=>{ e.currentTarget.blur(); setZoom(zoomV/1.25); });
+$('lens').addEventListener('click', async e=>{ e.currentTarget.blur(); if(!lenses.length) return; const st=stream.getVideoTracks()[0].getSettings(); const i=lenses.findIndex(d=>d.deviceId===(st.deviceId||lensId)); const n=lenses[(i+1)%lenses.length]; lensId=n.deviceId; LS('alcam.lens', lensId);
+  try{ await openCam(); const tr=stream.getVideoTracks()[0]; const s=pc && pc.getSenders().find(x=>x.track && x.track.kind==='video'); if(s) await s.replaceTrack(tr); else connect(); }catch(err){ connect(); } });
+// 2本指でズーム
+let pz=null; $('v').addEventListener('touchstart', e=>{ if(e.touches.length===2){ const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY); pz={d, z:zoomV}; } }, {passive:true});
+$('v').addEventListener('touchmove', e=>{ if(pz && e.touches.length===2){ e.preventDefault(); const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY); setZoom(pz.z*d/pz.d); } }, {passive:false});
+$('v').addEventListener('touchend', e=>{ if(e.touches.length<2) pz=null; });
+// タップでピント（対応している機種だけ）。iPhone は自動でピントを合わせ続ける
+$('v').addEventListener('click', async e=>{ const r=$('fring'); r.style.left=e.clientX+'px'; r.style.top=e.clientY+'px'; r.classList.add('on'); setTimeout(()=>r.classList.remove('on'), 700);
+  const tr=stream&&stream.getVideoTracks()[0]; if(!tr) return; const rc=$('v').getBoundingClientRect(); const x=(e.clientX-rc.left)/rc.width, y=(e.clientY-rc.top)/rc.height;
+  const adv={}; if(caps.pointsOfInterest!==undefined) adv.pointsOfInterest=[{x,y}]; if(caps.focusMode && caps.focusMode.includes('single-shot')) adv.focusMode='single-shot'; else if(caps.focusMode && caps.focusMode.includes('continuous')) adv.focusMode='continuous';
+  if(caps.exposureMode && caps.exposureMode.includes('single-shot')) adv.exposureMode='single-shot';
+  if(Object.keys(adv).length){ try{ await tr.applyConstraints({advanced:[adv]}); }catch(err){} } });
 async function setupFirst(){
   // http で開かれたら：このスマホがもう Mac を信頼しているか確かめ、信頼していればすぐ https のカメラへ
   // 画面はすぐ出す（確かめている間も真っ黒にしない）。確かめは時間を区切る
