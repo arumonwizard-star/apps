@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Alien Lab カメラ">
-<link rel="apple-touch-icon" href="/alien/icon-180.png">
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="/launch-c.webmanifest">
 <title>Alien Lab カメラ</title>
 <style>
 html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,"Hiragino Sans",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -61,10 +61,14 @@ const LS=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); localSt
 const QP=new URLSearchParams(location.search);
 // 入口（Alien Lab カメラ）から開いたときは、入口が覚えている番号・名前を使う（Wi-Fi が変わっても同じカメラのまま）
 const PID=(QP.get('pid')||'').replace(/[^\w-]/g,'').slice(0,30);
-let ID=PID||LS('alcam.id'); if(!ID){ ID='p'+Math.random().toString(36).slice(2,10); } if(!PID) LS('alcam.id',ID);
+// クラウド版（Alien Lab カメラ /c）：Mac の番号が変わっても、クラウド経由で同じ Mac につながる
+const CLOUD=!/^\/alien\//.test(location.pathname);
+let MAC=(QP.get('m')||'').replace(/[^\w-]/g,'').slice(0,40)||LS('algo.mac')||''; if(MAC) LS('algo.mac',MAC);
+if(CLOUD && location.search) history.replaceState(null,'',location.pathname);
+let ID=PID||(CLOUD?(LS('algo.pid')||LS('alcam.id')):LS('alcam.id')); if(!ID){ ID='p'+Math.random().toString(36).slice(2,10); } if(!PID){ LS('alcam.id',ID); if(CLOUD) LS('algo.pid',ID); }
 // この画面1枚ごとの印。同じスマホの別の画面が、映っている画面を横取りしないように Mac が見分ける
 const INST=Math.random().toString(36).slice(2,8);
-if(QP.get('nm')) LS('alcam.nm', QP.get('nm').slice(0,30));
+if(QP.get('nm')) LS('alcam.nm', QP.get('nm').slice(0,30)); else if(CLOUD && !LS('alcam.nm') && LS('algo.nm')) LS('alcam.nm', LS('algo.nm'));
 const model=/iPhone/.test(navigator.userAgent)?'iPhone':/iPad/.test(navigator.userAgent)?'iPad':/Android/.test(navigator.userAgent)?'Android':'カメラ';
 $('nm').value=LS('alcam.nm')||(model+' '+ID.slice(1,4).toUpperCase());
 let lensId=LS('alcam.lens')||'', zoomV=1, facing=LS('alcam.face')||'environment', stream=null, pc=null, busy=false, retryT=0, lastOK=0;
@@ -103,7 +107,7 @@ let CROP=[0,0,0,0];
 let APPW=innerWidth, APPH=innerHeight;
 function applyRot(){ const o=ori(); let r=o-90; if(r>180) r-=360; if(r<=-180) r+=360; const sw=(r%180)?innerHeight:innerWidth, sh=(r%180)?innerWidth:innerHeight; APPW=sw; APPH=sh;
   const a=$('app'); if(!a) return; a.style.width=sw+'px'; a.style.height=sh+'px'; a.style.transform=`translate(-50%,-50%) rotate(${r}deg)`; lay(); }
-window.addEventListener('orientationchange', ()=>setTimeout(applyRot, 200)); window.addEventListener('resize', applyRot);
+window.addEventListener('orientationchange', ()=>{ applyRot(); setTimeout(applyRot, 250); }); window.addEventListener('resize', applyRot);
 function lay(){ const v=$('v'), fw=v.videoWidth||1920, fh=v.videoHeight||1080, [l,t,r,b]=CROP, cw=Math.max(0.05,1-l-r), ch=Math.max(0.05,1-t-b), A=(fw*cw)/(fh*ch);
   const W=APPW, H=APPH; let bw=Math.min(W, H*A), bh=bw/A; const B=$('box').style; B.width=bw+'px'; B.height=bh+'px'; B.left=(W-bw)/2+'px'; B.top=(H-bh)/2+'px';
   const vw=bw/cw, vh=bh/ch, S=v.style; S.width=vw+'px'; S.height=vh+'px'; S.left=(-l*vw)+'px'; S.top=(-t*vh)+'px'; }
@@ -121,7 +125,10 @@ async function connect(){
     try{ const d=p.createDataChannel('al'); dc=d; d.onopen=()=>{ if(dc===d) sendInfo(); }; d.onmessage=m=>{ try{ const j=JSON.parse(m.data); if(Array.isArray(j.crop)){ CROP=j.crop.map(x=>Math.min(0.45,Math.max(0,+x||0))); lay(); } }catch(e){} }; }catch(e){}
 
     const off=await p.createOffer(); await p.setLocalDescription(off); await waitIce(p, 2500);
-    const r=await fetch('/alien/cam/offer', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:ID+'~'+INST+(LS('alcam.nm')?'':'~d'), nm:$('nm').value.trim().slice(0,30), sdp:p.localDescription.sdp})});
+    const body={id:ID+'~'+INST+(LS('alcam.nm')?'':'~d'), nm:$('nm').value.trim().slice(0,30), sdp:p.localDescription.sdp};
+    if(CLOUD && !MAC) await findMac();
+    let r=await fetch(CLOUD?'/api/offer':'/alien/cam/offer', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(CLOUD?Object.assign({mac:MAC},body):body)});
+    if(CLOUD && r.status===503 && await findMac()) r=await fetch('/api/offer', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(Object.assign({mac:MAC},body))});
     if(!r.ok) throw new Error('offer '+r.status);
     const a=await r.json(); if(pc!==p) return; await p.setRemoteDescription({type:'answer', sdp:a.sdp});
     try{ const pr=snd.getParameters(); pr.encodings=pr.encodings&&pr.encodings.length?pr.encodings:[{}]; pr.encodings[0].maxBitrate=12000000; pr.encodings[0].maxFramerate=24; pr.encodings[0].scaleResolutionDownBy=1; pr.degradationPreference='balanced'; await snd.setParameters(pr); }catch(e){}
@@ -135,6 +142,8 @@ let dc=null;
 function capInfo(){ const tr=stream&&stream.getVideoTracks()[0]; let c={}; try{ c=tr&&tr.getCapabilities?tr.getCapabilities():{}; }catch(e){}
   return {lens:tr?tr.label:'', focusMode:c.focusMode||null, focusDistance:c.focusDistance||null, poi:c.pointsOfInterest!==undefined, zoom:c.zoom||null, lenses:lenses.map(d=>d.label)}; }
 function sendInfo(){ try{ if(dc && dc.readyState==='open') dc.send(JSON.stringify({nm:$('nm').value.trim().slice(0,30), dflt:!LS('alcam.nm'), caps:capInfo()})); }catch(e){} }
+// 同じ Wi-Fi（同じインターネットの出口）にいて、クラウドにつながっている Mac を探す
+async function findMac(){ try{ const j=await (await fetch('/api/find?id='+encodeURIComponent(MAC),{cache:'no-store'})).json(); const m=(j.macs||[]).find(x=>x.live && x.id===MAC)||(j.macs||[]).find(x=>x.live); if(m && m.id){ const ch=m.id!==MAC; MAC=m.id; LS('algo.mac',MAC); return ch; } }catch(e){} return false; }
 function later(ms, onlyIfNot){ clearTimeout(retryT); retryT=setTimeout(()=>{ if(onlyIfNot && pc && pc.connectionState==='connected') return; connect(); }, ms); }
 // Mac が名前を受け取れるよう、変えたら繋ぎ直す
 $('nm').addEventListener('change', ()=>{ LS('alcam.nm', $('nm').value.trim()); try{ if(parent!==window) parent.postMessage({alcam:{nm:$('nm').value.trim()}}, '*'); }catch(e){} $('nm').blur(); if(dc && dc.readyState==='open') sendInfo(); else connect(); });
