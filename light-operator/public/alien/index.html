@@ -764,7 +764,7 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.5';
+const VERSION = '1.1.6';
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -967,9 +967,14 @@ function updBoxes(){ for(const o of OUTS){ for(const base of [o.canvas, o.mir&&o
 function mWarp(MM,[x,y]){ const m=MM.mesh, P=meshPts(MM,1920,1080); return applyH(mapH(MM), meshEval(P, m.cols, m.rows, x/1920*m.cols, y/1080*m.rows)); }
 // 任意の絵を、点の対応(uv→出力座標)でGL描画（出力全体 1920x1080 のキャンバス）
 function warpGL(holder, el, ready, mapUV, key, isStatic){ let G=holder._wg; if(!G){ G=makeGL({}); if(!G) return null; holder._wg=G; G.cv.width=1920; G.cv.height=1080; G.cv.style.cssText='position:absolute;left:0;top:0;width:1920px;height:1080px'; G.gl.viewport(0,0,1920,1080); }
-  const gl=G.gl; if(ready && (!isStatic || !G.texOK)){ try{ gl.bindTexture(gl.TEXTURE_2D, gl.getParameter(gl.TEXTURE_BINDING_2D)); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el); G.texOK=true; }catch(e){} }
+  const gl=G.gl; let fresh=false;
+  // 動画・カメラは「新しいコマが来たときだけ」GPU に送って描く（毎回送るとカクつく）
+  if(el instanceof HTMLVideoElement && el.requestVideoFrameCallback){ if(!el._vfcOn){ el._vfcOn=true; el._vfn=0; const cb=()=>{ el._vfn++; el.requestVideoFrameCallback(cb); }; el.requestVideoFrameCallback(cb); } if(ready && G._vfn!==el._vfn){ G._vfn=el._vfn; fresh=true; } }
+  else fresh = ready && (!isStatic || !G.texOK);
+  if(fresh){ try{ gl.bindTexture(gl.TEXTURE_2D, gl.getParameter(gl.TEXTURE_BINDING_2D)); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el); G.texOK=true; }catch(e){} }
+  if(!fresh && G.key===key && G.drawn) return G;
   if(G.key!==key){ G.key=key; const N=MESH_RES, pos=[]; for(let j=0;j<=N;j++) for(let i=0;i<=N;i++){ const pt=mapUV(i/N,j/N); pos.push(pt[0],pt[1]); } gl.bindBuffer(gl.ARRAY_BUFFER,G.pb); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.DYNAMIC_DRAW); }
-  gl.uniform2f(G.uS,1920,1080); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); if(G.texOK) gl.drawElements(gl.TRIANGLES,G.n,gl.UNSIGNED_SHORT,0); return G; }
+  gl.uniform2f(G.uS,1920,1080); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); if(G.texOK){ gl.drawElements(gl.TRIANGLES,G.n,gl.UNSIGNED_SHORT,0); G.drawn=true; } return G; }
 // テストパターン
 const testPat={}; let testPatImg=null;
 function patImg(){ if(testPatImg) return testPatImg; let g=''; for(let x=0;x<=1920;x+=120) g+=`<line x1='${x}' y1='0' x2='${x}' y2='1080'/>`; for(let y=0;y<=1080;y+=120) g+=`<line x1='0' y1='${y}' x2='1920' y2='${y}'/>`;
@@ -1709,7 +1714,9 @@ if(APP && APP.remote && APP.remote.onCamOffer){
     try{
       const cams=settings.cameras||(settings.cameras=[]);
       let cam=cams.find(x=>x.type==='phone' && x.phoneId===o.id);
-      if(!cam){ cam={id:'cam'+Date.now().toString(36), name:o.nm||'スマホカメラ', phoneNm:o.nm||'', type:'phone', phoneId:o.id, res:'1920x1080', online:false}; cams.push(cam); setDirty(true); save(); log(`スマホカメラを追加: ${cam.name}`); }
+      if(!cam && o.ip){ cam=cams.find(x=>x.type==='phone' && x.lastIp===o.ip); if(cam){ const op=phonePc.get(cam.phoneId); if(op){ try{ op.close(); }catch(e){} phonePc.delete(cam.phoneId); } cam.phoneId=o.id; log(`スマホカメラ ${cam.name}: 同じスマホとして引き継ぎ`); } }
+      if(cam && o.ip) cam.lastIp=o.ip;
+      if(!cam){ cam={id:'cam'+Date.now().toString(36), name:o.nm||'スマホカメラ', phoneNm:o.nm||'', type:'phone', phoneId:o.id, lastIp:o.ip||'', res:'1920x1080', online:false}; cams.push(cam); setDirty(true); save(); log(`スマホカメラを追加: ${cam.name}`); }
       else if(o.nm && cam.phoneNm!==o.nm){ if(cam.name===cam.phoneNm || !cam.name) cam.name=o.nm; cam.phoneNm=o.nm; save(); }
       const old=phonePc.get(o.id); if(old){ try{ old.close(); }catch(e){} }
       const pc=new RTCPeerConnection({iceServers:[]}); phonePc.set(o.id, pc);
