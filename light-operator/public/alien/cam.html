@@ -51,7 +51,7 @@ let facing=LS('alcam.face')||'environment', stream=null, pc=null, busy=false, re
 const setDot=(s)=>{ $('dot').className='dot'+(s==='on'?' on':s==='wait'?' wait':''); $('live').classList.toggle('on', s==='on'); };
 async function openCam(){
   if(stream) stream.getTracks().forEach(t=>t.stop());
-  stream=await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:facing}, width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:30}}});
+  stream=await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:facing}, width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:24, max:24}}});
   $('v').srcObject=stream; $('v').play().catch(()=>{});
   $('v').style.transform = facing==='user' ? 'scaleX(-1)' : '';
 }
@@ -70,7 +70,7 @@ async function connect(){
     const r=await fetch('/alien/cam/offer', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:ID, nm:$('nm').value.trim().slice(0,30), sdp:p.localDescription.sdp})});
     if(!r.ok) throw new Error('offer '+r.status);
     const a=await r.json(); if(pc!==p) return; await p.setRemoteDescription({type:'answer', sdp:a.sdp});
-    try{ const pr=snd.getParameters(); pr.encodings=pr.encodings&&pr.encodings.length?pr.encodings:[{}]; pr.encodings[0].maxBitrate=12000000; pr.encodings[0].maxFramerate=30; pr.encodings[0].scaleResolutionDownBy=1; pr.degradationPreference='balanced'; await snd.setParameters(pr); }catch(e){}
+    try{ const pr=snd.getParameters(); pr.encodings=pr.encodings&&pr.encodings.length?pr.encodings:[{}]; pr.encodings[0].maxBitrate=12000000; pr.encodings[0].maxFramerate=24; pr.encodings[0].scaleResolutionDownBy=1; pr.degradationPreference='balanced'; await snd.setParameters(pr); }catch(e){}
     const onSt=()=>{ if(pc!==p) return; const s=p.connectionState; if(s==='connected'){ setDot('on'); lastOK=Date.now(); } else if(s==='failed'||s==='closed'){ setDot('off'); later(500); } else if(s==='disconnected'){ setDot('wait'); later(3000); } };
     p.addEventListener('connectionstatechange', onSt); onSt();
     later(8000, true);
