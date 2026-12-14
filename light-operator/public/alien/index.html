@@ -163,6 +163,7 @@ button{font:inherit;color:inherit}
 @keyframes badblink{0%,100%{opacity:1}50%{opacity:.15}}
 .hkcap{min-width:70px;text-align:center;cursor:pointer}
 .hkcap.wait{border-color:#e8c53a;color:#e8c53a}
+.row .tgt.cut{color:#fff!important;background:#c4111e;font-weight:800;border-radius:3px;animation:cutp 1s ease-in-out infinite}@keyframes cutp{50%{background:#6e0a12}}
 .row .hk{margin-left:8px;font-size:11.4px;color:#cde;border:1px solid #556;border-radius:3px;padding:0 4px;flex:none;line-height:14px}
 .hk.only{background:#ffb020;color:#1a1000!important;border-color:#ffb020!important;font-weight:800}
 .row.hko{background-image:repeating-linear-gradient(135deg,rgba(255,176,32,.13) 0 7px,transparent 7px 14px);box-shadow:inset 3px 0 0 #ffb020}.row.hko .nm{color:#ffd27a}
@@ -770,8 +771,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.38';
-const BUILT_AT = 1797245611000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.39';
+const BUILT_AT = 1797245873000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1091,7 +1092,8 @@ function cuePos(t){ let n=0, hit=0; for(const l of lists){ n=0; let f=false; wal
 function tgtLabel(t){ const p=parentOf(t), pos=cuePos(t); return `${t.number?t.number+'  ':''}${dispName(t)}（${p?(dispName(p)||'グループ')+' › ':''}${pos}行目）`; }
 function targetText0(c){ if(c.type==='listsw'){ const L=lists.find(l=>l.id===c.targetList); return L?'→ '+L.name:''; } if(c.type==='timecode') return `MTC ${c.tcStart} @${c.tcRate}`; if(c.type==='group') return c.children && c.children.length ? `▣ ${c.children.length} · ${c.groupMode==='all'?'⇉':'⇣'}` : '▣';
   if(HAS_FILE.has(c.type)) return c.file || '';
-  if(c.type==='camera'){ const cam=camOf(c), rt=camRate(c); return cam ? cam.name+(rt<1?`  ×${rt}`:'') : (c.camDevice?'✕':''); } if(HAS_TARGET_CUE.has(c.type)){ const t=tgt(c); return t ? `→ ${tgtLabel(t)}` : (c.targetCue?'→ '+c.targetCue:''); } if(c.type==='text') return c.text.split('\n')[0];
+  if(c.type==='camera'){ const cam=camOf(c), rt=camRate(c); if(!cam) return c.camDevice?'✕':''; const r=runsOf(c).find(r=>r.player&&r.player.onBackup), bk=r&&(settings.cameras||[]).find(x=>x.id===r.player.onBackup);
+    return (camCut(cam)?'⚠ 切断 ':'')+cam.name+(bk?` → ${bk.name}`:'')+(rt<1?`  ×${rt}`:''); } if(HAS_TARGET_CUE.has(c.type)){ const t=tgt(c); return t ? `→ ${tgtLabel(t)}` : (c.targetCue?'→ '+c.targetCue:''); } if(c.type==='text') return c.text.split('\n')[0];
   if(c.type==='phone') return `${devName(c.phoneTarget)} · ${PHONE_ACT[c.phoneAction]||''}`; return ''; }
 const LOG = [];
 function log(msg){ const d=new Date(); const line = `${d.toTimeString().slice(0,8)}.${String(d.getMilliseconds()).padStart(3,'0')}  ${msg}`; LOG.push(line); if(LOG.length>500) LOG.shift(); console.log('[AlienLab] '+line); if(window.alienApp) try{ console.error('uilog error-log '+msg); }catch(e){} }
@@ -1685,10 +1687,10 @@ function camBox(el){ const vw=el.videoWidth, vh=el.videoHeight; if(!vw||!vh) ret
   return el._box; }
 function contentSize(p){ if(p.kind==='flat') return [1920,1080]; if(p.kind==='text') return p.el?[p.el._lw||p.el.width, p.el._lh||p.el.height]:[0,0]; const el=p.el; if(p.kind==='camera') return p.real ? camBox(el) : [el.width, el.height]; return [el.naturalWidth||el.videoWidth||0, el.naturalHeight||el.videoHeight||0]; }
 function makeCameraLayer(c, isPreview){
-  const cam=camOf(c); const L=document.createElement('div'); L.className='layer'; if(!isPreview) L.style.opacity=0;
+  let cam=camOf(c), onBk=null; if(!isPreview && cam && !camAlive(cam)){ const bk=camBackup(cam); if(bk && camAlive(bk)){ log(`${cam.name} が切れているので予備の ${bk.name} で出します: ${cueLabel(c)}`); cam=bk; onBk=bk.id; } } const L=document.createElement('div'); L.className='layer'; if(!isPreview) L.style.opacity=0;
   if(cam && cam.type!=='sim'){
     const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.autoplay=true; L.appendChild(v); if(isPreview) pvLayer(L, c); else addLayer(L, c);
-    const p={kind:'camera', real:true, el:v, layer:L, level:0, opacity:1, done:false, gain:null};
+    const p={kind:'camera', real:true, el:v, layer:L, level:0, opacity:1, done:false, gain:null, onBackup:onBk};
     getCamStream(cam).then(st=>{ if(isPreview || !slowOn(p, c, st)){ v.srcObject=st; v.play().catch(()=>{}); } }).catch(e=>{ if(cam.type==='phone'){ log(`スマホカメラ待ち: ${cam.name}（つながったら映る）`); return; } log(`カメラを開けません: ${cam.name}（${e.name||e}）`); toast(`✕ ${cam.name}`, true); });
     return p;
   }
@@ -1785,6 +1787,18 @@ function boostSdp(sdp){ const L=sdp.split('\r\n'); const out=[]; let vid=false; 
   return out.join('\r\n'); }
 // スマホ側で付けた名前を、そのままこのカメラの名前にする
 function phoneRename(cam, nm){ cam.phoneNm=nm; if(cam.name===nm) return; log(`スマホカメラの名前: ${cam.name} → ${nm}`); cam.name=nm; setDirty(true); save(); renderCams(); render(); }
+// ---- 予備カメラ：カメラごとに「切れたらこのカメラ」を決めておく。映している最中に切れたら自動で予備へ（そのキューが終わるまで予備のまま） ----
+function camBackup(cam){ return cam && cam.backup ? (settings.cameras||[]).find(x=>x.id===cam.backup && x.id!==cam.id) : null; }
+function camAlive(cam){ if(!cam) return false; if(cam.type==='sim') return cam.online!==false; if(cam.type==='phone'){ const pc=phonePc.get(cam.phoneId); return !!(cam.online && pc && pc.connectionState==='connected' && Date.now()-(pc._rx||0)<2000); } const st=camStreams.get(cam.id); return !!(st && st.active) || cam.online!==false; }
+function camCut(cam){ return !!cam && cam.type==='phone' && !camAlive(cam); }
+let camCutKey='';
+setInterval(()=>{ try{ const now=Date.now(); let key='';
+  walkAll(c=>{ if(c.type!=='camera') return; const main=camOf(c); if(camCut(main)) key+=c.id+',';
+    runsOf(c).forEach(r=>{ const p=r.player; if(!p || !p.real || !p.el || p.onBackup) return; if(camAlive(main)){ p.deadT=0; return; } if(!p.deadT){ p.deadT=now; return; } if(now-p.deadT<600) return;
+      const bk=camBackup(main); if(!bk || !camAlive(bk) || p.bkBusy) return; p.bkBusy=true;
+      getCamStream(bk).then(st=>{ p.bkBusy=false; if(!running.has(r.id) || p.onBackup) return; if(p.slow) slowOff(r, null); holdFrame(p); p.el.removeAttribute('src'); p.el.srcObject=st; p.el.play().catch(()=>{}); p.onBackup=bk.id;
+        log(`⚠ ${main.name} が切れたので予備の ${bk.name} に切り替え: ${cueLabel(c)}`); toast(`⚠ ${main.name} → ${bk.name}`, true); camCutKey=''; render(); }).catch(()=>{ p.bkBusy=false; }); }); });
+  if(key!==camCutKey){ camCutKey=key; render(); } }catch(e){} }, 500);
 // 映像の入れ替え中は、直前のコマを静止画で残す（黒くチカチカさせない）
 function holdFrame(p){ const v=p&&p.el; if(!v || !(v instanceof HTMLVideoElement) || !v.videoWidth || v.readyState<2 || v.style.display==='none') return;
   try{ let c=p.frz; if(!c){ c=p.frz=document.createElement('canvas'); } c.width=v.videoWidth; c.height=v.videoHeight; c.getContext('2d').drawImage(v,0,0); c.style.cssText=v.style.cssText; c.style.position='absolute'; c.style.left='0'; c.style.top='0'; c.style.pointerEvents='none';
@@ -1793,12 +1807,12 @@ function holdFrame(p){ const v=p&&p.el; if(!v || !(v instanceof HTMLVideoElement
     if(v.requestVideoFrameCallback){ const go=()=>v.requestVideoFrameCallback(()=>setTimeout(done, 60)); v.addEventListener('loadeddata', go, {once:true}); } else v.addEventListener('playing', ()=>setTimeout(done,100), {once:true});
     setTimeout(done, 8000); }catch(e){} }
 // もうつながっていないスマホカメラは自動で消す（どのキューにも使われていないものだけ。切れてから2分たったら）
-function prunePhoneCams(){ const L=settings.cameras||[]; const used=new Set(); walkAll(c=>{ if(c.type==='camera' && c.camDevice) used.add(c.camDevice); });
+function prunePhoneCams(){ const L=settings.cameras||[]; const used=new Set(); walkAll(c=>{ if(c.type==='camera' && c.camDevice) used.add(c.camDevice); }); L.forEach(x=>{ if(x.backup) used.add(x.backup); });
   const keep=L.filter(x=>x.type!=='phone' || x.online || used.has(x.id) || (x.offT && Date.now()-x.offT<120000));
   if(keep.length===L.length) return; const gone=L.filter(x=>!keep.includes(x)); gone.forEach(x=>{ phoneSt.delete(x.phoneId); }); settings.cameras=keep;
   log(`使っていないスマホカメラを消去: ${gone.map(x=>x.name).join('、')}`); save(); renderCams(); render(); }
 setInterval(()=>{ try{ prunePhoneCams(); }catch(e){} }, 30000); setTimeout(()=>{ try{ prunePhoneCams(); }catch(e){} }, 15000);
-function attachCam(cam, st){ walkAll(c=>{ if(c.type==='camera' && c.camDevice===cam.id) runsOf(c).forEach(r=>{ const p=r.player; if(!p || !p.real || !p.el) return; if(p.slow){ if(p.slow.live===st) return; slowOff(r, null); } if((p.rateOv!=null?p.rateOv:camRate(c))<1){ if(slowOn(p, c, st)) return; } if(p.el.srcObject!==st){ holdFrame(p); p.el.removeAttribute('src'); p.el.srcObject=st; p.el.play().catch(()=>{}); } }); }); }
+function attachCam(cam, st){ walkAll(c=>{ if(c.type==='camera') runsOf(c).forEach(r=>{ const p=r.player; if(!p || !p.real || !p.el) return; if((p.onBackup||c.camDevice)!==cam.id) return; /* 予備に切り替わっている間は予備のまま（キューが終わるまで） */ if(p.slow){ if(p.slow.live===st) return; slowOff(r, null); } if((p.rateOv!=null?p.rateOv:camRate(c))<1){ if(slowOn(p, c, st)) return; } if(p.el.srcObject!==st){ holdFrame(p); p.el.removeAttribute('src'); p.el.srcObject=st; p.el.play().catch(()=>{}); } }); }); }
 // スマホカメラの申し込みを受けて答えを返す（Mac の受付から来ても、クラウド経由で来ても同じ）
 const camOfferCore = async (o, reply)=>{
     try{
@@ -2616,7 +2630,7 @@ function rowHTML({c,d}){
     <div class="num sn${c.sndCat?' has':''}" data-edit="snd">${esc(sndLabel(c))}</div>
     <div class="num pg" data-edit="pg">${c.page?'P'+esc(c.page):''}</div>
     <div class="nm" data-edit="name">${ind}<span style="overflow:hidden;text-overflow:ellipsis">${esc(dispName(c))}</span>${c.hotkey?`<span class="hk${c.hkOnly?' only':''}" title="Hotkey">${c.hkOnly?'⌨ ':''}${esc(c.hotkey)}</span>`:''}${c.wallOn?`<span class="hk" title="Wall Clock">⏰ ${esc(c.wallTime)}</span>`:''}${(()=>{ const n=(c.vfx||[]).filter(f=>f.on!==false).length+(c.afx||[]).filter(f=>f.on!==false).length; return n?`<span class="hk" title="Effects">fx ${n}</span>`:''; })()}${c.midiTrig?`<span class="hk" title="MIDI Trigger">MIDI</span>`:''}${c.tcOn?`<span class="hk" title="Timecode Trigger">TC ${esc(c.tcTime)}</span>`:''}${c.locked?'<span class="lk" title="ロック中">🔒</span>':''}${disc?`<span style="flex:1"></span>${disc.replace('class="disc"','class="disc dr"')}`:''}</div>
-    <div class="tgt${bad?' bad':''}" title="${esc(problem(c)||'')}">${esc(tgtTxt) || (bad?"✕":"")}</div>
+    <div class="tgt${bad?' bad':''}${c.type==='camera'&&camCut(camOf(c))?' cut':''}" title="${esc(problem(c)||'')}">${esc(tgtTxt) || (bad?"✕":"")}</div>
     <div class="r t${c.preWait?'':' zero'}" data-pre data-edit="preWait">${fmt(c.preWait)}</div>
     <div class="r t${dur?'':' zero'}" data-act${actEditable(c)?' data-edit="action"':''}>${fmt(dur)}</div>
     <div class="r t${c.postWait?'':' zero'}" data-post data-edit="postWait">${fmt(c.postWait)}</div>
@@ -3395,11 +3409,22 @@ function sendToList(ids, L, copy){
   if(cpN.length) remapCopies(cpO, cpN);
   const g=lists.find(l=>l.id===goListId); if(!find(selected)) selected=cues[0]?.id||null; if(!find(playhead)) playhead=g&&g.cues[0]?.id||null; multi.clear();
   log(`${copy?'コピー':'移動'}: ${n}個 → ${L.name}`); toast(`${n}個 → ${L.name}`); render(); save(); }
-$('rows').addEventListener('contextmenu', e=>{ if(mode!=='edit') return; const row=e.target.closest('.row,.cell[data-id]'); if(!row) return; e.preventDefault(); const id=row.dataset.id; if(!multi.has(id)&&selected!==id){ multi.clear(); selected=id; render(); }
+// 映しているカメラキューを右クリック：メイン／予備のどちらを映すかを、その場で選べる（SHOW 中も使える）
+function camSwitchItems(c){ if(!c || c.type!=='camera') return ''; const main=camOf(c), bk=camBackup(main); if(!main||!bk) return ''; const r=runsOf(c).find(r=>r.player&&r.player.real); if(!r) return '';
+  const onBk=!!r.player.onBackup; return `<div class="hd">カメラ</div><div data-camsw="main"${onBk?'':' style="opacity:.45"'}>${onBk?'':'● '}${esc(main.name)}${camAlive(main)?'':'（切断）'}</div><div data-camsw="bk"${onBk?' style="opacity:.45"':''}>${onBk?'● ':''}${esc(bk.name)}${camAlive(bk)?'':'（切断）'}</div>`; }
+function camSwitch(c, toBk){ const main=camOf(c), bk=camBackup(main), cam=toBk?bk:main; const r=runsOf(c).find(r=>r.player&&r.player.real); if(!r||!cam) return; const p=r.player;
+  getCamStream(cam).then(st=>{ if(!running.has(r.id)) return; if(p.slow) slowOff(r, null); holdFrame(p); p.el.removeAttribute('src'); p.el.srcObject=st; p.el.play().catch(()=>{}); p.onBackup=toBk?bk.id:null; p.deadT=0; log(`カメラ切り替え: ${cam.name}（${cueLabel(c)}）`); camCutKey=''; render(); }).catch(()=>toast(`✕ ${cam.name}`, true)); }
+function camMenuWire(m, c){ m.addEventListener('click', ev=>{ const a=ev.target.closest('[data-camsw]'); if(!a) return; ev.stopPropagation(); m.remove(); camSwitch(c, a.dataset.camsw==='bk'); }); }
+$('rows').addEventListener('contextmenu', e=>{ const row0=e.target.closest('.row,.cell[data-id]');
+  if(mode!=='edit'){ const c=row0&&find(row0.dataset.id), h=camSwitchItems(c); if(!h) return; e.preventDefault(); document.querySelectorAll('.ctxm').forEach(x=>x.remove()); const m=document.createElement('div'); m.className='ctxm'; m.innerHTML=h;
+    m.style.left=Math.min(e.clientX,innerWidth-230)+'px'; m.style.top=Math.min(e.clientY,innerHeight-120)+'px'; document.body.appendChild(m); camMenuWire(m, c);
+    setTimeout(()=>addEventListener('mousedown', function off(ev){ if(!m.contains(ev.target)){ m.remove(); removeEventListener('mousedown', off); } }),0); return; }
+  const row=row0; if(!row) return; e.preventDefault(); const id=row.dataset.id; if(!multi.has(id)&&selected!==id){ multi.clear(); selected=id; render(); }
   document.querySelectorAll('.ctxm').forEach(x=>x.remove()); const others=lists.filter(l=>l.id!==activeId); const ids=selIds(); const m=document.createElement('div'); m.className='ctxm';
-  m.innerHTML=`<div class="hd">${ids.length}個を…</div><div data-dup="1">複製</div><div data-cpy="1">コピー</div>`+(clip?'<div data-pst="1">ペースト</div>':'')+others.map(l=>`<div data-mv="${l.id}">→ ${esc(l.name)} に移動</div>`).join('')+'<div class="hd">　</div>'+others.map(l=>`<div data-cp="${l.id}">→ ${esc(l.name)} にコピー</div>`).join('');
+  m.innerHTML=(ids.length===1?camSwitchItems(find(ids[0])):'')+`<div class="hd">${ids.length}個を…</div><div data-dup="1">複製</div><div data-cpy="1">コピー</div>`+(clip?'<div data-pst="1">ペースト</div>':'')+others.map(l=>`<div data-mv="${l.id}">→ ${esc(l.name)} に移動</div>`).join('')+'<div class="hd">　</div>'+others.map(l=>`<div data-cp="${l.id}">→ ${esc(l.name)} にコピー</div>`).join('');
   m.style.left=Math.min(e.clientX,innerWidth-230)+'px'; m.style.top=Math.min(e.clientY,innerHeight-40-others.length*60)+'px'; document.body.appendChild(m);
-  m.addEventListener('click', ev=>{ if(ev.target.closest('[data-dup]')){ m.remove(); insertCopy(JSON.stringify(selCues())); return; } if(ev.target.closest('[data-cpy]')){ m.remove(); clip=JSON.stringify(selCues()); toast('⧉'); return; } if(ev.target.closest('[data-pst]')){ m.remove(); insertCopy(clip); return; } const a=ev.target.closest('[data-mv],[data-cp]'); if(!a) return; m.remove(); const L=lists.find(l=>l.id===(a.dataset.mv||a.dataset.cp)); sendToList(ids, L, !!a.dataset.cp); });
+  if(ids.length===1) camMenuWire(m, find(ids[0]));
+  m.addEventListener('click', ev=>{ if(ev.target.closest('[data-camsw]')) return; if(ev.target.closest('[data-dup]')){ m.remove(); insertCopy(JSON.stringify(selCues())); return; } if(ev.target.closest('[data-cpy]')){ m.remove(); clip=JSON.stringify(selCues()); toast('⧉'); return; } if(ev.target.closest('[data-pst]')){ m.remove(); insertCopy(clip); return; } const a=ev.target.closest('[data-mv],[data-cp]'); if(!a) return; m.remove(); const L=lists.find(l=>l.id===(a.dataset.mv||a.dataset.cp)); sendToList(ids, L, !!a.dataset.cp); });
   setTimeout(()=>addEventListener('mousedown', function off(ev){ if(!m.contains(ev.target)){ m.remove(); removeEventListener('mousedown', off); } }),0); });
 $('tabAdd').addEventListener('click', e=>{ e.currentTarget.blur(); const old=document.querySelector('.addmenu'); if(old){ old.remove(); return; }
   const r=e.currentTarget.getBoundingClientRect(), m=document.createElement('div'); m.className='addmenu'; m.style.left=r.left+'px'; m.style.top=(r.bottom+4)+'px';
@@ -3464,11 +3489,13 @@ function renderCams(){ const cams=settings.cameras||(settings.cameras=[]);
     <select class="sel2" data-camtype="${i}">${Object.entries(CAM_TYPES).map(([k,v])=>`<option value="${k}"${k===x.type?' selected':''}>${v}</option>`).join('')}</select>
     <select class="sel2" data-camres="${i}">${['1920x1080','1280x720','3840x2160'].map(r=>`<option${r===x.res?' selected':''}>${r}</option>`).join('')}</select>
     <label class="chk"><input type="checkbox" data-camaf="${i}"${x.af!==false?' checked':''}> AF</label>
+    <span class="small" style="margin-left:6px">予備</span><select class="sel2" data-cambk="${i}" style="max-width:150px"><option value="">—</option>${cams.filter(y=>y.id!==x.id).map(y=>`<option value="${y.id}"${y.id===x.backup?' selected':''}>${esc(y.name)}</option>`).join('')}</select>
     <label class="chk" title="切断のテスト"><input type="checkbox" data-camon="${i}"${x.online?' checked':''}> 接続</label>
     <button class="btn danger" data-camdel="${i}" title="削除">×</button></div>`).join('') : ''; }
 $('btnCamScan').addEventListener('click', e=>{ e.currentTarget.blur(); scanCameras(); });
 $('btnCamAdd').addEventListener('click', e=>{ e.currentTarget.blur(); const cams=settings.cameras||(settings.cameras=[]); cams.push({id:'cam'+Date.now().toString(36), name:`Camera ${cams.length+1}`, type:'sim', online:true, res:'1920x1080'}); setDirty(true); save(); renderCams(); render(); });
 $('camList').addEventListener('change', e=>{ const el=e.target, cams=settings.cameras;
+  if(el.dataset.cambk!=null && el.dataset.cambk!==''){ cams[+el.dataset.cambk].backup=el.value||''; setDirty(true); save(); render(); return; }
   if(el.dataset.camtype) cams[+el.dataset.camtype].type=el.value; else if(el.dataset.camres) cams[+el.dataset.camres].res=el.value; else if(el.dataset.camaf){ const x=cams[+el.dataset.camaf]; x.af=el.checked; const st=camStreams.get(x.id); if(st) camFocus(x, st.getVideoTracks()[0]); } else if(el.dataset.camon){ const x=cams[+el.dataset.camon]; x.online=el.checked; log(`カメラ ${x.name}: ${x.online?'接続':'切断'}`); if(!x.online){ releaseCam(x); walkAll(c=>{ if(c.type==='camera' && c.camDevice===x.id) runsOf(c).forEach(stopRun); }); } } else return;
   setDirty(true); save(); render(); });
 $('camList').addEventListener('focusout', e=>{ const el=e.target; if(!el.dataset.camname) return; const x=settings.cameras[+el.dataset.camname], v=el.value.trim(); if(v && v!==x.name){ x.name=v; setDirty(true); save(); render(); } });
