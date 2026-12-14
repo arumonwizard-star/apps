@@ -764,7 +764,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.6';
+const VERSION = '1.1.7';
+const BUILT_AT = 1797214939000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -4737,7 +4738,7 @@ requestAnimationFrame(()=>tick());
   if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
   const vnum=v=>String(v).split('.').map(Number); const newer=(a,b)=>{ const x=vnum(a), y=vnum(b); for(let i=0;i<Math.max(x.length,y.length);i++){ if((x[i]||0)!==(y[i]||0)) return (x[i]||0)>(y[i]||0); } return false; };
   let nextV=null, staleV=null;
-  async function check(){ try{ const t=await (await fetch('index.html?v='+Date.now(), {cache:'no-store'})).text(); const m=t.match(/const VERSION = '([^']+)'/); if(m && newer(m[1], VERSION) && m[1]!==staleV){ /* 直してすぐ（数分以内）の更新だけその場で入れ替え。時間がたったものは次に開いたときに入る */ let fresh=false; try{ const j=await (await fetch('https://api.github.com/repos/arumonwizard-star/apps/commits?path=light-operator/public/alien/index.html&per_page=1',{cache:'no-store'})).json(); fresh=Date.now()-Date.parse(j[0].commit.committer.date) < 4*60*1000; }catch(e){} if(fresh) nextV=m[1]; else staleV=m[1]; } }catch(e){} }
+  async function check(){ try{ const t=await (await fetch('index.html?v='+Date.now(), {cache:'no-store'})).text(); const m=t.match(/const VERSION = '([^']+)'/); if(m && newer(m[1], VERSION) && m[1]!==staleV){ /* 直してすぐ（数分以内）の更新だけその場で入れ替え。時間がたったものは次に開いたときに入る */ const bm=t.match(/const BUILT_AT = (\d+)/), bt=bm?+bm[1]:0; const fresh = bt>0 && Math.abs(Date.now()-bt) < 8*60*1000; if(fresh) nextV=m[1]; else staleV=m[1]; } }catch(e){} }
   function swap(){ if(!nextV || running.size || pending.length || mode==='show') return; const a=document.activeElement; if(a && a.matches && a.matches('input,textarea,select,[contenteditable]')) return;
     try{ const l=curList(); if(l){ l.selected=selected; if(l.type==='list') l.playhead=playhead; } localStorage.setItem(KEY, JSON.stringify({lists,activeId,goListId,settings})); }catch(e){} location.reload(); }
   setTimeout(check, 5000); setInterval(check, 15000); setInterval(swap, 2000);

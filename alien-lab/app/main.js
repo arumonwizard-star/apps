@@ -48,7 +48,7 @@ function chooseUI() {
 const API_RAW = 'https://api.github.com/repos/arumonwizard-star/apps/contents/light-operator/public/alien/';
 // 更新をその場で入れ替えるのは「直してすぐ届いた」ときだけ（チャットで直している最中）。
 // 時間がたってから届いた更新（ネットにつながっていなかった等）は、次に開いたときに入る
-const FRESH_MS = 3 * 60 * 1000; // 画面の更新は直して数十秒で届く。それより遅れたものはその場では入れ替えない
+const FRESH_MS = 8 * 60 * 1000; // 画面の更新は直して数十秒で届く。それより遅れたものはその場では入れ替えない
 async function uiCommitTime() { try { const r = await net.fetch('https://api.github.com/repos/arumonwizard-star/apps/commits?path=light-operator/public/alien/index.html&per_page=1', { headers: { 'User-Agent': 'AlienLab' }, cache: 'no-store' }); if (!r.ok) return 0; const j = await r.json(); return Date.parse(j[0].commit.committer.date) || 0; } catch { return 0; } }
 let uiLiveOK = false;
 let uiEtag = '', uiBusy = false;
@@ -70,7 +70,7 @@ async function updateUI() {
     await fsp.writeFile(path.join(tmp, 'index.html'), html);
     for (const f of UI_FILES.slice(1)) { const x = await getUIFile(f, ''); if (!x || !x.r) return; await fsp.writeFile(path.join(tmp, f), Buffer.from(await x.r.arrayBuffer())); }
     await fsp.rm(CACHE(), { recursive: true, force: true }); await fsp.rename(tmp, CACHE());
-    uiDir = CACHE(); const ct = await uiCommitTime(); uiLiveOK = !!ct && Date.now() - ct < FRESH_MS; log('UI を更新', v, uiLiveOK ? '（すぐ反映）' : '（次に開いたときに反映）'); if (uiLiveOK) setTimeout(liveTick, 100);
+    uiDir = CACHE(); const bm = /const BUILT_AT = (\d+)/.exec(html), bt = bm ? +bm[1] : 0; uiLiveOK = bt > 0 && Math.abs(Date.now() - bt) < FRESH_MS; log('UI を更新', v, uiLiveOK ? '（すぐ反映）' : '（次に開いたときに反映）'); if (uiLiveOK) setTimeout(liveTick, 100);
   } catch (e) { log('UI 更新できず', e.message); } finally { uiBusy = false; }
 }
 
