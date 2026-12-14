@@ -165,7 +165,7 @@ async function liveTick() {
       }
     }
     // 1.5) 置き場所の本体だけ新しくなっていて、動いているのが古い本体のまま → 開き直すだけ
-    if (!pendingApp && !swapping && app.isPackaged && IS_MAC) { try { const pl = fs.readFileSync(path.join(bundlePath(), 'Contents', 'Info.plist'), 'utf8'); const mv = /CFBundleShortVersionString<\/key>\s*<string>([^<]+)</.exec(pl); if (mv && mv[1] !== app.getVersion()) { pendingApp = { version: mv[1], build: 0, path: null, relaunchOnly: true }; log('置き場所の本体が新しいので開き直す', mv[1]); } } catch {} }
+    if (!pendingApp && !swapping && app.isPackaged && IS_MAC) { try { const pl = fs.readFileSync(path.join(bundlePath(), 'Contents', 'Info.plist'), 'utf8'); const mv = /CFBundleShortVersionString<\/key>\s*<string>([^<]+)</.exec(pl); if (mv && mv[1] !== app.getVersion()) { pendingApp = { version: mv[1], build: 0, path: null, relaunchOnly: true, live: process.uptime() < 40 }; log('置き場所の本体が新しいので開き直す', mv[1], pendingApp.live ? '（今すぐ）' : '（次に開いたとき）'); } } catch {} }
     // 2) アプリ本体の更新 … 全部のウィンドウが静かなときに入れ替えて開き直す
     if (pendingApp && !pendingApp.live) { /* 終了したときに入れ替える */ }
     else if (pendingApp && !list.length && !swapping) { log('ウィンドウなし（ホーム画面のみ）のため本体を入れ替えて開き直し', pendingApp.version); relaunchAfter = true; app.quit(); }
