@@ -91,16 +91,19 @@ document.addEventListener('touchend', keepAwake, {passive:true});
 setInterval(()=>{ if(!busy && (!pc || !['connected','connecting','new'].includes(pc.connectionState))) connect(); if(stream && !stream.active) connect(); }, 4000);
 async function setupFirst(){
   // http で開かれたら：このスマホがもう Mac を信頼しているか確かめ、信頼していればすぐ https のカメラへ
-  let port=0; try{ port=(await (await fetch('/alien/cam/info',{cache:'no-store'})).json()).port; }catch(e){}
-  if(!port){ $('setup').hidden=false; return; }
-  const H=location.hostname, target=`https://${H}:${port}/alien/cam`;
-  const trusted=async()=>{ try{ const r=await fetch(`https://${H}:${port}/alien/cam/ping?t=${Date.now()}`,{cache:'no-store'}); return r.ok; }catch(e){ return false; } };
-  if(await trusted()){ location.replace(target); return; }
+  // 画面はすぐ出す（確かめている間も真っ黒にしない）。確かめは時間を区切る
   const android=/Android/.test(navigator.userAgent);
   $('getCA').href = android ? '/alien/cam/AlienLab.crt' : '/alien/cam/AlienLab.mobileconfig';
   if(android){ $('s2i').textContent='ダウンロードした AlienLab.crt を開いて、名前を付けて OK'; $('s3i').hidden=true; }
-  $('skip').href=target; $('setup').hidden=false;
-  setInterval(async()=>{ if(await trusted()) location.replace(target); }, 2000);
+  $('setup').hidden=false;
+  const tf=(u,ms)=>{ const ac=new AbortController(); const t=setTimeout(()=>ac.abort(), ms); return fetch(u,{cache:'no-store', signal:ac.signal}).finally(()=>clearTimeout(t)); };
+  let port=0; for(let i=0;i<5 && !port;i++){ try{ port=(await (await tf('/alien/cam/info',3000)).json()).port; }catch(e){ await new Promise(r=>setTimeout(r,1000)); } }
+  if(!port) port=8800;
+  const H=location.hostname, target=`https://${H}:${port}/alien/cam`;
+  $('skip').href=target;
+  const trusted=async()=>{ try{ const r=await tf(`https://${H}:${port}/alien/cam/ping?t=${Date.now()}`,2500); return r.ok; }catch(e){ return false; } };
+  if(await trusted()){ location.replace(target); return; }
+  setInterval(async()=>{ if(await trusted()) location.replace(target); }, 2500);
 }
 if(!CAMMODE) setupFirst(); else { keepAwake(); connect(); }
 </script>
