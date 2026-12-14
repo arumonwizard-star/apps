@@ -4,12 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="Alien カメラ">
+<meta name="apple-mobile-web-app-title" content="Alien Lab カメラ">
 <link rel="apple-touch-icon" href="/alien/icon-180.png">
-<title>Alien カメラ</title>
+<title>Alien Lab カメラ</title>
 <style>
 html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,"Hiragino Sans",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#box{position:fixed;overflow:hidden;background:#000;left:0;top:0;width:100%;height:100%}
+#v{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;background:#000}
+#box i{position:absolute;background:rgba(255,255,255,.45);pointer-events:none}#gx{left:0;right:0;top:50%;height:1px}#gy{top:0;bottom:0;left:50%;width:1px}
+video::-webkit-media-controls,video::-webkit-media-controls-start-playback-button,video::-webkit-media-controls-overlay-play-button{display:none!important;-webkit-appearance:none;opacity:0}
 .bar{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,0))}
 .dot{width:12px;height:12px;border-radius:50%;background:#e5484d;flex:none;box-shadow:0 0 8px currentColor}
 .dot.on{background:#3ec36b}.dot.wait{background:#e8b13a}
@@ -32,14 +35,14 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
 </style>
 </head>
 <body>
-<video id="v" autoplay playsinline muted></video>
+<div id="box"><video id="v" autoplay playsinline muted></video><i id="gx"></i><i id="gy"></i></div>
 <div class="bar"><span class="dot" id="dot"></span><input id="nm" autocomplete="off" enterkeyhint="done"><svg id="pen" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><button class="bt" id="flip" aria-label="切り替え"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><path d="M9 13a3 3 0 0 1 5.6-1.5M15 13a3 3 0 0 1-5.6 1.5"/><path d="M14.5 9.5v2h-2M9.5 16.5v-2h2"/></svg></button></div>
 <div class="live" id="live">LIVE</div>
 <div class="zm" id="zm" hidden><button class="bt" id="zmOut">−</button><span id="zmV">1.0×</span><button class="bt" id="zmIn">＋</button></div>
 <button class="bt lens" id="lens" hidden></button>
 <div class="fring" id="fring"></div>
 <div id="setup" class="setup" hidden>
-  <div class="st"><b>Alien カメラ</b></div>
+  <div class="st"><b>Alien Lab カメラ</b></div>
   <ol>
     <li><a id="getCA" class="big" href="#">部品を入れる</a></li>
     <li id="s2i">設定 → ダウンロード済みのプロファイル → インストール</li>
@@ -70,9 +73,32 @@ async function openCam(){
   try{ stream=await navigator.mediaDevices.getUserMedia({audio:false, video:vc}); }
   catch(e){ lensId=''; LS('alcam.lens',''); delete vc.deviceId; vc.facingMode={ideal:facing}; stream=await navigator.mediaDevices.getUserMedia({audio:false, video:vc}); }
   setupControls();
-  $('v').srcObject=stream; $('v').play().catch(()=>{});
-  $('v').style.transform = facing==='user' ? 'scaleX(-1)' : '';
+  rv.srcObject=stream; rv.play().catch(()=>{});
+  $('box').style.transform = facing==='user' ? 'scaleX(-1)' : '';
+  rotOn=null; await new Promise(r=>setTimeout(r,120)); await evalRot();
 }
+// ---- 横画面で固定：いつも「スピーカー側が右手」の横向きとして送る。縦持ちなどのときは回してから送る ----
+const rv=document.createElement('video'); rv.muted=true; rv.playsInline=true; rv.setAttribute('playsinline','');
+const rcv=document.createElement('canvas'); let rctx=null, rotTrack=null, rotOn=null;
+function ori(){ const o=(typeof window.orientation==='number')?window.orientation:((screen.orientation&&screen.orientation.angle)||0); return ((o%360)+360)%360; }
+function rotNeed(vw,vh){ const o=ori(); if(vh>vw) return o===180?-90:90; return o===90?180:0; }
+const rawTrack=()=>stream&&stream.getVideoTracks()[0];
+const curSend=()=>rotOn?rotTrack:rawTrack();
+let rotLast=0;
+function rotDraw(){ rotLast=performance.now(); if(rotOn){ const vw=rv.videoWidth, vh=rv.videoHeight; if(vw&&vh){ const d=rotNeed(vw,vh), sw=d%180?vh:vw, sh=d%180?vw:vh;
+    if(rcv.width!==sw||rcv.height!==sh){ rcv.width=sw; rcv.height=sh; } rctx.setTransform(1,0,0,1,0,0); rctx.translate(sw/2,sh/2); rctx.rotate(d*Math.PI/180); rctx.drawImage(rv,-vw/2,-vh/2,vw,vh); } }
+  if(rv.requestVideoFrameCallback) rv.requestVideoFrameCallback(rotDraw); else requestAnimationFrame(rotDraw); }
+async function evalRot(){ const vw=rv.videoWidth, vh=rv.videoHeight; if(!vw||!vh) return; const want=rotNeed(vw,vh)!==0; if(want===rotOn) return; rotOn=want;
+  if(want && !rotTrack){ rctx=rcv.getContext('2d'); rcv.width=1920; rcv.height=1080; rotTrack=rcv.captureStream(24).getVideoTracks()[0]; rotDraw(); }
+  const t=curSend(); if(!t) return; $('v').srcObject=new MediaStream([t]); $('v').play().catch(()=>{});
+  const sd=pc && pc.getSenders().find(x=>x.track && x.track.kind==='video'); if(sd){ try{ await sd.replaceTrack(t); }catch(e){} } }
+setInterval(()=>{ evalRot(); if(rotTrack && performance.now()-rotLast>1500) rotDraw(); }, 500); window.addEventListener('orientationchange', ()=>setTimeout(evalRot, 300)); rv.addEventListener('resize', evalRot);
+// ---- 画面：Alien Lab で実際に出る範囲だけを、その比率で見せる（切り取り・はみ出しは Mac から届く）＋中央の十字 ----
+let CROP=[0,0,0,0];
+function lay(){ const v=$('v'), fw=v.videoWidth||1920, fh=v.videoHeight||1080, [l,t,r,b]=CROP, cw=Math.max(0.05,1-l-r), ch=Math.max(0.05,1-t-b), A=(fw*cw)/(fh*ch);
+  const W=innerWidth, H=innerHeight; let bw=Math.min(W, H*A), bh=bw/A; const B=$('box').style; B.width=bw+'px'; B.height=bh+'px'; B.left=(W-bw)/2+'px'; B.top=(H-bh)/2+'px';
+  const vw=bw/cw, vh=bh/ch, S=v.style; S.width=vw+'px'; S.height=vh+'px'; S.left=(-l*vw)+'px'; S.top=(-t*vh)+'px'; }
+$('v').addEventListener('resize', lay); $('v').addEventListener('loadedmetadata', lay); window.addEventListener('resize', lay); setInterval(lay, 1000);
 function waitIce(p, ms){ return new Promise(res=>{ if(p.iceGatheringState==='complete') return res(); const t=setTimeout(res, ms); p.addEventListener('icegatheringstatechange', ()=>{ if(p.iceGatheringState==='complete'){ clearTimeout(t); res(); } }); }); }
 const CAMMODE = location.protocol==='https:' || location.hostname==='localhost';
 async function connect(){
@@ -81,9 +107,9 @@ async function connect(){
     if(!stream || !stream.active) await openCam();
     if(pc){ try{ pc.close(); }catch(e){} }
     const p=pc=new RTCPeerConnection({iceServers:[]});
-    const tr=stream.getVideoTracks()[0]; const snd=p.addTrack(tr, stream);
+    const tr=curSend()||stream.getVideoTracks()[0]; const snd=p.addTrack(tr, new MediaStream([tr]));
     try{ tr.contentHint='motion'; }catch(e){}
-    try{ const d=p.createDataChannel('al'); dc=d; d.onopen=()=>{ if(dc===d) sendInfo(); }; }catch(e){}
+    try{ const d=p.createDataChannel('al'); dc=d; d.onopen=()=>{ if(dc===d) sendInfo(); }; d.onmessage=m=>{ try{ const j=JSON.parse(m.data); if(Array.isArray(j.crop)){ CROP=j.crop.map(x=>Math.min(0.45,Math.max(0,+x||0))); lay(); } }catch(e){} }; }catch(e){}
 
     const off=await p.createOffer(); await p.setLocalDescription(off); await waitIce(p, 2500);
     const r=await fetch('/alien/cam/offer', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:ID+'~'+INST, nm:$('nm').value.trim().slice(0,30), sdp:p.localDescription.sdp})});
@@ -106,7 +132,7 @@ $('nm').addEventListener('change', ()=>{ LS('alcam.nm', $('nm').value.trim()); t
 $('pen').addEventListener('click', ()=>{ $('nm').focus(); $('nm').select(); });
 $('nm').addEventListener('keydown', e=>{ if(e.key==='Enter') $('nm').blur(); });
 $('flip').addEventListener('click', async e=>{ e.currentTarget.blur(); facing = facing==='environment'?'user':'environment'; LS('alcam.face', facing);
-  try{ await openCam(); const tr=stream.getVideoTracks()[0]; const s=pc && pc.getSenders().find(x=>x.track && x.track.kind==='video'); if(s) await s.replaceTrack(tr); else connect(); }catch(err){ connect(); } });
+  try{ await openCam(); const tr=curSend(); const s=pc && pc.getSenders().find(x=>x.track && x.track.kind==='video'); if(s && tr) await s.replaceTrack(tr); else connect(); }catch(err){ connect(); } });
 // 画面を消さない
 let wl=null; async function keepAwake(){ try{ if('wakeLock' in navigator && !wl){ wl=await navigator.wakeLock.request('screen'); wl.addEventListener('release', ()=>{ wl=null; }); } }catch(e){} }
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ keepAwake(); if(!pc || pc.connectionState!=='connected') connect(); } });
@@ -145,7 +171,7 @@ for(const [id,dir] of [['zmIn',1],['zmOut',-1]]){ const b=$(id); let t0=0;
   const up=()=>{ if(!t0) return; const quick=performance.now()-t0<250; t0=0; zHold=0; if(quick) setZoom(zGoal*(dir>0?1.25:0.8)); b.blur(); };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up); }
 $('lens').addEventListener('click', async e=>{ e.currentTarget.blur(); if(!lenses.length) return; const st=stream.getVideoTracks()[0].getSettings(); const i=lenses.findIndex(d=>d.deviceId===(st.deviceId||lensId)); const n=lenses[(i+1)%lenses.length]; lensId=n.deviceId; LS('alcam.lens', lensId);
-  try{ await openCam(); const tr=stream.getVideoTracks()[0]; const s=pc && pc.getSenders().find(x=>x.track && x.track.kind==='video'); if(s) await s.replaceTrack(tr); else connect(); }catch(err){ connect(); } });
+  try{ await openCam(); const tr=curSend(); const s=pc && pc.getSenders().find(x=>x.track && x.track.kind==='video'); if(s && tr) await s.replaceTrack(tr); else connect(); }catch(err){ connect(); } });
 // 2本指でズーム
 let pz=null; $('v').addEventListener('touchstart', e=>{ if(e.touches.length===2){ const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY); pz={d, z:zGoal}; } }, {passive:true});
 $('v').addEventListener('touchmove', e=>{ if(pz && e.touches.length===2){ e.preventDefault(); const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY); setZoom(pz.z*d/pz.d); } }, {passive:false});
