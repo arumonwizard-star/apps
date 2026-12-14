@@ -30,7 +30,7 @@ class Remote {
     this.S = { list: null, lv: 0, live: null, v: 0, frame: null, fv: 0, phones: new Map(), devs: new Map() };
     this.waitP = new Set(); this.relayPhones = 0;
   }
-  info() { if (!this.srv) return null; const port = this.srv.port; const lan = lanIPs(); const h = hostName(); const cp = this.camPort; return { ...this.srv, lan: lan.map((ip) => `http://${ip}:${port}`), offline: lan.some((ip) => /^192\.168\.2\./.test(ip)), cam: cp ? { url: h ? `https://${h}:${cp}/cam` : '', lan: lan.map((ip) => `https://${ip}:${cp}/cam`) } : null }; }
+  info() { if (!this.srv) return null; const port = this.srv.port; const lan = lanIPs(); const h = hostName(); const cp = this.camPort; return { ...this.srv, lan: lan.map((ip) => `http://${ip}:${port}`), offline: lan.some((ip) => /^192\.168\.2\./.test(ip)), cam: cp ? { url: h ? `http://${h}:${port}/alien/cam` : '', https: h ? `https://${h}:${cp}/alien/cam` : '', lan: lan.map((ip) => `http://${ip}:${port}/alien/cam`) } : null }; }
   phones() { if (this.mode === 'relay') return this.relayPhones; const now = Date.now(); for (const [k, t] of this.S.phones) if (now - t > 15000) this.S.phones.delete(k); return this.S.phones.size; }
   async start() {
     for (let i = 0; !this.closed; i++) {
@@ -48,11 +48,57 @@ class Remote {
   }
   close() { this.closed = true; try { this.server && this.server.close(); } catch {} try { this.camServer && this.camServer.close(); } catch {} }
   // スマホをカメラにする：ブラウザでカメラを使うには https が要るので、自分で作った証明書で受け付ける
-  certs() {
+  // 一度だけスマホに「このMacの認証の部品（CA）」を入れてもらえば、以後は警告なしでカメラが使える。
+  // CA は 10 年。Mac の名前と今の IP を載せた証明書をこの CA で作り、IP が変わったら作り直す（スマホ側はそのまま）
+  certs(force) {
     const dir = this.o.certDir && this.o.certDir(); if (!dir) return null;
-    const k = path.join(dir, 'cam-key.pem'), c = path.join(dir, 'cam-cert.pem');
-    try { if (!fs.existsSync(k) || !fs.existsSync(c)) { fs.mkdirSync(dir, { recursive: true }); execSync(`/usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -keyout "${k}" -out "${c}" -days 3650 -subj "/CN=Alien Lab"`, { stdio: 'ignore' }); } return { key: fs.readFileSync(k), cert: fs.readFileSync(c) }; }
-    catch (e) { this.o.log('カメラ用の証明書を作れず', e.message); return null; }
+    const P = (f) => path.join(dir, f), sh = (c) => execSync(c, { stdio: 'ignore', cwd: dir });
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      if (!fs.existsSync(P('ca-key.pem')) || !fs.existsSync(P('ca-cert.pem'))) {
+        fs.writeFileSync(P('ca.cnf'), '[req]\ndistinguished_name=dn\n[dn]\n[v3_ca]\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\n');
+        const nm = (hostName() || 'Mac').replace(/\.local$/, '').replace(/[^\w.-]/g, '');
+        sh(`/usr/bin/openssl req -x509 -new -nodes -newkey rsa:2048 -sha256 -days 3650 -keyout ca-key.pem -out ca-cert.pem -subj "/CN=Alien Lab ${nm}" -config ca.cnf -extensions v3_ca`);
+        try { fs.rmSync(P('leaf-cert.pem'), { force: true }); } catch {}
+      }
+      const host = hostName(), ips = lanIPs(); const want = [host, 'localhost', ...ips, '127.0.0.1', '192.168.2.1'].filter(Boolean);
+      let have = []; try { have = JSON.parse(fs.readFileSync(P('leaf.json'), 'utf8')); } catch {}
+      if (force || !fs.existsSync(P('leaf-cert.pem')) || want.some((x) => !have.includes(x))) {
+        const all = [...new Set([...have, ...want])].slice(-24);
+        const san = all.map((x) => (/^\d+\.\d+\.\d+\.\d+$/.test(x) ? 'IP:' : 'DNS:') + x).join(',');
+        fs.writeFileSync(P('leaf.cnf'), `basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=${san}\n`);
+        sh(`/usr/bin/openssl req -new -nodes -newkey rsa:2048 -sha256 -keyout leaf-key.pem -out leaf.csr -subj "/CN=${host || 'alien-lab'}"`);
+        sh(`/usr/bin/openssl x509 -req -sha256 -days 800 -in leaf.csr -CA ca-cert.pem -CAkey ca-key.pem -CAcreateserial -out leaf-cert.pem -extfile leaf.cnf`);
+        fs.writeFileSync(P('leaf.json'), JSON.stringify(all)); this.o.log('カメラ用の証明書を作成', all.join(' '));
+      }
+      return { key: fs.readFileSync(P('leaf-key.pem')), cert: fs.readFileSync(P('leaf-cert.pem')) + fs.readFileSync(P('ca-cert.pem')) };
+    } catch (e) { this.o.log('カメラ用の証明書を作れず', e.message); return null; }
+  }
+  caDer() { try { const pem = fs.readFileSync(path.join(this.o.certDir(), 'ca-cert.pem'), 'utf8'); return Buffer.from(pem.replace(/-----[^-]+-----|\s/g, ''), 'base64'); } catch { return null; } }
+  mobileconfig() {
+    const der = this.caDer(); if (!der) return null; const uid = () => require('crypto').randomUUID().toUpperCase();
+    const b64 = der.toString('base64').replace(/(.{64})/g, '$1\n');
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>PayloadContent</key><array><dict>
+<key>PayloadCertificateFileName</key><string>AlienLab.cer</string>
+<key>PayloadContent</key><data>
+${b64}
+</data>
+<key>PayloadDisplayName</key><string>Alien Lab カメラ</string>
+<key>PayloadIdentifier</key><string>jp.yuito.alienlab.cam.ca</string>
+<key>PayloadType</key><string>com.apple.security.root</string>
+<key>PayloadUUID</key><string>${uid()}</string>
+<key>PayloadVersion</key><integer>1</integer>
+</dict></array>
+<key>PayloadDisplayName</key><string>Alien Lab カメラ</string>
+<key>PayloadIdentifier</key><string>jp.yuito.alienlab.cam</string>
+<key>PayloadRemovalDisallowed</key><false/>
+<key>PayloadType</key><string>Configuration</string>
+<key>PayloadUUID</key><string>${uid()}</string>
+<key>PayloadVersion</key><integer>1</integer>
+</dict></plist>`;
   }
   startCam() {
     const kc = this.certs(); if (!kc) return;
@@ -62,11 +108,13 @@ class Remote {
       srv.once('error', () => tryPort(i + 1));
       srv.listen(ports[i], '0.0.0.0', () => { this.camServer = srv; this.camPort = ports[i]; this.o.log('スマホカメラ: 受付', ports[i]); }); };
     tryPort(0);
+    let ipk = lanIPs().join(','); setInterval(() => { const k = lanIPs().join(','); if (k === ipk || !this.camServer) return; ipk = k; const kc2 = this.certs(); if (kc2) { try { this.camServer.setSecureContext(kc2); } catch {} } }, 15000);
   }
   async handleCam(q, s) {
     const u = new URL(q.url, 'https://x'), p = u.pathname;
     s.setHeader('Cache-Control', 'no-store');
     const body = async () => { const ch = []; let n = 0; for await (const d of q) { n += d.length; if (n > 2e5) break; ch.push(d); } try { return JSON.parse(Buffer.concat(ch).toString()); } catch { return {}; } };
+    if (p === '/alien/cam/ping') { s.setHeader('Access-Control-Allow-Origin', '*'); s.writeHead(200, { 'Content-Type': 'text/plain' }); s.end('ok'); return; }
     if (p === '/alien/cam/offer' && q.method === 'POST') {
       const j = await body(); if (typeof j.sdp !== 'string' || typeof j.id !== 'string') { s.writeHead(400).end(); return; }
       try { const a = await this.o.onCamOffer({ id: j.id.slice(0, 40), nm: String(j.nm || '').slice(0, 30), sdp: j.sdp.slice(0, 1.5e5), ip: (q.socket.remoteAddress || '').replace(/^::ffff:/, '') });
@@ -126,6 +174,10 @@ class Remote {
     if (q.method === 'OPTIONS') { s.setHeader('Access-Control-Allow-Headers', 'Content-Type'); s.writeHead(204).end(); return; }
     const json = (o) => { s.writeHead(200, { 'Content-Type': 'application/json' }); s.end(JSON.stringify(o)); };
     const S = this.S;
+    if (['/cam', '/alien/cam', '/alien/cam/'].includes(p)) { try { const b = fs.readFileSync(path.join(this.o.uiDir(), 'cam.html')); s.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); s.end(b); } catch { s.writeHead(404).end(); } return; }
+    if (p === '/alien/cam/info') return json({ port: this.camPort || 0, host: hostName() });
+    if (p === '/alien/cam/AlienLab.mobileconfig') { const m = this.mobileconfig(); if (!m) { s.writeHead(404).end(); return; } s.writeHead(200, { 'Content-Type': 'application/x-apple-aspen-config', 'Content-Disposition': 'attachment; filename="AlienLab.mobileconfig"' }); s.end(m); return; }
+    if (p === '/alien/cam/AlienLab.crt') { const d = this.caDer(); if (!d) { s.writeHead(404).end(); return; } s.writeHead(200, { 'Content-Type': 'application/x-x509-ca-cert', 'Content-Disposition': 'attachment; filename="AlienLab.crt"' }); s.end(d); return; }
     if (p === '/alien/api/poll') {
       const id = (u.searchParams.get('id') || 'x').slice(0, 40); S.phones.set(id, Date.now()); S.devs.set(id, { id, nm: (u.searchParams.get('nm') || '').slice(0, 40), md: (u.searchParams.get('md') || '').slice(0, 40) });
       const reply = () => { S.phones.set(id, Date.now()); const o = { v: S.v, lv: S.lv, fv: S.fv, mac: true, live: S.live }; if (String(S.lv) !== u.searchParams.get('lv')) o.list = S.list; json(o); };

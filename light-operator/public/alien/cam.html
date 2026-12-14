@@ -19,12 +19,27 @@ video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;backgroun
 .bt:active{background:rgba(255,255,255,.3)}
 .live{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);font-size:12px;font-weight:800;letter-spacing:.08em;padding:4px 8px;border-radius:5px;background:#e5484d;display:none}
 .live.on{display:block}
+.setup{position:fixed;inset:0;background:#111;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:28px;box-sizing:border-box}
+.setup[hidden]{display:none}.setup .st{font-size:22px}.setup ol{margin:0;padding-left:1.4em;font-size:16px;line-height:1.5;color:#ddd}.setup li{margin:14px 0}
+.setup a.big{display:inline-block;background:#4a9eff;color:#fff;text-decoration:none;font-weight:700;padding:12px 18px;border-radius:12px}
+.setup a.small{color:#8a8a90;font-size:13px;align-self:center}
+.spin{width:22px;height:22px;border:3px solid #333;border-top-color:#4a9eff;border-radius:50%;animation:sp 1s linear infinite;align-self:center}@keyframes sp{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
 <video id="v" autoplay playsinline muted></video>
 <div class="bar"><span class="dot" id="dot"></span><input id="nm" autocomplete="off" enterkeyhint="done"><button class="bt" id="flip" aria-label="切り替え"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><path d="M9 13a3 3 0 0 1 5.6-1.5M15 13a3 3 0 0 1-5.6 1.5"/><path d="M14.5 9.5v2h-2M9.5 16.5v-2h2"/></svg></button></div>
 <div class="live" id="live">LIVE</div>
+<div id="setup" class="setup" hidden>
+  <div class="st"><b>Alien カメラ</b></div>
+  <ol>
+    <li><a id="getCA" class="big" href="#">部品を入れる</a></li>
+    <li id="s2i">設定 → ダウンロード済みのプロファイル → インストール</li>
+    <li id="s3i">設定 → 一般 → 情報 → 証明書信頼設定 → Alien Lab をオン</li>
+  </ol>
+  <div class="spin" id="spin"></div>
+  <a id="skip" class="small" href="#">このまま進む</a>
+</div>
 <script>
 const $=id=>document.getElementById(id);
 const LS=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){} return null; };
@@ -40,8 +55,9 @@ async function openCam(){
   $('v').style.transform = facing==='user' ? 'scaleX(-1)' : '';
 }
 function waitIce(p, ms){ return new Promise(res=>{ if(p.iceGatheringState==='complete') return res(); const t=setTimeout(res, ms); p.addEventListener('icegatheringstatechange', ()=>{ if(p.iceGatheringState==='complete'){ clearTimeout(t); res(); } }); }); }
+const CAMMODE = location.protocol==='https:' || location.hostname==='localhost';
 async function connect(){
-  if(busy) return; busy=true; clearTimeout(retryT); setDot('wait');
+  if(busy || !CAMMODE) return; busy=true; clearTimeout(retryT); setDot('wait');
   try{
     if(!stream || !stream.active) await openCam();
     if(pc){ try{ pc.close(); }catch(e){} }
@@ -71,7 +87,20 @@ document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ keepAw
 document.addEventListener('touchend', keepAwake, {passive:true});
 // 定期点検：つながっていなければ繋ぎ直す
 setInterval(()=>{ if(!busy && (!pc || !['connected','connecting','new'].includes(pc.connectionState))) connect(); if(stream && !stream.active) connect(); }, 4000);
-keepAwake(); connect();
+async function setupFirst(){
+  // http で開かれたら：このスマホがもう Mac を信頼しているか確かめ、信頼していればすぐ https のカメラへ
+  let port=0; try{ port=(await (await fetch('/alien/cam/info',{cache:'no-store'})).json()).port; }catch(e){}
+  if(!port){ $('setup').hidden=false; return; }
+  const H=location.hostname, target=`https://${H}:${port}/alien/cam`;
+  const trusted=async()=>{ try{ const r=await fetch(`https://${H}:${port}/alien/cam/ping?t=${Date.now()}`,{cache:'no-store'}); return r.ok; }catch(e){ return false; } };
+  if(await trusted()){ location.replace(target); return; }
+  const android=/Android/.test(navigator.userAgent);
+  $('getCA').href = android ? '/alien/cam/AlienLab.crt' : '/alien/cam/AlienLab.mobileconfig';
+  if(android){ $('s2i').textContent='ダウンロードした AlienLab.crt を開いて、名前を付けて OK'; $('s3i').hidden=true; }
+  $('skip').href=target; $('setup').hidden=false;
+  setInterval(async()=>{ if(await trusted()) location.replace(target); }, 2000);
+}
+if(!CAMMODE) setupFirst(); else { keepAwake(); connect(); }
 </script>
 </body>
 </html>
