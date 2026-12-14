@@ -18,7 +18,7 @@ video::-webkit-media-controls,video::-webkit-media-controls-start-playback-butto
 .dot{width:12px;height:12px;border-radius:50%;background:#e5484d;flex:none;box-shadow:0 0 8px currentColor}
 .dot.on{background:#3ec36b}.dot.wait{background:#e8b13a}
 #nm{flex:1;min-width:0;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 8px rgba(0,0,0,.6);-webkit-user-select:none;user-select:none;font:inherit;font-size:17px;font-weight:700;color:#fff;background:transparent;border:0;outline:0;padding:4px 0}
-#nm:focus{border-bottom:1px solid #666}#pen{flex:none;margin:0 10px 0 -4px;cursor:pointer}
+#nm:focus{border-bottom:1px solid #666}
 .bt{flex:none;width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.16);color:#fff;display:flex;align-items:center;justify-content:center}
 .bt:active{background:rgba(255,255,255,.3)}
 .live{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);font-size:12px;font-weight:800;letter-spacing:.08em;padding:4px 8px;border-radius:5px;background:#e5484d;display:none}
@@ -39,7 +39,7 @@ video::-webkit-media-controls,video::-webkit-media-controls-start-playback-butto
 <body>
 <div id="app">
 <div id="box"><video id="v" autoplay playsinline muted></video><i id="gx"></i><i id="gy"></i></div>
-<div class="bar"><span class="dot" id="dot"></span><input id="nm" autocomplete="off" enterkeyhint="done" readonly><svg id="pen" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><button class="bt" id="flip" aria-label="切り替え"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><path d="M9 13a3 3 0 0 1 5.6-1.5M15 13a3 3 0 0 1-5.6 1.5"/><path d="M14.5 9.5v2h-2M9.5 16.5v-2h2"/></svg></button></div>
+<div class="bar"><span class="dot" id="dot"></span><input id="nm" autocomplete="off" enterkeyhint="done" readonly><button class="bt" id="flip" aria-label="切り替え"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><path d="M9 13a3 3 0 0 1 5.6-1.5M15 13a3 3 0 0 1-5.6 1.5"/><path d="M14.5 9.5v2h-2M9.5 16.5v-2h2"/></svg></button></div>
 <div class="live" id="live">LIVE</div>
 <div class="zm fc" id="fc" hidden><button class="bt" id="fcN">−</button><span id="fcV">AF</span><button class="bt" id="fcF">＋</button></div>
 <div class="zm" id="zm" hidden><button class="bt" id="zmOut">−</button><span id="zmV">1.0×</span><button class="bt" id="zmIn">＋</button></div>
@@ -155,11 +155,11 @@ async function findMac(){ try{ const j=await (await fetch('/api/find?id='+encode
 function later(ms, onlyIfNot){ clearTimeout(retryT); retryT=setTimeout(()=>{ if(onlyIfNot && pc && pc.connectionState==='connected') return; connect(); }, ms); }
 // Mac が名前を受け取れるよう、変えたら繋ぎ直す
 $('nm').addEventListener('change', ()=>{ LS('alcam.nm', $('nm').value.trim()); try{ if(parent!==window) parent.postMessage({alcam:{nm:$('nm').value.trim()}}, '*'); }catch(e){} $('nm').blur(); if(dc && dc.readyState==='open') sendInfo(); else connect(); });
-// 名前は長押し（0.8秒）したときだけ書き換えられる（本番中にうっかり触っても変わらない）
+// 名前は名前そのものを長押し（0.8秒）したときだけ書き換えられる（ボタンは置かない）（本番中にうっかり触っても変わらない）
 (function(){ let t=0; const nm=$('nm');
   const arm=e=>{ if(!nm.readOnly) return; clearTimeout(t); t=setTimeout(()=>{ nm.readOnly=false; nm.style.userSelect='text'; nm.focus(); nm.select(); try{ navigator.vibrate&&navigator.vibrate(15); }catch(_){} }, 800); };
   const cancel=()=>clearTimeout(t);
-  [nm, $('pen')].forEach(el=>{ el.addEventListener('pointerdown', arm); ['pointerup','pointerleave','pointercancel'].forEach(k=>el.addEventListener(k, cancel)); el.addEventListener('contextmenu', e=>e.preventDefault()); });
+  [nm].forEach(el=>{ el.addEventListener('pointerdown', arm); ['pointerup','pointerleave','pointercancel'].forEach(k=>el.addEventListener(k, cancel)); el.addEventListener('contextmenu', e=>e.preventDefault()); });
   nm.addEventListener('blur', ()=>{ nm.readOnly=true; nm.style.userSelect=''; }); })();
 $('nm').addEventListener('keydown', e=>{ if(e.key==='Enter') $('nm').blur(); });
 $('flip').addEventListener('click', async e=>{ e.currentTarget.blur(); facing = facing==='environment'?'user':'environment'; LS('alcam.face', facing);
