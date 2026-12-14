@@ -164,6 +164,8 @@ button{font:inherit;color:inherit}
 .hkcap{min-width:70px;text-align:center;cursor:pointer}
 .hkcap.wait{border-color:#e8c53a;color:#e8c53a}
 .row .hk{margin-left:8px;font-size:11.4px;color:#cde;border:1px solid #556;border-radius:3px;padding:0 4px;flex:none;line-height:14px}
+.hk.only{background:#ffb020;color:#1a1000!important;border-color:#ffb020!important;font-weight:800}
+.row.hko{background-image:repeating-linear-gradient(135deg,rgba(255,176,32,.13) 0 7px,transparent 7px 14px);box-shadow:inset 3px 0 0 #ffb020}.row.hko .nm{color:#ffd27a}
 .row .ty{justify-content:center;padding:0;color:#d6d6d6}
 .row .ty svg{width:16px;height:16px}
 .row .nm{gap:4px}
@@ -768,8 +770,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.31';
-const BUILT_AT = 1797243482000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.32';
+const BUILT_AT = 1797243764000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -908,7 +910,7 @@ const DEFAULTS = {slot:null,type:'memo',number:'',targetList:'',sndCat:'',sndNo:
   fadeCurve:'smooth',fadeFxOn:false,animOn:false,animIn:'fade',animInDur:0.6,animOut:'fade',animOutDur:0.6,animInDir:'l',animOutDir:'l',animEase:'out',
   tcOn:false,tcTime:'01:00:00:00',tcStart:'01:00:00:00',tcRate:30,tcPort:'',
   output:0,
-  hotkey:'',wallOn:false,wallTime:'19:00:00',surface:'',
+  hotkey:'',hkOnly:false,wallOn:false,wallTime:'19:00:00',surface:'',
   phoneTarget:'all',phoneAction:'color',phoneColor:'#ffffff',phoneText:'',phoneFile:'',phoneBright:100,blinkHz:4,vibeMs:500,vibePat:'buzz',vibeN:2};
 function defMap(){ return {x:0,y:0,rot:0,rotX:0,rotY:0,z:0,scale:100,sx:100,sy:100,crop:[0,0,0,0],dist:[[0,0],[0,0],[0,0],[0,0]],mesh:{on:false,cols:3,rows:3,pts:[]},soft:{l:0,r:0,t:0,b:0,gamma:2.2}}; }
 const cloneMap = (m) => JSON.parse(JSON.stringify(m));
@@ -1350,12 +1352,14 @@ function go(){
   ac();
   const tn=performance.now(); if(tn-lastGo < (settings.goGuard??300)){ log('GO 連打をガード'); return; } lastGo=tn;
   const c = find(playhead); if(!c) return;
+  if(c.hkOnly && c.hotkey){ log(`GO しない（ホットキー専用）: ${cueLabel(c)}`); toast(`⌨ ${c.hotkey}`, true); return; } // ホットキー専用のキューは GO（スペース）では出さない
   const b=$('go'); b.classList.add('flash'); setTimeout(()=>b.classList.remove('flash'),120);
   if(panicT0!=null) hardStop();
   const gl0=goListId; fire(c, true);
   if(goListId!==gl0){ render(); scrollToSel(); return; } // リスト切り替えキュー：新しいリストの位置を残す
   let nx = sequenceAfter(c.id), cur=c;
   while(nx && cur.cont!=='none'){ cur=nx; nx=sequenceAfter(nx.id); }
+  while(nx && nx.hkOnly && nx.hotkey) nx=sequenceAfter(nx.id); // ホットキー専用は飛ばして次へ
   playhead = nx ? nx.id : null; if(nx && !isCart()) selected=nx.id;
   render(); scrollToSel();
 }
@@ -2604,14 +2608,14 @@ function rowHTML({c,d}){
   const ind = d ? `<span style="width:${d*16}px;flex:none"></span>` : '';
   const tgtTxt = targetText(c);
   const selC=selected&&selected!==c.id?find(selected):null, isTg=selC&&HAS_TARGET_CUE.has(selC.type)&&tgt(selC)===c, isCt=selC&&HAS_TARGET_CUE.has(c.type)&&tgt(c)===selC;
-  return `<div class="row${pickTgt&&pickOK(c)?' cand':''}${c.children?' grp':''}${c.children&&c.collapsed?' stk':''}${isSel?' sel':''}${isPh?' ph':''}${isTg?' istgt':''}${isCt?' isctl':''}${c.armed?'':' disarmed'}${c.color?' colored':''}${multi.has(c.id)&&!isSel?' multi':''}" data-id="${c.id}" draggable="${mode==='edit'&&!c.locked}"${c.color?` style="background:${hexA(c.color,.38)};--rc:${hexA(c.color,.62)}"`:''}>
+  return `<div class="row${pickTgt&&pickOK(c)?' cand':''}${c.children?' grp':''}${c.children&&c.collapsed?' stk':''}${isSel?' sel':''}${isPh?' ph':''}${isTg?' istgt':''}${isCt?' isctl':''}${c.armed?'':' disarmed'}${c.hkOnly&&c.hotkey?' hko':''}${c.color?' colored':''}${multi.has(c.id)&&!isSel?' multi':''}" data-id="${c.id}" draggable="${mode==='edit'&&!c.locked}"${c.color?` style="background:${hexA(c.color,.38)};--rc:${hexA(c.color,.62)}"`:''}>
     <div class="phm">${isPh?ARROW:''}${c.color?`<span class="colorbar" style="background:${c.color}"></span>`:''}</div>
     <div class="st" data-st>${baseStatus(c)}</div>
     <div class="ty">${ICON[c.type]||''}</div>
     <div class="num" data-edit="number">${esc(c.number)}</div>
     <div class="num sn${c.sndCat?' has':''}" data-edit="snd">${esc(sndLabel(c))}</div>
     <div class="num pg" data-edit="pg">${c.page?'P'+esc(c.page):''}</div>
-    <div class="nm" data-edit="name">${ind}<span style="overflow:hidden;text-overflow:ellipsis">${esc(dispName(c))}</span>${c.hotkey?`<span class="hk" title="Hotkey">${esc(c.hotkey)}</span>`:''}${c.wallOn?`<span class="hk" title="Wall Clock">⏰ ${esc(c.wallTime)}</span>`:''}${(()=>{ const n=(c.vfx||[]).filter(f=>f.on!==false).length+(c.afx||[]).filter(f=>f.on!==false).length; return n?`<span class="hk" title="Effects">fx ${n}</span>`:''; })()}${c.midiTrig?`<span class="hk" title="MIDI Trigger">MIDI</span>`:''}${c.tcOn?`<span class="hk" title="Timecode Trigger">TC ${esc(c.tcTime)}</span>`:''}${c.locked?'<span class="lk" title="ロック中">🔒</span>':''}${disc?`<span style="flex:1"></span>${disc.replace('class="disc"','class="disc dr"')}`:''}</div>
+    <div class="nm" data-edit="name">${ind}<span style="overflow:hidden;text-overflow:ellipsis">${esc(dispName(c))}</span>${c.hotkey?`<span class="hk${c.hkOnly?' only':''}" title="Hotkey">${c.hkOnly?'⌨ ':''}${esc(c.hotkey)}</span>`:''}${c.wallOn?`<span class="hk" title="Wall Clock">⏰ ${esc(c.wallTime)}</span>`:''}${(()=>{ const n=(c.vfx||[]).filter(f=>f.on!==false).length+(c.afx||[]).filter(f=>f.on!==false).length; return n?`<span class="hk" title="Effects">fx ${n}</span>`:''; })()}${c.midiTrig?`<span class="hk" title="MIDI Trigger">MIDI</span>`:''}${c.tcOn?`<span class="hk" title="Timecode Trigger">TC ${esc(c.tcTime)}</span>`:''}${c.locked?'<span class="lk" title="ロック中">🔒</span>':''}${disc?`<span style="flex:1"></span>${disc.replace('class="disc"','class="disc dr"')}`:''}</div>
     <div class="tgt${bad?' bad':''}" title="${esc(problem(c)||'')}">${esc(tgtTxt) || (bad?"✕":"")}</div>
     <div class="r t${c.preWait?'':' zero'}" data-pre data-edit="preWait">${fmt(c.preWait)}</div>
     <div class="r t${dur?'':' zero'}" data-act${actEditable(c)?' data-edit="action"':''}>${fmt(dur)}</div>
@@ -2627,7 +2631,7 @@ function cellHTML(slot){
   const bad=problem(c), dur=actDur(c);
   return `<div class="cell${c.id===selected?' sel':''}" data-id="${c.id}" data-slot="${slot}" draggable="${mode==='edit'}" style="${c.color?`background:linear-gradient(${c.color}33,#2a2a2a 70%)`:''}">
     ${c.color?`<span class="cc" style="background:${c.color}"></span>`:''}
-    <div class="ctop">${ICON[c.type]||''}<span>${esc(c.number)}</span>${c.hotkey?`<span class="hk" style="margin-left:4px">${esc(c.hotkey)}</span>`:''}<button class="cgo" data-cgo="${c.id}" title="発火 / 停止">▶</button></div>
+    <div class="ctop">${ICON[c.type]||''}<span>${esc(c.number)}</span>${c.hotkey?`<span class="hk${c.hkOnly?' only':''}" style="margin-left:4px">${c.hkOnly?'⌨ ':''}${esc(c.hotkey)}</span>`:''}<button class="cgo" data-cgo="${c.id}" title="発火 / 停止">▶</button></div>
     <div class="cname">${esc(c.name||TYPE_NAME[c.type])}</div>
     <div class="ctime" data-ctime>${isFinite(dur)&&dur>0?fmt(dur):''}</div>
     ${bad?`<span class="bad" title="${esc(bad)}">${ST_BAD}</span>`:''}<span class="cprog" data-cprog></span></div>`;
@@ -2970,6 +2974,7 @@ function tabBody(c, tab){
   if(tab==='Triggers'){
     return `<div class="grid2"><div>
       ${field('キー', `<button class="in hkcap${hkCapture===c.id?' wait':''}" id="hkCap">${hkCapture===c.id?'⌨ …':(esc(c.hotkey)||'—')}</button><button class="btn" id="hkTest">テスト</button>`)}
+      ${field('', chk('hkOnly', !!c.hkOnly, 'ホットキー専用（GOでは進まない）'))}
       ${field('', chk('wallOn', c.wallOn, '時刻') + inp('wallTime', c.wallTime, 'in time') + '')}
       ${field('MIDI', `<button class="btn${learnFor==='cue:'+c.id?' learn':''}" id="midiLearnTrig">${learnFor==='cue:'+c.id?'MIDI …':'MIDI学習'}</button><span class="small">${c.midiTrig?esc(midiTrigLabel(c.midiTrig)):'未設定'}</span>${c.midiTrig?'<button class="btn" id="midiTrigClear">解除</button>':''}`)}
       ${field('TC', chk('tcOn', c.tcOn, '') + inp('tcTime', c.tcTime, 'in time') + '')}
