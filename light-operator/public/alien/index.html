@@ -764,8 +764,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.17';
-const BUILT_AT = 1797224473000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.18';
+const BUILT_AT = 1797225871000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -829,6 +829,8 @@ const VFX = {
   shadow:  {name:'Drop Shadow', ja:'ドロップシャドウ', cat:'Stylize', pv:'drop-shadow(0 4px 4px #000)', ps:[{k:'distance',l:'Distance',min:0,max:80,step:1,def:12,u:'px'},{k:'blur',l:'Blur',min:0,max:80,step:1,def:16,u:'px'},{k:'opacity',l:'Opacity',min:0,max:100,step:1,def:70,u:'%'}]},
   wave:    {name:'Underwater', ja:'ゆらぎ・歪み', cat:'Distortion', pv:'blur(1px) hue-rotate(20deg)', ps:[{k:'amount',l:'Amount',min:0,max:200,step:1,def:30},{k:'scale',l:'Scale',min:1,max:100,step:1,def:20}]},
   keyer:   {name:'Keyer', ja:'クロマキー', cat:'Keying', pv:'', icon:'◩', ps:[{k:'key',l:'Key Color',t:'select',o:{green:'グリーン',blue:'ブルー'},def:'green'},{k:'strength',l:'Strength',min:0,max:100,step:1,def:60,u:'%'}]},
+  splash:  {name:'Color Splash', ja:'一色だけ残す（他は白黒）', cat:'Color', pv:'grayscale(.8) contrast(1.1)', ps:[{k:'color',l:'Color',t:'color',def:'#e02020'},{k:'range',l:'Range',min:0,max:100,step:1,def:20,u:'%'},{k:'amount',l:'Amount',min:0,max:200,step:1,def:100,u:'%'}]},
+  fisheye: {name:'Fisheye', ja:'魚眼', cat:'Distortion', pv:'', icon:'◉', ps:[{k:'strength',l:'Strength',min:-100,max:100,step:1,def:50,u:'%'},{k:'cx',l:'Center X',min:0,max:100,step:1,def:50,u:'%'},{k:'cy',l:'Center Y',min:0,max:100,step:1,def:50,u:'%'}]},
   luma:    {name:'Luma Keyer', ja:'ルマキー', cat:'Keying', pv:'grayscale(1) contrast(3)', ps:[{k:'threshold',l:'Threshold',min:0,max:100,step:1,def:20,u:'%'},{k:'softness',l:'Softness',min:1,max:100,step:1,def:20,u:'%'},{k:'invert',l:'Invert',t:'check',def:false}]},
 };
 const AFX = {
@@ -890,7 +892,7 @@ const DEFAULTS = {slot:null,type:'memo',number:'',targetList:'',sndCat:'',sndNo:
   loop:1,rate:1,startOff:0,endOff:0,fadeIn:0,fadeOut:0,holdLast:true,volume:0,lvL:0,lvR:0,inL:0,inR:0,xpL:0,xpR:0,trim:0,env:[],muM:false,muL:false,muR:false,soL:false,soR:false,gang:false,blend:'normal',frameColor:'',
   posX:0,posY:0,scale:1,rotation:0,opacity:100,layer:0,
   text:'',fontSize:120,textColor:'#ffffff',
-  fadeVolOn:true,fadeVol:-60,fadeOpOn:true,fadeOp:0,stopWhenDone:false,fadeGeoOn:false,fadeX:0,fadeY:0,fadeScale:100,fadeRot:0,
+  fadeVolOn:true,fadeVol:-60,fadeOpOn:true,fadeOp:0,stopWhenDone:false,fadeGeoOn:false,fadeRateOn:false,fadeRate:'0.5',fadeFishOn:false,fadeFish:0,fadeX:0,fadeY:0,fadeScale:100,fadeRot:0,
   pan:0,eqLow:0,eqMid:0,eqHigh:0,compOn:false,compThresh:-24,compRatio:4,delayMix:0,delayTime:0.35,delayFb:0.35,revMix:0,revSize:2,
   fxBlur:0,fxBright:100,fxContrast:100,fxSat:100,fxHue:0,fxGray:0,fxInvert:0,
   fontFamily:'sans',fontWeight:700,letterSpacing:0,lineHeight:1.25,align:'center',strokeW:0,strokeColor:'#000000',shadow:false,bgOn:false,bgColor:'#000000',bgOpacity:60,
@@ -1373,7 +1375,7 @@ function beginAction(r, t){
     case 'fade': {
       const tc0=tgt(c), tc=tc0&&FADEABLE.has(tc0.type)?tc0:null; const trs = tc ? runsUnder(tc).filter(x=>x.player) : [];
       if(!trs.length) log(`Fade: 対象が再生されていません（${tc0?cueLabel(tc0):'対象未設定'}）`);
-      r.fade = trs.map(tr=>({tr, v0:tr.player.level, o0:tr.player.opacity, g0:cloneMap(tr.player.mapOv||cueMap(tr.cue))}));
+      r.fade = trs.map(tr=>({tr, v0:tr.player.level, o0:tr.player.opacity, g0:cloneMap(tr.player.mapOv||cueMap(tr.cue)), rt0:tr.player.slow?tr.player.slow.rate:1, fi0:fishNow(tr.cue, tr.player)}));
       break; }
     case 'start': { const tc=tgt(c); if(tc) fire(tc,false); break; }
     case 'stop': { const tc=tgt(c); { const rs=tc?runsUnder(tc,true):[]; log(`Stop → ${tc?cueLabel(tc)+'（'+(listOf(tc.id)?.name||'')+'）':'対象なし'}：再生中 ${rs.length}`); } if(tc){ runsUnder(tc,true).forEach(x=>stopSoft(x,c)); pending=pending.filter(q=>{ const x=find(q.id); return !(x && (x===tc || isDesc(tc,x))); }); } break; }
@@ -1601,12 +1603,18 @@ function softMask(S,w,h){ if(!(S.l||S.r||S.t||S.b)) return 'none'; const g=Math.
 /* ---- Mesh Warp (WebGL) ---- */
 const MESH_RES=40;
 const HSL_BANDS=[['red','赤',0],['orange','オレンジ',30],['yellow','黄',60],['green','緑',120],['aqua','水色',180],['blue','青',240],['purple','紫',275],['magenta','マゼンタ',315]].map(([k,l,h])=>[k,h,l]);
+function hexHue(hex){ const n=parseInt(String(hex||'#ff0000').slice(1),16), r=(n>>16&255)/255, g=(n>>8&255)/255, b=(n&255)/255, mx=Math.max(r,g,b), mn=Math.min(r,g,b), d=mx-mn; if(d<1e-5) return 0;
+  let h = mx===r ? (g-b)/d+(g<b?6:0) : mx===g ? (b-r)/d+2 : (r-g)/d+4; return h/6; }
+function splashFx(c){ const f=(c?effVfx(c):[]).find(f=>f.on&&f.type==='splash'); if(!f) return null; return {hue:hexHue(f.p.color), w:(+f.p.range||0)/100*0.25, g:(+f.p.amount||0)/100}; }
+function fishFx(c, p){ const f=(c?effVfx(c):[]).find(f=>f.on&&f.type==='fisheye'); const ov=p&&p.fishOv!=null?p.fishOv:null; if(!f && !ov) return null;
+  const s=ov!=null?ov:(+f.p.strength||0)/100; if(!s) return null; return {s, cx:f?(+f.p.cx)/100:0.5, cy:f?(+f.p.cy)/100:0.5}; }
+function fishNow(c, p){ if(p && p.fishOv!=null) return p.fishOv; const f=(c?effVfx(c):[]).find(f=>f.on&&f.type==='fisheye'); return f?(+f.p.strength||0)/100:0; }
 function hslFx(c){ return (c?effVfx(c):[]).find(f=>f.on&&f.type==='hsl'&&HSL_BANDS.some(([k])=>(+f.p[k+'H']||0)||(+f.p[k+'S']||0)||(+f.p[k+'L']||0))) || null; }
 function makeGL(p){
   const cv=document.createElement('canvas'); cv.style.display='block'; const gl=cv.getContext('webgl',{premultipliedAlpha:false,alpha:true}); if(!gl){ log('WebGL が使えないため Mesh Warp を表示できません'); toast('✕ WebGL', true); return null; }
   const sh=(t,src)=>{ const o=gl.createShader(t); gl.shaderSource(o,src); gl.compileShader(o); return o; };
   const pr=gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER,'attribute vec2 aP;attribute vec2 aU;uniform vec2 uS;varying vec2 v;void main(){vec2 c=aP/uS*2.0-1.0;gl_Position=vec4(c.x,-c.y,0,1);v=aU;}'));
-  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec2 v;uniform sampler2D t;uniform float uOn;uniform vec3 uB[8];uniform float uC[8];\nvec3 rgb2hsl(vec3 c){float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),l=(mx+mn)*0.5,d=mx-mn,h=0.0,s=0.0;if(d>0.00001){s=l>0.5?d/(2.0-mx-mn):d/(mx+mn);if(mx==c.r)h=(c.g-c.b)/d+(c.g<c.b?6.0:0.0);else if(mx==c.g)h=(c.b-c.r)/d+2.0;else h=(c.r-c.g)/d+4.0;h/=6.0;}return vec3(h,s,l);}\nfloat h2r(float p,float q,float t){if(t<0.0)t+=1.0;if(t>1.0)t-=1.0;if(t<1.0/6.0)return p+(q-p)*6.0*t;if(t<0.5)return q;if(t<2.0/3.0)return p+(q-p)*(2.0/3.0-t)*6.0;return p;}\nvec3 hsl2rgb(vec3 c){if(c.y<=0.0)return vec3(c.z);float q=c.z<0.5?c.z*(1.0+c.y):c.z+c.y-c.z*c.y,p=2.0*c.z-q;return vec3(h2r(p,q,c.x+1.0/3.0),h2r(p,q,c.x),h2r(p,q,c.x-1.0/3.0));}\nvoid main(){vec4 col=texture2D(t,v);if(uOn<0.5){gl_FragColor=col;return;}vec3 h=rgb2hsl(col.rgb);float dh=0.0,ds=0.0,dl=0.0,ws=0.0;\nfor(int i=0;i<8;i++){float d=abs(h.x-uC[i]);d=min(d,1.0-d);float w=max(0.0,1.0-d/0.09);dh+=w*uB[i].x;ds+=w*uB[i].y;dl+=w*uB[i].z;ws+=w;}\nif(ws>1.0){dh/=ws;ds/=ws;dl/=ws;}float k=smoothstep(0.02,0.25,h.y);h.x=fract(h.x+dh/360.0*k);h.y=clamp(h.y*(1.0+ds/100.0*k),0.0,1.0);h.z=clamp(h.z+dl/100.0*0.5*k,0.0,1.0);gl_FragColor=vec4(hsl2rgb(h),col.a);}')); gl.linkProgram(pr); gl.useProgram(pr);
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec2 v;uniform sampler2D t;uniform float uOn;uniform vec3 uB[8];uniform float uC[8];\nvec3 rgb2hsl(vec3 c){float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),l=(mx+mn)*0.5,d=mx-mn,h=0.0,s=0.0;if(d>0.00001){s=l>0.5?d/(2.0-mx-mn):d/(mx+mn);if(mx==c.r)h=(c.g-c.b)/d+(c.g<c.b?6.0:0.0);else if(mx==c.g)h=(c.b-c.r)/d+2.0;else h=(c.r-c.g)/d+4.0;h/=6.0;}return vec3(h,s,l);}\nfloat h2r(float p,float q,float t){if(t<0.0)t+=1.0;if(t>1.0)t-=1.0;if(t<1.0/6.0)return p+(q-p)*6.0*t;if(t<0.5)return q;if(t<2.0/3.0)return p+(q-p)*(2.0/3.0-t)*6.0;return p;}\nvec3 hsl2rgb(vec3 c){if(c.y<=0.0)return vec3(c.z);float q=c.z<0.5?c.z*(1.0+c.y):c.z+c.y-c.z*c.y,p=2.0*c.z-q;return vec3(h2r(p,q,c.x+1.0/3.0),h2r(p,q,c.x),h2r(p,q,c.x-1.0/3.0));}\nuniform vec4 uSp;uniform vec4 uFi;uniform float uAR;\nvoid main(){vec2 uv=v;if(uFi.x>0.5){vec2 a=vec2(uAR,1.0);vec2 d=(v-uFi.zw)*a;float rn=min(length(d)/(0.5*length(a)),1.0);d*=1.0-uFi.y*0.8*(1.0-rn*rn);uv=uFi.zw+d/a;if(uv.x<0.0||uv.x>1.0||uv.y<0.0||uv.y>1.0){gl_FragColor=vec4(0.0);return;}}\nvec4 col=texture2D(t,uv);vec3 rgb=col.rgb;if(uOn>0.5){vec3 h=rgb2hsl(rgb);float dh=0.0,ds=0.0,dl=0.0,ws=0.0;\nfor(int i=0;i<8;i++){float d=abs(h.x-uC[i]);d=min(d,1.0-d);float w=max(0.0,1.0-d/0.09);dh+=w*uB[i].x;ds+=w*uB[i].y;dl+=w*uB[i].z;ws+=w;}\nif(ws>1.0){dh/=ws;ds/=ws;dl/=ws;}float k=smoothstep(0.02,0.25,h.y);h.x=fract(h.x+dh/360.0*k);h.y=clamp(h.y*(1.0+ds/100.0*k),0.0,1.0);h.z=clamp(h.z+dl/100.0*0.5*k,0.0,1.0);rgb=hsl2rgb(h);}\nif(uSp.x>0.5){vec3 h2=rgb2hsl(rgb);float dd=abs(h2.x-uSp.y);dd=min(dd,1.0-dd);float keep=(1.0-smoothstep(uSp.z,uSp.z+0.03,dd))*smoothstep(0.06,0.2,h2.y);float g=dot(rgb,vec3(0.2126,0.7152,0.0722));vec3 bo=clamp(mix(vec3(g),rgb,uSp.w),0.0,1.0);rgb=mix(vec3(g),bo,keep);}\ngl_FragColor=vec4(rgb,col.a);}')); gl.linkProgram(pr); gl.useProgram(pr);
   { const uC=gl.getUniformLocation(pr,'uC'); gl.uniform1fv(uC, new Float32Array(HSL_BANDS.map(b=>b[1]/360))); gl.uniform1f(gl.getUniformLocation(pr,'uOn'),0); }
   const tex=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,tex); [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(k=>gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE)); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   const N=MESH_RES, uv=[], idx=[]; for(let j=0;j<=N;j++) for(let i=0;i<=N;i++) uv.push(i/N,j/N);
@@ -1614,7 +1622,7 @@ function makeGL(p){
   const ub=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,ub); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(uv),gl.STATIC_DRAW); const aU=gl.getAttribLocation(pr,'aU'); gl.enableVertexAttribArray(aU); gl.vertexAttribPointer(aU,2,gl.FLOAT,false,0,0);
   const pb=gl.createBuffer(); const aP=gl.getAttribLocation(pr,'aP'); gl.bindBuffer(gl.ARRAY_BUFFER,pb); gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP,2,gl.FLOAT,false,0,0);
   const ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
-  return {cv, gl, pr, pb, n:idx.length, uS:gl.getUniformLocation(pr,'uS'), uOn:gl.getUniformLocation(pr,'uOn'), uB:gl.getUniformLocation(pr,'uB'), texOK:false};
+  return {cv, gl, pr, pb, n:idx.length, uS:gl.getUniformLocation(pr,'uS'), uOn:gl.getUniformLocation(pr,'uOn'), uB:gl.getUniformLocation(pr,'uB'), uSp:gl.getUniformLocation(pr,'uSp'), uFi:gl.getUniformLocation(pr,'uFi'), uAR:gl.getUniformLocation(pr,'uAR'), texOK:false};
 }
 // メッシュの点を滑らかな曲面でつなぐ（Catmull-Rom）。u は 0..cols、v は 0..rows
 function meshEval(P, cols, rows, u, v){
@@ -1624,8 +1632,9 @@ function meshEval(P, cols, rows, u, v){
   const ci=Math.min(cols-1,Math.max(0,Math.floor(u))), cj=Math.min(rows-1,Math.max(0,Math.floor(v))), fu=u-ci, fv=v-cj, out=[0,0];
   for(const k of [0,1]){ const row=[]; for(let j=-1;j<=2;j++) row.push(cr(g(ci-1,cj+j)[k], g(ci,cj+j)[k], g(ci+1,cj+j)[k], g(ci+2,cj+j)[k], fu)); out[k]=cr(row[0],row[1],row[2],row[3],fv); }
   return out; }
-function drawMesh(p, M, w, h, HF){
+function drawMesh(p, M, w, h, HF, SP, FI){
   const G=p.gl; const gl=G.gl;
+  gl.uniform4f(G.uSp, SP?1:0, SP?SP.hue:0, SP?SP.w:0, SP?SP.g:1); gl.uniform4f(G.uFi, FI?1:0, FI?FI.s:0, FI?FI.cx:0.5, FI?FI.cy:0.5); gl.uniform1f(G.uAR, h>0?w/h:1);
   { const k=HF?JSON.stringify(HF.p):''; if(G.hk!==k){ G.hk=k; gl.uniform1f(G.uOn, HF?1:0); if(HF){ const a=[]; HSL_BANDS.forEach(([b])=>a.push(+HF.p[b+'H']||0, +HF.p[b+'S']||0, +HF.p[b+'L']||0)); gl.uniform3fv(G.uB, new Float32Array(a)); } } }
   const S=p.kind==='text'?(p.el._k||1):1;
   const el=p.el; const ready = p.kind==='text' ? true : p.kind==='camera' ? (p.real ? el.readyState>=2 : true) : p.kind==='image' ? el.complete && el.naturalWidth : el.readyState>=2;
@@ -1692,7 +1701,7 @@ async function getCamStream(cam){
 const SLOW_MIME=(()=>{ try{ return ['video/webm;codecs=vp8','video/webm;codecs=vp9','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m)&&window.MediaSource&&MediaSource.isTypeSupported(m))||''; }catch(e){ return ''; } })();
 const camRate=c=>{ const v=+c.camRate; return v>0 && v<1 ? v : 1; };
 // 速度を落としたカメラキュー：受け取った映像を録りながら、その速さで流す（遅れは増えていく）
-function slowOn(p, c, live){ if(!p||!p.real||p.slow||!SLOW_MIME) return false; const rate=camRate(c); if(rate>=1) return false; live=live||p.el.srcObject; if(!live||!live.active) return false;
+function slowOn(p, c, live, r0){ if(!p||!p.real||p.slow||!SLOW_MIME) return false; const rate=r0!=null?r0:(p.rateOv!=null?p.rateOv:camRate(c)); if(rate>=1) return false; live=live||p.el.srcObject; if(!live||!live.active) return false;
   const S={live, rate, q:[], ms:new MediaSource(), sb:null, url:'', started:false, busy:false, t0:0};
   try{ S.rec=new MediaRecorder(live,{mimeType:SLOW_MIME, videoBitsPerSecond:12000000}); }catch(e){ log('スロー: 録画できません '+(e.message||e)); return false; }
   p.slow=S; const v=p.el;
@@ -1702,10 +1711,15 @@ function slowOn(p, c, live){ if(!p||!p.real||p.slow||!SLOW_MIME) return false; c
     S.sb.addEventListener('updateend', ()=>{ if(p.slow!==S) return; const ct=v.currentTime, bf=S.sb.buffered; // 見終わった分は捨てる（メモリが増え続けないように）
       if(!S.sb.updating && bf.length && ct-bf.start(0)>40){ try{ S.sb.remove(0, ct-20); return; }catch(e){} } pump(); }); pump(); }catch(e){ log('スロー: '+(e.message||e)); } }, {once:true});
   S.rec.ondataavailable=ev=>{ if(!ev.data||!ev.data.size||p.slow!==S) return; S.q.push(ev.data);
-    if(!S.started && S.q.length>=2){ S.started=true; S.url=URL.createObjectURL(S.ms); v.defaultPlaybackRate=rate; v.srcObject=null; v.src=S.url; v.playbackRate=rate; v.play().catch(()=>{}); }
+    if(!S.started && S.q.length>=2){ S.started=true; S.url=URL.createObjectURL(S.ms); v.defaultPlaybackRate=S.rate; v.srcObject=null; v.src=S.url; v.playbackRate=S.rate; v.play().catch(()=>{}); }
     pump(); };
-  v.addEventListener('playing', S.onPlay=()=>{ if(p.slow===S && v.playbackRate!==rate) v.playbackRate=rate; });
+  v.addEventListener('playing', S.onPlay=()=>{ if(p.slow===S && v.playbackRate!==S.rate) v.playbackRate=S.rate; });
   S.t0=performance.now(); S.rec.start(200); log(`スロー ×${rate}: ${cueLabel(c)}`); return true; }
+// フェードキューで速度を変える：下げるときは録り始めて徐々に遅く、×1 に戻すときは最後にライブへ切り替え
+function fadeCamRate(r, r0, to, s, done){ const p=r.player; to=Math.min(1, Math.max(0.1, to)); const cur=r0+(to-r0)*s;
+  if(to>=1){ if(done){ p.rateOv=null; if(p.slow){ slowOff(r); } return; } if(p.slow){ p.slow.rate=cur; p.el.playbackRate=cur; } return; }
+  p.rateOv=to; if(!p.slow){ if(!slowOn(p, r.cue, null, Math.min(0.999, cur))) return; }
+  p.slow.rate=cur; if(p.slow.started) p.el.playbackRate=cur; else p.el.defaultPlaybackRate=cur; }
 function slowOff(r, st){ const p=r&&r.player, S=p&&p.slow; if(!S) return; p.slow=null; try{ S.rec.stop(); }catch(e){} if(st===null){ setTimeout(()=>{ try{ if(S.url) URL.revokeObjectURL(S.url); }catch(e){} }, 1000); return; } const v=p.el;
   if(S.onPlay) v.removeEventListener('playing', S.onPlay);
   if(st!==null){ const cam=camOf(r.cue), live=(cam&&camStreams.get(cam.id))||S.live; v.removeAttribute('src'); v.defaultPlaybackRate=1; v.playbackRate=1; v.srcObject=live; v.play().catch(()=>{}); }
@@ -1737,7 +1751,7 @@ function boostSdp(sdp){ const L=sdp.split('\r\n'); const out=[]; let vid=false; 
   return out.join('\r\n'); }
 // スマホ側で付けた名前を、そのままこのカメラの名前にする
 function phoneRename(cam, nm){ cam.phoneNm=nm; if(cam.name===nm) return; log(`スマホカメラの名前: ${cam.name} → ${nm}`); cam.name=nm; setDirty(true); save(); renderCams(); render(); }
-function attachCam(cam, st){ walkAll(c=>{ if(c.type==='camera' && c.camDevice===cam.id) runsOf(c).forEach(r=>{ const p=r.player; if(!p || !p.real || !p.el) return; if(p.slow){ if(p.slow.live===st) return; slowOff(r, null); } if(camRate(c)<1){ if(slowOn(p, c, st)) return; } if(p.el.srcObject!==st){ p.el.removeAttribute('src'); p.el.srcObject=st; p.el.play().catch(()=>{}); } }); }); }
+function attachCam(cam, st){ walkAll(c=>{ if(c.type==='camera' && c.camDevice===cam.id) runsOf(c).forEach(r=>{ const p=r.player; if(!p || !p.real || !p.el) return; if(p.slow){ if(p.slow.live===st) return; slowOff(r, null); } if((p.rateOv!=null?p.rateOv:camRate(c))<1){ if(slowOn(p, c, st)) return; } if(p.el.srcObject!==st){ p.el.removeAttribute('src'); p.el.srcObject=st; p.el.play().catch(()=>{}); } }); }); }
 if(APP && APP.remote && APP.remote.onCamOffer){
   (settings.cameras||[]).forEach(x=>{ if(x.type==='phone') x.online=false; });
   APP.remote.onCamOffer(async o=>{
@@ -1802,8 +1816,8 @@ function renderVisual(p, c, op){
     const cr=M.crop; L.style.clipPath = (cr[0]||cr[1]||cr[2]||cr[3]) ? `inset(${cr[1]}px ${cr[2]}px ${cr[3]}px ${cr[0]}px)` : 'none';
     const mk=softMask(M.soft,w,h); L.style.webkitMaskImage=mk; L.style.maskImage=mk; L.style.webkitMaskComposite = mk==='none'?'':'source-in'; L.style.maskComposite = mk==='none'?'':'intersect';
     p.mapKey=key; p.w=w; p.h=h; }
-  const HF=hslFx(c), useMesh = (M.mesh.on || !!HF) && !!p.el && p.kind!=='flat';
-  if(useMesh){ if(!p.gl){ p.gl=makeGL(p); if(p.gl){ L.insertBefore(p.gl.cv, L.firstChild); p.el.style.display='none'; } } if(p.gl) drawMesh(p, M.mesh.on ? M : {...M, mesh:{on:true,cols:1,rows:1,pts:[[0,0],[0,0],[0,0],[0,0]]}}, w, h, HF); }
+  const HF=hslFx(c), SP=splashFx(c), FI=fishFx(c,p), useMesh = (M.mesh.on || !!HF || !!SP || !!FI) && !!p.el && p.kind!=='flat';
+  if(useMesh){ if(!p.gl){ p.gl=makeGL(p); if(p.gl){ L.insertBefore(p.gl.cv, L.firstChild); p.el.style.display='none'; } } if(p.gl) drawMesh(p, M.mesh.on ? M : {...M, mesh:{on:true,cols:1,rows:1,pts:[[0,0],[0,0],[0,0],[0,0]]}}, w, h, HF, SP, FI); }
   else if(p.gl){ p.gl.cv.remove(); p.gl=null; p.el.style.display=''; p.mapKey=''; }
   masterMeshLayer(p, c, L, w, h, M);
   applyVfx(p, c);
@@ -2047,7 +2061,10 @@ function fadeCurveTab(c){
 }
 function fadeFxTab(c){
   const on=!!c.fadeFxOn;
-  return `<div class="f"><label></label>${chk('fadeFxOn', on, 'Fade video effects')}</div><div class="fcp" style="${on?'':'opacity:.45'}"><div class="tsec"><div class="th"><span>Effects</span></div><div class="tbd">`
+  const tt=tgt(c), cam=tt&&tt.type==='camera';
+  const rateH = cam ? `<div class="f"><label></label>${chk('fadeRateOn', !!c.fadeRateOn, '速度')}<select class="in" data-k="fadeRate" style="margin-left:10px"${c.fadeRateOn?'':' disabled'}>${[['1','×1'],['0.75','×0.75'],['0.5','×0.5'],['0.25','×0.25']].map(([v,l])=>`<option value="${v}"${String(+c.fadeRate||1)===v?' selected':''}>${l}</option>`).join('')}</select></div>` : '';
+  const fishH = `<div class="f"><label></label>${chk('fadeFishOn', !!c.fadeFishOn, '魚眼')}${inp('fadeFish', c.fadeFish||0, 'in num', c.fadeFishOn?'':'disabled')}<span class="small">%</span></div>`;
+  return rateH + fishH + `<div class="f"><label></label>${chk('fadeFxOn', on, 'Fade video effects')}</div><div class="fcp" style="${on?'':'opacity:.45'}"><div class="tsec"><div class="th"><span>Effects</span></div><div class="tbd">`
    + rrow('Blur','fxBlur',c.fxBlur,0,60,0.5,'px') + rrow('Brightness','fxBright',c.fxBright,0,300,1,'%') + rrow('Contrast','fxContrast',c.fxContrast,0,300,1,'%') + rrow('Saturation','fxSat',c.fxSat,0,300,1,'%') + rrow('Hue','fxHue',c.fxHue,-180,180,1,'°') + rrow('Grayscale','fxGray',c.fxGray,0,100,1,'%') + rrow('Invert','fxInvert',c.fxInvert,0,100,1,'%')
    + `</div></div></div>`;
 }
@@ -2217,6 +2234,8 @@ function stepFade(r, a){
     if(c.fadeVolOn) p.level = f.v0 + (c.fadeVol - f.v0)*s;
     if(p.layer) p.opacity = f.o0 + (c.fadeOp/100 - f.o0)*s;
     if(c.fadeFxOn && p.layer){ const L=(a0,b0)=>a0+(b0-a0)*s; p.fadeFx=`blur(${L(0,c.fxBlur).toFixed(2)}px) brightness(${L(100,c.fxBright).toFixed(1)}%) contrast(${L(100,c.fxContrast).toFixed(1)}%) saturate(${L(100,c.fxSat).toFixed(1)}%) hue-rotate(${L(0,c.fxHue).toFixed(1)}deg) grayscale(${L(0,c.fxGray).toFixed(1)}%) invert(${L(0,c.fxInvert).toFixed(1)}%)`; }
+    if(c.fadeFishOn && p.layer){ p.fishOv = f.fi0 + ((+c.fadeFish||0)/100 - f.fi0)*s; }
+    if(c.fadeRateOn && p.kind==='camera' && p.real) fadeCamRate(f.tr, f.rt0, +c.fadeRate||1, s, k>=1);
     if(c.fadeGeoOn && p.layer){ const g=f.g0; if(!p.mapOv) p.mapOv=cloneMap(g); const M=p.mapOv; M.x=g.x+(c.fadeX-g.x)*s; M.y=g.y+(c.fadeY-g.y)*s; M.scale=g.scale+(c.fadeScale-g.scale)*s; M.rot=g.rot+(c.fadeRot-g.rot)*s; } }
 }
 // アウトのアニメーションがあるキューは、止めるときにアウトを再生してから消す
@@ -2639,7 +2658,7 @@ function renderSide(t){
 }
 
 /* ================= inspector ================= */
-const JPL={'Max Reduction':'最大リダクション',Frequency:'周波数',Amount:'量',Attack:'アタック',Blur:'ぼかし',Color:'色',Contrast:'コントラスト',Cutoff:'カットオフ',Decay:'減衰',Depth:'深さ',Distance:'距離',Drive:'ドライブ',Exposure:'露出',Falloff:'ぼかし幅',Feedback:'フィードバック',Gain:'ゲイン',Hue:'色相',Invert:'反転','Key Color':'抜く色','Make Up':'補正',Mix:'ミックス',Opacity:'不透明度','Output Ceiling':'上限','Pre-Delay':'プリディレイ',Radius:'半径',Rate:'速さ',Ratio:'比率',Release:'リリース',Resonance:'レゾナンス',Saturation:'彩度',Scale:'拡大',Size:'大きさ',Softness:'柔らかさ',Strength:'強さ',Threshold:'しきい値',Time:'時間',Tone:'音色',Type:'種類','Low Pass':'ローパス','High Pass':'ハイパス','Band Pass':'バンドパス'};
+const JPL={'Max Reduction':'最大リダクション',Range:'範囲','Center X':'中心 X','Center Y':'中心 Y',Frequency:'周波数',Amount:'量',Attack:'アタック',Blur:'ぼかし',Color:'色',Contrast:'コントラスト',Cutoff:'カットオフ',Decay:'減衰',Depth:'深さ',Distance:'距離',Drive:'ドライブ',Exposure:'露出',Falloff:'ぼかし幅',Feedback:'フィードバック',Gain:'ゲイン',Hue:'色相',Invert:'反転','Key Color':'抜く色','Make Up':'補正',Mix:'ミックス',Opacity:'不透明度','Output Ceiling':'上限','Pre-Delay':'プリディレイ',Radius:'半径',Rate:'速さ',Ratio:'比率',Release:'リリース',Resonance:'レゾナンス',Saturation:'彩度',Scale:'拡大',Size:'大きさ',Softness:'柔らかさ',Strength:'強さ',Threshold:'しきい値',Time:'時間',Tone:'音色',Type:'種類','Low Pass':'ローパス','High Pass':'ハイパス','Band Pass':'バンドパス'};
 const TAB_LBL={Timeline:'タイムライン','Fade Curve':'カーブ',Animation:'アニメーション',Basics:'基本',Triggers:'トリガー','I/O':'I/O','Time & Loops':'タイム','Audio Levels':'レベル',Objects:'オブジェクト',Trim:'トリム','Effects':'エフェクト',Geometry:'配置',Text:'テキスト',Camera:'カメラ',Smartphone:'スマホ',Levels:'レベル',Curves:'カーブ',Settings:'設定',Mode:'モード',Script:'スクリプト'};
 function tabsFor(c){
   const base=['Basics','Triggers'];
