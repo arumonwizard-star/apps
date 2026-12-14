@@ -764,8 +764,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.11';
-const BUILT_AT = 1797220998000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.12';
+const BUILT_AT = 1797221434000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1710,8 +1710,8 @@ if(camAPI() && navigator.mediaDevices.addEventListener) navigator.mediaDevices.a
 var phoneSt=new Map(), phonePc=new Map();
 // スマホに「最初から高いビットレートで送って」と伝える（受け側の答えに書き添える）
 function boostSdp(sdp){ const L=sdp.split('\r\n'); const out=[]; let vid=false; for(const l of L){ if(l.startsWith('m=')) vid=l.startsWith('m=video'); out.push(l);
-    if(vid && l.startsWith('c=')) out.push('b=AS:20000');
-    if(vid && /^a=fmtp:\d+ /.test(l) && !/apt=/.test(l)) out[out.length-1]=l+';x-google-start-bitrate=8000;x-google-min-bitrate=3000;x-google-max-bitrate=20000'; }
+    if(vid && l.startsWith('c=')) out.push('b=AS:12000');
+    if(vid && /^a=fmtp:\d+ /.test(l) && !/apt=/.test(l)) out[out.length-1]=l+';x-google-start-bitrate=3000;x-google-max-bitrate=12000'; }
   return out.join('\r\n'); }
 function attachCam(cam, st){ walkAll(c=>{ if(c.type==='camera' && c.camDevice===cam.id) runsOf(c).forEach(r=>{ const p=r.player; if(p && p.real && p.el && p.el.srcObject!==st){ p.el.srcObject=st; p.el.play().catch(()=>{}); } }); }); }
 if(APP && APP.remote && APP.remote.onCamOffer){
@@ -1720,7 +1720,8 @@ if(APP && APP.remote && APP.remote.onCamOffer){
     try{
       const cams=settings.cameras||(settings.cameras=[]);
       let cam=cams.find(x=>x.type==='phone' && x.phoneId===o.id);
-      if(!cam && o.ip){ cam=cams.find(x=>x.type==='phone' && x.lastIp===o.ip); if(cam){ const op=phonePc.get(cam.phoneId); if(op){ try{ op.close(); }catch(e){} phonePc.delete(cam.phoneId); } cam.phoneId=o.id; log(`スマホカメラ ${cam.name}: 同じスマホとして引き継ぎ`); } }
+      if(!cam && o.ip){ cam=cams.find(x=>x.type==='phone' && x.lastIp===o.ip);
+        if(cam && cam.online && phonePc.get(cam.phoneId) && phonePc.get(cam.phoneId).connectionState==='connected'){ throw new Error('同じスマホで別の画面がすでにつながっています'); } if(cam){ const op=phonePc.get(cam.phoneId); if(op){ try{ op.close(); }catch(e){} phonePc.delete(cam.phoneId); } cam.phoneId=o.id; log(`スマホカメラ ${cam.name}: 同じスマホとして引き継ぎ`); } }
       if(cam && o.ip) cam.lastIp=o.ip;
       if(!cam){ cam={id:'cam'+Date.now().toString(36), name:o.nm||'スマホカメラ', phoneNm:o.nm||'', type:'phone', phoneId:o.id, lastIp:o.ip||'', res:'1920x1080', online:false}; cams.push(cam); setDirty(true); save(); log(`スマホカメラを追加: ${cam.name}`); }
       else if(o.nm && cam.phoneNm!==o.nm){ if(cam.name===cam.phoneNm || !cam.name) cam.name=o.nm; cam.phoneNm=o.nm; save(); }
@@ -4509,7 +4510,9 @@ function qrSVG(text, px){ const M=qrMatrix(text); if(!M) return ''; const n=M.le
 /*__AL_SRV__*/
 let SRV = window.__AL_SRV || null;
 const RM = { devs:[], devKey:'', phones:0, since:-1, lastList:'', lastLiveKey:'', lastPost:0, lastFrame:0, posting:false, fcv:null, ok:false };
-function remoteURLs(){ if(!SRV) return []; const u=[]; if(SRV.url) u.push(SRV.url); const lan=(SRV.lan||[]).slice().sort((a,b)=>(/\/\/192\.168\./.test(b)?1:0)-(/\/\/192\.168\./.test(a)?1:0)); lan.forEach(b=>u.push(b+'/alien')); if(SRV.tunnel) u.push(SRV.tunnel.replace(/\/$/,'')+'/alien'+(SRV.key?'?key='+encodeURIComponent(SRV.key):'')); return u; }
+// 名前（.local）はWi-Fiによって見つからないことがあるので、QRは番号（IP）を先に使う
+const camURL=()=>{ const c=SRV&&SRV.cam; if(!c) return ''; return (c.lan&&c.lan.find(u=>/\/\/(10|192\.168|172)\./.test(u)))||c.url; };
+function remoteURLs(){ if(!SRV) return []; const u=[]; const lan=(SRV.lan||[]).slice().sort((a,b)=>(/\/\/192\.168\./.test(b)?1:0)-(/\/\/192\.168\./.test(a)?1:0)); lan.forEach(b=>u.push(b+'/alien')); if(SRV.url) u.push(SRV.url); if(SRV.tunnel) u.push(SRV.tunnel.replace(/\/$/,'')+'/alien'+(SRV.key?'?key='+encodeURIComponent(SRV.key):'')); return u; }
 function rmList(){
   const out={v:VERSION, urls:remoteURLs(), lists:lists.map(l=>({id:l.id, name:l.name, type:l.type, cols:l.cols||0, rows:l.rows||0})), go:goListId, icons:{}, rows:[], cells:{}, vid:false};
   const used=new Set();
@@ -4604,12 +4607,12 @@ function renderRemote(){
     `<div class="rmdevs">${phoneNames().map(id=>{ const d=(RM.devs||[]).find(x=>x.id===id); return `<div class="rmdev${d?'':' off'}"><span class="rmdot ${d?'ok':'ng'}"></span><input class="in" data-devnm="${esc(id)}" value="${esc((settings.devNames||{})[id]||'')}" placeholder="${esc(d?(d.nm||d.md||'端末'):'')}" spellcheck="false"><span class="small">${esc(d?d.md:'')}</span>${d?`<button class="btn" data-ident="${esc(id)}">光らせる</button>`:`<button class="btn" data-devdel="${esc(id)}">✕</button>`}</div>`; }).join('')}</div>`+
     (main?`<div class="rmurl"><div class="rmqr">${qrSVG(main,170)}</div><div><div class="small">Mac · iPhone · iPad · Wi-Fi</div><div class="rmtxt rmbig">${esc(main)}</div><button class="btn" data-copy="0">コピー</button></div></div>`:'<div class="small">✕ Wi-Fi</div>')+
     (urls.length>1?`<div class="small" style="margin-top:10px;line-height:1.8">${urls.slice(1).map((u,i)=>`<br><span class="rmtxt" style="margin:0">${esc(u)}</span> <button class="btn" data-copy="${i+1}" style="height:18px;font-size:10px">コピー</button>`).join('')}</div>`:'')+
-    (SRV.cam&&SRV.cam.url?`<div class="rmurl" style="margin-top:14px"><div class="rmqr">${qrSVG(SRV.cam.url,170)}</div><div><div class="small">📷 カメラ</div><div class="rmtxt rmbig">${esc(SRV.cam.url)}</div><button class="btn" data-copycam="1">コピー</button></div></div>`:'');
+    (SRV.cam&&SRV.cam.url?`<div class="rmurl" style="margin-top:14px"><div class="rmqr">${qrSVG(camURL(),170)}</div><div><div class="small">📷 カメラ</div><div class="rmtxt rmbig">${esc(camURL())}</div><button class="btn" data-copycam="1">コピー</button></div></div>`:'');
   box.querySelectorAll('[data-devnm]').forEach(el=>{ el.addEventListener('keydown',e=>{ if(e.isComposing) return; if(e.key==='Enter'){ e.preventDefault(); el.blur(); } }); el.addEventListener('blur',()=>{ const id=el.dataset.devnm, v=el.value.trim().slice(0,40); settings.devNames=settings.devNames||{}; if(v) settings.devNames[id]=v; else delete settings.devNames[id]; save(); buildPhones(); render(); }); });
   box.querySelectorAll('[data-ident]').forEach(b=>b.onclick=()=>{ b.blur(); identDev(b.dataset.ident); });
   box.querySelectorAll('[data-devdel]').forEach(b=>b.onclick=()=>{ b.blur(); if(settings.devNames) delete settings.devNames[b.dataset.devdel]; save(); renderRemote(); });
   const ob=box.querySelector('#rmOffline'); if(ob) ob.onclick=()=>{ ob.blur(); APP.remote.sharing().catch(()=>{}); };
-  box.querySelectorAll('[data-copycam]').forEach(b=>b.onclick=()=>{ b.blur(); navigator.clipboard.writeText(SRV.cam.url).then(()=>toast('✓ コピー')).catch(()=>{}); });
+  box.querySelectorAll('[data-copycam]').forEach(b=>b.onclick=()=>{ b.blur(); navigator.clipboard.writeText(camURL()).then(()=>toast('✓ コピー')).catch(()=>{}); });
   box.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{ navigator.clipboard?.writeText(urls[+b.dataset.copy]).then(()=>toast('⧉')).catch(()=>{}); b.blur(); });
 }
 $('btnRemote').addEventListener('click', e=>{ e.currentTarget.blur(); renderRemote(); openModal('mRemote'); });
