@@ -17,8 +17,9 @@ video::-webkit-media-controls,video::-webkit-media-controls-start-playback-butto
 .bar{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:none;pointer-events:none}.bar>*{pointer-events:auto}
 .dot{width:12px;height:12px;border-radius:50%;background:#e5484d;flex:none;box-shadow:0 0 8px currentColor}
 .dot.on{background:#3ec36b}.dot.wait{background:#e8b13a}
+#nm[readonly]{-webkit-touch-callout:none;caret-color:transparent}#nm.arm{opacity:.6}
 #nm{flex:1;min-width:0;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 8px rgba(0,0,0,.6);-webkit-user-select:none;user-select:none;font:inherit;font-size:17px;font-weight:700;color:#fff;background:transparent;border:0;outline:0;padding:4px 0}
-#nm:focus{border-bottom:1px solid #666}
+#nm:not([readonly]){-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default}#nm:focus{border-bottom:1px solid #666}
 .bt{flex:none;width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.16);color:#fff;display:flex;align-items:center;justify-content:center}
 .bt:active{background:rgba(255,255,255,.3)}
 .live{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);font-size:12px;font-weight:800;letter-spacing:.08em;padding:4px 8px;border-radius:5px;background:#e5484d;display:none}
@@ -39,7 +40,7 @@ video::-webkit-media-controls,video::-webkit-media-controls-start-playback-butto
 <body>
 <div id="app">
 <div id="box"><video id="v" autoplay playsinline muted></video><i id="gx"></i><i id="gy"></i></div>
-<div class="bar"><span class="dot" id="dot"></span><input id="nm" autocomplete="off" enterkeyhint="done" readonly><button class="bt" id="flip" aria-label="切り替え"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><path d="M9 13a3 3 0 0 1 5.6-1.5M15 13a3 3 0 0 1-5.6 1.5"/><path d="M14.5 9.5v2h-2M9.5 16.5v-2h2"/></svg></button></div>
+<div class="bar"><span class="dot" id="dot"></span><input id="nm" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" readonly><button class="bt" id="flip" aria-label="切り替え"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><path d="M9 13a3 3 0 0 1 5.6-1.5M15 13a3 3 0 0 1-5.6 1.5"/><path d="M14.5 9.5v2h-2M9.5 16.5v-2h2"/></svg></button></div>
 <div class="live" id="live">LIVE</div>
 <div class="zm fc" id="fc" hidden><button class="bt" id="fcN">−</button><span id="fcV">AF</span><button class="bt" id="fcF">＋</button></div>
 <div class="zm" id="zm" hidden><button class="bt" id="zmOut">−</button><span id="zmV">1.0×</span><button class="bt" id="zmIn">＋</button></div>
@@ -155,12 +156,19 @@ async function findMac(){ try{ const j=await (await fetch('/api/find?id='+encode
 function later(ms, onlyIfNot){ clearTimeout(retryT); retryT=setTimeout(()=>{ if(onlyIfNot && pc && pc.connectionState==='connected') return; connect(); }, ms); }
 // Mac が名前を受け取れるよう、変えたら繋ぎ直す
 $('nm').addEventListener('change', ()=>{ LS('alcam.nm', $('nm').value.trim()); try{ if(parent!==window) parent.postMessage({alcam:{nm:$('nm').value.trim()}}, '*'); }catch(e){} $('nm').blur(); if(dc && dc.readyState==='open') sendInfo(); else connect(); });
-// 名前は名前そのものを長押し（0.8秒）したときだけ書き換えられる（ボタンは置かない）（本番中にうっかり触っても変わらない）
-(function(){ let t=0; const nm=$('nm');
-  const arm=e=>{ if(!nm.readOnly) return; clearTimeout(t); t=setTimeout(()=>{ nm.readOnly=false; nm.style.userSelect='text'; nm.focus(); nm.select(); try{ navigator.vibrate&&navigator.vibrate(15); }catch(_){} }, 800); };
-  const cancel=()=>clearTimeout(t);
-  [nm].forEach(el=>{ el.addEventListener('pointerdown', arm); ['pointerup','pointerleave','pointercancel'].forEach(k=>el.addEventListener(k, cancel)); el.addEventListener('contextmenu', e=>e.preventDefault()); });
-  nm.addEventListener('blur', ()=>{ nm.readOnly=true; nm.style.userSelect=''; }); })();
+// 名前は名前そのものを長押し（0.7秒）したときだけ書き換えられる（ボタンは置かない）
+// iPhone は「指を離した瞬間」に入力欄を開かないとキーボードが出ないので、長押しで準備 → 離したときに開く
+(function(){ let t=0, armed=false; const nm=$('nm');
+  const start=()=>{ if(!nm.readOnly) return false; clearTimeout(t); armed=false; t=setTimeout(()=>{ armed=true; nm.classList.add('arm'); try{ navigator.vibrate&&navigator.vibrate(15); }catch(_){} }, 700); return true; };
+  const end=()=>{ clearTimeout(t); nm.classList.remove('arm'); if(!armed) return false; armed=false; nm.readOnly=false; nm.focus(); try{ nm.setSelectionRange(0, nm.value.length); }catch(_){} return true; };
+  nm.addEventListener('touchstart', e=>{ if(nm.readOnly){ e.preventDefault(); start(); } }, {passive:false});
+  nm.addEventListener('touchend', e=>{ if(nm.readOnly){ e.preventDefault(); end(); } }, {passive:false});
+  nm.addEventListener('touchcancel', ()=>{ clearTimeout(t); armed=false; nm.classList.remove('arm'); });
+  nm.addEventListener('mousedown', e=>{ if(nm.readOnly){ e.preventDefault(); start(); } });
+  nm.addEventListener('mouseup', e=>{ if(nm.readOnly){ e.preventDefault(); end(); } });
+  nm.addEventListener('mouseleave', ()=>{ if(nm.readOnly){ clearTimeout(t); armed=false; nm.classList.remove('arm'); } });
+  nm.addEventListener('contextmenu', e=>e.preventDefault());
+  nm.addEventListener('blur', ()=>{ nm.readOnly=true; }); })();
 $('nm').addEventListener('keydown', e=>{ if(e.key==='Enter') $('nm').blur(); });
 $('flip').addEventListener('click', async e=>{ e.currentTarget.blur(); facing = facing==='environment'?'user':'environment'; LS('alcam.face', facing);
   try{ await openCam(); const tr=curSend(); const s=pc && pc.getSenders().find(x=>x.track && x.track.kind==='video'); if(s && tr) await s.replaceTrack(tr); else connect(); }catch(err){ connect(); } });
