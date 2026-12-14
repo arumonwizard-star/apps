@@ -764,8 +764,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.19';
-const BUILT_AT = 1797226253000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.20';
+const BUILT_AT = 1797226357000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -831,6 +831,7 @@ const VFX = {
   keyer:   {name:'Keyer', ja:'クロマキー', cat:'Keying', pv:'', icon:'◩', ps:[{k:'key',l:'Key Color',t:'select',o:{green:'グリーン',blue:'ブルー'},def:'green'},{k:'strength',l:'Strength',min:0,max:100,step:1,def:60,u:'%'}]},
   splash:  {name:'Color Splash', ja:'一色だけ残す（他は白黒）', cat:'Color', pv:'grayscale(.8) contrast(1.1)', ps:[{k:'color',l:'Color',t:'color',def:'#e02020'},{k:'range',l:'Range',min:0,max:100,step:1,def:20,u:'%'},{k:'amount',l:'Amount',min:0,max:200,step:1,def:100,u:'%'}]},
   fisheye: {name:'Fisheye', ja:'魚眼', cat:'Distortion', pv:'', icon:'◉', ps:[{k:'strength',l:'Strength',min:-100,max:100,step:1,def:50,u:'%'},{k:'cx',l:'Center X',min:0,max:100,step:1,def:50,u:'%'},{k:'cy',l:'Center Y',min:0,max:100,step:1,def:50,u:'%'}]},
+  aged:    {name:'Aged Film', ja:'古い映写機', cat:'Stylize', pv:'sepia(.5) contrast(1.15) blur(.5px)', icon:'▦', ps:[{k:'flicker',l:'Flicker',min:0,max:100,step:1,def:40,u:'%'},{k:'jitter',l:'Jitter',min:0,max:100,step:1,def:30,u:'%'},{k:'scratches',l:'Scratches',min:0,max:100,step:1,def:30,u:'%'},{k:'dust',l:'Dust',min:0,max:100,step:1,def:40,u:'%'},{k:'hairs',l:'Hairs',min:0,max:100,step:1,def:20,u:'%'},{k:'focus',l:'Focus',min:0,max:20,step:0.5,def:1,u:'px'},{k:'sat',l:'Saturation',min:-100,max:100,step:1,def:-60,u:'%'},{k:'vig',l:'Vignette',min:0,max:100,step:1,def:40,u:'%'}]},
   luma:    {name:'Luma Keyer', ja:'ルマキー', cat:'Keying', pv:'grayscale(1) contrast(3)', ps:[{k:'threshold',l:'Threshold',min:0,max:100,step:1,def:20,u:'%'},{k:'softness',l:'Softness',min:1,max:100,step:1,def:20,u:'%'},{k:'invert',l:'Invert',t:'check',def:false}]},
 };
 const AFX = {
@@ -1561,12 +1562,13 @@ function cssFx(f){ const p=f.p;
     case 'color': return `brightness(${1+p.exposure/100}) contrast(${1+p.contrast/100}) saturate(${1+p.saturation/100})`;
     case 'hue': return `hue-rotate(${p.hue}deg) saturate(${p.sat/100})`;
     case 'bw': return `grayscale(${p.amount}%)`;
+    case 'aged': return `blur(${(+p.focus||0)*0.5}px) saturate(${Math.max(0,1+(+p.sat||0)/100).toFixed(2)})`;
     case 'sepia': return `sepia(${p.amount}%)`;
     case 'invert': return `invert(${p.amount}%)`;
     case 'shadow': return `drop-shadow(0 ${p.distance}px ${p.blur}px rgba(0,0,0,${p.opacity/100}))`;
   } return null; }
 function applyVfx(p, c){
-  const VF=effVfx(c); const key = JSON.stringify(VF); if(p.vfxKey===key) { if(p.grainEl) p.grainEl.style.backgroundPosition=`${Math.random()*200|0}px ${Math.random()*200|0}px`; return; }
+  const VF=effVfx(c); const key = JSON.stringify(VF); if(p.vfxKey===key) { if(p.grainEl) p.grainEl.style.backgroundPosition=`${Math.random()*200|0}px ${Math.random()*200|0}px`; agedTick(p); return; }
   p.vfxKey=key; disposeSvgf(p); p.svgf=[];
   const parts=[]; let vg=null, gr=null;
   for(const f of VF){ if(!f.on || !VFX[f.type]) continue;
@@ -1578,7 +1580,20 @@ function applyVfx(p, c){
   else if(p.vgEl){ p.vgEl.remove(); p.vgEl=null; }
   if(gr){ p.ovKey=''; if(!p.grainEl){ p.grainEl=document.createElement('div'); p.grainEl.className='ov'; p.grainEl.style.backgroundImage=GRAIN_URL; p.grainEl.style.mixBlendMode='overlay'; p.layer.appendChild(p.grainEl); } p.grainEl.style.opacity=gr.p.amount/100*1.6; p.grainEl.style.backgroundSize=`${gr.p.size*100}px`; }
   else if(p.grainEl){ p.grainEl.remove(); p.grainEl=null; }
+  const ag=VF.find(f=>f.on&&f.type==='aged');
+  if(ag){ p.aged=ag.p; if(!p.agedEl){ const cv=document.createElement('canvas'); cv.className='ov'; cv.style.width='100%'; cv.style.height='100%'; cv.width=640; cv.height=360; p.agedEl=cv; p.agedS={t:0, sc:[]}; p.layer.appendChild(cv); } agedTick(p, true); }
+  else if(p.agedEl){ p.agedEl.remove(); p.agedEl=null; p.aged=null; p.layer.style.translate=''; }
 }
+// 古い映写機：ちらつき・コマの揺れ・縦の傷・ホコリ・毛（1秒に18回くらい描き替える）
+function agedTick(p, force){ const P=p.aged, cv=p.agedEl; if(!P||!cv) return; const t=performance.now()/1000, S=p.agedS; if(!force && t-S.t<1/18) return; S.t=t;
+  const g=cv.getContext('2d'), W=cv.width, H=cv.height, R=Math.random, a=k=>(+P[k]||0)/100; g.clearRect(0,0,W,H);
+  const fl=a('flicker'); if(fl>0){ const v=(R()-0.35)*fl; g.fillStyle = v>0 ? `rgba(0,0,0,${Math.min(0.6,v*0.7)})` : `rgba(255,248,230,${Math.min(0.25,-v*0.5)})`; g.fillRect(0,0,W,H); }
+  const vg=a('vig'); if(vg>0){ const gr=g.createRadialGradient(W/2,H/2,H*0.25,W/2,H/2,W*0.62); gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(1,`rgba(0,0,0,${Math.min(0.95,vg*(0.85+R()*0.15))})`); g.fillStyle=gr; g.fillRect(0,0,W,H); }
+  const sc=a('scratches'); const want=Math.round(sc*5); while(S.sc.length<want && R()<0.3) S.sc.push({x:R()*W, life:20+R()*60|0, w:0.6+R()*1.2, d:R()<0.75}); S.sc=S.sc.filter(z=>--z.life>0).slice(0,want);
+  for(const z of S.sc){ z.x+= (R()-0.5)*2; g.strokeStyle = z.d ? `rgba(20,15,10,${0.25+R()*0.35})` : `rgba(255,250,235,${0.2+R()*0.3})`; g.lineWidth=z.w; g.beginPath(); g.moveTo(z.x,0); g.lineTo(z.x+(R()-0.5)*3,H); g.stroke(); }
+  const du=a('dust'), n=Math.round(du*14*R()); for(let i=0;i<n;i++){ const x=R()*W, y=R()*H, r=0.6+R()*R()*4; g.fillStyle = R()<0.8 ? `rgba(10,8,6,${0.5+R()*0.4})` : `rgba(255,250,240,${0.4+R()*0.4})`; g.beginPath(); g.ellipse(x,y,r,r*(0.5+R()*0.8),R()*3,0,7); g.fill(); }
+  const hr=a('hairs'); if(R()<hr*0.35){ const x=R()*W, y=R()*H, L=20+R()*70, an=R()*6.3; g.strokeStyle=`rgba(10,8,6,${0.5+R()*0.4})`; g.lineWidth=0.7+R()*0.6; g.beginPath(); g.moveTo(x,y); g.bezierCurveTo(x+Math.cos(an)*L*0.4+(R()-0.5)*30, y+Math.sin(an)*L*0.4+(R()-0.5)*30, x+Math.cos(an)*L*0.7+(R()-0.5)*30, y+Math.sin(an)*L*0.7+(R()-0.5)*30, x+Math.cos(an)*L, y+Math.sin(an)*L); g.stroke(); }
+  const ji=a('jitter'); if(p.layer && p.layer.style){ const dy = ji>0 && R()<0.6 ? ((R()-0.5)*ji*14 + (R()<0.03*ji ? (R()-0.5)*ji*60 : 0)) : 0; p.layer.style.translate = dy ? `0 ${dy.toFixed(1)}px` : ''; } }
 function disposeSvgf(p){ if(p.svgf) p.svgf.forEach(el=>el.remove()); p.svgf=[]; }
 
 /* ===== Mapping: Transform / Crop / Distort ===== */
@@ -2658,7 +2673,7 @@ function renderSide(t){
 }
 
 /* ================= inspector ================= */
-const JPL={'Max Reduction':'最大リダクション',Range:'範囲','Center X':'中心 X','Center Y':'中心 Y',Frequency:'周波数',Amount:'量',Attack:'アタック',Blur:'ぼかし',Color:'色',Contrast:'コントラスト',Cutoff:'カットオフ',Decay:'減衰',Depth:'深さ',Distance:'距離',Drive:'ドライブ',Exposure:'露出',Falloff:'ぼかし幅',Feedback:'フィードバック',Gain:'ゲイン',Hue:'色相',Invert:'反転','Key Color':'抜く色','Make Up':'補正',Mix:'ミックス',Opacity:'不透明度','Output Ceiling':'上限','Pre-Delay':'プリディレイ',Radius:'半径',Rate:'速さ',Ratio:'比率',Release:'リリース',Resonance:'レゾナンス',Saturation:'彩度',Scale:'拡大',Size:'大きさ',Softness:'柔らかさ',Strength:'強さ',Threshold:'しきい値',Time:'時間',Tone:'音色',Type:'種類','Low Pass':'ローパス','High Pass':'ハイパス','Band Pass':'バンドパス'};
+const JPL={'Max Reduction':'最大リダクション',Flicker:'ちらつき',Jitter:'揺れ',Scratches:'傷',Dust:'ホコリ',Hairs:'毛',Focus:'ピンぼけ',Vignette:'周辺の暗さ',Range:'範囲','Center X':'中心 X','Center Y':'中心 Y',Frequency:'周波数',Amount:'量',Attack:'アタック',Blur:'ぼかし',Color:'色',Contrast:'コントラスト',Cutoff:'カットオフ',Decay:'減衰',Depth:'深さ',Distance:'距離',Drive:'ドライブ',Exposure:'露出',Falloff:'ぼかし幅',Feedback:'フィードバック',Gain:'ゲイン',Hue:'色相',Invert:'反転','Key Color':'抜く色','Make Up':'補正',Mix:'ミックス',Opacity:'不透明度','Output Ceiling':'上限','Pre-Delay':'プリディレイ',Radius:'半径',Rate:'速さ',Ratio:'比率',Release:'リリース',Resonance:'レゾナンス',Saturation:'彩度',Scale:'拡大',Size:'大きさ',Softness:'柔らかさ',Strength:'強さ',Threshold:'しきい値',Time:'時間',Tone:'音色',Type:'種類','Low Pass':'ローパス','High Pass':'ハイパス','Band Pass':'バンドパス'};
 const TAB_LBL={Timeline:'タイムライン','Fade Curve':'カーブ',Animation:'アニメーション',Basics:'基本',Triggers:'トリガー','I/O':'I/O','Time & Loops':'タイム','Audio Levels':'レベル',Objects:'オブジェクト',Trim:'トリム','Effects':'エフェクト',Geometry:'配置',Text:'テキスト',Camera:'カメラ',Smartphone:'スマホ',Levels:'レベル',Curves:'カーブ',Settings:'設定',Mode:'モード',Script:'スクリプト'};
 function tabsFor(c){
   const base=['Basics','Triggers'];
