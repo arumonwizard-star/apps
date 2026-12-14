@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.96.3';
+const VERSION = '0.96.4';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -939,7 +939,7 @@ async function createAlbum(addItem = null) {
   if (!name) return null;
   try {
     const { album } = await api('/api/albums', { method: 'POST', json: { name } });
-    if (addItem) { await api(`/api/albums/${album.id}/items`, { method: 'POST', json: { item_ids: [addItem.id] } }); toast(`「${album.name}」を作って入れました`, 3000, () => { location.hash = '#/a/' + album.id; }); }
+    if (addItem) { await api(`/api/albums/${album.id}/items`, { method: 'POST', json: { item_ids: [].concat(addItem).map((x) => x.id) } }); toast(`「${album.name}」を作って入れました`, 3000, () => { location.hash = '#/a/' + album.id; }); }
     else { toast('アルバムを作りました'); location.hash = '#/a/' + album.id; }
     if (state.mode === 'albums') load(true);
     return album;
@@ -991,12 +991,13 @@ function albumMenu(a, anchor) {
   }));
 }
 // 「アルバムに追加」：アルバムを選ぶ（なければ作る）
-async function albumPicker(it) {
+async function albumPicker(target) {
+  const list = [].concat(target), it = list[0];
   let as;
   try { as = (await api('/api/albums')).albums; }
   catch (e) { toast(e.offline ? 'オフラインのため、電波があるときにしてください' : e.message); return; }
   openSheet(`
-    <h2>「${esc(it.name)}」をアルバムに追加</h2>
+    <h2>${list.length > 1 ? `${list.length}件` : `「${esc(it.name)}」`}をアルバムに追加</h2>
     <div class="album-pick">${as.map((a) => `<button type="button" data-pick="${a.id}">${a.cover ? `<img src="${esc(cardThumb({ type: /ytimg/.test(a.cover) ? 'video' : 'image', thumb_url: a.cover }))}" alt="" referrerpolicy="no-referrer">` : `<span class="ap-ic">${ICON.album.replace('type-ic album', '')}</span>`}<span class="ap-name">${esc(a.name)}</span><span class="small muted">${a.n} 件</span></button>`).join('')}</div>
     <button class="btn primary wide" id="apNew">＋ 新しいアルバムに追加</button>`,
   (sheet) => sheet.addEventListener('click', async (e) => {
@@ -1005,12 +1006,13 @@ async function albumPicker(it) {
       b.blur(); closeSheet();
       const a = as.find((x) => x.id === b.dataset.pick);
       try {
-        const r = await api(`/api/albums/${a.id}/items`, { method: 'POST', json: { item_ids: [it.id] } });
-        toast(r.added ? `「${a.name}」に入れました` : `もう「${a.name}」に入っています`, 3000, () => { location.hash = '#/a/' + a.id; });
+        const r = await api(`/api/albums/${a.id}/items`, { method: 'POST', json: { item_ids: list.map((x) => x.id) } });
+        if (list.length > 1) endSelect();
+        toast(r.added ? (list.length > 1 ? `${r.added}件を「${a.name}」に入れました` : `「${a.name}」に入れました`) : `もう「${a.name}」に入っています`, 3000, () => { location.hash = '#/a/' + a.id; });
       } catch (ex) { toast(ex.message); }
       return;
     }
-    if (e.target.closest('#apNew')) { closeSheet(); createAlbum(it); }
+    if (e.target.closest('#apNew')) { closeSheet(); createAlbum(list.length > 1 ? list : it).then((al) => { if (al && list.length > 1) endSelect(); }); }
   }));
 }
 
@@ -3729,6 +3731,7 @@ function paintSelect() {
   $('#selCount').textContent = `${state.sel.size}件`;
   const list = selItems();
   $('#selBar [data-sel="dup"]').hidden = !list.length || list.some((i) => i.type === 'folder');
+  $('#selBar [data-sel="album"]').hidden = !list.some((i) => i.type === 'image' || i.type === 'video');
 }
 window.addEventListener('hashchange', () => { if (state.selecting) endSelect(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.selecting && $('#sheetWrap').hidden) endSelect(); });
@@ -3739,6 +3742,7 @@ $('#selBar').addEventListener('click', async (e) => {
   const list = selItems(); if (!list.length) return;
   const k = b.dataset.sel;
   if (k === 'move') moveSheet(list);
+  if (k === 'album') { const ph = list.filter((i) => i.type === 'image' || i.type === 'video'); if (!ph.length) { toast('写真か動画を選んでください'); return; } albumPicker(ph); }
   if (k === 'dup') { await duplicateItems(list); endSelect(); }
   if (k === 'share') { endSelect(); shareMany(list); }
   if (k === 'delete') {
