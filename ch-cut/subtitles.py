@@ -1120,6 +1120,29 @@ def _script_units(block):
     return units
 
 
+def _adlib_repeats(pieces):
+    """A heard phrase left over as an ad-lib that is only the end of the script line right before it ("いいところも
+    あるんだよな" after "…思考女のいい所もあるんだよ！"): Whisper put those words twice.  It is that line: the line's
+    last words take the phrase's time, and the phrase goes."""
+    out = []
+    for p in pieces:
+        P = out[-1] if out else None
+        if p.get("_adlib") and P is not None and not P.get("_adlib") and P.get("ct") and p.get("ct") \
+                and p.get("s0", p["start"]) - P.get("s1", P["end"]) < 1.0:
+            an, pn = ps_norm(p["text"]), ps_norm(P["text"])
+            k = min(len(an), len(pn) - 1)
+            if k >= 4 and _match_ratio(pn[-k:], an) >= 0.65:
+                ct_ = list(P["ct"])
+                k = min(k, len(ct_) - 1)
+                act = p["ct"]
+                new_ = [act[int(round(j * (len(act) - 1) / max(k - 1, 1)))] for j in range(k)]
+                P["ct"] = ct_[:len(ct_) - k] + new_
+                P["s1"] = P["end"] = max(P.get("s1", P["end"]), p.get("s1", p["end"]))
+                continue
+        out.append(p)
+    return out
+
+
 def _script_first(gsegs, block, speakers, a0, a1):
     """Fit the Whisper segments to the script in order.  Every segment is the script's wording for the
     lines it covers (even if Whisper heard it badly), or an ad-lib.  Returns (pieces, laughs)."""
@@ -2529,6 +2552,7 @@ def make_pieces(a0, a1, segs, tokens, block, speakers, runs=None, until=None, ma
     sf_laughs = []
     if RULES.get("script_first", True) and lines:
         pieces, sf_laughs = _script_first(gsegs, block, speakers, a0, a1)
+        pieces = _adlib_repeats(pieces)
         if os.environ.get("SF_DEBUG"):
             print("SFP", [(round(q["s0"], 1), q["text"], q.get("_adlib", False)) for q in pieces if 385 < q["s0"] < 389], file=sys.stderr)
     out_ = []
@@ -2796,6 +2820,7 @@ def make_pieces(a0, a1, segs, tokens, block, speakers, runs=None, until=None, ma
         _no_jump(speech, speakers, _init_st, a0, [(w["start"], w["end"]) for w in pieces if w["text"] == "www"])
     if not _hs2 and os.environ.get("CHCUT_BACKHEAD", "0") == "1":
         _back_to_head(speech, speakers, a0)
+    _min_length(speech, speakers)
     for i, p in enumerate(speech):
         p["end"] = speech[i + 1]["start"] if i + 1 < len(speech) else a1
     if speech:
@@ -2858,7 +2883,10 @@ def _head_points(speakers, lo, hi):
             out.append(m / 100.0)
         elif sm[m] <= sm[m - 1] and sm[m] <= sm[m + 1] and sm[m] == sm[m - 6:m + 7].min() and sm[m] > thr - 6 \
                 and sm[m - 25:m].max() - sm[m] >= 10.0 and sm[m:m + 25].max() - sm[m] >= 10.0:
-            out.append(m / 100.0 + 0.01)
+            r_ = m
+            while r_ < min(m + 15, n - 1) and sm[r_] < sm[m] + 6.0:
+                r_ += 1                                  # the head is where the sound rises out of the dip
+            out.append(r_ / 100.0)
     return out
 
 
@@ -2962,6 +2990,58 @@ def _no_jump(speech, speakers, init, a0, laughs=()):
             p["start"] = round(tgt - 0.02, 3)
             if "s0" in p:
                 p["s0"] = p["start"]
+
+
+def final_heads(pieces, speakers):
+    """Last word on the telop heads, after every other rule: a head never sits on a faint sound (a breath, a chair)
+    when the words come a moment later, and no telop is up for less than 0.3 s."""
+    env = getattr(speakers, "env", None)
+    if env is None:
+        return pieces
+    _head_points(speakers, 0, 0)
+    sm, thr = speakers._sm3, speakers._thr16
+    sp = sorted((p for p in pieces if p.get("speaker", 0) >= 0 and (p.get("text") or "").strip() and p["text"] != "www"
+                 and not p["text"].startswith("※") and not p.get("_fixed")), key=lambda p: p["start"])
+    for i, p in enumerate(sp):
+        if i == 0:
+            continue
+        k = int(p["start"] * 100)
+        if os.environ.get("CHCUT_DEBUG") and 236 < p["start"] < 238:
+            print("FH", p["text"][:5], p["start"], sm[k:k + 25].max() if k + 25 < len(sm) else None, thr, file=sys.stderr)
+        if k < 0 or k + 25 >= len(sm) or sm[k:k + 25].max() >= thr + 12:
+            continue                                     # real sound right at the head
+        lim = sp[i + 1]["start"] + 0.05 if i + 1 < len(sp) else p.get("end", p["start"] + 1) - 0.2
+        if i + 2 < len(sp):
+            lim = min(lim, sp[i + 2]["start"] - 0.6)     # room for the next one too (it is pushed on below)
+        pts = [h for h in _head_points(speakers, p["start"] + 0.05, min(lim, p["start"] + 0.6))
+               if sm[int(h * 100):int(h * 100) + 25].max() >= thr + 12]
+        if pts:
+            if os.environ.get("CHCUT_DEBUG"):
+                print("FAINT", p["text"][:5], round(p["start"], 2), "->", pts[0], file=sys.stderr)
+            p["start"] = round(pts[0] - 0.02, 3)
+    _min_length(sp, speakers)
+    return pieces
+
+
+def _min_length(speech, speakers, min_d=0.3):
+    """Nobody says a word in 3 frames: a telop that would be up for less than 0.3 s ("え？" 0.1 s before "貰えるだけで")
+    has its border with the next one put where the sound says it is: the dip or onset of the next words' head nearest
+    to where its own characters end, else just long enough for it."""
+    for i in [k for _ in range(2) for k in reversed(range(len(speech) - 1))]:
+        p, q = speech[i], speech[i + 1]
+        if q.get("_fixed") or q["start"] - p["start"] >= min_d:
+            continue
+        lim = speech[i + 2]["start"] - min_d if i + 2 < len(speech) else q.get("s1", q["end"]) - min_d
+        n_ = len(ps_norm(p["text"])) or 1
+        want = p["start"] + max(min_d, 0.1 * n_ + 0.1)
+        pts = [h for h in _head_points(speakers, p["start"] + 0.2, min(lim, want + 0.5)) if h - 0.02 <= lim]
+        if os.environ.get("CHCUT_DEBUG"):
+            print("MINLEN", p["text"][:5], q["text"][:5], round(p["start"], 2), round(q["start"], 2), pts, file=sys.stderr)
+        nb = (min(pts, key=lambda h: abs(h - want)) - 0.02) if pts else min(want, lim)
+        if nb > q["start"]:
+            q["start"] = round(nb, 3)
+            if "s0" in q:
+                q["s0"] = q["start"]
 
 
 def _back_to_head(speech, speakers, a0, back=0.2):

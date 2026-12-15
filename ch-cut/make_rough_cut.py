@@ -112,6 +112,9 @@ def voiced_runs(x, claps=(), level=0.30):
             i = j
         else:
             i += 1
+    # a lone tick (a click, a table, a breath sound: shorter than 0.08 s) with a pause after it is not where the words start
+    runs = [r for k_, r in enumerate(runs)
+            if not (r[1] - r[0] < 0.08 and (k_ + 1 >= len(runs) or runs[k_ + 1][0] - r[1] >= 0.12))]
     merged = []
     for r in runs:
         if merged and r[0] - merged[-1][1] < 0.25:
@@ -451,8 +454,13 @@ def snap_end_frame(e, offset, fps, k1, margin):
     if frame_peak_db(e, offset, fps, k1 - 1) >= noise + 20:
         return k1                      # cut inside loud sound (laughter): keep the chosen point
     last = k1 - 1
-    while last > k1 - 15 and frame_peak_db(e, offset, fps, last) < noise + 6:
-        last -= 1
+    if frame_peak_db(e, offset, fps, last) >= noise + 6:
+        # the voice is still going at the cut: the words are not finished, the clip runs to where the sound ends
+        while last < k1 + 15 and frame_peak_db(e, offset, fps, last + 1) >= noise + 6:
+            last += 1
+        return last + 1 + margin
+    while last > k1 - 30 and frame_peak_db(e, offset, fps, last) < noise + 6:
+        last -= 1                      # no sound in these frames: they are cut away entirely
     return last + 1 + margin
 
 
@@ -601,6 +609,33 @@ def build_plan(e, blocks, segs, takes, chosen, args):
                 cl_ = [c_ for c_ in claps if e_a - 0.6 <= c_ <= e_a + 1.5]
                 if cl_:
                     e_a = max(e_a, cl_[0] + 0.4)
+        except Exception:   # noqa: BLE001
+            pass
+        try:        # laughter at the end of a block: never more than five waves of it (cut after the fifth)
+            il_ = [l for l in b["lines"] if l["kind"] in ("speech", "laugh")]
+            if il_ and (il_[-1]["kind"] == "laugh" or il_[-1].get("laugh_after")):
+                base_ = speech_until or take.get("end_strict") or take["end"]
+                i0_, i1_ = int(base_ / FRAME), min(int(e_a / FRAME), len(db_env))
+                if i1_ - i0_ > 30:
+                    w_ = np.convolve(db_env, np.ones(3) / 3.0, mode="same")[i0_:i1_]
+                    pk_ = []
+                    for k_ in range(2, len(w_) - 2):
+                        if w_[k_] >= w_[k_ - 1] and w_[k_] > w_[k_ + 1] and w_[k_] - w_[max(k_ - 15, 0):k_ + 1].min() >= 5.0 \
+                                and w_[k_] > env[1]:
+                            if pk_ and k_ - pk_[-1] < 12:
+                                if w_[k_] > w_[pk_[-1]]:
+                                    pk_[-1] = k_
+                                continue
+                            pk_.append(k_)
+                    if len(pk_) >= 5:
+                        k5_ = pk_[4]
+                        end_ = k5_
+                        while end_ + 1 < len(w_) and w_[end_ + 1] < w_[end_] and end_ - k5_ < 25:
+                            end_ += 1
+                        cut_ = (i0_ + end_) * FRAME + 0.05
+                        if cut_ < e_a - 0.1:
+                            print("  %s: 笑い声は5つ目の山まで (%.2f → %.2f)" % (b["id"], e_a, cut_))
+                            e_a = cut_
         except Exception:   # noqa: BLE001
             pass
         try:
@@ -900,7 +935,7 @@ def main():
     ap.add_argument("--skip-blocks", default="", help="blocks left out of the cut, e.g. b03,b05")
     ap.add_argument("--no-alts", action="store_true", help="do not add the other takes as candidates")
     ap.add_argument("--no-snap", action="store_true", help="do not snap cuts to sound frames")
-    ap.add_argument("--end-margin-frames", type=int, default=2)
+    ap.add_argument("--end-margin-frames", type=int, default=0)
     ap.add_argument("--pad-after", type=float, default=0.03)
     ap.add_argument("--clap-sensitivity", type=float, default=1.0,
                     help="higher = detect more claps (default 1.0)")
@@ -1399,6 +1434,10 @@ def main():
                             sub_ctx["sb"].align_starts(pieces, onsets_, pp["a0"], pp["a1"], hard=sub_ctx["sb"].silence_ends(getattr(sub_ctx["spk"], "env", None)), env=getattr(sub_ctx["spk"], "env", None))
                         except Exception as ex_:   # noqa: BLE001
                             print("align_starts:", ex_, file=sys.stderr)
+                    try:        # last word: no head on a faint sound, no telop shorter than 0.3 s
+                        sub_ctx["sb"].final_heads(pieces, sub_ctx["spk"])
+                    except Exception as ex_:   # noqa: BLE001
+                        print("final_heads:", ex_, file=sys.stderr)
                 if is_main and ref_titles is None and not os.environ.get("CHCUT_NO_UNHEARD"):
                     try:        # a voice nobody heard: "（？）"
                         pieces = list(pieces) + sub_ctx["sb"].unheard_pieces(pieces, pp["a0"], pp["a1"], segs, pp.get("runs") or [], sub_ctx["spk"])
