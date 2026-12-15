@@ -1788,3 +1788,5 @@ html, body { overscroll-behavior-y: none; }
 #vCall.sent { color: var(--accent, #6ea8ff); transform: scale(1.18); transition: transform .15s; }
 .call-pop.on { transform: none; opacity: 1; }
 .trash-gone { opacity: 0; transform: scale(.96); transition: opacity .2s, transform .2s; pointer-events: none; }
+.lock-line { display: flex; align-items: center; gap: 8px; margin: 4px 0 14px; font-weight: 600; }
+.lock-line svg { width: 18px; height: 18px; flex: none; }

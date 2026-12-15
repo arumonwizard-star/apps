@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.96.5';
+const VERSION = '0.97.0';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -761,7 +761,23 @@ async function openByLink(id, action) {
     catch (ex) { b.disabled = false; toast(ex.offline ? 'オフラインのため、電波があるときにしてください' : ex.message); }
   }));
 }
-// 管理者：見る権限のリクエストを承認する
+// 鍵がかかっていて見られないものを開いたとき：見たい、と劇団員にリクエストする
+async function lockedSheet(it) {
+  let r;
+  try { r = await api('/api/access/' + encodeURIComponent(it.id)); }
+  catch (e) { toast(/見つかりません/.test(e.message) ? 'もう削除されています' : e.offline ? 'オフラインのため、電波があるときにしてください' : e.message); return; }
+  if (r.can) { load(true); return; }   // 見られるようになっていたら、開き直す
+  openSheet(`
+    <h2>${esc(it.name)}</h2>
+    <p class="lock-line">${ICON.lock}<span>${esc(it.vis_label || '鍵つき')}</span></p>
+    <button class="btn primary wide" id="reqGo" ${r.pending ? 'disabled' : ''}>${r.pending ? 'リクエスト中' : '見たいです'}</button>`,
+  (sheet) => sheet.querySelector('#reqGo').addEventListener('click', async (e) => {
+    const b = e.currentTarget; b.blur(); b.disabled = true;
+    try { await api('/api/access/' + encodeURIComponent(it.id), { method: 'POST' }); b.textContent = 'リクエスト中'; toast('リクエストしました。承認されると見られるようになります', 3500); }
+    catch (ex) { b.disabled = false; toast(ex.offline ? 'オフラインのため、電波があるときにしてください' : ex.message); }
+  }));
+}
+// 劇団員：見る権限のリクエストを承認する
 async function requestsSheet() {
   let list;
   try { list = (await api('/api/access-requests')).requests; }
@@ -1440,7 +1456,7 @@ $('#list').addEventListener('click', (e) => {
   const card = e.target.closest('.card');
   if (!card) return;
   const it = item(card.dataset.id);
-  if (it.locked) { toast(`${it.vis_label || '鍵つき'}が見られます`, 3500); return; }
+  if (it.locked) { lockedSheet(it); return; }
   if (it.type === 'folder') goFolder(it.id);
   else openViewer(it);
 });
