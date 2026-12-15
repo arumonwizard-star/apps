@@ -870,7 +870,6 @@ async function vapidAuth(env, endpoint, origin) {
   return `vapid t=${h}.${p}.${sig}, k=${v.pub}`;
 }
 async function sendPush(env, sub, msg, origin, urgency = 'normal') {
-  if (!msg.manual) return 0;   // 自動の通知はしない。送るのは「通知」ボタンを押したときと、通知のテストだけ
   const body = await encryptPush(sub, enc.encode(JSON.stringify(msg)));
   const r = await fetch(sub.endpoint, {
     method: 'POST',
@@ -894,7 +893,7 @@ async function allPrefs(env) {
 const prefOf = (prefs, name) => prefs.get(name) || normPref(null);
 // その人が、この動きの通知を受け取りたいか
 function wantsPush(pref, action, item, name) {
-  if (action === 'add') return true;   // 追加の通知は、いつも届ける
+  if (action === 'add') return pref.add === 'all' || (pref.add === 'mine' && inMyFolder(item, name));
   if (action === 'comment') return pref.comment === 'all' || (pref.comment === 'mine' && item?.added_by === name);
   if (action === 'album') return pref.album !== 'off';
   if (action === 'react') return pref.react !== 'off';
@@ -1343,7 +1342,7 @@ async function requestAccess(env, name, it, origin, bg) {
   if ((sj(it.shared || '[]', []) || []).includes(name)) return 'granted';
   if (await env.DB.prepare("SELECT 1 FROM access_requests WHERE name = ? AND item_id = ? AND status = 'pending'").bind(name, it.id).first()) return 'pending';
   await env.DB.prepare("INSERT INTO access_requests (id, name, item_id, at, status) VALUES (?, ?, ?, ?, 'pending')").bind(newId(), name, it.id, Date.now()).run();
-  const p = notifyTroupe(env, `${name} さんが「${String(it.name).slice(0, 40)}」を見る権限をリクエストしました`, '/#/requests', origin, name).catch(() => {});
+  const p = notifyTroupe(env, `閲覧リクエスト：${name}「${String(it.name).slice(0, 40)}」`, '/#/requests', origin, name).catch(() => {});
   if (bg) bg.push(p); else await p;
   return 'requested';
 }
@@ -1720,7 +1719,7 @@ async function requestAccess(env, name, it, origin, bg) {
         const names = sj(it.shared || '[]', []) || [];
         if (!names.includes(r.name)) { names.push(r.name); await env.DB.prepare('UPDATE items SET shared = ? WHERE id = ?').bind(JSON.stringify(names), it.id).run(); }
         await act(env, actor, 'share', { ...it, owner: null }, JSON.stringify([r.name]));
-        bg.push(notifyName(env, r.name, `「${String(it.name).slice(0, 40)}」が見られるようになりました`, '/#/go/' + it.id, url.origin).catch(() => {}));
+        bg.push(notifyName(env, r.name, `閲覧を承認：「${String(it.name).slice(0, 40)}」`, '/#/go/' + it.id, url.origin).catch(() => {}));
       }
       return json({ ok: true });
     } }

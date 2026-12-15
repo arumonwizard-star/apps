@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.97.0';
+const VERSION = '0.98.0';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -753,8 +753,8 @@ async function openByLink(id, action) {
   if (r.can) { goToItem(id, action); return; }
   const ttl = r.name ? `「${esc(r.name)}」` : 'このフォルダ';
   openSheet(`
-    <h2>${ttl}を見る権限</h2>
-    <button class="btn primary wide" id="reqGo" ${r.pending ? 'disabled' : ''}>${r.pending ? 'リクエスト中' : 'リクエスト'}</button>`,
+    <h2>${ttl}</h2>
+    <button class="btn primary wide" id="reqGo" ${r.pending ? 'disabled' : ''}>${r.pending ? 'リクエスト中' : '閲覧リクエスト'}</button>`,
   (sheet) => sheet.querySelector('#reqGo').addEventListener('click', async (e) => {
     const b = e.currentTarget; b.blur(); b.disabled = true;
     try { await api('/api/access/' + encodeURIComponent(id), { method: 'POST' }); b.textContent = 'リクエスト中'; toast('リクエストしました。承認されると見られるようになります', 3500); }
@@ -770,7 +770,7 @@ async function lockedSheet(it) {
   openSheet(`
     <h2>${esc(it.name)}</h2>
     <p class="lock-line">${ICON.lock}<span>${esc(it.vis_label || '鍵つき')}</span></p>
-    <button class="btn primary wide" id="reqGo" ${r.pending ? 'disabled' : ''}>${r.pending ? 'リクエスト中' : 'リクエスト'}</button>`,
+    <button class="btn primary wide" id="reqGo" ${r.pending ? 'disabled' : ''}>${r.pending ? 'リクエスト中' : '閲覧リクエスト'}</button>`,
   (sheet) => sheet.querySelector('#reqGo').addEventListener('click', async (e) => {
     const b = e.currentTarget; b.blur(); b.disabled = true;
     try { await api('/api/access/' + encodeURIComponent(it.id), { method: 'POST' }); b.textContent = 'リクエスト中'; toast('リクエストしました。承認されると見られるようになります', 3500); }
@@ -784,7 +784,7 @@ async function requestsSheet() {
   catch (e) { toast(e.message); return; }
   state.reqCount = list.length;
   openSheet(`
-    <h2>リクエスト</h2>
+    <h2>閲覧リクエスト</h2>
     <div class="acc-list">${list.map((r) => `
       <div class="mem">${avatarHtml(r.name, 'xs')}<strong>${esc(r.name)}</strong><span class="small">${TYPE_TEXT[r.item_type] || ''}「${esc(r.item_name || '')}」</span><span class="mem-scope"><button class="chip" data-rq="${r.id}" data-ok="0">却下</button><button class="chip on" data-rq="${r.id}" data-ok="1">承認</button></span></div>`).join('') || '<p class="muted small">リクエストはありません</p>'}</div>`,
   (sheet) => sheet.addEventListener('click', async (e) => {
@@ -1739,7 +1739,7 @@ function renderSideMore() {
   const L = (a, ic, t, extra = '') => `<button class="side-link" data-sa="${a}">${ic}<span>${t}</span>${extra}</button>`;
   $('#sideMore').innerHTML = `
     <div class="side-sep"></div>
-    ${state.limited ? '' : L('requests', ICON.key, 'リクエスト', state.reqCount ? `<i class="dot"></i>` : '')}
+    ${state.limited ? '' : L('requests', ICON.key, '閲覧リクエスト', state.reqCount ? `<i class="dot"></i>` : '')}
     ${L('trash', ICON.trash, 'ゴミ箱')}
     ${state.limited ? '' : L('groups', ICON.users, 'グループ')}
     ${L('settings', ICON.gear, '設定')}
@@ -1969,7 +1969,8 @@ const ABOUT_DEFAULT = `# X-FILE とは
 - コメントとリアクションを付けられます
 - ブックマークは自分の一覧です
 - 上のアイコンで、いま同じ場所を見ている人がわかります
-- ベルの記号か「︙」の「通知を送る」で、そのものを見られる人の端末にすぐ通知が届きます。追加やコメントでは通知は届きません
+- ベルの記号か「︙」の「通知を送る」で、そのものを見られる人の端末にすぐ通知が届きます
+- 追加・コメント・アルバム・リアクション・共有・PDF の通知は、メニューの「通知」で、人ごとに受け取る種類と通知しない時間を選べます
 
 # 削除とゴミ箱
 - 削除したものは、ゴミ箱に 30 日間残ります。ゴミ箱から元に戻せます
@@ -2042,6 +2043,15 @@ async function pushSheet() {
     ${msg ? `<p class="note">${esc(msg)}</p>` : ''}
     ${st === 'on' || st === 'off' ? `<div class="set-row"><span>この端末に届ける</span><input type="checkbox" switch class="hap-switch" id="pushSw" ${st === 'on' ? 'checked' : ''} aria-label="この端末に届ける"></div>` : ''}
     ${st === 'unsupported' && isIOS() ? '<button class="btn ghost wide" id="pushOn">通知オン</button>' : ''}
+    ${pf ? `
+    <div class="np-h3">追加</div>${seg3('add', [['all', '全部'], ['mine', '自分のフォルダ'], ['off', 'なし']])}
+    <div class="np-h3">コメント</div>${seg3('comment', [['all', '全部'], ['mine', '自分の投稿'], ['off', 'なし']])}
+    <div class="np-h3">その他</div>
+    ${sw('album', 'アルバム')}${sw('react', 'リアクション')}${sw('share', '共有')}${sw('pdf', 'PDF')}
+    ${state.limited || state.role === 'reviewer' ? '' : '<div class="set-row"><span>閲覧リクエスト</span><input type="checkbox" switch class="hap-switch" checked disabled aria-label="閲覧リクエスト"></div>'}
+    <div class="np-h3">通知しない時間</div>
+    <div class="set-row"><span>時間を指定</span><input type="checkbox" switch class="hap-switch" id="npQuiet" ${pf.quiet?.on ? 'checked' : ''} aria-label="通知しない時間"></div>
+    <div class="set-row np-time" ${pf.quiet?.on ? '' : 'hidden'}>${hours('from', pf.quiet?.from ?? 1)}<span>〜</span>${hours('to', pf.quiet?.to ?? 7)}</div>` : ''}
     ${st === 'on' ? '<button class="btn ghost wide" id="pushTest" style="margin-top:14px">テスト通知の送信</button>' : ''}`,
   (sheet) => {
     // 変えたらすぐ保存する
