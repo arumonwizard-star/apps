@@ -24,7 +24,24 @@ def main():
     elif rb.get("cut"):
         lo, hi = rb["cut"][0] - 12.0, rb["cut"][1] + 12.0
     else:
-        sys.exit("範囲が分かりません")
+        # not found at all: it was shot between the blocks before and after it (the video is shot in script order),
+        # so that whole stretch is listened to again with this block's lines as the hint
+        ids = [b["id"] for b in rep["blocks"]]
+        k = ids.index(a.bid)
+
+        def span(b):
+            t_ = b.get("takes") or []
+            if t_:
+                return min(t["start"] for t in t_), max(t["end"] for t in t_)
+            if b.get("cut"):
+                return b["cut"][0], b["cut"][1]
+            return None
+        prev_ = next((span(b) for b in reversed(rep["blocks"][:k]) if span(b)), None)
+        next_ = next((span(b) for b in rep["blocks"][k + 1:] if span(b)), None)
+        lo = prev_[1] - 2.0 if prev_ else 0.0
+        hi = next_[0] + 2.0 if next_ else max([x["end"] for x in tj.get("segments", [])] + [lo + 60.0])
+        if hi - lo < 4.0:
+            sys.exit("このブロックを撮った区間がありません（前後のブロックの間が空いていません）")
     lo = max(lo, 0.0)
     prompt = "".join(l["text"] for l in blk["lines"] if l.get("kind") == "speech")[:200]
     audio = tj["audio"]

@@ -2203,7 +2203,8 @@ function stColor(s){return {OK:'#2bb673',CHECK:'#f0a23b',NG:'#ef5b5b'}[s]||'#888
 function stName(s){return {OK:'成功',CHECK:'要確認',NG:'失敗候補'}[s]||''}
 function syncPick(){const p=(S&&S.project)||{};(S.report?S.report.blocks:[]).forEach(b=>{if(PICK[b.id]===undefined)PICK[b.id]=(p.picks&&p.picks[b.id])||b.chosen;
  if(ALT[b.id]===undefined){const sel=p.alts_sel&&p.alts_sel[b.id];ALT[b.id]=sel?sel.slice():b.takes.map(t=>t.no)}})}
-function pickTake(id,no){PICK[id]=no;renderBlocks()}
+let PKT=null;function pickTake(id,no){PICK[id]=no;renderBlocks();clearTimeout(PKT);PKT=setTimeout(pickRun,1200)}
+async function pickRun(){const st=await api('/api/state');if(st&&st.job&&st.job.state==='running'){PKT=setTimeout(pickRun,2000);return}remake()}/* the timeline follows the chosen take at once */
 function toggleAlt(id,no){const a=ALT[id]=ALT[id]||[];const k=a.indexOf(no);k>=0?a.splice(k,1):a.push(no);renderBlocks()}
 const ZN='０１２３４５６７８９';
 function bnum(id){const bl=(S&&S.report&&S.report.blocks)||[];let f=bl.findIndex(b=>b.cut||(b.takes||[]).length);if(f<0)f=0;const i=bl.findIndex(b=>b.id===id);return i<f?0:i-f+1}

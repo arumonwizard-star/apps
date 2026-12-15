@@ -150,6 +150,16 @@ def find_takes(segs, blocks):
     cur = -1
     i = 0
     n = len(segs)
+    # blocks that open with the same line ("クリスマス何ほしい？" twice): which one it is shows in the lines after it
+    twins = {bi for bi, ls in enumerate(speech) for bj, ms in enumerate(speech)
+             if bi != bj and ls and ms and ratio_k(ls[0]["norm"], ms[0]["norm"]) >= 0.75}
+
+    def _follow(bi, j):
+        nxt_ = [l["norm"] for l in speech[bi][1:3] if len(l["norm"]) >= 3]
+        if not nxt_:
+            return 0.0
+        after_ = "".join(s_["norm"] for s_ in segs[j:j + 6] if not s_["skip"] and s_["start"] - segs[j - 1]["end"] < 8.0)
+        return sum(max(contain(t_, after_), ratio_k(t_, after_[:len(t_) + 3])) for t_ in nxt_) / len(nxt_)
     while i < n:
         if segs[i]["skip"]:
             i += 1
@@ -200,6 +210,8 @@ def find_takes(segs, blocks):
                 if sc < thr:
                     continue
                 rank = sc + (0.08 if expected else 0.0) + (0.03 if bi == cur + 2 else 0.0)
+                if bi in twins:
+                    rank += 0.5 * _follow(bi, i + k + 1)
                 if best is None or rank > best[3]:
                     best = (bi, k + 1, sc, rank)
         if best is None and cur >= 0 and i > 0 and segs[i]["start"] - segs[i - 1]["end"] >= 2.0:
