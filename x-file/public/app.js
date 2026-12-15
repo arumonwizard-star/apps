@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.98.0';
+const VERSION = '0.98.1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -4530,6 +4530,16 @@ function toggleFullscreen() {
 }));
 
 const FULL_OK = new Set();   // 読み込み済みの元の画像
+// 画像が読めなかったら、X-FILE を通して読み直す（それでもだめなら壊れた画像の絵は出さない）
+function imgRescue(im, it) {
+  if (!im || im.dataset.rescue) return; im.dataset.rescue = '1';
+  im.addEventListener('error', () => {
+    if (im.dataset.rescue === '2') { im.replaceWith(Object.assign(document.createElement('div'), { className: 'img-gone', innerHTML: ICON.image || ICON.file })); return; }
+    im.dataset.rescue = '2'; logError('viewer-img', JSON.stringify({ id: it.id, src: String(im.src).slice(0, 300) }));
+    api('/api/img-url/' + it.id).then((r) => { if (r.src && im.isConnected) { im.style.visibility = ''; im.src = r.src; } }).catch(() => im.dispatchEvent(new Event('error')));
+  });
+  if (im.complete && im.src && !im.naturalWidth) im.dispatchEvent(new Event('error'));
+}
 function showViewerItem() {
   stopMedia();
   { const cur = viewerList[viewerIdx]; if (cur) markViewed(cur.id); }
@@ -4593,7 +4603,8 @@ function showViewerItem() {
     $('#vOpen').innerHTML = `${ICON.ext} 元のページを表示`;
     $('#vOpen').href = it.page_url;
   } else if (linkImgSrc(it)) {
-    cur.innerHTML = `<img src="${esc(linkImgSrc(it))}" alt="${esc(it.name)}" draggable="false" referrerpolicy="no-referrer">`;
+    cur.innerHTML = `<img src="${esc(linkImgSrc(it))}" alt="" draggable="false" referrerpolicy="no-referrer">`;
+    imgRescue(cur.querySelector('img'), it);
     $('#vOpen').hidden = false;
     $('#vOpen').innerHTML = `${ICON.ext} 表示`;
     $('#vOpen').href = it.page_url;
@@ -4644,7 +4655,8 @@ function showViewerItem() {
     $('#vOpen').hidden = false;
     // まず一覧で読み込み済みの小さい画像を出して、元の画像が届いたら差し替える（すぐ表示される）
     const small = it.thumb_url && it.thumb_url !== it.image_url && !FULL_OK.has(it.image_url) ? it.thumb_url : it.image_url;   // 元の画像が読み込み済みなら最初からそれを出す
-    cur.innerHTML = `<img src="${esc(small)}" alt="${esc(it.name)}" referrerpolicy="no-referrer" draggable="false">`;
+    cur.innerHTML = `<img src="${esc(small)}" alt="" referrerpolicy="no-referrer" draggable="false">`;
+    imgRescue(cur.querySelector('img'), it);
     if (small === it.image_url && !FULL_OK.has(it.image_url)) {
       // 小さい画像がないときは、上から少しずつ描かれていくのを見せないよう、全部届いてから一度に出す（それまでは照準を回す）
       const im = cur.querySelector('img');

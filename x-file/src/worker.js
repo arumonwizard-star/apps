@@ -558,6 +558,13 @@ async function buildCosense(env, origin) {
   pages.unshift({ title: 'X-FILE 素材一覧', lines: indexLines.filter((l, i) => l !== '' || i > 3) });
   return pages;
 }
+// その項目の「画像そのもの」の場所（画像の項目・画像を指すリンク）
+function imgSource(it) {
+  if (it.type === 'image' && it.image_url) return it.image_url;
+  const pu = it.page_url || '';
+  try { const u = new URL(pu); if (/\.(jpe?g|png|gif|webp|avif|bmp)$/i.test(u.pathname)) return pu; if (/(^|\.)gyazo\.com$/.test(u.hostname) && it.thumb_url) return String(it.thumb_url).replace(/\/thumb\/\d+/, ''); } catch {}
+  return null;
+}
 const CS_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
 // Cosense のログイン確認（うまくいかないときは、返ってきた内容を記録に残す。connect.sid は残さない）
 async function csMe(env, cookie) {
@@ -1374,6 +1381,27 @@ async function requestAccess(env, name, it, origin, bg) {
     await grant(name);
     return json({ token: `m.${id}.${secret}`, role: 'member', name, limited: true, requested: true });
   }
+  // ---- 画像が端末から直接読めないとき（相手のサイトが直リンクを断る・ログインが要る・回線で止められる等）、ここを通して見せる ----
+  { const ip = p.match(/^\/api\/imgp\/([\w-]+)$/);
+    if (ip && m === 'GET') {
+      const exp = Number(url.searchParams.get('e')) || 0, sig = url.searchParams.get('s') || '';
+      if (exp < Date.now() || !safeEqual(sig, (await hmac(env.TOKEN_SECRET, 'img:' + ip[1] + ':' + exp)).slice(0, 32))) return new Response('expired', { status: 403 });
+      const it = await env.DB.prepare('SELECT * FROM items WHERE id = ?').bind(ip[1]).first();
+      const src = it && imgSource(it);
+      if (!src) return new Response('not found', { status: 404 });
+      const ck = new Request(url.origin + '/__imgp/' + it.id + '/' + encodeURIComponent(src).slice(0, 300));
+      const hit = await caches.default.match(ck).catch(() => null);
+      if (hit) return hit;
+      const u = new URL(src, url.origin), h = { 'user-agent': CS_UA, accept: 'image/avif,image/webp,image/*,*/*;q=0.8' };
+      if (/(^|\.)(scrapbox\.io|cosen\.se)$/.test(u.hostname)) { const c = sj(await getSetting(env, 'cosense'), null); if (c?.sid) h.cookie = 'connect.sid=' + c.sid; }
+      let r = await fetch(u.toString(), { headers: { ...h, referer: u.origin + '/' } }).catch(() => null);
+      if (!r || !r.ok) r = await fetch(u.toString(), { headers: h }).catch(() => null);
+      const ct = r && (r.headers.get('content-type') || '').split(';')[0];
+      if (!r || !r.ok || !/^image\//.test(ct || 'image/')) { bg.push(writeLog(env, 'system', 'server', 'img-proxy ' + (r ? r.status : 'net'), JSON.stringify({ id: it.id, src: src.slice(0, 300), ct })).catch(() => {})); return new Response('image unavailable', { status: 502 }); }
+      const buf = await r.arrayBuffer();
+      bg.push(caches.default.put(ck, new Response(buf, { headers: { 'content-type': ct || 'image/jpeg', 'cache-control': 'public, max-age=86400' } })).catch(() => {}));
+      return new Response(buf, { headers: { 'content-type': ct || 'image/jpeg', 'cache-control': 'private, max-age=86400' } });
+    } }
   // ---- ドライブの音源を再生する（audio タグはヘッダーを送れないので、短い時間だけ使える鍵つきの URL で渡す）----
   { const sm = p.match(/^\/api\/stream\/([\w-]+)$/);
     if (sm && m === 'GET') {
@@ -2266,6 +2294,15 @@ async function requestAccess(env, name, it, origin, bg) {
     return new Response(data, { headers: { 'content-type': 'application/pdf', 'content-disposition': `${url.searchParams.get('dl') ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(fname)}`, 'cache-control': 'private, max-age=60' } });
   }
 
+  // 画像を自分のところを通して見せるための、短い時間だけ使える鍵つき URL
+  { const iu = p.match(/^\/api\/img-url\/([\w-]+)$/);
+    if (iu && m === 'GET') {
+      const it = await env.DB.prepare('SELECT * FROM items WHERE id = ?').bind(iu[1]).first();
+      if (!it || !imgSource(it)) return fail('見つかりません', 404);
+      if (!(await access()).canOpen(it)) return fail('🔒 鍵がかかっています', 403);
+      const exp = Date.now() + 6 * 3600e3, sig = (await hmac(env.TOKEN_SECRET, 'img:' + it.id + ':' + exp)).slice(0, 32);
+      return json({ src: `/api/imgp/${it.id}?e=${exp}&s=${sig}` });
+    } }
   // ダウンロード（画像はここを通して、ファイル名つきで返す）
   // 再生用の URL（6時間使える）
   { const su = p.match(/^\/api\/stream-url\/([\w-]+)$/);
