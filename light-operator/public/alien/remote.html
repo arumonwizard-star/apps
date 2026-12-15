@@ -158,6 +158,14 @@ function setStatus(){
   else if(!S.mac){ d.className='dot wait'; st.textContent='Mac の Alien Lab が開いていません'; }
   else { d.className='dot ok'; st.textContent='接続中'; }
 }
+// Wi-Fi やテザリングが変わって Mac の番号が変わっても、クラウドで今の番号を聞いてつなぎ直す（同じネットにいる Mac）
+let cfT=0;
+async function cloudFind(){ if(Date.now()-cfT<6000) return; cfT=Date.now();
+  try{ const ac=new AbortController(), to=setTimeout(()=>ac.abort(),4000); let mac=''; try{ mac=localStorage.getItem('al.mac')||''; }catch(e){}
+    const j=await (await fetch('https://alien-lab.arumonwizard.workers.dev/api/find?id='+encodeURIComponent(mac),{cache:'no-store',signal:ac.signal})).json(); clearTimeout(to);
+    const m=(j.macs||[]).find(x=>x.id===mac)||(j.macs||[])[0]; if(!m) return; let added=false;
+    for(const ip of (m.ips||[]).slice().reverse()){ const o=`${location.protocol==='https:'?'https':'http'}://${ip}:${location.protocol==='https:'?(m.cp||8800):(m.hp||8788)}`; if(!BASES.includes(o)){ BASES.splice(1,0,o); added=true; } }
+    if(added){ bi=1; try{ localStorage.setItem('al.mac', m.id); }catch(e){} } }catch(e){} }
 async function poll(){
   let fails=0;
   for(;;){
@@ -168,11 +176,11 @@ async function poll(){
       if(r.status===403){ S.ok=false; setStatus(); $('st').textContent='アドレスの鍵が違います'; await sleep(3000); continue; }
       const j=await r.json(); fails=0;
       S.ok=true; S.mac=!!j.mac; S.v=j.v; S.lv=j.lv;
-      if(j.list){ S.list=j.list; try{ edSync(); }catch(e){} if(j.list.urls){ try{ const b=j.list.urls.map(u=>new URL(u).origin); localStorage.setItem('al.bases',JSON.stringify(b)); b.forEach(x=>{ if(!BASES.includes(x)) BASES.push(x); }); }catch(e){} } renderTabs(); renderList(); }
+      if(j.list){ S.list=j.list; if(j.list.mac){ try{ localStorage.setItem('al.mac', j.list.mac); }catch(e){} } try{ edSync(); }catch(e){} if(j.list.urls){ try{ const b=j.list.urls.map(u=>new URL(u).origin); localStorage.setItem('al.bases',JSON.stringify(b)); b.forEach(x=>{ if(!BASES.includes(x)) BASES.push(x); }); }catch(e){} } renderTabs(); renderList(); }
       if(j.live){ S.live=j.live; S.recv=Date.now(); renderLive(); applyScene(mergeScene(j.live)); }
       if(j.fv!==S.fv){ S.fv=j.fv; loadFrame(); }
       setStatus();
-    }catch(e){ fails++; S.ok=false; setStatus(); if(fails>=2 && BASES.length>1){ bi++; fails=0; } await sleep(1200); }
+    }catch(e){ fails++; S.ok=false; setStatus(); cloudFind(); if(fails>=2 && BASES.length>1){ bi++; fails=0; } await sleep(1200); }
   }
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));

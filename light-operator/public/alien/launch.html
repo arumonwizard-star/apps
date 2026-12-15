@@ -51,10 +51,13 @@ function open(c){ cur=c; misses=0; remember(c);
   const base=`https://${c.ip}:${c.cp||8800}`;
   const src = MODE==='r' ? base+'/alien/remote' : base+'/alien/cam?pid='+encodeURIComponent(PID)+(LS('algo.nm')?'&nm='+encodeURIComponent(LS('algo.nm')):'')+'&in=1';
   const f=$('f'); if(f.src!==src) f.src=src; f.style.display='block'; $('w').style.display='none'; }
+const ipRank=ip=>/^169\.254\./.test(ip)?9:/^192\.168\.2\./.test(ip)?7:/^172\.20\.10\./.test(ip)?1:/^192\.168\./.test(ip)?2:/^10\./.test(ip)?3:5;
 async function find(){ if(finding) return; finding=true; $('w').classList.remove('off');
   try{
     for(;;){
       const {list, found}=await candidates();
+      // スマホ操作：見つかった Mac の今の番号へそのまま開く（テザリングや Wi-Fi が変わっても）
+      if(MODE==='r' && found){ const c=list.filter(x=>x.id).sort((a,b)=>ipRank(a.ip)-ipRank(b.ip))[0]||list[0]; location.replace(`http://${c.ip}:${c.hp||8788}/alien/`); return; }
       try{ const c=await Promise.any(list.map(probe)); open(c); return; }catch(e){}
       // Mac は見つかったのに https がつながらない＝このスマホがまだ Mac を信頼していない → 最初の準備のページへ（終わったらここに戻る）
       if(found && list[0] && !LS('algo.ok')){ const c=list[0];

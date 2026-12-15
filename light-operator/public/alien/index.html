@@ -771,8 +771,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.39';
-const BUILT_AT = 1797245873000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.40';
+const BUILT_AT = 1797345410000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -4680,9 +4680,11 @@ setInterval(()=>{ try{ if(goWs && goWs.readyState===1) goWs.send('ping'); else i
 const camGoURL=()=>GO_HOST+'/c?m='+MAC_ID, remoteGoURL=()=>GO_HOST+'/r?m='+MAC_ID;
 const camQR=()=>(SRV&&SRV.offline) ? camURL() : camGoURL();
 const camURL=()=>{ const c=SRV&&SRV.cam; if(!c) return ''; return (c.lan&&c.lan.find(u=>/\/\/(10|192\.168|172)\./.test(u)))||c.url; };
-function remoteURLs(){ if(!SRV) return []; const u=[]; const lan=(SRV.lan||[]).slice().sort((a,b)=>(/\/\/192\.168\./.test(b)?1:0)-(/\/\/192\.168\./.test(a)?1:0)); lan.forEach(b=>u.push(b+'/alien')); if(SRV.url) u.push(SRV.url); if(SRV.tunnel) u.push(SRV.tunnel.replace(/\/$/,'')+'/alien'+(SRV.key?'?key='+encodeURIComponent(SRV.key):'')); return u; }
+// スマホが一番つながりやすい番号を先頭に：iPhone のテザリング（172.20.10.x）→ ふつうの Wi-Fi → Mac のインターネット共有（192.168.2.x）→ 自動の番号（169.254.x）
+function ipRank(u){ const ip=(u.match(/\/\/([\d.]+)/)||[])[1]||''; if(/^169\.254\./.test(ip)) return 9; if(/^192\.168\.2\./.test(ip)) return SRV&&SRV.offline?0:7; if(/^172\.20\.10\./.test(ip)) return 1; if(/^192\.168\./.test(ip)) return 2; if(/^10\./.test(ip)) return 3; return 5; }
+function remoteURLs(){ if(!SRV) return []; const u=[]; const lan=(SRV.lan||[]).slice().sort((a,b)=>ipRank(a)-ipRank(b)); lan.forEach(b=>u.push(b+'/alien')); if(SRV.url) u.push(SRV.url); if(SRV.tunnel) u.push(SRV.tunnel.replace(/\/$/,'')+'/alien'+(SRV.key?'?key='+encodeURIComponent(SRV.key):'')); return u; }
 function rmList(){
-  const out={v:VERSION, urls:remoteURLs(), lists:lists.map(l=>({id:l.id, name:l.name, type:l.type, cols:l.cols||0, rows:l.rows||0})), go:goListId, icons:{}, rows:[], cells:{}, vid:false};
+  const out={v:VERSION, mac:MAC_ID, urls:remoteURLs(), lists:lists.map(l=>({id:l.id, name:l.name, type:l.type, cols:l.cols||0, rows:l.rows||0})), go:goListId, icons:{}, rows:[], cells:{}, vid:false};
   const used=new Set();
   const gl=lists.find(l=>l.id===goListId);
   const row=(c,d)=>{ used.add(c.type); const dur=actDur(c); return {id:c.id, n:c.number||'', name:dispName(c)||c.type, t:c.type, col:c.color||'', d, cont:c.cont, dur:isFinite(dur)&&dur>0?Math.round(dur*100)/100:0, pre:c.preWait||0, bad:!!problem(c), grp:!!c.children}; };
