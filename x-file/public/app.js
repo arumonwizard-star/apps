@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.96.4';
+const VERSION = '0.96.5';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -1697,6 +1697,26 @@ function themeSheet() {
   });
 }
 
+// ---------- グループ（左のメニューから、作る・メンバーを変える） ----------
+async function groupsSheet() {
+  let groups, names;
+  try { [groups, names] = await Promise.all([api('/api/groups').then((r) => r.groups), api('/api/people/names').then((r) => r.names)]); }
+  catch (e) { toast(e.offline ? 'オフラインのため、電波があるときにしてください' : e.message); return; }
+  const can = (g) => g.created_by === state.name || state.role === 'admin';
+  openSheet(`
+    <h2>グループ</h2>
+    <div class="vis-body">
+      ${groups.map((g) => `<div class="vis-g"><div class="vis-opt" style="cursor:default"><span class="vo-ic">${ICON.users}</span><span class="vo-t">${esc(g.name)}<span class="sub">${g.members.length}人：${esc(g.members.slice(0, 8).join('・'))}${g.members.length > 8 ? ' ほか' : ''}</span></span></div>${can(g) ? `<button type="button" class="vis-ge" data-ge="${esc(g.id)}" aria-label="グループの編集">${ICON.edit}</button>` : ''}</div>`).join('') || '<p class="muted small">まだグループがありません</p>'}
+      <button type="button" class="vis-opt add" data-newgroup>＋ グループの作成</button>
+    </div>`,
+  (sheet) => sheet.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    b.blur();
+    if (b.dataset.ge) { await groupEditor(groups.find((g) => g.id === b.dataset.ge), names); groupsSheet(); return; }
+    if (b.dataset.newgroup !== undefined) { await groupEditor(null, names); groupsSheet(); }
+  }));
+}
+
 // ---------- 左のメニュー（PC はいつも表示・スマホは ≡ で出す） ----------
 function renderSideMore() {
   const s = state.config || {};
@@ -1705,6 +1725,7 @@ function renderSideMore() {
     <div class="side-sep"></div>
     ${state.limited ? '' : L('requests', ICON.key, 'リクエスト', state.reqCount ? `<i class="dot"></i>` : '')}
     ${L('trash', ICON.trash, 'ゴミ箱')}
+    ${state.limited ? '' : L('groups', ICON.users, 'グループ')}
     ${L('settings', ICON.gear, '設定')}
     ${L('about', ICON.info, 'アプリの説明')}
     ${state.role === 'admin' ? `<div class="side-sep"></div><div class="side-cap">管理者</div>
@@ -1755,6 +1776,7 @@ $('#side').addEventListener('click', (e) => {
   if (a === 'audio') audioSheet();
   if (a === 'cosense') cosenseSheet();
   if (a === 'backup') backupSheet();
+  if (a === 'groups') groupsSheet();
   if (a === 'macsync') macSyncSheet();
 });
 
