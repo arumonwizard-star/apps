@@ -770,7 +770,7 @@ async function lockedSheet(it) {
   openSheet(`
     <h2>${esc(it.name)}</h2>
     <p class="lock-line">${ICON.lock}<span>${esc(it.vis_label || '鍵つき')}</span></p>
-    <button class="btn primary wide" id="reqGo" ${r.pending ? 'disabled' : ''}>${r.pending ? 'リクエスト中' : '見たいです'}</button>`,
+    <button class="btn primary wide" id="reqGo" ${r.pending ? 'disabled' : ''}>${r.pending ? 'リクエスト中' : 'リクエスト'}</button>`,
   (sheet) => sheet.querySelector('#reqGo').addEventListener('click', async (e) => {
     const b = e.currentTarget; b.blur(); b.disabled = true;
     try { await api('/api/access/' + encodeURIComponent(it.id), { method: 'POST' }); b.textContent = 'リクエスト中'; toast('リクエストしました。承認されると見られるようになります', 3500); }
