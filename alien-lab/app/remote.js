@@ -20,7 +20,11 @@ function req(method, url, body, timeout = 3000) {
     if (body) r.write(body); r.end();
   });
 }
-function lanIPs() { const out = []; for (const list of Object.values(os.networkInterfaces())) for (const i of list || []) if (i.family === 'IPv4' && !i.internal) out.push(i.address); return out; }
+// スマホから届く番号。IPv4（192.0.0.x は iPhone のテザリングが IPv6 だけのときの見かけの番号なので除く）と、IPv6（テザリングが IPv6 だけのとき用）
+function lanIPs() { const v4 = [], v6 = []; for (const list of Object.values(os.networkInterfaces())) { let n6 = 0; for (const i of list || []) { if (i.internal) continue;
+  if (i.family === 'IPv4' || i.family === 4) { if (!/^192\.0\.0\./.test(i.address) && !/^169\.254\./.test(i.address)) v4.push(i.address); }
+  else if (!/^fe80:/i.test(i.address) && n6 < 2) { v6.push(i.address); n6++; } } } return [...v4, ...v6]; }
+const hp = (ip) => (ip.includes(':') ? `[${ip}]` : ip);
 function hostName() { let n = ''; try { n = execSync('scutil --get LocalHostName', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch {} if (!n) n = os.hostname().replace(/\.local$/i, ''); return n ? n + '.local' : ''; }
 
 class Remote {
@@ -30,7 +34,7 @@ class Remote {
     this.S = { list: null, lv: 0, live: null, v: 0, frame: null, fv: 0, phones: new Map(), devs: new Map() };
     this.waitP = new Set(); this.relayPhones = 0;
   }
-  info() { if (!this.srv) return null; const port = this.srv.port; const lan = lanIPs(); const h = hostName(); const cp = this.camPort; return { ...this.srv, lan: lan.map((ip) => `http://${ip}:${port}`), offline: lan.some((ip) => /^192\.168\.2\./.test(ip)), cam: cp ? { url: h ? `http://${h}:${port}/alien/cam` : '', https: h ? `https://${h}:${cp}/alien/cam` : '', lan: lan.map((ip) => `http://${ip}:${port}/alien/cam`) } : null }; }
+  info() { if (!this.srv) return null; const port = this.srv.port; const lan = lanIPs(); const h = hostName(); const cp = this.camPort; return { ...this.srv, lan: lan.map((ip) => `http://${hp(ip)}:${port}`), offline: lan.some((ip) => /^192\.168\.2\./.test(ip)), cam: cp ? { url: h ? `http://${h}:${port}/alien/cam` : '', https: h ? `https://${h}:${cp}/alien/cam` : '', lan: lan.map((ip) => `http://${hp(ip)}:${port}/alien/cam`) } : null }; }
   phones() { if (this.mode === 'relay') return this.relayPhones; const now = Date.now(); for (const [k, t] of this.S.phones) if (now - t > 15000) this.S.phones.delete(k); return this.S.phones.size; }
   async start() {
     for (let i = 0; !this.closed; i++) {
@@ -39,7 +43,7 @@ class Remote {
       if (s) { this.mode = 'relay'; this.srv = s; this.o.log('スマホ連携: Light Operator 経由', s.url || ''); this._ready(); this.cmdLoop(); return; }
       if (true) {
         const port = await this.listen([8788, 8789, 8790, 8787]);
-        if (port) { this.startCam(); const h = hostName(); this.mode = 'embedded'; this.srv = { key: '', port, url: h ? `http://${h}:${port}/alien` : '', lan: lanIPs().map((ip) => `http://${ip}:${port}`), tunnel: '' }; this.o.log('スマホ連携: アプリで受付', port); }
+        if (port) { this.startCam(); const h = hostName(); this.mode = 'embedded'; this.srv = { key: '', port, url: h ? `http://${h}:${port}/alien` : '', lan: lanIPs().map((ip) => `http://${hp(ip)}:${port}`), tunnel: '' }; this.o.log('スマホ連携: アプリで受付', port); }
         this._ready(); return;
       }
       if (i === 0) this._ready();
@@ -65,7 +69,7 @@ class Remote {
       let have = []; try { have = JSON.parse(fs.readFileSync(P('leaf.json'), 'utf8')); } catch {}
       if (force || !fs.existsSync(P('leaf-cert.pem')) || want.some((x) => !have.includes(x))) {
         const all = [...new Set([...have, ...want])].slice(-24);
-        const san = all.map((x) => (/^\d+\.\d+\.\d+\.\d+$/.test(x) ? 'IP:' : 'DNS:') + x).join(',');
+        const san = all.map((x) => (/^\d+\.\d+\.\d+\.\d+$/.test(x) || x.includes(':') ? 'IP:' : 'DNS:') + x).join(',');
         fs.writeFileSync(P('leaf.cnf'), `basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=${san}\n`);
         sh(`/usr/bin/openssl req -new -nodes -newkey rsa:2048 -sha256 -keyout leaf-key.pem -out leaf.csr -subj "/CN=${(host || 'alien-lab').slice(0, 60)}"`);
         sh(`/usr/bin/openssl x509 -req -sha256 -days 800 -in leaf.csr -CA ca-cert.pem -CAkey ca-key.pem -CAcreateserial -out leaf-cert.pem -extfile leaf.cnf`);
@@ -103,11 +107,11 @@ ${b64}
   startCam() {
     const kc = this.certs(); if (!kc) return;
     const ports = [8800, 8801, 8802, 8803];
-    const tryPort = (i) => { if (i >= ports.length) { this.o.log('スマホカメラ: 受付できず'); return; }
+    const tryPort = (i, v4) => { if (i >= ports.length) { if (!v4) return tryPort(0, true); this.o.log('スマホカメラ: 受付できず'); return; }
       const srv = https.createServer(kc, (q, s) => this.handleCam(q, s).catch(() => { try { s.writeHead(500).end(); } catch {} }));
-      srv.once('error', () => tryPort(i + 1));
-      srv.listen(ports[i], '0.0.0.0', () => { this.camServer = srv; this.camPort = ports[i]; this.o.log('スマホカメラ: 受付', ports[i]); }); };
-    tryPort(0);
+      srv.once('error', (e) => (!v4 && /EAFNOSUPPORT|EADDRNOTAVAIL/.test(e && e.code || '') ? tryPort(i, true) : tryPort(i + 1, v4)));
+      srv.listen(ports[i], v4 ? '0.0.0.0' : '::', () => { this.camServer = srv; this.camPort = ports[i]; this.o.log('スマホカメラ: 受付', ports[i], v4 ? 'IPv4' : 'IPv4+IPv6'); }); };
+    tryPort(0, false);
     let ipk = lanIPs().join(','); setInterval(() => { const k = lanIPs().join(','); if (k === ipk || !this.camServer) return; ipk = k; const kc2 = this.certs(); if (kc2) { try { this.camServer.setSecureContext(kc2); } catch {} } }, 15000);
   }
   async handleCam(q, s) {
@@ -159,13 +163,13 @@ ${b64}
   // Light Operator がない Mac 用のサーバー
   listen(ports) {
     return new Promise((resolve) => {
-      const tryPort = (i) => {
-        if (i >= ports.length) return resolve(0);
+      const tryPort = (i, v4) => {
+        if (i >= ports.length) return v4 ? resolve(0) : tryPort(0, true);
         const srv = http.createServer((q, s) => this.handle(q, s).catch(() => { try { s.writeHead(500).end(); } catch {} }));
-        srv.once('error', () => tryPort(i + 1));
-        srv.listen(ports[i], '0.0.0.0', () => { this.server = srv; resolve(ports[i]); });
+        srv.once('error', (e) => (!v4 && /EAFNOSUPPORT|EADDRNOTAVAIL/.test(e && e.code || '') ? tryPort(i, true) : tryPort(i + 1, v4)));
+        srv.listen(ports[i], v4 ? '0.0.0.0' : '::', () => { this.server = srv; resolve(ports[i]); });
       };
-      tryPort(0);
+      tryPort(0, false);
     });
   }
   async handle(q, s) {
