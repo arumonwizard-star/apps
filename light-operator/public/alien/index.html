@@ -771,8 +771,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.41';
-const BUILT_AT = 1797435401000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.42';
+const BUILT_AT = 1797436185000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -4684,7 +4684,8 @@ const camURL=()=>{ const c=SRV&&SRV.cam; if(!c) return ''; return (c.lan&&c.lan.
 function ipRank(u){ if(/\/\/\[/.test(u)) return 6; /* IPv6 */ const ip=(u.match(/\/\/([\d.]+)/)||[])[1]||''; if(/^169\.254\./.test(ip)||/^192\.0\.0\./.test(ip)) return 9; /* 192.0.0.x はテザリングが IPv6 だけのときの見かけの番号で、スマホから届かない */ if(/^192\.168\.2\./.test(ip)) return SRV&&SRV.offline?0:7; if(/^172\.20\.10\./.test(ip)) return 1; if(/^192\.168\./.test(ip)) return 2; if(/^10\./.test(ip)) return 3; return 5; }
 function remoteURLs(){ if(!SRV) return []; const u=[]; const lan=(SRV.lan||[]).filter(b=>ipRank(b)<9).sort((a,b)=>ipRank(a)-ipRank(b));
   // ふつうに届く IPv4 が無いとき（IPv6 だけのテザリングなど）は、Mac の名前（〇〇.local）を一番に
-  const good4=lan.some(b=>ipRank(b)<6); if(!good4 && SRV.url) u.push(SRV.url); lan.forEach(b=>u.push(b+'/alien')); if(good4 && SRV.url) u.push(SRV.url); if(SRV.tunnel) u.push(SRV.tunnel.replace(/\/$/,'')+'/alien'+(SRV.key?'?key='+encodeURIComponent(SRV.key):'')); return u; }
+  // ふつうに届く IPv4 が無いとき（IPv6 だけのテザリング）は IPv6 の番号を一番に（テザリングを出している iPhone 自身は Mac の名前を引けないため）、次に Mac の名前
+  const good4=lan.some(b=>ipRank(b)<6); lan.forEach(b=>u.push(b+'/alien')); if(SRV.url) u.splice(good4?u.length:lan.filter(b=>ipRank(b)<9).length, 0, SRV.url); if(SRV.tunnel) u.push(SRV.tunnel.replace(/\/$/,'')+'/alien'+(SRV.key?'?key='+encodeURIComponent(SRV.key):'')); return u; }
 function rmList(){
   const out={v:VERSION, mac:MAC_ID, urls:remoteURLs(), lists:lists.map(l=>({id:l.id, name:l.name, type:l.type, cols:l.cols||0, rows:l.rows||0})), go:goListId, icons:{}, rows:[], cells:{}, vid:false};
   const used=new Set();
