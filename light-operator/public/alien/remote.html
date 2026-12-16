@@ -142,10 +142,13 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const ARROW='<svg viewBox="0 0 11 11"><path d="M2 1.5L9.5 5.5 2 9.5z" fill="currentColor"/></svg>';
 const CONT={'auto-continue':'↓','auto-follow':'↓'};
 const qs=new URLSearchParams(location.search);
+const CLOUD=/^\/r(\/|$)/.test(location.pathname);
 let KEY=qs.get('key'); try{ if(KEY) localStorage.setItem('al.key',KEY); else KEY=localStorage.getItem('al.key')||''; }catch(e){ KEY=KEY||''; }
-$('mani').href='/alien/remote.webmanifest'+(KEY?'?key='+encodeURIComponent(KEY):'');
+$('mani').href=CLOUD?'/launch-r.webmanifest':'/alien/remote.webmanifest'+(KEY?'?key='+encodeURIComponent(KEY):''); if(CLOUD){ document.querySelectorAll('link[rel=icon],link[rel=apple-touch-icon]').forEach(l=>l.href=l.getAttribute('href').replace('/alien/','/')); }
 let ID; try{ ID=localStorage.getItem('al.id'); if(!ID){ ID=Math.random().toString(36).slice(2,10); localStorage.setItem('al.id',ID); } }catch(e){ ID=Math.random().toString(36).slice(2,10); }
-let BASES=[location.origin]; try{ const b=JSON.parse(localStorage.getItem('al.bases')||'[]'); b.forEach(x=>{ if(!BASES.includes(x)) BASES.push(x); }); }catch(e){}
+// クラウド版（固定の QR）：Mac とスマホが別のネットにいても、クラウド経由でつながる
+let MAC=(location.pathname.match(/^\/r\/([\w-]{1,40})/)||[])[1]||qs.get('m')||''; try{ if(MAC) localStorage.setItem('al.mac', MAC); else MAC=localStorage.getItem('al.mac')||''; }catch(e){}
+let BASES=CLOUD?[location.origin+'/api/relay/'+MAC]:[location.origin]; if(!CLOUD) try{ const b=JSON.parse(localStorage.getItem('al.bases')||'[]'); b.forEach(x=>{ if(!BASES.includes(x)) BASES.push(x); }); }catch(e){}
 let bi=0; const base=()=>BASES[bi%BASES.length];
 let NM=''; try{ NM=localStorage.getItem('al.nm')||''; }catch(e){}
 const MD=(()=>{ const u=navigator.userAgent; if(/iPhone/.test(u)) return 'iPhone'; if(/iPad|Macintosh.*Mobile/.test(u)||(navigator.maxTouchPoints>1&&/Macintosh/.test(u))) return 'iPad'; const m=u.match(/Android[^;)]*;\s*([^;)]+?)(?:\s+Build|\))/); if(m) return m[1].trim()==='K'?'Android':m[1].trim(); if(/Android/.test(u)) return 'Android'; return 'PC'; })();
@@ -160,7 +163,7 @@ function setStatus(){
 }
 // Wi-Fi やテザリングが変わって Mac の番号が変わっても、クラウドで今の番号を聞いてつなぎ直す（同じネットにいる Mac）
 let cfT=0;
-async function cloudFind(){ if(Date.now()-cfT<6000) return; cfT=Date.now();
+async function cloudFind(){ if(CLOUD) return; if(Date.now()-cfT<6000) return; cfT=Date.now();
   try{ const ac=new AbortController(), to=setTimeout(()=>ac.abort(),4000); let mac=''; try{ mac=localStorage.getItem('al.mac')||''; }catch(e){}
     const j=await (await fetch('https://alien-lab.arumonwizard.workers.dev/api/find?id='+encodeURIComponent(mac),{cache:'no-store',signal:ac.signal})).json(); clearTimeout(to);
     const m=(j.macs||[]).find(x=>x.id===mac)||(j.macs||[])[0]; if(!m) return; let added=false;
@@ -176,7 +179,7 @@ async function poll(){
       if(r.status===403){ S.ok=false; setStatus(); $('st').textContent='アドレスの鍵が違います'; await sleep(3000); continue; }
       const j=await r.json(); fails=0;
       S.ok=true; S.mac=!!j.mac; S.v=j.v; S.lv=j.lv;
-      if(j.list){ S.list=j.list; if(j.list.mac){ try{ localStorage.setItem('al.mac', j.list.mac); }catch(e){} } try{ edSync(); }catch(e){} if(j.list.urls){ try{ const b=j.list.urls.map(u=>new URL(u).origin); localStorage.setItem('al.bases',JSON.stringify(b)); b.forEach(x=>{ if(!BASES.includes(x)) BASES.push(x); }); }catch(e){} } renderTabs(); renderList(); }
+      if(j.list){ S.list=j.list; if(j.list.mac){ try{ localStorage.setItem('al.mac', j.list.mac); }catch(e){} } try{ edSync(); }catch(e){} if(j.list.urls){ try{ const b=j.list.urls.map(u=>new URL(u).origin); localStorage.setItem('al.bases',JSON.stringify(b)); if(!CLOUD) b.forEach(x=>{ if(!BASES.includes(x)) BASES.push(x); }); }catch(e){} } renderTabs(); renderList(); }
       if(j.live){ S.live=j.live; S.recv=Date.now(); renderLive(); applyScene(mergeScene(j.live)); }
       if(j.fv!==S.fv){ S.fv=j.fv; loadFrame(); }
       setStatus();
