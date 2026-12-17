@@ -81,33 +81,39 @@ const setDot=(s)=>{ $('dot').className='dot'+(s==='on'?' on':s==='wait'?' wait':
 let camLock=null, flipping=false;
 function openCam(){ if(camLock) return camLock; camLock=openCam1().finally(()=>{ camLock=null; }); return camLock; }
 async function openCam1(){
-  if(stream) stream.getTracks().forEach(t=>t.stop());
-  const vc={width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:24, max:24}};
+  const vc={width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:30, max:30}};
   if(lensId && facing==='environment') vc.deviceId={exact:lensId}; else vc.facingMode={ideal:facing};
-  try{ stream=await navigator.mediaDevices.getUserMedia({audio:false, video:vc}); }
-  catch(e){ lensId=''; LS('alcam.lens',''); delete vc.deviceId; vc.facingMode={ideal:facing}; stream=await navigator.mediaDevices.getUserMedia({audio:false, video:vc}); }
-  setupControls();
+  const old=stream; let ns=null;
+  // 新しいカメラを先に開いてから古い方を止める（切り替えの間も、送る映像は最後のコマのまま止まらない）
+  try{ ns=await navigator.mediaDevices.getUserMedia({audio:false, video:vc}); }
+  catch(e){ if(old) old.getTracks().forEach(t=>t.stop());
+    try{ ns=await navigator.mediaDevices.getUserMedia({audio:false, video:vc}); }
+    catch(e2){ lensId=''; LS('alcam.lens',''); delete vc.deviceId; vc.facingMode={ideal:facing}; ns=await navigator.mediaDevices.getUserMedia({audio:false, video:vc}); } }
+  if(old && old!==ns) old.getTracks().forEach(t=>t.stop());
+  stream=ns; setupControls();
   rv.srcObject=stream; rv.play().catch(()=>{});
   $('box').style.transform = facing==='user' ? 'scaleX(-1)' : '';
-  rotOn=null; rotLast=0; await new Promise(r=>setTimeout(r,120)); await evalRot();
+  rotLast=0; ensureSend();
 }
-// ---- 横画面で固定：いつも「スピーカー側が右手」の横向きとして送る。縦持ちなどのときは回してから送る ----
+// ---- 送る映像はいつも 1920×1080 の横長1本：スマホの向き・前後カメラ・レンズを変えても、Mac に届く映像の大きさと向きは変わらない（投影が乱れない） ----
+// 固定の向き＝スマホの下（スピーカー側）が右に来る横持ち。ほかの持ち方では、その向きのまま見えるよう回して描く
 const rv=document.createElement('video'); rv.muted=true; rv.playsInline=true; rv.setAttribute('playsinline','');
-const rcv=document.createElement('canvas'); let rctx=null, rotTrack=null, rotOn=null;
+const rcv=document.createElement('canvas'); rcv.width=1920; rcv.height=1080; const rctx=rcv.getContext('2d', {alpha:false, desynchronized:true});
+rctx.fillStyle='#000'; rctx.fillRect(0,0,1920,1080);
+const rotTrack=rcv.captureStream(30).getVideoTracks()[0];
 function ori(){ if(typeof window.orientation!=='number') return 90; const o=window.orientation; return ((o%360)+360)%360; }
-// 固定の向き＝スマホの下（スピーカー側）が右に来る横持ち（window.orientation 90）。ほかの持ち方では、その向きのまま見えるよう回して送る
 function rotNeed(vw,vh){ const o=ori(); if(vh>vw) return o===180?90:-90; return o===270?180:0; }
-const rawTrack=()=>stream&&stream.getVideoTracks()[0];
-const curSend=()=>rotOn?rotTrack:rawTrack();
+const curSend=()=>rotTrack;
 let rotLast=0;
-function rotDraw(){ rotLast=performance.now(); if(rotOn){ const vw=rv.videoWidth, vh=rv.videoHeight; if(vw&&vh){ const d=rotNeed(vw,vh), sw=d%180?vh:vw, sh=d%180?vw:vh;
-    if(rcv.width!==sw||rcv.height!==sh){ rcv.width=sw; rcv.height=sh; } rctx.setTransform(1,0,0,1,0,0); rctx.translate(sw/2,sh/2); rctx.rotate(d*Math.PI/180); rctx.drawImage(rv,-vw/2,-vh/2,vw,vh); } }
-  if(rv.requestVideoFrameCallback) rv.requestVideoFrameCallback(rotDraw); else requestAnimationFrame(rotDraw); }
-async function evalRot(){ const vw=rv.videoWidth, vh=rv.videoHeight; if(!vw||!vh) return; const want=rotNeed(vw,vh)!==0; if(want===rotOn) return; rotOn=want;
-  if(want && !rotTrack){ rctx=rcv.getContext('2d'); rcv.width=1920; rcv.height=1080; rotTrack=rcv.captureStream(24).getVideoTracks()[0]; rotDraw(); }
-  const t=curSend(); if(!t) return; $('v').srcObject=new MediaStream([t]); $('v').play().catch(()=>{});
-  const sd=pc && pc.getSenders().find(x=>x.track && x.track.kind==='video'); if(sd){ try{ await sd.replaceTrack(t); }catch(e){} } }
-setInterval(()=>{ evalRot(); if(rotTrack && performance.now()-rotLast>1500) rotDraw(); }, 500); window.addEventListener('orientationchange', ()=>setTimeout(evalRot, 300)); rv.addEventListener('resize', evalRot);
+function drawNow(){ const vw=rv.videoWidth, vh=rv.videoHeight; if(!vw||!vh||rv.readyState<2) return false;
+  const d=rotNeed(vw,vh), sw=d%180?vh:vw, sh=d%180?vw:vh, k=Math.max(1920/sw, 1080/sh);
+  rctx.setTransform(1,0,0,1,0,0); rctx.translate(960,540); rctx.rotate(d*Math.PI/180); rctx.scale(k,k); rctx.drawImage(rv,-vw/2,-vh/2,vw,vh); return true; }
+function rotDraw(){ if(drawNow()) rotLast=performance.now(); if(rv.requestVideoFrameCallback) rv.requestVideoFrameCallback(rotDraw); else requestAnimationFrame(rotDraw); }
+rotDraw();
+function ensureSend(){ const v=$('v'); if(!v.srcObject || v.srcObject.getVideoTracks()[0]!==rotTrack){ v.srcObject=new MediaStream([rotTrack]); v.play().catch(()=>{}); }
+  const sd=pc && pc.getSenders()[0]; if(sd && sd.track!==rotTrack){ try{ sd.replaceTrack(rotTrack); }catch(e){} } }
+// コマの呼び出しが途切れたら（カメラを替えた直後など）描き直しを再開する
+let rvSrc=null; setInterval(()=>{ if(rv.srcObject!==rvSrc){ rvSrc=rv.srcObject; rotDraw(); } else if(performance.now()-rotLast>1000) drawNow(); }, 500);
 // ---- 画面：Alien Lab で実際に出る範囲だけを、その比率で見せる（切り取り・はみ出しは Mac から届く）＋中央の十字 ----
 let CROP=[0,0,0,0];
 // スマホの画面は回さない：いつも固定の横持ちで見たときの向きに、画面ごと逆に回して見せる
@@ -138,7 +144,7 @@ async function connect(){
     if(CLOUD && r.status===503 && await findMac()) r=await fetch('/api/offer', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(Object.assign({mac:MAC},body))});
     if(!r.ok) throw new Error('offer '+r.status);
     const a=await r.json(); if(pc!==p) return; await p.setRemoteDescription({type:'answer', sdp:a.sdp});
-    try{ const pr=snd.getParameters(); pr.encodings=pr.encodings&&pr.encodings.length?pr.encodings:[{}]; pr.encodings[0].maxBitrate=12000000; pr.encodings[0].maxFramerate=24; pr.encodings[0].scaleResolutionDownBy=1; pr.degradationPreference='balanced'; await snd.setParameters(pr); }catch(e){}
+    try{ const pr=snd.getParameters(); pr.encodings=pr.encodings&&pr.encodings.length?pr.encodings:[{}]; pr.encodings[0].maxBitrate=12000000; pr.encodings[0].maxFramerate=30; pr.encodings[0].scaleResolutionDownBy=1; pr.degradationPreference='maintain-framerate'; await snd.setParameters(pr); }catch(e){}
     const onSt=()=>{ if(pc!==p) return; const s=p.connectionState; if(s==='connected'){ setDot('on'); lastOK=Date.now(); } else if(s==='failed'||s==='closed'){ setDot('off'); later(500); } else if(s==='disconnected'){ setDot('wait'); later(3000); } };
     p.addEventListener('connectionstatechange', onSt); onSt();
     later(8000, true);
@@ -196,7 +202,7 @@ $('nm').addEventListener('change', ()=>{ LS('alcam.nm', $('nm').value.trim()); $
   el.addEventListener('mousedown', e=>{ if(e.button===0) start(e); }); el.addEventListener('mouseup', end); el.addEventListener('mouseleave', reset);
   el.addEventListener('contextmenu', e=>e.preventDefault()); })();
 $('flip').addEventListener('click', async e=>{ e.currentTarget.blur(); if(flipping) return; flipping=true; facing = facing==='environment'?'user':'environment'; LS('alcam.face', facing);
-  let ok=false; try{ await openCam(); const tr=curSend(); const s=pc && pc.getSenders().find(x=>x.kind==='video' || (x.track && x.track.kind==='video')) || (pc && pc.getSenders()[0]); if(s && tr){ await s.replaceTrack(tr); ok=true; } }catch(err){}
+  let ok=false; try{ await openCam(); ok=true; }catch(err){}
   flipping=false; if(!ok) connect(); });
 // 画面を消さない
 let wl=null; async function keepAwake(){ try{ if('wakeLock' in navigator && !wl){ wl=await navigator.wakeLock.request('screen'); wl.addEventListener('release', ()=>{ wl=null; }); } }catch(e){} }
@@ -238,7 +244,7 @@ for(const [id,dir] of [['zmIn',1],['zmOut',-1]]){ const b=$(id); let t0=0;
   const up=()=>{ if(!t0) return; const quick=performance.now()-t0<250; t0=0; zHold=0; if(quick) setZoom(zGoal*(dir>0?1.25:0.8)); b.blur(); };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up); }
 $('lens').addEventListener('click', async e=>{ e.currentTarget.blur(); if(!lenses.length) return; const st=stream.getVideoTracks()[0].getSettings(); const i=lenses.findIndex(d=>d.deviceId===(st.deviceId||lensId)); const n=lenses[(i+1)%lenses.length]; lensId=n.deviceId; LS('alcam.lens', lensId);
-  try{ await openCam(); const tr=curSend(); const s=pc && pc.getSenders().find(x=>x.track && x.track.kind==='video'); if(s && tr) await s.replaceTrack(tr); else connect(); }catch(err){ connect(); } });
+  try{ await openCam(); }catch(err){ connect(); } });
 // 2本指でズーム
 let pz=null; $('vt').addEventListener('touchstart', e=>{ if(e.touches.length===2){ const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY); pz={d, z:zGoal}; } }, {passive:true});
 $('vt').addEventListener('touchmove', e=>{ if(pz && e.touches.length===2){ e.preventDefault(); const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY); setZoom(pz.z*d/pz.d); } }, {passive:false});
