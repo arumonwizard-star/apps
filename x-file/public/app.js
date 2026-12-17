@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.2';
+const VERSION = '0.99.3';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -3938,7 +3938,7 @@ const dragState = { suppressClick: false };
     const home = el.closest('#sideHome, [data-bn="home"]'); if (home) return { el: home, id: null };
     return null;
   };
-  const cancel = () => { clearTimeout(timer); timer = null; start = null; };
+  const cancel = () => { clearTimeout(timer); timer = null; start = null; hidePeek(); };
   // 掴んだカードそのものが指についてくる（ホーム画面のアプリを動かすときのように）
   let grab = null;
   const beginDrag = (e) => {
@@ -4039,8 +4039,11 @@ const dragState = { suppressClick: false };
       timer = setTimeout(() => {
         if (!start) return;
         start.armed = true;
-        if (!state.sel.has(start.id)) toggleSel(start.id, true);
         dragState.suppressClick = true; setTimeout(() => { dragState.suppressClick = false; }, 600);
+        const it = state.items.find((x) => x.id === start.id);
+        const src = it && (it.type === 'image' ? (it.image_url || it.thumb_url) : it.type === 'video' ? it.thumb_url : null);
+        if (src) showPeek(it, src);   // 開かずに中身を見る（指を離すと閉じる。指を動かすと並べ替え）
+        else if (!state.sel.has(start.id)) toggleSel(start.id, true);
         haptic(true);
       }, 420);
     }
@@ -4050,7 +4053,7 @@ const dragState = { suppressClick: false };
     if (!start || e.pointerId !== start.pid) return;
     const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y);
     if (!start.armed) { if (dist > 10) cancel(); return; }   // 長押しの前に動いたらスクロール
-    if (dist > 8) beginDrag(e);
+    if (dist > 8) { hidePeek(); beginDrag(e); }
   });
   window.addEventListener('pointerup', () => { if (dragging) finish(); cancel(); });
   window.addEventListener('pointercancel', () => { if (dragging) finish(); cancel(); });
@@ -4059,6 +4062,19 @@ const dragState = { suppressClick: false };
 })();
 
 
+// ---------- 長押しで、開かずに中身を見る ----------
+let peekEl = null;
+function showPeek(it, src) {
+  hidePeek();
+  const el = document.createElement('div'); el.className = 'peek';
+  el.innerHTML = `<div class="peek-card"><img src="${esc(src)}" alt="" referrerpolicy="no-referrer"><div class="peek-name">${esc(it.name || '')}</div></div>`;
+  document.body.appendChild(el); peekEl = el;
+  requestAnimationFrame(() => el.classList.add('on'));
+}
+function hidePeek() {
+  const el = peekEl; if (!el) return; peekEl = null;
+  el.classList.remove('on'); setTimeout(() => el.remove(), 180);
+}
 // ---------- 共有：スマホの共有画面（LINE・メッセージ・メールなど、入っているアプリがずらっと出る） ----------
 // 受け取った人がリンクを押すと、アプリのその場所が開く
 function shareItem(id, name) {
@@ -4159,7 +4175,7 @@ async function localOriginal(it) {
 async function downloadItem(it) {
   if (await localOriginal(it)) return;
   // 元のファイルが残っているもの（動画・音源）は、それをそのまま落とす
-  if (it.orig_id) { window.open('https://drive.google.com/uc?export=download&id=' + encodeURIComponent(it.orig_id), '_blank', 'noopener'); return; }
+  if (it.orig_id && isPC()) { window.open('https://drive.google.com/uc?export=download&id=' + encodeURIComponent(it.orig_id), '_blank', 'noopener'); return; }
   if (it.host === 'audiocom') {
     try {
       toast('ダウンロードの準備中…', 1500);
@@ -4167,8 +4183,8 @@ async function downloadItem(it) {
       if (!r.ok) { let m = ''; try { m = (await r.json()).error; } catch {} throw new Error(m || 'ダウンロードできませんでした（' + r.status + '）'); }
       const blob = await r.blob(), cd = r.headers.get('content-disposition') || '';
       const fn = decodeURIComponent((cd.match(/filename\*=UTF-8''([^;]+)/) || [])[1] || '') || it.name;
-      if (!isPC()) { const f = new File([blob], fn, { type: blob.type }); if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } } }
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fn;
+      if (!isPC()) { const f = new File([blob], fn, { type: blob.type }); if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); toast('保存しました'); return; } catch (e) { if (e.name === 'AbortError') return; } } }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fn; toast('ダウンロードしました');
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     } catch (e) { toast(e.offline ? 'オフラインのためダウンロードできません' : e.message); }
     return;
@@ -4184,10 +4200,10 @@ async function downloadItem(it) {
     return;
   }
   if (it.type === 'file') { window.open(it.image_url, '_blank', 'noopener'); return; }
-  if (it.type === 'video') {
+  if (it.type === 'video' && !it.orig_id) {
     // YouTube の動画は、YouTube の決まりでアプリからは保存できない（チャンネルの持ち主は YouTube Studio から保存できる）
-    const yes = await dialog({ title: '動画のダウンロード', message: '動画は決まりでアプリから直接保存できません。管理者は「Studio で表示」から保存できます。', ok: state.role === 'admin' ? 'Studio で表示' : 'OK', cancel: state.role === 'admin' ? 'キャンセル' : '' });
-    if (yes && state.role === 'admin') window.open(`https://studio.youtube.com/video/${encodeURIComponent(it.youtube_id)}/edit`, '_blank', 'noopener');
+    const yes = await dialog({ title: '動画のダウンロード', message: !isPC() ? 'この動画は元のファイルがないため、スマホには保存できません。Mac の MAX Downloader から保存できます。' : '動画は決まりでアプリから直接保存できません。管理者は「Studio で表示」から保存できます。', ok: state.role === 'admin' && isPC() ? 'Studio で表示' : 'OK', cancel: state.role === 'admin' && isPC() ? 'キャンセル' : '' });
+    if (yes && state.role === 'admin' && isPC()) window.open(`https://studio.youtube.com/video/${encodeURIComponent(it.youtube_id)}/edit`, '_blank', 'noopener');
     return;
   }
   try {
@@ -4196,17 +4212,18 @@ async function downloadItem(it) {
     const file = await (cached || dlFile(it));
     // スマホ：共有メニューの「画像を保存」で、写真アプリに入る（開いた時点で用意しておくので、押してすぐ出る）
     if (!isPC() && navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); return; }
+      try { await navigator.share({ files: [file] }); toast('保存しました'); return; }
       catch (e) {
         if (e.name === 'AbortError') return;
         // 用意に時間がかかって押した操作が切れた機種だけ、ここで1回押し直してもらう
-        if (e.name === 'NotAllowedError') { const ok = await dialog({ title: '保存', message: '次の画面で「画像を保存」を押すと写真アプリに入ります。', ok: '保存' }); if (!ok) return; try { await navigator.share({ files: [file] }); return; } catch (e2) { if (e2.name === 'AbortError') return; } }
+        if (e.name === 'NotAllowedError') { const ok = await dialog({ title: '保存', message: '次の画面で「画像を保存」を押すと写真アプリに入ります。', ok: '保存' }); if (!ok) return; try { await navigator.share({ files: [file] }); toast('保存しました'); return; } catch (e2) { if (e2.name === 'AbortError') return; } }
       }
     }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(file); a.download = file.name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    toast('ダウンロードしました');
   } catch (e) { toast(e.message); logError('download', e.message); }
 }
 // ダウンロードするものを、あらかじめ用意しておく（スマホの共有メニューを、押してすぐ出すため）
@@ -4216,8 +4233,10 @@ function dlFile(it) {
     const r = await fetch('/api/download/' + it.id, { headers: authHeaders() });
     if (!r.ok) throw new Error('ダウンロードできませんでした（' + r.status + '）');
     const blob = await r.blob();
+    const cd = r.headers.get('content-disposition') || '';
+    const given = decodeURIComponent((cd.match(/filename\*=UTF-8''([^;]+)/) || [])[1] || '');
     const ext = { 'image/png': '.png', 'image/gif': '.gif', 'image/webp': '.webp' }[blob.type] || '.jpg';
-    const fname = /\.[a-z0-9]{2,5}$/i.test(it.name) ? it.name : it.name + ext;
+    const fname = given || (/\.[a-z0-9]{2,5}$/i.test(it.name) ? it.name : it.name + ext);
     return new File([blob], fname, { type: blob.type });
   })();
   return p;
@@ -5095,6 +5114,14 @@ $('#vCall').addEventListener('click', async (e) => {
   setTimeout(() => b.classList.remove('sent'), 1600);
   try { await api('/api/call', { method: 'POST', json: { id: it.id } }); } catch (ex) { b.classList.remove('sent'); toast(ex.offline ? 'オフラインのため、電波があるときにしてください' : ex.message); }
 });
+// 下のボタンの並び：呼び出し｜ダウンロード｜外部（ダウンロードを真ん中に）。外部へ出すボタンは記号だけ
+(() => {
+  const o = $('#vOpen'); if (!o) return; let busy = false;
+  new MutationObserver(() => {
+    if (busy) return; const t = o.textContent.trim(); if (!t) return;
+    busy = true; const svg = o.querySelector('svg'); o.setAttribute('aria-label', t); o.title = t; o.innerHTML = svg ? svg.outerHTML : ''; busy = false;
+  }).observe(o, { childList: true });
+})();
 $('#vDl').addEventListener('click', (e) => { e.currentTarget.blur(); const it = viewerList[viewerIdx]; if (it) downloadItem(it); });
 $('#vMore').addEventListener('click', (e) => itemMenu(viewerList[viewerIdx], true, e.currentTarget));
 document.addEventListener('keydown', (e) => {

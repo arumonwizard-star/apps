@@ -2317,7 +2317,7 @@ async function requestAccess(env, name, it, origin, bg) {
   const dl = p.match(/^\/api\/download\/([\w-]+)$/);
   if (dl && m === 'GET') {
     const it = await env.DB.prepare('SELECT * FROM items WHERE id = ?').bind(dl[1]).first();
-    if (!it || !(it.type === 'image' || it.host === 'audiocom')) return fail('ダウンロードできません', 404);
+    if (!it || !(it.type === 'image' || it.host === 'audiocom' || it.orig_id)) return fail('ダウンロードできません', 404);
     if (!(await access()).canOpen(it)) return fail('🔒 鍵がかかっています', 403);
     if (it.host === 'audiocom') {
       // 音源：再生用（圧縮版）のファイルをそのまま渡す
@@ -2331,6 +2331,17 @@ async function requestAccess(env, name, it, origin, bg) {
       const ext = { 'audio/mpeg': '.mp3', 'audio/mp4': '.m4a', 'audio/ogg': '.ogg', 'audio/wav': '.wav' }[type.split(';')[0]] || '.mp3';
       const fname = (it.name || 'audio').replace(/\.[A-Za-z0-9]{1,5}$/, '').replace(/[\\/:*?"<>|]/g, '_') + ext;
       return new Response(r.body, { headers: { 'content-type': type, 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(fname)}`, 'cache-control': 'private, max-age=300' } });
+    }
+    if (it.orig_id) {
+      // 動画・音源の元のファイル：Google ドライブから、そのまま渡す
+      const r = await driveFetch(env, `drive/v3/files/${encodeURIComponent(it.orig_id)}?alt=media&supportsAllDrives=true`).catch(() => null);
+      if (!r || !r.ok) return fail('元のファイルを取得できませんでした（' + (r?.status || '接続') + '）', 502);
+      let type = (r.headers.get('content-type') || '').split(';')[0] || 'application/octet-stream';
+      const ext0 = { 'video/mp4': '.mp4', 'video/quicktime': '.mov', 'video/webm': '.webm', 'audio/wav': '.wav', 'audio/x-wav': '.wav', 'audio/mpeg': '.mp3', 'audio/mp4': '.m4a' }[type] || '';
+      const fname = (it.name || 'file').replace(/[\\/:*?"<>|]/g, '_') + (extOf(it.name) ? '' : ext0);
+      const h = { 'content-type': type, 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(fname)}`, 'cache-control': 'private, max-age=300' };
+      if (r.headers.get('content-length')) h['content-length'] = r.headers.get('content-length');
+      return new Response(r.body, { headers: h });
     }
     const r = await fetch(new URL(it.image_url, url.origin));
     if (!r.ok) return fail('画像を取得できませんでした（' + r.status + '）', 502);
