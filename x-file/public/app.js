@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.3';
+const VERSION = '0.99.4';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -151,6 +151,11 @@ async function api(path, opts = {}) {
 // ---------- 小さな部品 ----------
 let toastTimer, toastAction = null;
 // onTap を渡すと、通知を押したときにその場所へ飛べる
+function toastMid(msg, ms = 1600) {
+  const el = document.createElement('div'); el.className = 'toast-mid'; el.textContent = msg; document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('on'));
+  setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 220); }, ms);
+}
 function toast(msg, ms = 2600, onTap = null) {
   const t = $('#toast');
   t.textContent = msg; t.hidden = false;
@@ -2020,7 +2025,7 @@ async function aboutSheet() {
       t.blur();
       if (t.id === 'aboutBack') aboutSheet();
       if (t.id === 'aboutSave') {
-        try { await api('/api/about', { method: 'PUT', json: { text: $('#aboutText', sh).value } }); toast('保存しました'); aboutSheet(); }
+        try { await api('/api/about', { method: 'PUT', json: { text: $('#aboutText', sh).value } }); toastMid('保存しました'); aboutSheet(); }
         catch (ex) { toast(ex.offline ? 'オフラインのため、電波があるときに保存してください' : ex.message); }
       }
     }));
@@ -3422,7 +3427,7 @@ async function cosenseSheet() {
         state.config.cosenseReady = info.ready;
         if (!info.ready) toast('connect.sid を入れてください');
         else if (backup) { const r = await api('/api/admin/cosense', { method: 'POST' }); toast(r.ok ? `保存しました。バックアップを ${r.pages} ページ書き込みました` : '保存しました。バックアップは書き込めませんでした', 4000); }
-        else toast('保存しました');
+        else toastMid('保存しました');
       } catch (ex) { toast(ex.message); }
       cosenseSheet();
     }
@@ -4041,9 +4046,8 @@ const dragState = { suppressClick: false };
         start.armed = true;
         dragState.suppressClick = true; setTimeout(() => { dragState.suppressClick = false; }, 600);
         const it = state.items.find((x) => x.id === start.id);
-        const src = it && (it.type === 'image' ? (it.image_url || it.thumb_url) : it.type === 'video' ? it.thumb_url : null);
-        if (src) showPeek(it, src);   // 開かずに中身を見る（指を離すと閉じる。指を動かすと並べ替え）
-        else if (!state.sel.has(start.id)) toggleSel(start.id, true);
+        const src = it && (it.type === 'image' ? (it.image_url || it.thumb_url) : it.thumb_url || null);
+        if (it) showPeek(it, src);   // 開かずに中身を見る（指を離すと閉じる。指を動かすと並べ替え）
         haptic(true);
       }, 420);
     }
@@ -4066,8 +4070,11 @@ const dragState = { suppressClick: false };
 let peekEl = null;
 function showPeek(it, src) {
   hidePeek();
+  const kind = it.type === 'folder' ? 'フォルダ' : it.type === 'video' ? '動画' : it.type === 'image' ? '画像' : it.host === 'audiocom' ? '音源' : it.host === 'cosense' ? 'ドキュメント' : isLink(it) ? 'リンク' : 'ファイル';
+  const meta = `${it.added_by ? esc(it.added_by) + ' · ' : ''}${fmtDate(it.created_at)}`;
+  const body = src ? `<img src="${esc(src)}" alt="" referrerpolicy="no-referrer">` : `<div class="peek-ic">${it.type === 'folder' ? ICON.folder : ICON.file}</div>`;
   const el = document.createElement('div'); el.className = 'peek';
-  el.innerHTML = `<div class="peek-card"><img src="${esc(src)}" alt="" referrerpolicy="no-referrer"><div class="peek-name">${esc(it.name || '')}</div></div>`;
+  el.innerHTML = `<div class="peek-card">${body}<div class="peek-name">${esc(it.name || '')}</div><div class="peek-meta">${kind} · ${meta}</div></div>`;
   document.body.appendChild(el); peekEl = el;
   requestAnimationFrame(() => el.classList.add('on'));
 }
@@ -4169,7 +4176,7 @@ async function localOriginal(it) {
   if (it.type !== 'video' || !it.youtube_id || !isPC()) return false;
   const a = document.createElement('a'); a.href = `maxdownloader://save?kind=video&v=${encodeURIComponent(it.youtube_id)}&name=${encodeURIComponent(it.name || '')}`; a.rel = 'noopener';
   document.body.appendChild(a); a.click(); a.remove();
-  toast('MAX Downloader で保存を始めます', 2500);
+  toastMid('MAX Downloader に送りました', 1800);
   return true;
 }
 async function downloadItem(it) {
@@ -4183,8 +4190,8 @@ async function downloadItem(it) {
       if (!r.ok) { let m = ''; try { m = (await r.json()).error; } catch {} throw new Error(m || 'ダウンロードできませんでした（' + r.status + '）'); }
       const blob = await r.blob(), cd = r.headers.get('content-disposition') || '';
       const fn = decodeURIComponent((cd.match(/filename\*=UTF-8''([^;]+)/) || [])[1] || '') || it.name;
-      if (!isPC()) { const f = new File([blob], fn, { type: blob.type }); if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); toast('保存しました'); return; } catch (e) { if (e.name === 'AbortError') return; } } }
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fn; toast('ダウンロードしました');
+      if (!isPC()) { const f = new File([blob], fn, { type: blob.type }); if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); toastMid('保存しました'); return; } catch (e) { if (e.name === 'AbortError') return; } } }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fn; toastMid('ダウンロードしました');
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     } catch (e) { toast(e.offline ? 'オフラインのためダウンロードできません' : e.message); }
     return;
@@ -4212,18 +4219,18 @@ async function downloadItem(it) {
     const file = await (cached || dlFile(it));
     // スマホ：共有メニューの「画像を保存」で、写真アプリに入る（開いた時点で用意しておくので、押してすぐ出る）
     if (!isPC() && navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); toast('保存しました'); return; }
+      try { await navigator.share({ files: [file] }); toastMid('保存しました'); return; }
       catch (e) {
         if (e.name === 'AbortError') return;
         // 用意に時間がかかって押した操作が切れた機種だけ、ここで1回押し直してもらう
-        if (e.name === 'NotAllowedError') { const ok = await dialog({ title: '保存', message: '次の画面で「画像を保存」を押すと写真アプリに入ります。', ok: '保存' }); if (!ok) return; try { await navigator.share({ files: [file] }); toast('保存しました'); return; } catch (e2) { if (e2.name === 'AbortError') return; } }
+        if (e.name === 'NotAllowedError') { const ok = await dialog({ title: '保存', message: '次の画面で「画像を保存」を押すと写真アプリに入ります。', ok: '保存' }); if (!ok) return; try { await navigator.share({ files: [file] }); toastMid('保存しました'); return; } catch (e2) { if (e2.name === 'AbortError') return; } }
       }
     }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(file); a.download = file.name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-    toast('ダウンロードしました');
+    toastMid('ダウンロードしました');
   } catch (e) { toast(e.message); logError('download', e.message); }
 }
 // ダウンロードするものを、あらかじめ用意しておく（スマホの共有メニューを、押してすぐ出すため）
@@ -4256,6 +4263,7 @@ function itemMenu(it, fromViewer = false, anchor = null) {
   const closeSheet = anchor ? closePopover : closeSheetReal;
   show(`
     <h2 class="pop-title">${esc(it.name)}</h2>
+    ${fromViewer ? '' : `<button class="menu-item" data-a="select"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg></span><span>選択</span></button>`}
     <button class="menu-item" data-a="rename"><span class="ic">${ICON.edit}</span><span>名前を変更</span></button>
     ${it.type !== 'folder' && !isLink(it) && it.host !== 'cosense' ? `<button class="menu-item" data-a="download"><span class="ic">${ICON.download}</span><span>ダウンロード</span></button>` : ''}
     ${it.host === 'audiocom' ? `<button class="menu-item" data-a="open"><span class="ic">${ICON.ext}</span><span>元のファイル</span></button>` : ''}
@@ -4273,6 +4281,7 @@ function itemMenu(it, fromViewer = false, anchor = null) {
   (sheet) => sheet.addEventListener('click', async (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     closeSheet();
+    if (a === 'select') toggleSel(it.id, true);
     if (a === 'open') window.open(it.page_url, '_blank', 'noopener');
     if (a === 'download') downloadItem(it);
     if (a === 'line') shareItem(it.id, it.name);
@@ -4532,6 +4541,7 @@ async function mountPlayer(stage, it) {
     </div>`;
   const $p = (s) => stage.querySelector(s);
   const vp = $p('.vp');
+  if (it.width && it.height && it.height > it.width * 1.05) vp.dataset.portrait = '1';   // 縦型の動画は、縦のまま大きく出す
   vp.classList.add('show-poster');
   // 全画面ボタンは動画の読み込みを待たずに使えるように
   const full = $p('#vpFull');
@@ -6102,7 +6112,7 @@ function fitNotch() {
   if (want !== m.content) m.content = want;
 }
 addEventListener('resize', fitNotch); addEventListener('orientationchange', () => setTimeout(fitNotch, 50)); fitNotch();
-const curRot = () => ($('#viewer').classList.contains('rotv') && innerHeight > innerWidth ? vrot : 0);
+const curRot = () => ($('#viewer').classList.contains('rotv') && innerHeight > innerWidth && !$('#vStage .slide.cur .vp[data-portrait]') ? vrot : 0);
 function applyRot(animate) {
   const vpEl = $('#vStage .slide.cur .vp'); if (!vpEl) return;
   const v = $('#viewer'), on = v.classList.contains('fs') && v.classList.contains('rotv');
@@ -6117,7 +6127,7 @@ function applyRot(animate) {
   vpEl.classList.add('vpfs');
   let w, h;
   // 縦のまま全画面にしたときは、画面いっぱいに広げて操作ボタンを画面の下に置く（真ん中の再生ボタンと再生バーが重ならないように）
-  if (rot) { w = H; h = W; } else if (W > H) { h = H; w = Math.min(W, H * 16 / 9); } else { w = W; h = H; }
+  if (rot) { w = H; h = W; } else if (W > H) { h = H; w = Math.min(W, H * (vpEl.dataset.portrait ? 9 / 16 : 16 / 9)); } else { w = W; h = H; }
   vpEl.style.transition = animate ? 'transform .42s cubic-bezier(.2,.8,.2,1), width .42s cubic-bezier(.2,.8,.2,1), height .42s cubic-bezier(.2,.8,.2,1)' : 'none';
   vpEl.style.width = w + 'px'; vpEl.style.height = h + 'px';
   // 親が動いている（transform）と「画面の真ん中」がずれるので、親の位置を引いて画面の真ん中に置く
