@@ -55,7 +55,17 @@ async function uiCommitTime() { try { const r = await tfetch('https://api.github
 let uiLiveOK = false;
 let uiEtag = '', uiBusy = false, uiBusyT = 0;
 // GitHub API は raw と違って配信キャッシュが無く、ETag で変化なしなら 304（無料）。数秒で最新を拾える
+// いちばん先に Alien Lab の公開先（Cloudflare）から取る：直して 1 分以内に届き、GitHub のような回数制限や 5 分の配信キャッシュがない
+const WEB_UI = 'https://alien-lab.arumonwizard.workers.dev/';
 async function getUIFile(f, etag) {
+  try {
+    const wp = f === 'index.html' ? '' : f.endsWith('.html') ? f.slice(0, -5) : f;
+    const r = await tfetch(WEB_UI + wp + '?t=' + Date.now(), { headers: etag && etag.startsWith('w:') ? { 'If-None-Match': etag.slice(2) } : {}, cache: 'no-store' }, 15000);
+    if (r.status === 304) return { same: true };
+    const ct = r.headers.get('content-type') || '';
+    if (r.ok && (f.endsWith('.html') ? ct.includes('text/html') : !ct.includes('text/html'))) { const e = r.headers.get('etag'); return { r, etag: e ? 'w:' + e : '' }; }
+  } catch {}
+  if (etag && etag.startsWith('w:')) etag = '';
   const h = { Accept: 'application/vnd.github.raw+json', 'User-Agent': 'AlienLab' }; if (etag) h['If-None-Match'] = etag;
   try { const r = await tfetch(API_RAW + encodeURIComponent(f) + '?ref=main', { headers: h, cache: 'no-store' }); if (r.status === 304) return { same: true }; if (r.ok) return { r, etag: r.headers.get('etag') || '' }; } catch {}
   const r = await tfetch(REPO_RAW + encodeURIComponent(f) + '?t=' + Date.now(), { cache: 'no-store' }); return r.ok ? { r, etag: '' } : null;
