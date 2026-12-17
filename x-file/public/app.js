@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.5';
+const VERSION = '0.99.6';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -4193,9 +4193,17 @@ function shareSheet(url, text) {
 // この Mac の「MAX Downloader」に、YouTube の動画を一番良い画質のまま保存させる（確認なし・すぐ始まる）
 async function localOriginal(it) {
   if (it.type !== 'video' || !it.youtube_id || !isPC()) return false;
-  const a = document.createElement('a'); a.href = `maxdownloader://save?kind=video&v=${encodeURIComponent(it.youtube_id)}&name=${encodeURIComponent(it.name || '')}`; a.rel = 'noopener';
-  document.body.appendChild(a); a.click(); a.remove();
-  toastMid('MAX Downloader に送りました', 1800);
+  // 動画か音声かを選ぶ（押すと、すぐ MAX Downloader の保存先の選択が出る）
+  openSheet(`<h2>${esc(it.name)}</h2>
+    <button class="menu-item" data-k="video"><span class="ic">${ICON.video}</span><span>動画</span></button>
+    <button class="menu-item" data-k="audio"><span class="ic"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></span><span>音声</span></button>`,
+  (sheet) => sheet.addEventListener('click', (e) => {
+    const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return;
+    closeSheetReal();
+    const a = document.createElement('a'); a.href = `maxdownloader://save?kind=${k}&v=${encodeURIComponent(it.youtube_id)}&name=${encodeURIComponent(it.name || '')}`; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    toastMid('MAX Downloader に送りました', 1800);
+  }));
   return true;
 }
 async function downloadItem(it) {
