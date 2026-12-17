@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.4';
+const VERSION = '0.99.5';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -4077,6 +4077,25 @@ function showPeek(it, src) {
   el.innerHTML = `<div class="peek-card">${body}<div class="peek-name">${esc(it.name || '')}</div><div class="peek-meta">${kind} · ${meta}</div></div>`;
   document.body.appendChild(el); peekEl = el;
   requestAnimationFrame(() => el.classList.add('on'));
+  if (it.type === 'folder' && !it.locked) peekFolder(it, el);
+}
+// フォルダは、中に何が入っているかを並べる
+const peekCache = new Map();
+async function peekFolder(it, el) {
+  const slot = el.querySelector('.peek-ic'); if (!slot) return;
+  let list = peekCache.get(it.id);
+  if (!list || Date.now() - list.at > 20000) {
+    try { const d = await api('/api/items?parent=' + encodeURIComponent(it.id)); list = { at: Date.now(), items: d.items || [] }; peekCache.set(it.id, list); }
+    catch { return; }
+  }
+  if (peekEl !== el) return;
+  const items = list.items, shown = items.slice(0, 8);
+  if (!items.length) { slot.innerHTML = '<span class="peek-empty">空のフォルダ</span>'; slot.classList.add('empty'); return; }
+  slot.classList.add('filled');
+  slot.innerHTML = `<div class="peek-grid">${shown.map((x) => {
+    const u = x.locked ? '' : (x.thumb_url || (x.type === 'image' ? x.image_url : ''));
+    return `<div class="peek-item">${u ? `<img src="${esc(u)}" alt="" referrerpolicy="no-referrer">` : `<div class="peek-ico">${x.type === 'folder' ? ICON.folder : ICON.file}</div>`}<span>${esc(x.name || '')}</span></div>`;
+  }).join('')}</div>${items.length > shown.length ? `<div class="peek-more">ほか ${items.length - shown.length} 件</div>` : ''}`;
 }
 function hidePeek() {
   const el = peekEl; if (!el) return; peekEl = null;

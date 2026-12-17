@@ -1818,3 +1818,13 @@ html, body { overscroll-behavior-y: none; }
 .peek-ic { display: grid; place-items: center; height: 180px; background: #111; }
 .peek-ic svg { width: 84px; height: 84px; }
 .peek-meta { padding: 0 16px 14px; font-size: 12px; color: #aaa; }
+
+.peek-ic.filled { display: block; height: auto; padding: 12px; }
+.peek-ic.empty { height: 120px; }
+.peek-empty { color: #aaa; font-size: 14px; }
+.peek-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.peek-item { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.peek-item img, .peek-ico { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: #222; display: grid; place-items: center; }
+.peek-ico svg { width: 44%; height: 44%; }
+.peek-item span { font-size: 11px; color: #ddd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.peek-more { padding-top: 8px; font-size: 12px; color: #aaa; text-align: center; }
