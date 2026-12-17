@@ -13,7 +13,7 @@ cleanup_old() {
   local cur; cur=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$A/Gmail.app/Contents/Info.plist" 2>/dev/null)
   if [ "$cur" = "jp.yuito.gmail" ] && [ -d "$D/old" ]; then rm -rf "$D/old" && log "古い版を消しました"; fi
   for x in "$A"/*.app.old "$A"/*.old; do [ -e "$x" ] || continue; base="${x%.old}"; [ -d "$base" ] && rm -rf "$x" && log "古い版を消しました: ${x##*/}"; done
-  rm -rf "$D"/*-new 2>/dev/null
+  rm -rf "$D"/*-new "$D"/*.zip "$D"/*.tmp 2>/dev/null
 }
 trap 'cleanup_old 2>/dev/null; rm -rf "$D/lock" "$D/tmp"' EXIT
 
