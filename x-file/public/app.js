@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.98.1';
+const VERSION = '0.98.2';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -2586,9 +2586,18 @@ document.addEventListener('drop', (e) => {
   const all = [...e.dataTransfer.files];
   // Logic などのプロジェクトは、フォルダではなく1つのファイルとして入れる（読めるときだけ）
   const pkgFile = (en) => en.isDirectory && PKG_EXT.test(en.name) ? all.find((f) => f.name === en.name && f.size > 0) : null;
-  const pkgs = entries.filter(pkgFile);
-  const rest = entries.filter((en) => !pkgs.includes(en));
-  if (rest.some((en) => en.isDirectory)) { if (pkgs.length) addFiles(pkgs.map(pkgFile)); dropEntries(rest); return; }
+  const pkgAll = entries.filter((en) => en.isDirectory && PKG_EXT.test(en.name));
+  const rest = entries.filter((en) => !pkgAll.includes(en));
+  if (pkgAll.length) {
+    (async () => {
+      const out = [];
+      for (const en of pkgAll) { const f = pkgFile(en) || await zipEntry(en).catch(() => null); if (f) out.push(f); }
+      if (out.length) await addFiles(out);
+    })();
+    if (rest.length) { if (rest.some((en) => en.isDirectory)) dropEntries(rest); else addFiles(all.filter((f) => rest.some((en) => en.name === f.name))); }
+    return;
+  }
+  if (entries.some((en) => en.isDirectory)) { dropEntries(entries); return; }
   addFiles(all);
 });
 // ---------- フォルダごとのドロップ：同じ形のフォルダを作って、中身を1つずつ入れる ----------
@@ -2599,6 +2608,52 @@ const readDir = (dir) => new Promise((resolve) => {
   next();
 });
 const entryFile = (en) => new Promise((resolve) => en.file(resolve, () => resolve(null)));
+
+// ---------- プロジェクト（パッケージ）を、中身そのままの zip 1つにする ----------
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+async function crc32(file) {
+  let c = 0xFFFFFFFF; const r = file.stream().getReader();
+  for (;;) { const { done, value } = await r.read(); if (done) break; for (let i = 0; i < value.length; i++) c = CRC_T[(c ^ value[i]) & 255] ^ (c >>> 8); }
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+async function zipEntry(root) {
+  const items = []; // {path, file|null}
+  const walk = async (dir, base) => {
+    items.push({ path: base + '/', file: null });
+    for (const en of await readDir(dir)) {
+      if (/^\.DS_Store$/.test(en.name)) continue;
+      if (en.isDirectory) await walk(en, base + '/' + en.name.normalize('NFC'));
+      else { const f = await entryFile(en); if (f) items.push({ path: base + '/' + en.name.normalize('NFC'), file: f }); }
+    }
+  };
+  await walk(root, root.name.normalize('NFC'));
+  if (items.some((x) => x.file && x.file.size >= 0xFFFFFFFF) || items.reduce((a, x) => a + (x.file?.size || 0), 0) >= 0xFFFFFFFF) throw new Error('4GBを超えています');
+  const ac = busyToast(`「${root.name}」を zip にしています`);
+  try {
+    const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+    for (const it of items) {
+      const nm = enc.encode(it.path), size = it.file ? it.file.size : 0, crc = it.file ? await crc32(it.file) : 0;
+      const d = new Date(it.file ? it.file.lastModified : Date.now());
+      const dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xFFFF, dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF;
+      const lh = new DataView(new ArrayBuffer(30 + nm.length));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+      lh.setUint16(10, dt, true); lh.setUint16(12, dd, true); lh.setUint32(14, crc, true); lh.setUint32(18, size, true); lh.setUint32(22, size, true);
+      lh.setUint16(26, nm.length, true); lh.setUint16(28, 0, true); new Uint8Array(lh.buffer).set(nm, 30);
+      const ch = new DataView(new ArrayBuffer(46 + nm.length));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 0x031E, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+      ch.setUint16(12, dt, true); ch.setUint16(14, dd, true); ch.setUint32(16, crc, true); ch.setUint32(20, size, true); ch.setUint32(24, size, true);
+      ch.setUint16(28, nm.length, true); ch.setUint32(38, it.file ? (0o100644 << 16) >>> 0 : ((0o040755 << 16) | 0x10) >>> 0, true); ch.setUint32(42, off, true);
+      new Uint8Array(ch.buffer).set(nm, 46);
+      parts.push(lh.buffer); if (it.file) parts.push(it.file); central.push(ch.buffer);
+      off += 30 + nm.length + size;
+    }
+    const cs = central.reduce((a, b) => a + b.byteLength, 0), end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, items.length, true); end.setUint16(10, items.length, true); end.setUint32(12, cs, true); end.setUint32(16, off, true);
+    if (items.length > 65534) throw new Error('ファイルが多すぎます');
+    ac.done?.();
+    return new File([...parts, ...central, end.buffer], root.name.normalize('NFC') + '.zip', { type: 'application/zip' });
+  } catch (e) { ac.done?.(); throw e; }
+}
 const skipName = (n) => /^\./.test(n) || /^(Thumbs\.db|desktop\.ini|Icon\r?)$/i.test(n);
 async function dropEntries(entries) {
   if (state.mode !== 'folder' || state.query) { toast('フォルダは、ドライブの中にドロップしてください'); return; }
