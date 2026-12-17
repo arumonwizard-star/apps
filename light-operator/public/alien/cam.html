@@ -139,9 +139,34 @@ async function connect(){
     const onSt=()=>{ if(pc!==p) return; const s=p.connectionState; if(s==='connected'){ setDot('on'); lastOK=Date.now(); } else if(s==='failed'||s==='closed'){ setDot('off'); later(500); } else if(s==='disconnected'){ setDot('wait'); later(3000); } };
     p.addEventListener('connectionstatechange', onSt); onSt();
     later(8000, true);
-  }catch(e){ setDot('off'); later(2000); }
+  }catch(e){ setDot('off'); if(CLOUD && (e instanceof TypeError || !navigator.onLine) && await localTry()) return; later(2000); }
   finally{ busy=false; }
 }
+// ---- ネットのない Wi-Fi（劇場の専用ルーター等）：クラウドが使えないので、同じ Wi-Fi の Mac を番号で探して直接つなぐ ----
+let LOCAL=null, lastScan=0;
+const tfL=(u,ms)=>{ const ac=new AbortController(); const t=setTimeout(()=>ac.abort(), ms); return fetch(u,{cache:'no-store', signal:ac.signal}).finally(()=>clearTimeout(t)); };
+async function localTry(){
+  if(!CLOUD || LOCAL || Date.now()-lastScan<8000) return false; lastScan=Date.now();
+  let sv={}; try{ sv=JSON.parse(LS('algo.lan')||'{}'); }catch(e){}
+  let last=[]; try{ last=JSON.parse(LS('algo.last')||'[]').map(x=>x.ip); }catch(e){}
+  const cp=sv.cp||8800, first=[...new Set([...(sv.ips||[]), ...last].filter(x=>/^\d+\.\d+\.\d+\.\d+$/.test(x)))];
+  const pr=ip=>tfL(`https://${ip}:${cp}/alien/cam/ping?t=${Date.now()}`, 1500).then(r=>{ if(!r.ok) throw 0; return ip; });
+  let ip=null; if(first.length){ try{ ip=await Promise.any(first.map(pr)); }catch(e){} }
+  if(!ip){ const nets=['192.168.2']; for(const x of first){ const m=/^(\d+\.\d+\.\d+)\./.exec(x); if(m && !nets.includes(m[1])) nets.push(m[1]); }
+    const hs=[]; for(let h=100;h<=200;h++) hs.push(h); for(let h=2;h<=254;h++) if(h<100||h>200) hs.push(h);
+    scan: for(const n of nets.slice(0,3)) for(let i=0;i<hs.length;i+=64){ try{ ip=await Promise.any(hs.slice(i,i+64).map(h=>pr(n+'.'+h))); break scan; }catch(e){} } }
+  if(!ip) return false;
+  LS('algo.lan', JSON.stringify({ips:[ip, ...(sv.ips||[]).filter(x=>x!==ip)].slice(0,6), cp}));
+  clearTimeout(retryT); try{ pc&&pc.close(); }catch(e){} pc=null; try{ stream&&stream.getTracks().forEach(t=>t.stop()); }catch(e){} stream=null;
+  const f=document.createElement('iframe'); f.setAttribute('allow','camera; microphone; screen-wake-lock; fullscreen; autoplay');
+  f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483647;background:#000';
+  f.src=`https://${ip}:${cp}/alien/cam?pid=${encodeURIComponent(ID)}&nm=${encodeURIComponent(LS('alcam.nm')||$('nm').value||'')}&in=1`;
+  document.body.appendChild(f); LOCAL={f, ip, miss:0};
+  // Mac に届かなくなったら（Wi-Fi が変わった等）元に戻って探し直す
+  const w=setInterval(async()=>{ if(!LOCAL || document.hidden) return; try{ await pr(LOCAL.ip); LOCAL.miss=0; }catch(e){ if(++LOCAL.miss>=4){ clearInterval(w); LOCAL.f.remove(); LOCAL=null; lastScan=0; connect(); } } }, 3000);
+  return true;
+}
+window.addEventListener('message', e=>{ const d=e.data&&e.data.alcam; if(LOCAL && d && typeof d.nm==='string'){ LS('alcam.nm', d.nm.slice(0,30)); LS('algo.nm', d.nm.slice(0,30)); } });
 let dc=null;
 function capInfo(){ const tr=stream&&stream.getVideoTracks()[0]; let c={}; try{ c=tr&&tr.getCapabilities?tr.getCapabilities():{}; }catch(e){}
   return {lens:tr?tr.label:'', focusMode:c.focusMode||null, focusDistance:c.focusDistance||null, poi:c.pointsOfInterest!==undefined, zoom:c.zoom||null, lenses:lenses.map(d=>d.label)}; }
@@ -153,7 +178,7 @@ fcHold('fcN', 0.94); fcHold('fcF', 1.06);
 $('fcV').addEventListener('click', async ()=>{ $('fcV').textContent='AF'; try{ await stream.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:'continuous'}]}); }catch(e){} });
 function sendInfo(){ try{ if(dc && dc.readyState==='open') dc.send(JSON.stringify({nm:$('nm').value.trim().slice(0,30), dflt:!LS('alcam.nm'), caps:capInfo()})); }catch(e){} }
 // 同じ Wi-Fi（同じインターネットの出口）にいて、クラウドにつながっている Mac を探す
-async function findMac(){ try{ const j=await (await fetch('/api/find?id='+encodeURIComponent(MAC),{cache:'no-store'})).json(); const m=(j.macs||[]).find(x=>x.live && x.id===MAC)||(j.macs||[]).find(x=>x.live); if(m && m.id){ const ch=m.id!==MAC; MAC=m.id; LS('algo.mac',MAC); return ch; } }catch(e){} return false; }
+async function findMac(){ try{ const j=await (await fetch('/api/find?id='+encodeURIComponent(MAC),{cache:'no-store'})).json(); const m=(j.macs||[]).find(x=>x.live && x.id===MAC)||(j.macs||[]).find(x=>x.live); if(m && m.id){ if(m.ips && m.ips.length) LS('algo.lan', JSON.stringify({ips:m.ips, cp:m.cp||8800})); const ch=m.id!==MAC; MAC=m.id; LS('algo.mac',MAC); return ch; } }catch(e){} return false; }
 function later(ms, onlyIfNot){ clearTimeout(retryT); retryT=setTimeout(()=>{ if(onlyIfNot && pc && pc.connectionState==='connected') return; connect(); }, ms); }
 // Mac が名前を受け取れるよう、変えたら繋ぎ直す
 $('nm').addEventListener('change', ()=>{ LS('alcam.nm', $('nm').value.trim()); $('nmv').textContent=$('nm').value.trim(); try{ if(parent!==window) parent.postMessage({alcam:{nm:$('nm').value.trim()}}, '*'); }catch(e){} $('nm').blur(); if(dc && dc.readyState==='open') sendInfo(); else connect(); });
@@ -241,6 +266,7 @@ async function setupFirst(){
 }
 setInterval(()=>{ try{ if(parent!==window && pc && pc.connectionState==='connected') parent.postMessage({alcam:{st:'on'}}, '*'); }catch(e){} }, 2000);
 applyRot();
+if(CLOUD && 'serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); try{ caches.open('alienlab-web').then(c=>fetch(location.pathname,{cache:'no-store'}).then(r=>{ if(r.ok) c.put(location.pathname, r); })).catch(()=>{}); }catch(e){} }
 if(!CAMMODE) setupFirst(); else { keepAwake(); connect(); }
 </script>
 </body>
