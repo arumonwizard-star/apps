@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.98.2';
+const VERSION = '0.99.0';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -2586,22 +2586,23 @@ document.addEventListener('drop', (e) => {
   const all = [...e.dataTransfer.files];
   // Logic などのプロジェクトは、フォルダではなく1つのファイルとして入れる（読めるときだけ）
   const pkgFile = (en) => en.isDirectory && PKG_EXT.test(en.name) ? all.find((f) => f.name === en.name && f.size > 0) : null;
-  const pkgAll = entries.filter((en) => en.isDirectory && PKG_EXT.test(en.name));
-  const rest = entries.filter((en) => !pkgAll.includes(en));
-  if (pkgAll.length) {
-    (async () => {
-      const out = [];
-      for (const en of pkgAll) { const f = pkgFile(en) || await zipEntry(en).catch(() => null); if (f) out.push(f); }
-      if (out.length) await addFiles(out);
-    })();
+  (async () => {
+    const pkgAll = [], rest = [];
+    for (const en of entries) { if (en.isDirectory && (PKG_EXT.test(en.name) || await hasProjectFile(en))) pkgAll.push(en); else rest.push(en); }
+    if (!pkgAll.length) { if (entries.some((en) => en.isDirectory)) dropEntries(entries); else addFiles(all); return; }
+    const out = [];
+    for (const en of pkgAll) { const f = pkgFile(en) || await zipEntry(en).catch((er) => { toast(`「${en.name}」を zip にできませんでした：${er.message}`, 4000); return null; }); if (f) out.push(f); }
+    if (out.length) await addFiles(out);
     if (rest.length) { if (rest.some((en) => en.isDirectory)) dropEntries(rest); else addFiles(all.filter((f) => rest.some((en) => en.name === f.name))); }
-    return;
-  }
-  if (entries.some((en) => en.isDirectory)) { dropEntries(entries); return; }
-  addFiles(all);
+  })();
 });
 // ---------- フォルダごとのドロップ：同じ形のフォルダを作って、中身を1つずつ入れる ----------
-const PKG_EXT = /\.(logicx|band|app|pages|numbers|key|fcpbundle|imovielibrary|photoslibrary|xcodeproj|bundle|rtfd|sparsebundle|aplibrary)$/i;
+const PKG_EXT = /\.(logicx|band|fcpbundle|fcpxmld|imovielibrary|screenflow|compressor|photoslibrary|musiclibrary|tvlibrary|aplibrary|xcodeproj|xcworkspace|playground|swiftpm|app|bundle|framework|plugin|component|vst|vst3|aaxplugin|pages|numbers|key|rtfd|sparsebundle)$/i;
+// フォルダの形のプロジェクト（Ableton・Pro Tools・Cubase・Premiere・After Effects など）は、直下にプロジェクトのファイルがあるかで見分ける
+const PROJ_FILE = /\.(als|ptx|ptf|cpr|npr|flp|rpp|song|reason|logicx|band|prproj|aep|aepx|drp|dorico|sib|veg|mscz|fcpxml|xcodeproj|blend|c4d|dspproj|bwproj|ardour|cwp)$/i;
+async function hasProjectFile(dir) {
+  try { const list = await readDir(dir); return list.some((en) => PROJ_FILE.test(en.name) && !/^\./.test(en.name)); } catch { return false; }
+}
 const readDir = (dir) => new Promise((resolve) => {
   const r = dir.createReader(), out = [];
   const next = () => r.readEntries((list) => { if (!list.length) resolve(out); else { out.push(...list); next(); } }, () => resolve(out));
@@ -4142,17 +4143,12 @@ function shareSheet(url, text) {
 }
 
 // ---------- ダウンロード ----------
-// この Mac の「X-FILE 元ファイル」アプリに、YouTube の動画 ID の元ファイルがあれば、それを渡す
-const ORIG_LOCAL = 'http://127.0.0.1:47831';
+// この Mac の「MAX Downloader」に、YouTube の動画を一番良い画質のまま保存させる（確認なし・すぐ始まる）
 async function localOriginal(it) {
   if (it.type !== 'video' || !it.youtube_id || !isPC()) return false;
-  try {
-    const r = await fetch(`${ORIG_LOCAL}/have?ids=${encodeURIComponent(it.youtube_id)}`, { signal: AbortSignal.timeout(1500) });
-    if (!r.ok || !(await r.json()).includes(it.youtube_id)) return false;
-  } catch { return false; }
-  const a = document.createElement('a'); a.href = `${ORIG_LOCAL}/orig/${encodeURIComponent(it.youtube_id)}`; a.rel = 'noopener';
+  const a = document.createElement('a'); a.href = `maxdownloader://save?kind=video&v=${encodeURIComponent(it.youtube_id)}&name=${encodeURIComponent(it.name || '')}`; a.rel = 'noopener';
   document.body.appendChild(a); a.click(); a.remove();
-  toast('元ファイルを保存しています', 2500);
+  toast('MAX Downloader で保存を始めます', 2500);
   return true;
 }
 async function downloadItem(it) {

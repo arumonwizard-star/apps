@@ -74,25 +74,12 @@ if [ "$MDNEED" = 1 ]; then
   fi
 fi
 
-# X-FILE 元ファイル（Mac アプリ）がまだ無い・閉じていて新しい版があるときに入れる
+# X-FILE 元ファイル（Mac アプリ）は使わなくなったので、入っていればゴミ箱へ（ダウンロードは MAX Downloader が行う）
 XO="$A/X-FILE 元ファイル.app"
-XOPAT="X-FILE 元ファイル.app/Contents/MacOS/XFileOriginals"
-XONEED=0
-if [ ! -d "$XO" ]; then XONEED=1
-elif ! pgrep -f "$XOPAT" >/dev/null 2>&1; then
-  XOV=$(defaults read "$XO/Contents/Info" CFBundleShortVersionString 2>/dev/null)
-  XOL=$(curl -fsSL -m 15 https://github.com/arumonwizard-star/apps/releases/download/x-file-originals/latest.json 2>/dev/null | sed -n 's/.*"version":"\([0-9.]*\)".*/\1/p')
-  [ -n "$XOL" ] && [ -n "$XOV" ] && [ "$XOL" != "$XOV" ] && [ "$(printf '%s\n%s\n' "$XOV" "$XOL" | sort -V | tail -1)" = "$XOL" ] && XONEED=1
-fi
-if [ "$XONEED" = 1 ]; then
-  if curl -fsSL -m 900 -o "$D/xo.zip" https://github.com/arumonwizard-star/apps/releases/download/x-file-originals/X-FILE-Originals.zip; then
-    rm -rf "$D/xo-new" && mkdir -p "$D/xo-new" && ditto -x -k "$D/xo.zip" "$D/xo-new" \
-      && [ -d "$D/xo-new/X-FILE 元ファイル.app" ] && ! pgrep -f "$XOPAT" >/dev/null 2>&1 \
-      && rm -rf "$XO.old" && { [ ! -d "$XO" ] || mv "$XO" "$XO.old"; } && mv "$D/xo-new/X-FILE 元ファイル.app" "$XO" && keep_prev "$XO" && xattr -dr com.apple.quarantine "$XO" 2>/dev/null
-    [ -d "$XO.old" ] && [ ! -d "$XO" ] && mv "$XO.old" "$XO"
-    [ -d "$XO" ] && log "X-FILE 元ファイルを入れました" && /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$XO" 2>/dev/null && open -g "$XO"
-    rm -rf "$D/xo-new" "$D/xo.zip"
-  fi
+if [ -d "$XO" ]; then
+  pkill -f "X-FILE 元ファイル.app/Contents/MacOS/XFileOriginals" 2>/dev/null
+  sleep 1
+  mv "$XO" "$HOME/.Trash/X-FILE 元ファイル $(date +%Y%m%d%H%M%S).app" 2>/dev/null && log "X-FILE 元ファイルをゴミ箱へ入れました"
 fi
 
 # 最新の版の確認：回数制限のある API ではなく、コミットの一覧（Atom）から読む。取れないときだけ API を使う

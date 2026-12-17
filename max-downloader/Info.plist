@@ -13,5 +13,6 @@
  <key>LSMinimumSystemVersion</key><string>13.3</string>
  <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
  <key>NSHighResolutionCapable</key><true/>
+ <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>jp.yuito.maxdownloader</string><key>CFBundleURLSchemes</key><array><string>maxdownloader</string></array></dict></array>
  <key>NSHumanReadableCopyright</key><string>ゆいとさん専用</string>
 </dict></plist>
