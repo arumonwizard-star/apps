@@ -2583,10 +2583,16 @@ document.addEventListener('drop', (e) => {
   if (!$('#sheetWrap').hidden || !$('#viewer').hidden) return;
   // フォルダが入っていたら、中身を読んでフォルダごと作る
   const entries = [...(e.dataTransfer.items || [])].map((it) => it.webkitGetAsEntry?.()).filter(Boolean);
-  if (entries.some((en) => en.isDirectory)) { dropEntries(entries); return; }
-  addFiles([...e.dataTransfer.files]);
+  const all = [...e.dataTransfer.files];
+  // Logic などのプロジェクトは、フォルダではなく1つのファイルとして入れる（読めるときだけ）
+  const pkgFile = (en) => en.isDirectory && PKG_EXT.test(en.name) ? all.find((f) => f.name === en.name && f.size > 0) : null;
+  const pkgs = entries.filter(pkgFile);
+  const rest = entries.filter((en) => !pkgs.includes(en));
+  if (rest.some((en) => en.isDirectory)) { if (pkgs.length) addFiles(pkgs.map(pkgFile)); dropEntries(rest); return; }
+  addFiles(all);
 });
 // ---------- フォルダごとのドロップ：同じ形のフォルダを作って、中身を1つずつ入れる ----------
+const PKG_EXT = /\.(logicx|band|app|pages|numbers|key|fcpbundle|imovielibrary|photoslibrary|xcodeproj|bundle|rtfd|sparsebundle|aplibrary)$/i;
 const readDir = (dir) => new Promise((resolve) => {
   const r = dir.createReader(), out = [];
   const next = () => r.readEntries((list) => { if (!list.length) resolve(out); else { out.push(...list); next(); } }, () => resolve(out));
