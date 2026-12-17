@@ -8,7 +8,14 @@ export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 log() { echo "[$(date '+%m/%d %H:%M:%S')] $*" >> update.log; }
 # 二重に動かない
 mkdir lock 2>/dev/null || { [ -n "$(find lock -maxdepth 0 -mmin +30 2>/dev/null)" ] && rm -rf lock && mkdir lock; } || exit 0
-trap 'rm -rf "$D/lock" "$D/tmp"' EXIT
+# アップデートで不要になった古い版を消す（Gmail の前の版など。いま入っている版が正しく動く形なら、古いものは残さない）
+cleanup_old() {
+  local cur; cur=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$A/Gmail.app/Contents/Info.plist" 2>/dev/null)
+  if [ "$cur" = "jp.yuito.gmail" ] && [ -d "$D/old" ]; then rm -rf "$D/old" && log "古い版を消しました"; fi
+  for x in "$A"/*.app.old "$A"/*.old; do [ -e "$x" ] || continue; base="${x%.old}"; [ -d "$base" ] && rm -rf "$x" && log "古い版を消しました: ${x##*/}"; done
+  rm -rf "$D"/*-new 2>/dev/null
+}
+trap 'cleanup_old 2>/dev/null; rm -rf "$D/lock" "$D/tmp"' EXIT
 
 # Alien Lab（Mac アプリ）がまだ無ければ入れる。入ったあとはアプリが自分で新しい版に入れ替わる
 AL="$A/Alien Lab.app"
@@ -132,7 +139,7 @@ G="$S/gmail/Gmail.app"; GA="$A/Gmail.app"; GOLD="$D/old/Gmail-safari.app"
 if [ -x "$G/Contents/MacOS/Gmail" ]; then
   cur=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$GA/Contents/Info.plist" 2>/dev/null)
   if [ "$cur" != "jp.yuito.gmail" ]; then
-    if [ -d "$GA" ]; then mkdir -p "$D/old" && { [ -e "$GOLD" ] && mv "$GOLD" "$GOLD.$(date +%s)"; mv "$GA" "$GOLD"; } || FAIL=1; fi
+    if [ -d "$GA" ]; then mkdir -p "$D/old" && rm -rf "$GOLD" && mv "$GA" "$GOLD" || FAIL=1; fi
     if [ ! -e "$GA" ]; then
       ditto "$G" "$GA" && log "Gmail を入れました" || FAIL=1
       # Dock の Gmail を新しいほうに向け直す
