@@ -122,7 +122,7 @@ $('v').addEventListener('resize', lay); $('v').addEventListener('loadedmetadata'
 function waitIce(p, ms){ return new Promise(res=>{ if(p.iceGatheringState==='complete') return res(); const t=setTimeout(res, ms); p.addEventListener('icegatheringstatechange', ()=>{ if(p.iceGatheringState==='complete'){ clearTimeout(t); res(); } }); }); }
 const CAMMODE = location.protocol==='https:' || location.hostname==='localhost';
 async function connect(){
-  if(busy || flipping || !CAMMODE) return; busy=true; clearTimeout(retryT); setDot('wait');
+  if(busy || flipping || LOCAL || !CAMMODE) return; busy=true; clearTimeout(retryT); setDot('wait');
   try{
     if(!stream || !stream.active) await openCam();
     if(pc){ try{ pc.close(); }catch(e){} }
@@ -160,7 +160,7 @@ async function localTry(){
     scan: for(const n of nets.slice(0,3)) for(let i=0;i<hs.length;i+=64){ try{ ip=await Promise.any(hs.slice(i,i+64).map(h=>pr(n+'.'+h))); break scan; }catch(e){} } }
   if(!ip) return false;
   LS('algo.lan', JSON.stringify({ips:[ip, ...(sv.ips||[]).filter(x=>x!==ip)].slice(0,6), cp}));
-  clearTimeout(retryT); try{ pc&&pc.close(); }catch(e){} pc=null; try{ stream&&stream.getTracks().forEach(t=>t.stop()); }catch(e){} stream=null;
+  LOCAL={}; clearTimeout(retryT); try{ pc&&pc.close(); }catch(e){} pc=null; try{ stream&&stream.getTracks().forEach(t=>t.stop()); }catch(e){} stream=null;
   const f=document.createElement('iframe'); f.setAttribute('allow','camera; microphone; screen-wake-lock; fullscreen; autoplay');
   f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483647;background:#000';
   f.src=`https://${ip}:${cp}/alien/cam?pid=${encodeURIComponent(ID)}&nm=${encodeURIComponent(LS('alcam.nm')||$('nm').value||'')}&in=1`;
@@ -203,7 +203,7 @@ let wl=null; async function keepAwake(){ try{ if('wakeLock' in navigator && !wl)
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ keepAwake(); if(!pc || pc.connectionState!=='connected') connect(); } });
 document.addEventListener('touchend', keepAwake, {passive:true});
 // 定期点検：つながっていなければ繋ぎ直す
-setInterval(()=>{ if(flipping || camLock) return; if(!busy && (!pc || !['connected','connecting','new'].includes(pc.connectionState))) connect(); if(stream && !stream.active) connect(); }, 4000);
+setInterval(()=>{ if(flipping || camLock || LOCAL) return; if(!busy && (!pc || !['connected','connecting','new'].includes(pc.connectionState))) connect(); if(stream && !stream.active) connect(); }, 4000);
 // ---- ズーム・レンズ・ピント ----
 let caps={}, lenses=[];
 const LENS_NM=(l)=>/超広角|ultra/i.test(l)?'0.5×':/望遠|tele/i.test(l)?'望遠':/デュアル|トリプル|dual|triple/i.test(l)?'自動':'1×';
