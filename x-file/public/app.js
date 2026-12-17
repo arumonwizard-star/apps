@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.7';
+const VERSION = '0.99.8';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -4548,6 +4548,29 @@ const PI = {
 // 字幕：設定で「オン」のときだけ出す（自動の字幕も含めて、オフなら出さない）
 function applyCc(p) { try { p.unloadModule?.('captions'); p.unloadModule?.('cc'); } catch {} }   // 字幕はいつも出さない
 function destroyPlayer() { clearInterval(playerTimer); playerTimer = null; try { player?.destroy(); } catch {} player = null; }
+// サムネイルの左右が真っ黒の帯なら、縦型の動画
+const PORT_KEY = 'port.';
+function detectPortrait(it, vp) {
+  const id = it.youtube_id; if (!id) return;
+  const apply = () => { vp.dataset.portrait = '1'; try { applyRot(false); measureViewer(); } catch {} };
+  const known = store.get(PORT_KEY + id);
+  if (known === 1) { apply(); return; }
+  if (known === 0) return;
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const w = 96, h = Math.max(1, Math.round(96 * img.naturalHeight / img.naturalWidth));
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
+      const dark = (x0, x1) => { const d = g.getImageData(x0, 0, x1 - x0, h).data; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 36) return false; return true; };
+      const mid = g.getImageData(Math.round(w * .4), 0, Math.round(w * .2), h).data; let lum = 0; for (let i = 0; i < mid.length; i += 4) lum += mid[i] + mid[i + 1] + mid[i + 2];
+      const port = dark(0, Math.round(w * .2)) && dark(Math.round(w * .8), w) && lum / (mid.length / 4) > 30;
+      store.set(PORT_KEY + id, port ? 1 : 0);
+      if (port && vp.isConnected) apply();
+    } catch {}
+  };
+  fetch('/api/ythumb/' + encodeURIComponent(id), { headers: authHeaders() }).then((r) => r.ok ? r.blob() : null).then((b) => { if (b) img.src = URL.createObjectURL(b); }).catch(() => {});
+}
 async function mountPlayer(stage, it) {
   stage.innerHTML = `
     <div class="vp">
@@ -4572,6 +4595,7 @@ async function mountPlayer(stage, it) {
   const $p = (s) => stage.querySelector(s);
   const vp = $p('.vp');
   if (it.width && it.height && it.height > it.width * 1.05) vp.dataset.portrait = '1';   // 縦型の動画は、縦のまま大きく出す
+  else if (!(it.width && it.height)) detectPortrait(it, vp);   // 縦横の大きさが記録されていないものは、サムネイルの黒い帯から見分ける
   vp.classList.add('show-poster');
   // 全画面ボタンは動画の読み込みを待たずに使えるように
   const full = $p('#vpFull');

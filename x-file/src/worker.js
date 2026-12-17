@@ -2314,6 +2314,13 @@ async function requestAccess(env, name, it, origin, bg) {
       const sig = (await hmac(env.TOKEN_SECRET, 'stream:' + it.id + ':' + exp)).slice(0, 32);
       return json({ src: `/api/stream/${it.id}?e=${exp}&s=${sig}`, thumb: `/api/stream/${it.id}?e=${exp}&s=${sig}&t=1` });
     } }
+  const ytt = p.match(/^\/api\/ythumb\/([\w-]{6,20})$/);
+  if (ytt && m === 'GET') {
+    // 縦型の動画を見分けるための、サムネイル（同じ場所から出して、画面で読めるようにする）
+    const r = await fetch(`https://i.ytimg.com/vi/${ytt[1]}/hqdefault.jpg`);
+    if (!r.ok) return fail('サムネイルがありません', 404);
+    return new Response(r.body, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=86400' } });
+  }
   const dl = p.match(/^\/api\/download\/([\w-]+)$/);
   if (dl && m === 'GET') {
     const it = await env.DB.prepare('SELECT * FROM items WHERE id = ?').bind(dl[1]).first();
