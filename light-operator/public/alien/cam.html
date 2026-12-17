@@ -77,7 +77,10 @@ const model=/iPhone/.test(navigator.userAgent)?'iPhone':/iPad/.test(navigator.us
 $('nm').value=LS('alcam.nm')||(model+' '+ID.slice(1,4).toUpperCase()); $('nmv').textContent=$('nm').value;
 let lensId=LS('alcam.lens')||'', zoomV=1, facing=LS('alcam.face')||'environment', stream=null, pc=null, busy=false, retryT=0, lastOK=0;
 const setDot=(s)=>{ $('dot').className='dot'+(s==='on'?' on':s==='wait'?' wait':''); $('live').classList.toggle('on', s==='on'); try{ if(parent!==window) parent.postMessage({alcam:{st:s}}, '*'); }catch(e){} };
-async function openCam(){
+// カメラを開くのは同時に1つだけ（切り替え中に繋ぎ直しが重なって、開いたばかりのカメラを止めてしまうのを防ぐ）
+let camLock=null, flipping=false;
+function openCam(){ if(camLock) return camLock; camLock=openCam1().finally(()=>{ camLock=null; }); return camLock; }
+async function openCam1(){
   if(stream) stream.getTracks().forEach(t=>t.stop());
   const vc={width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:24, max:24}};
   if(lensId && facing==='environment') vc.deviceId={exact:lensId}; else vc.facingMode={ideal:facing};
@@ -86,7 +89,7 @@ async function openCam(){
   setupControls();
   rv.srcObject=stream; rv.play().catch(()=>{});
   $('box').style.transform = facing==='user' ? 'scaleX(-1)' : '';
-  rotOn=null; await new Promise(r=>setTimeout(r,120)); await evalRot();
+  rotOn=null; rotLast=0; await new Promise(r=>setTimeout(r,120)); await evalRot();
 }
 // ---- 横画面で固定：いつも「スピーカー側が右手」の横向きとして送る。縦持ちなどのときは回してから送る ----
 const rv=document.createElement('video'); rv.muted=true; rv.playsInline=true; rv.setAttribute('playsinline','');
@@ -119,7 +122,7 @@ $('v').addEventListener('resize', lay); $('v').addEventListener('loadedmetadata'
 function waitIce(p, ms){ return new Promise(res=>{ if(p.iceGatheringState==='complete') return res(); const t=setTimeout(res, ms); p.addEventListener('icegatheringstatechange', ()=>{ if(p.iceGatheringState==='complete'){ clearTimeout(t); res(); } }); }); }
 const CAMMODE = location.protocol==='https:' || location.hostname==='localhost';
 async function connect(){
-  if(busy || !CAMMODE) return; busy=true; clearTimeout(retryT); setDot('wait');
+  if(busy || flipping || !CAMMODE) return; busy=true; clearTimeout(retryT); setDot('wait');
   try{
     if(!stream || !stream.active) await openCam();
     if(pc){ try{ pc.close(); }catch(e){} }
@@ -192,14 +195,15 @@ $('nm').addEventListener('change', ()=>{ LS('alcam.nm', $('nm').value.trim()); $
   el.addEventListener('touchstart', start, {passive:false}); el.addEventListener('touchend', end, {passive:false}); el.addEventListener('touchcancel', reset);
   el.addEventListener('mousedown', e=>{ if(e.button===0) start(e); }); el.addEventListener('mouseup', end); el.addEventListener('mouseleave', reset);
   el.addEventListener('contextmenu', e=>e.preventDefault()); })();
-$('flip').addEventListener('click', async e=>{ e.currentTarget.blur(); facing = facing==='environment'?'user':'environment'; LS('alcam.face', facing);
-  try{ await openCam(); const tr=curSend(); const s=pc && pc.getSenders().find(x=>x.track && x.track.kind==='video'); if(s && tr) await s.replaceTrack(tr); else connect(); }catch(err){ connect(); } });
+$('flip').addEventListener('click', async e=>{ e.currentTarget.blur(); if(flipping) return; flipping=true; facing = facing==='environment'?'user':'environment'; LS('alcam.face', facing);
+  let ok=false; try{ await openCam(); const tr=curSend(); const s=pc && pc.getSenders().find(x=>x.kind==='video' || (x.track && x.track.kind==='video')) || (pc && pc.getSenders()[0]); if(s && tr){ await s.replaceTrack(tr); ok=true; } }catch(err){}
+  flipping=false; if(!ok) connect(); });
 // 画面を消さない
 let wl=null; async function keepAwake(){ try{ if('wakeLock' in navigator && !wl){ wl=await navigator.wakeLock.request('screen'); wl.addEventListener('release', ()=>{ wl=null; }); } }catch(e){} }
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ keepAwake(); if(!pc || pc.connectionState!=='connected') connect(); } });
 document.addEventListener('touchend', keepAwake, {passive:true});
 // 定期点検：つながっていなければ繋ぎ直す
-setInterval(()=>{ if(!busy && (!pc || !['connected','connecting','new'].includes(pc.connectionState))) connect(); if(stream && !stream.active) connect(); }, 4000);
+setInterval(()=>{ if(flipping || camLock) return; if(!busy && (!pc || !['connected','connecting','new'].includes(pc.connectionState))) connect(); if(stream && !stream.active) connect(); }, 4000);
 // ---- ズーム・レンズ・ピント ----
 let caps={}, lenses=[];
 const LENS_NM=(l)=>/超広角|ultra/i.test(l)?'0.5×':/望遠|tele/i.test(l)?'望遠':/デュアル|トリプル|dual|triple/i.test(l)?'自動':'1×';
