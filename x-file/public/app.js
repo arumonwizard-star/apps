@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.6';
+const VERSION = '0.99.7';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -1431,7 +1431,7 @@ $('#list').addEventListener('contextmenu', (e) => {
 });
 $('#list').addEventListener('click', (e) => {
   const pk = e.target.closest('[data-pick]');
-  if (pk && state.mode !== 'trash') {
+  if (pk && state.mode !== 'trash' && state.selecting) {
     const c = pk.closest('.card[data-id]');
     if (c && !c.classList.contains('locked') && !dragState.suppressClick) { e.stopPropagation(); toggleSel(c.dataset.id); return; }
   }
@@ -1443,7 +1443,7 @@ $('#list').addEventListener('click', (e) => {
   const pc = e.target.closest('.card.pending');
   if (pc) { e.stopPropagation(); pendingMenu(state.pending.find((q) => q.id === pc.dataset.q), e.target.closest('[data-qmore]') || { x: e.clientX, y: e.clientY }); return; }
   if (dragState.suppressClick) { dragState.suppressClick = false; e.stopPropagation(); e.preventDefault(); return; }
-  if ((state.selecting || e.metaKey || e.ctrlKey || e.shiftKey) && state.mode !== 'trash' && state.mode !== 'albums') {
+  if (state.selecting && state.mode !== 'trash' && state.mode !== 'albums') {
     const c = e.target.closest('.card[data-id]'); if (!c || (e.target.closest('[data-more]') && !state.selecting)) return;
     e.stopPropagation(); e.preventDefault();
     toggleSel(c.dataset.id);
@@ -3831,15 +3831,19 @@ function folderIconEditor(x, img, url) {
 // ---------- 複数選択（スマホは長押し・PC は ⌘／Ctrl／Shift ＋クリック） ----------
 state.sel = new Set();
 const selItems = () => { const all = [...state.items, ...state.pinned]; return [...state.sel].map((id) => all.find((i) => i.id === id)).filter(Boolean); };
+// 複数選択は、「選択」ボタンを押したときだけ（ほかの操作では選択にならない）
+function beginSelect() { state.selMode = true; state.sel = new Set(); paintSelect(); }
 function toggleSel(id, on = null) {
+  if (!state.selMode) return;
   const want = on ?? !state.sel.has(id);
   want ? state.sel.add(id) : state.sel.delete(id);
-  state.selecting = state.sel.size > 0;
   haptic(want);
   paintSelect();
 }
-function endSelect() { state.sel = new Set(); state.selecting = false; paintSelect(); }
+function endSelect() { state.sel = new Set(); state.selMode = false; paintSelect(); }
 function paintSelect() {
+  state.selecting = !!state.selMode;
+  { const b = $('#selBtn'); if (b) b.hidden = state.selecting || state.mode === 'trash' || state.mode === 'albums'; }
   document.body.classList.toggle('selecting', !!state.selecting);
   $('#selBar').hidden = !state.selecting;
   $('#list').querySelectorAll('.card[data-id]').forEach((c) => {
@@ -3853,7 +3857,8 @@ function paintSelect() {
   $('#selBar [data-sel="dup"]').hidden = !list.length || list.some((i) => i.type === 'folder');
   $('#selBar [data-sel="album"]').hidden = !list.some((i) => i.type === 'image' || i.type === 'video');
 }
-window.addEventListener('hashchange', () => { if (state.selecting) endSelect(); });
+window.addEventListener('hashchange', () => { if (state.selecting) endSelect(); else paintSelect(); });
+$('#selBtn')?.addEventListener('click', (e) => { e.currentTarget.blur(); beginSelect(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.selecting && $('#sheetWrap').hidden) endSelect(); });
 $('#selCancel').addEventListener('click', (e) => { e.currentTarget.blur(); endSelect(); });
 $('#selBar').addEventListener('click', async (e) => {
@@ -3948,8 +3953,8 @@ const dragState = { suppressClick: false };
   let grab = null;
   const beginDrag = (e) => {
     const id = start.id;
-    if (!state.sel.has(id)) { if (!isTouch(e)) { state.sel = new Set(); } toggleSel(id, true); }
-    const items = selItems();
+    const all0 = [...state.items, ...state.pinned];
+    const items = state.selMode && state.sel.has(id) ? selItems() : [all0.find((i) => i.id === id)].filter(Boolean);
     dragging = { ids: new Set(items.map((i) => i.id)), items, reordered: false };
     dragging.canOrder = items.length === 1 && items[0].type === 'folder' && !state.query && (state.mode === 'folder' || state.mode === 'home' || !state.mode) && !!list.querySelector(`.card.folder[data-id="${CSS.escape(items[0].id)}"]`);
     const src = list.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
@@ -4290,7 +4295,6 @@ function itemMenu(it, fromViewer = false, anchor = null) {
   const closeSheet = anchor ? closePopover : closeSheetReal;
   show(`
     <h2 class="pop-title">${esc(it.name)}</h2>
-    ${fromViewer ? '' : `<button class="menu-item" data-a="select"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg></span><span>選択</span></button>`}
     <button class="menu-item" data-a="rename"><span class="ic">${ICON.edit}</span><span>名前を変更</span></button>
     ${it.type !== 'folder' && !isLink(it) && it.host !== 'cosense' ? `<button class="menu-item" data-a="download"><span class="ic">${ICON.download}</span><span>ダウンロード</span></button>` : ''}
     ${it.host === 'audiocom' ? `<button class="menu-item" data-a="open"><span class="ic">${ICON.ext}</span><span>元のファイル</span></button>` : ''}
@@ -4308,7 +4312,6 @@ function itemMenu(it, fromViewer = false, anchor = null) {
   (sheet) => sheet.addEventListener('click', async (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     closeSheet();
-    if (a === 'select') toggleSel(it.id, true);
     if (a === 'open') window.open(it.page_url, '_blank', 'noopener');
     if (a === 'download') downloadItem(it);
     if (a === 'line') shareItem(it.id, it.name);
