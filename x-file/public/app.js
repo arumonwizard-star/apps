@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.1';
+const VERSION = '0.99.2';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -4166,7 +4166,9 @@ async function downloadItem(it) {
       const r = await fetch('/api/download/' + it.id, { headers: authHeaders() });
       if (!r.ok) { let m = ''; try { m = (await r.json()).error; } catch {} throw new Error(m || 'ダウンロードできませんでした（' + r.status + '）'); }
       const blob = await r.blob(), cd = r.headers.get('content-disposition') || '';
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = decodeURIComponent((cd.match(/filename\*=UTF-8''([^;]+)/) || [])[1] || '') || it.name;
+      const fn = decodeURIComponent((cd.match(/filename\*=UTF-8''([^;]+)/) || [])[1] || '') || it.name;
+      if (!isPC()) { const f = new File([blob], fn, { type: blob.type }); if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } } }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fn;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     } catch (e) { toast(e.offline ? 'オフラインのためダウンロードできません' : e.message); }
     return;
@@ -4188,25 +4190,43 @@ async function downloadItem(it) {
     if (yes && state.role === 'admin') window.open(`https://studio.youtube.com/video/${encodeURIComponent(it.youtube_id)}/edit`, '_blank', 'noopener');
     return;
   }
-  toast('ダウンロードの準備中…', 1500);
   try {
+    const cached = dlCache.get(it.id);
+    if (!cached) toast('ダウンロードの準備中…', 1500);
+    const file = await (cached || dlFile(it));
+    // スマホ：共有メニューの「画像を保存」で、写真アプリに入る（開いた時点で用意しておくので、押してすぐ出る）
+    if (!isPC() && navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; }
+      catch (e) {
+        if (e.name === 'AbortError') return;
+        // 用意に時間がかかって押した操作が切れた機種だけ、ここで1回押し直してもらう
+        if (e.name === 'NotAllowedError') { const ok = await dialog({ title: '保存', message: '次の画面で「画像を保存」を押すと写真アプリに入ります。', ok: '保存' }); if (!ok) return; try { await navigator.share({ files: [file] }); return; } catch (e2) { if (e2.name === 'AbortError') return; } }
+      }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file); a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  } catch (e) { toast(e.message); logError('download', e.message); }
+}
+// ダウンロードするものを、あらかじめ用意しておく（スマホの共有メニューを、押してすぐ出すため）
+const dlCache = new Map();
+function dlFile(it) {
+  const p = (async () => {
     const r = await fetch('/api/download/' + it.id, { headers: authHeaders() });
     if (!r.ok) throw new Error('ダウンロードできませんでした（' + r.status + '）');
     const blob = await r.blob();
     const ext = { 'image/png': '.png', 'image/gif': '.gif', 'image/webp': '.webp' }[blob.type] || '.jpg';
     const fname = /\.[a-z0-9]{2,5}$/i.test(it.name) ? it.name : it.name + ext;
-    const file = new File([blob], fname, { type: blob.type });
-    // スマホ：「画像を保存」で写真アプリに入れられるよう、共有メニューを出す（押し直しが必要な機種のため、確認を1回はさむ）
-    if (!isPC() && navigator.canShare?.({ files: [file] })) {
-      const ok = await dialog({ title: '保存の準備ができました', message: '次の画面で「画像を保存」を押すと写真アプリに入ります。', ok: '保存' });
-      if (!ok) return;
-      try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
-    }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(file); a.download = fname;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-  } catch (e) { toast(e.message); logError('download', e.message); }
+    return new File([blob], fname, { type: blob.type });
+  })();
+  return p;
+}
+function prepareDownload(it) {
+  if (isPC() || !it || it.type !== 'image' || it.orig_id || dlCache.has(it.id)) return;
+  const p = dlFile(it); dlCache.set(it.id, p);
+  p.catch(() => dlCache.delete(it.id));
+  if (dlCache.size > 6) dlCache.delete(dlCache.keys().next().value);
 }
 
 // ---------- アイテムのメニュー ----------
@@ -4606,7 +4626,7 @@ function showViewerItem() {
   stopMedia();
   { const cur = viewerList[viewerIdx]; if (cur) markViewed(cur.id); }
   const it = viewerList[viewerIdx]; if (!it) return closeViewer();
-  markSeen(it);
+  markSeen(it); prepareDownload(it);
   pingPlace(); paintHere();
   $('#vDl').hidden = isLink(it) && !it.pdf_at;
   paintStrip();

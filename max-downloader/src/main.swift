@@ -142,20 +142,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         guard let v = q["v"], v.range(of: "^[A-Za-z0-9_-]{6,20}$", options: .regularExpression) != nil,
               let yt = URL(string: "https://www.youtube.com/watch?v=\(v)") else { log("X-FILE からの呼び出しを無視（動画IDが不正）: \(u.absoluteString)"); return }
         let kind: Kind = q["kind"] == "audio" ? .audio : .video
-        let key = kind == .audio ? "audioDir" : "videoDir"
-        let dir = UserDefaults.standard.url(forKey: key) ?? home.appendingPathComponent(kind == .audio ? "Music" : "Movies")
-        let ext = kind == .audio ? "wav" : "mp4"
-        let base = cleanName(q["name"] ?? v)
-        var dest = dir.appendingPathComponent("\(base).\(ext)")
-        var n = 2
-        while FileManager.default.fileExists(atPath: dest.path) || queue.contains(where: { $0.dest == dest }) {
-            dest = dir.appendingPathComponent("\(base) \(n).\(ext)"); n += 1   // 同じ名前があっても、上書きせず別の名前にする
-        }
-        queue.append(Job(kind: kind, url: yt, dest: dest))
-        log("X-FILE から予約: \(kind == .audio ? "音声" : "映像") \(yt.absoluteString) → \(dest.path)")
-        jobProgress = 0
-        refreshIndicator()
-        startNext()
+        // 保存先は勝手に決めず、毎回選んでもらう（前回の場所が最初から選ばれている）
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        log("X-FILE から呼び出し: \(kind == .audio ? "音声" : "映像") \(yt.absoluteString)")
+        askSaveOne(kind, url: yt, name: cleanName(q["name"] ?? v))
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { running == nil && queue.isEmpty }
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool { window.makeKeyAndOrderFront(nil); return true }
