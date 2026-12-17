@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.0';
+const VERSION = '0.99.1';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -2591,7 +2591,12 @@ document.addEventListener('drop', (e) => {
     for (const en of entries) { if (en.isDirectory && (PKG_EXT.test(en.name) || await hasProjectFile(en))) pkgAll.push(en); else rest.push(en); }
     if (!pkgAll.length) { if (entries.some((en) => en.isDirectory)) dropEntries(entries); else addFiles(all); return; }
     const out = [];
-    for (const en of pkgAll) { const f = pkgFile(en) || await zipEntry(en).catch((er) => { toast(`「${en.name}」を zip にできませんでした：${er.message}`, 4000); return null; }); if (f) out.push(f); }
+    for (const en of pkgAll) {
+      // 中身を読んで、こちらで zip にする（ブラウザが渡す1つのファイルは、zip でない・拡張子が .logicx のままのことがあり、Mac で開けないため）
+      let f = await zipEntry(en).catch((er) => { toast(`「${en.name}」を zip にできませんでした：${er.message}`, 4000); return null; });
+      if (!f) { const g = pkgFile(en); if (g && new TextDecoder().decode(await g.slice(0, 2).arrayBuffer()) === 'PK') f = new File([g], g.name + '.zip', { type: 'application/zip' }); }
+      if (f) out.push(f);
+    }
     if (out.length) await addFiles(out);
     if (rest.length) { if (rest.some((en) => en.isDirectory)) dropEntries(rest); else addFiles(all.filter((f) => rest.some((en) => en.name === f.name))); }
   })();
