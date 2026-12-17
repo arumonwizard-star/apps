@@ -49,17 +49,19 @@ const API_RAW = 'https://api.github.com/repos/arumonwizard-star/apps/contents/li
 // 更新をその場で入れ替えるのは「直してすぐ届いた」ときだけ（チャットで直している最中）。
 // 時間がたってから届いた更新（ネットにつながっていなかった等）は、次に開いたときに入る
 const FRESH_MS = 8 * 60 * 1000; // 画面の更新は直して数十秒で届く。それより遅れたものはその場では入れ替えない
-async function uiCommitTime() { try { const r = await net.fetch('https://api.github.com/repos/arumonwizard-star/apps/commits?path=light-operator/public/alien/index.html&per_page=1', { headers: { 'User-Agent': 'AlienLab' }, cache: 'no-store' }); if (!r.ok) return 0; const j = await r.json(); return Date.parse(j[0].commit.committer.date) || 0; } catch { return 0; } }
+// 通信が途中で止まっても（Wi-Fi を切り替えた等）待ち続けないように、時間を区切る
+const tfetch = (u, o = {}, ms = 30000) => { const ac = new AbortController(); setTimeout(() => ac.abort(), ms); return net.fetch(u, { ...o, signal: ac.signal }); };
+async function uiCommitTime() { try { const r = await tfetch('https://api.github.com/repos/arumonwizard-star/apps/commits?path=light-operator/public/alien/index.html&per_page=1', { headers: { 'User-Agent': 'AlienLab' }, cache: 'no-store' }); if (!r.ok) return 0; const j = await r.json(); return Date.parse(j[0].commit.committer.date) || 0; } catch { return 0; } }
 let uiLiveOK = false;
-let uiEtag = '', uiBusy = false;
+let uiEtag = '', uiBusy = false, uiBusyT = 0;
 // GitHub API は raw と違って配信キャッシュが無く、ETag で変化なしなら 304（無料）。数秒で最新を拾える
 async function getUIFile(f, etag) {
   const h = { Accept: 'application/vnd.github.raw+json', 'User-Agent': 'AlienLab' }; if (etag) h['If-None-Match'] = etag;
-  try { const r = await net.fetch(API_RAW + encodeURIComponent(f) + '?ref=main', { headers: h, cache: 'no-store' }); if (r.status === 304) return { same: true }; if (r.ok) return { r, etag: r.headers.get('etag') || '' }; } catch {}
-  const r = await net.fetch(REPO_RAW + encodeURIComponent(f) + '?t=' + Date.now(), { cache: 'no-store' }); return r.ok ? { r, etag: '' } : null;
+  try { const r = await tfetch(API_RAW + encodeURIComponent(f) + '?ref=main', { headers: h, cache: 'no-store' }); if (r.status === 304) return { same: true }; if (r.ok) return { r, etag: r.headers.get('etag') || '' }; } catch {}
+  const r = await tfetch(REPO_RAW + encodeURIComponent(f) + '?t=' + Date.now(), { cache: 'no-store' }); return r.ok ? { r, etag: '' } : null;
 }
 async function updateUI() {
-  if (uiBusy) return; if (await anyShow()) return; uiBusy = true;
+  if (uiBusy && Date.now() - uiBusyT < 90000) return; if (await anyShow()) return; uiBusy = true; uiBusyT = Date.now();
   try {
     const g = await getUIFile('index.html', uiEtag); if (!g || g.same) return;
     const html = await g.r.text(); const v = verOf(html);
@@ -100,7 +102,7 @@ async function updateShell() {
     const bp = bundlePath();
     if (!app.isPackaged || bp.includes('/AppTranslocation/') || bp.startsWith('/Volumes/')) { if (!shellWarned) { shellWarned = true; log('本体の自動更新できない場所で起動中（~/Applications か /Applications に置いて開き直してください）', bp); } return; }
     try { fs.accessSync(IS_WIN ? bp : path.dirname(bp), fs.constants.W_OK); } catch { if (!shellWarned) { shellWarned = true; log('本体の置き場所に書き込めず自動更新できない', bp); } return; }
-    const r = await net.fetch(RELEASE + (IS_WIN ? 'latest-win.json' : 'latest.json'), { cache: 'no-store' }); if (!r.ok) return;
+    const r = await tfetch(RELEASE + (IS_WIN ? 'latest-win.json' : 'latest.json'), { cache: 'no-store' }); if (!r.ok) return;
     const j = await r.json(); const jb = +j.build || 0; if (!jb || jb <= BUILD_NO) return;
     if (swapping || shellBusy || (pendingApp && jb <= (pendingApp.build || 0))) return;
     shellBusy = true;
