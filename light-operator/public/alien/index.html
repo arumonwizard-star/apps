@@ -692,7 +692,7 @@ body.placing #rows{cursor:copy}
 
   <div class="stagewin hide" id="stagewin">
     <div class="stagehd" id="stagehd"><span>ディスプレイ</span><select class="sel2" id="outSel" style="height:19px;font-size:11px"></select><span class="small" id="outPopNote"></span><span class="pv" id="pvLabel">プレビュー</span><span class="spacer"></span>
-      <button class="fbtn" id="btnTestPat" title="テストパターン"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1"><rect x="1.5" y="2.5" width="13" height="11"/><path d="M5.8 2.5v11M10.2 2.5v11M1.5 6.2h13M1.5 9.8h13"/><circle cx="8" cy="8" r="2.6"/></svg></button><button class="fbtn mastb" id="btnMaster" title="マスターマッピング（出力全体）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 3.5l11-1v11l-11-1z"/><path d="M5 6.5h6M5 9.5h6" stroke-dasharray="1.5 1.2"/></svg></button><button class="fbtn" id="btnPopAll" title="全出力"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="5.5" width="7" height="6" rx="1"/><rect x="7.5" y="2.5" width="7" height="6" rx="1"/></svg></button>
+      <button class="fbtn" id="btnTestPat" title="テストパターン"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1"><rect x="1.5" y="2.5" width="13" height="11"/><path d="M5.8 2.5v11M10.2 2.5v11M1.5 6.2h13M1.5 9.8h13"/><circle cx="8" cy="8" r="2.6"/></svg></button><button class="fbtn" id="btnTestMat" title="素材" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="3" width="13" height="10" rx="1"/><circle cx="5.3" cy="6.3" r="1.2"/><path d="M2 12l4-4 3 3 2-2 3.5 3.5"/></svg></button><button class="fbtn mastb" id="btnMaster" title="マスターマッピング（出力全体）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 3.5l11-1v11l-11-1z"/><path d="M5 6.5h6M5 9.5h6" stroke-dasharray="1.5 1.2"/></svg></button><button class="fbtn" id="btnPopAll" title="全出力"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="5.5" width="7" height="6" rx="1"/><rect x="7.5" y="2.5" width="7" height="6" rx="1"/></svg></button>
       <button class="fbtn" id="btnPop" title="出力ウィンドウ"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="4.5" width="10" height="9" rx="1"/><path d="M8 1.5h6.5V8M14.5 1.5L8 8"/></svg></button>
       <button class="fbtn" id="btnFull" title="全画面"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
       <button class="fbtn" id="btnStageClose" title="閉じる"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
@@ -772,7 +772,7 @@ const APP = window.alienApp || null; if(APP) document.documentElement.classList.
 
 "use strict";
 const VERSION = '1.1.49';
-const BUILT_AT = 1797504327000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const BUILT_AT = 1797505340000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -987,18 +987,21 @@ function warpGL(holder, el, ready, mapUV, key, isStatic){ let G=holder._wg; if(!
   if(G.key!==key){ G.key=key; const N=MESH_RES, pos=[]; for(let j=0;j<=N;j++) for(let i=0;i<=N;i++){ const pt=mapUV(i/N,j/N); pos.push(pt[0],pt[1]); } gl.bindBuffer(gl.ARRAY_BUFFER,G.pb); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.DYNAMIC_DRAW); }
   gl.uniform2f(G.uS,1920,1080); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); if(G.texOK){ gl.drawElements(gl.TRIANGLES,G.n,gl.UNSIGNED_SHORT,0); G.drawn=true; } return G; }
 // テストパターン
-const testPat={}; let testPatImg=null;
+const testPat={}, testPatMat={}; let testPatImg=null, testPatLines=null;
+// 素材を見せるときは、黒い背景なしの線だけのパターンを素材の上に重ねる
+function patImgLines(){ if(testPatLines) return testPatLines; const im=patImg(); testPatLines=new Image(); testPatLines.src=im.src.replace(/<rect width='1920' height='1080' fill='black'\/>/, ''); return testPatLines; }
 function patImg(){ if(testPatImg) return testPatImg; let g=''; for(let x=0;x<=1920;x+=120) g+=`<line x1='${x}' y1='0' x2='${x}' y2='1080'/>`; for(let y=0;y<=1080;y+=120) g+=`<line x1='0' y1='${y}' x2='1920' y2='${y}'/>`;
   const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='1920' height='1080'><rect width='1920' height='1080' fill='black'/><g stroke='%23ffffff' stroke-opacity='.55' stroke-width='2'>${g}</g><rect x='2' y='2' width='1916' height='1076' fill='none' stroke='white' stroke-width='4'/><g fill='none' stroke='white' stroke-width='3'><circle cx='960' cy='540' r='520'/><circle cx='960' cy='540' r='260'/><circle cx='240' cy='240' r='180'/><circle cx='1680' cy='240' r='180'/><circle cx='240' cy='840' r='180'/><circle cx='1680' cy='840' r='180'/><line x1='0' y1='0' x2='1920' y2='1080' stroke-opacity='.5'/><line x1='1920' y1='0' x2='0' y2='1080' stroke-opacity='.5'/></g><g stroke='%23ff4040' stroke-width='4'><line x1='960' y1='0' x2='960' y2='1080'/><line x1='0' y1='540' x2='1920' y2='540'/></g></svg>`;
   testPatImg=new Image(); testPatImg.src='data:image/svg+xml;utf8,'+svg.replace(/#/g,'%23'); return testPatImg; }
 function drawTestPat(base,i){ const on=!!testPat[i]; let el=base._tp;
   if(!on){ if(el){ el.remove(); base._tp=null; } return; }
-  const MM=masterMap(i), im=patImg();
+  const MM=masterMap(i), mat=!!testPatMat[i], im=mat?patImgLines():patImg();
+  if(el && el._mat!==mat){ if(el._img){ el._img.remove(); el._img=null; } if(el._wg){ el._wg.cv.remove(); el._wg=null; } }
   if(!el){ el=document.createElement('div'); el.className='layer testpat'; el.style.cssText='width:1920px;height:1080px;z-index:99999'; base._tp=el; }
   if(el.parentNode!==base._mr) base._mr.appendChild(el);
-  if(!el._img){ const c=im.cloneNode(); c.style.cssText='display:block;width:1920px;height:1080px'; el.appendChild(c); el._img=c; }
+  if(!el._img){ const c=im.cloneNode(); c.style.cssText='display:block;width:1920px;height:1080px'; el.appendChild(c); el._img=c; el._mat=mat; }
   el._mm = MM.mesh.on && masterActive(base); el._st='none';
-  if(el._mm){ el._img.classList.add('mmhide'); const G=warpGL(el, im, im.complete&&im.naturalWidth, (u,v)=>mWarp(MM,[u*1920,v*1080]), 'tp'+JSON.stringify(MM), true); if(G){ G.cv.classList.add('wgl'); if(G.cv.parentNode!==el) el.appendChild(G.cv); } }
+  if(el._mm){ el._img.classList.add('mmhide'); const G=warpGL(el, im, im.complete&&im.naturalWidth, (u,v)=>mWarp(MM,[u*1920,v*1080]), 'tp'+(mat?'m':'')+JSON.stringify(MM), true); if(G){ G.cv.classList.add('wgl'); if(G.cv.parentNode!==el) el.appendChild(G.cv); } }
   else { if(el._wg){ el._wg.cv.remove(); el._wg=null; } el._img.classList.remove('mmhide'); } }
 function getMapOld(c){ const M=c.map; if(M.sx==null){ M.sx=100; M.sy=100; } if(!M.mesh) M.mesh={on:false,cols:3,rows:3,pts:[]}; if(!M.soft) M.soft={l:0,r:0,t:0,b:0,gamma:2.2}; return M; }
 function sampleCues(){ return [
@@ -1277,7 +1280,7 @@ function setShown(i){ const win=$('stagewin'); const cur=OUTS[shownOut]; if(cur 
   win.querySelectorAll('.popnote').forEach(x=>x.remove()); shownOut=i; const o=OUTS[i];
   if(outOpen(i)){ if(!o.mir){ const v=document.createElement('div'); v.className='stageview popnote'; v.innerHTML='<div class="stagecanvas"></div><div class="blackout"></div>'; const pc=document.createElement('div'); pc.className='stagecanvas pvc'; v.insertBefore(pc, v.lastChild); o.mir={view:v, canvas:v.firstChild, pvc:pc, bo:v.lastChild}; ro.observe(v); } win.insertBefore(o.mir.view, win.children[1]||null); startMirror(); }
   else win.insertBefore(o.view, win.children[1]||null);
-  stageView=o.view; stageCanvas=o.canvas; fitStage(); renderOutSel(); const tb=document.getElementById('btnTestPat'); if(tb) tb.classList.toggle('on', !!testPat[i]); }
+  stageView=o.view; stageCanvas=o.canvas; fitStage(); renderOutSel(); const tb=document.getElementById('btnTestPat'); if(tb){ tb.classList.toggle('on', !!testPat[i]); const tm=document.getElementById('btnTestMat'); if(tm){ tm.hidden=!testPat[i]; tm.classList.toggle('on', !!testPatMat[i]); } } }
 let SCREENS=[];
 async function loadScreens(){ if(!APP) return; const done=()=>{ try{ renderOutSettings(); renderInspector(); }catch(_){} };
   const f=async()=>{ try{ if(APP.displays){ const ds=await APP.displays(); SCREENS=ds.map(q=>({key:q.x+','+q.y,x:q.x,y:q.y,w:q.w,h:q.h,primary:!!q.primary,label:q.label||''})); done(); autoOutputs(); return true; } }catch(e){} return false; };
@@ -4467,7 +4470,9 @@ $('stagewin').addEventListener('pointerdown', e=>{
   const hd=e.target.getAttribute&&e.target.getAttribute('data-h'); const c=pickAt(e);
   if(c && c.id!==selected && (!hd || hd==='move')){ select(c.id); e.stopPropagation(); e.preventDefault(); }
 }, true);
-$('btnTestPat').addEventListener('click', e=>{ e.stopPropagation(); e.currentTarget.blur(); testPat[shownOut]=!testPat[shownOut]; e.currentTarget.classList.toggle('on', !!testPat[shownOut]); log(testPat[shownOut]?`テストパターン: ${outName(shownOut)}`:'テストパターンを消しました'); });
+function syncTestBtns(){ $('btnTestPat').classList.toggle('on', !!testPat[shownOut]); $('btnTestMat').hidden=!testPat[shownOut]; $('btnTestMat').classList.toggle('on', !!testPatMat[shownOut]); }
+$('btnTestMat').addEventListener('click', e=>{ e.stopPropagation(); e.currentTarget.blur(); testPatMat[shownOut]=!testPatMat[shownOut]; syncTestBtns(); });
+$('btnTestPat').addEventListener('click', e=>{ e.stopPropagation(); e.currentTarget.blur(); testPat[shownOut]=!testPat[shownOut]; syncTestBtns(); log(testPat[shownOut]?`テストパターン: ${outName(shownOut)}`:'テストパターンを消しました'); });
 $('btnMaster').addEventListener('click', e=>{ e.stopPropagation(); e.currentTarget.blur(); if(mode!=='edit') return; edTgt = edTgt==='master' ? 'cue' : 'master'; if(ose==='mesh') ose=null; ovlKey='x'; $('oseBar')._k=''; updOseBar(); renderInspector(); });
 $('btnFull').addEventListener('click', e=>{ e.currentTarget.blur(); try{ const v=OUTS[shownOut].view, p=v.requestFullscreen(); if(p&&p.then) p.then(()=>{ try{ navigator.keyboard.lock(['Escape']); }catch(_){} }); if(p&&p.catch) p.catch(()=>toast('✕')); }catch(_){ toast('✕'); } });
 [['stagehd','stagewin'],['phonehd','phonewin']].forEach(([h,ww])=>{ const hd=$(h), w=$(ww); hd.addEventListener('mousedown', e=>{ if(e.target.closest('button')) return; const r=w.getBoundingClientRect(), x0=e.clientX-r.left, y0=e.clientY-r.top;
