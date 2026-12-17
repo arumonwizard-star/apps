@@ -8,11 +8,16 @@ export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 log() { echo "[$(date '+%m/%d %H:%M:%S')] $*" >> update.log; }
 # 二重に動かない
 mkdir lock 2>/dev/null || { [ -n "$(find lock -maxdepth 0 -mmin +30 2>/dev/null)" ] && rm -rf lock && mkdir lock; } || exit 0
-# アップデートで不要になった古い版を消す（Gmail の前の版など。いま入っている版が正しく動く形なら、古いものは残さない）
+# 古い版の扱い：アプリごとに「ひとつ前の版」だけを隠しフォルダ（.apps-updater/prev）に残し、それより古いものは消す
+#  （名前の末尾に .prev を付けて置くので、Dock や「このアプリで開く」に二重に出ない。戻すときは .prev を外して入れ替えるだけ）
+keep_prev() {
+  local x="$1.old" n; n=$(basename "$1")
+  [ -e "$x" ] || return 0
+  mkdir -p "$D/prev" && rm -rf "$D/prev/$n.prev" && mv "$x" "$D/prev/$n.prev" && log "ひとつ前の版を残しました: $n"
+}
 cleanup_old() {
-  local cur; cur=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$A/Gmail.app/Contents/Info.plist" 2>/dev/null)
-  if [ "$cur" = "jp.yuito.gmail" ] && [ -d "$D/old" ]; then rm -rf "$D/old" && log "古い版を消しました"; fi
-  for x in "$A"/*.app.old "$A"/*.old; do [ -e "$x" ] || continue; base="${x%.old}"; [ -d "$base" ] && rm -rf "$x" && log "古い版を消しました: ${x##*/}"; done
+  [ -d "$D/old" ] && rm -rf "$D/old" && log "古い版を消しました"
+  for x in "$A"/*.app.old; do [ -e "$x" ] || continue; [ -d "${x%.old}" ] && keep_prev "${x%.old}"; done
   rm -rf "$D"/*-new "$D"/*.zip "$D"/*.tmp 2>/dev/null
 }
 trap 'cleanup_old 2>/dev/null; rm -rf "$D/lock" "$D/tmp"' EXIT
@@ -31,7 +36,7 @@ if [ "$ALNEED" = 1 ]; then
   if curl -fsSL -m 600 -o "$D/alienlab.zip" https://github.com/arumonwizard-star/apps/releases/download/alien-lab/Alien-Lab.zip; then
     rm -rf "$D/alienlab-new" && mkdir -p "$D/alienlab-new" && ditto -x -k "$D/alienlab.zip" "$D/alienlab-new" \
       && [ -d "$D/alienlab-new/Alien Lab.app" ] && ! pgrep -f "Alien Lab.app/Contents/MacOS" >/dev/null 2>&1 \
-      && rm -rf "$AL.old" && { [ ! -d "$AL" ] || mv "$AL" "$AL.old"; } && mv "$D/alienlab-new/Alien Lab.app" "$AL" && rm -rf "$AL.old" && xattr -dr com.apple.quarantine "$AL" 2>/dev/null
+      && rm -rf "$AL.old" && { [ ! -d "$AL" ] || mv "$AL" "$AL.old"; } && mv "$D/alienlab-new/Alien Lab.app" "$AL" && keep_prev "$AL" && xattr -dr com.apple.quarantine "$AL" 2>/dev/null
     [ -d "$AL.old" ] && [ ! -d "$AL" ] && mv "$AL.old" "$AL"
     [ -d "$AL" ] && log "Alien Lab を入れました（$(defaults read "$AL/Contents/Info" CFBundleShortVersionString 2>/dev/null)）" && /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$AL" 2>/dev/null
     rm -rf "$D/alienlab-new" "$D/alienlab.zip"
@@ -62,7 +67,7 @@ if [ "$MDNEED" = 1 ]; then
   if curl -fsSL -m 900 -o "$D/maxdl.zip" https://github.com/arumonwizard-star/apps/releases/download/max-downloader/MAX-Downloader.zip; then
     rm -rf "$D/maxdl-new" && mkdir -p "$D/maxdl-new" && ditto -x -k "$D/maxdl.zip" "$D/maxdl-new" \
       && [ -d "$D/maxdl-new/MAX Downloader.app" ] && ! pgrep -f "$MDPAT" >/dev/null 2>&1 \
-      && rm -rf "$MD.old" && { [ ! -d "$MD" ] || mv "$MD" "$MD.old"; } && mv "$D/maxdl-new/MAX Downloader.app" "$MD" && rm -rf "$MD.old" && xattr -dr com.apple.quarantine "$MD" 2>/dev/null
+      && rm -rf "$MD.old" && { [ ! -d "$MD" ] || mv "$MD" "$MD.old"; } && mv "$D/maxdl-new/MAX Downloader.app" "$MD" && keep_prev "$MD" && xattr -dr com.apple.quarantine "$MD" 2>/dev/null
     [ -d "$MD.old" ] && [ ! -d "$MD" ] && mv "$MD.old" "$MD"
     [ -d "$MD" ] && log "MAX Downloader を入れました（$(defaults read "$MD/Contents/Info" CFBundleShortVersionString 2>/dev/null)）" && /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$MD" 2>/dev/null
     rm -rf "$D/maxdl-new" "$D/maxdl.zip"
@@ -83,7 +88,7 @@ if [ "$XONEED" = 1 ]; then
   if curl -fsSL -m 900 -o "$D/xo.zip" https://github.com/arumonwizard-star/apps/releases/download/x-file-originals/X-FILE-Originals.zip; then
     rm -rf "$D/xo-new" && mkdir -p "$D/xo-new" && ditto -x -k "$D/xo.zip" "$D/xo-new" \
       && [ -d "$D/xo-new/X-FILE 元ファイル.app" ] && ! pgrep -f "$XOPAT" >/dev/null 2>&1 \
-      && rm -rf "$XO.old" && { [ ! -d "$XO" ] || mv "$XO" "$XO.old"; } && mv "$D/xo-new/X-FILE 元ファイル.app" "$XO" && rm -rf "$XO.old" && xattr -dr com.apple.quarantine "$XO" 2>/dev/null
+      && rm -rf "$XO.old" && { [ ! -d "$XO" ] || mv "$XO" "$XO.old"; } && mv "$D/xo-new/X-FILE 元ファイル.app" "$XO" && keep_prev "$XO" && xattr -dr com.apple.quarantine "$XO" 2>/dev/null
     [ -d "$XO.old" ] && [ ! -d "$XO" ] && mv "$XO.old" "$XO"
     [ -d "$XO" ] && log "X-FILE 元ファイルを入れました" && /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$XO" 2>/dev/null && open -g "$XO"
     rm -rf "$D/xo-new" "$D/xo.zip"
@@ -135,11 +140,11 @@ sync "$S/ch-cut" "$A/CHCut" presets __pycache__
 sync "$S/ara-safety/ARA安全装置.app" "$A/ARA安全装置.app"; [ "${LASTN:-0}" -gt 0 ] && relaunch "$A/ARA安全装置.app" "ARA安全装置.app/Contents/MacOS"
 sync "$S/xfile-sync/X-FILE 同期.app" "$A/X-FILE 同期.app"; [ "${LASTN:-0}" -gt 0 ] && relaunch "$A/X-FILE 同期.app" "X-FILE 同期.app/Contents/MacOS"
 # Gmail（初回は以前の Safari 版を隠しフォルダへ移して入れ替え、アイコンもそのまま引き継ぐ）
-G="$S/gmail/Gmail.app"; GA="$A/Gmail.app"; GOLD="$D/old/Gmail-safari.app"
+G="$S/gmail/Gmail.app"; GA="$A/Gmail.app"; GOLD="$D/prev/Gmail.app.prev"
 if [ -x "$G/Contents/MacOS/Gmail" ]; then
   cur=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$GA/Contents/Info.plist" 2>/dev/null)
   if [ "$cur" != "jp.yuito.gmail" ]; then
-    if [ -d "$GA" ]; then mkdir -p "$D/old" && rm -rf "$GOLD" && mv "$GA" "$GOLD" || FAIL=1; fi
+    if [ -d "$GA" ]; then mv "$GA" "$GA.old" && keep_prev "$GA" || FAIL=1; fi
     if [ ! -e "$GA" ]; then
       ditto "$G" "$GA" && log "Gmail を入れました" || FAIL=1
       # Dock の Gmail を新しいほうに向け直す
