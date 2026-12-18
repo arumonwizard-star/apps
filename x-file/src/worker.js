@@ -2683,6 +2683,27 @@ async function requestAccess(env, name, it, origin, bg) {
       if (!(await access()).canOpen(it)) return fail('🔒 鍵がかかっています', 403);
     }
     try {
+      if (p === '/api/cosense/notes') {
+        await env.DB.prepare('CREATE TABLE IF NOT EXISTS doc_notes (id TEXT PRIMARY KEY, item_id TEXT NOT NULL, title TEXT NOT NULL, quote TEXT NOT NULL, occ INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL, who_id TEXT, who_name TEXT, at INTEGER NOT NULL)').run();
+        const nm = m === 'DELETE' ? await env.DB.prepare('SELECT * FROM doc_notes WHERE id = ?').bind(String(url.searchParams.get('id') || '')).first() : null;
+        const b = m === 'POST' ? await req.json().catch(() => ({})) : {};
+        const iid = nm ? nm.item_id : (m === 'POST' ? String(b.item_id || '') : String(url.searchParams.get('item_id') || ''));
+        const it = await env.DB.prepare("SELECT * FROM items WHERE id = ? AND host = 'cosense'").bind(iid).first();
+        if (!it) return fail('このページは開けません', 403);
+        if (!(await access()).canOpen(it)) return fail('🔒 鍵がかかっています', 403);
+        if (m === 'GET') { const { results } = await env.DB.prepare('SELECT id, title, quote, occ, body, who_id, who_name, at FROM doc_notes WHERE item_id = ? ORDER BY at').bind(it.id).all(); return json({ notes: results || [] }); }
+        if (m === 'POST') {
+          const ttl = String(b.title || ''), quote = String(b.quote || '').replace(/[\r\n]/g, ' ').slice(0, 300), body = String(b.body || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 1000);
+          if (!(ttl === it.host_id || ttl.startsWith(it.host_id + '／')) || !quote || !body) return fail('コメントを追加できません');
+          const id = newId(); await env.DB.prepare('INSERT INTO doc_notes (id, item_id, title, quote, occ, body, who_id, who_name, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, it.id, ttl, quote, Math.max(0, parseInt(b.occ, 10) || 0), body, actor.id, who, Date.now()).run();
+          return json({ note: { id, title: ttl, quote, occ: Math.max(0, parseInt(b.occ, 10) || 0), body, who_id: actor.id, who_name: who, at: Date.now() } });
+        }
+        if (m === 'DELETE') {
+          if (!nm) return fail('見つかりません', 404);
+          if (nm.who_id !== actor.id && role !== 'admin') return fail('削除できません', 403);
+          await env.DB.prepare('DELETE FROM doc_notes WHERE id = ?').bind(nm.id).run(); return json({ ok: true });
+        }
+      }
       if (p === '/api/cosense/tabs' && m === 'GET') {
         const it = await env.DB.prepare("SELECT * FROM items WHERE id = ? AND host = 'cosense'").bind(String(url.searchParams.get('item_id') || '')).first();
         if (!it) return fail('このページは開けません', 403);
