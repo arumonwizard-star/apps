@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.19';
+const VERSION = '0.99.20';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5725,7 +5725,7 @@ function docPanel() {
   p = document.createElement('div'); p.id = 'docPanel'; p.className = 'doc-panel'; p.hidden = true;
   p.innerHTML = `
     <div class="doc-head"><button class="icon-btn" id="docBack" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <div class="doc-title" id="docTitle"></div><span class="doc-st" id="docSt"></span><button class="doc-nbtn" id="docNotes" type="button">コメント<b id="docNCount"></b></button></div>
+      <div class="doc-title" id="docTitle"></div><span class="doc-st" id="docSt"></span><button class="doc-nbtn" id="docNotes" type="button">付箋<b id="docNCount"></b></button></div>
     <div class="doc-tabs" id="docTabs"></div>
     <div class="doc-tools" id="docTools">
       <button data-t="h1"><b>大見出し</b></button><button data-t="h2"><b>見出し</b></button><button data-t="p">本文</button>
@@ -5924,7 +5924,7 @@ function paintHl() {
 }
 function notesSetup(p) {
   const ed = $('#docEd', p);
-  const btn = document.createElement('button'); btn.id = 'noteFab'; btn.type = 'button'; btn.hidden = true; btn.textContent = 'コメント'; document.body.appendChild(btn);
+  const btn = document.createElement('button'); btn.id = 'noteFab'; btn.type = 'button'; btn.hidden = true; btn.textContent = '付箋'; document.body.appendChild(btn);
   let pend = null;
   const upd = () => {
     const sel = getSelection();
@@ -5941,8 +5941,8 @@ function notesSetup(p) {
   btn.addEventListener('pointerdown', (e) => e.preventDefault());
   btn.addEventListener('click', async () => {
     if (!pend || !doc.it) return; const q = pend; btn.hidden = true;
-    const body = await dialog({ title: 'コメント', message: q.quote.replace(/\s+/g, ' ').slice(0, 40) + (q.quote.length > 40 ? '…' : ''), input: '', ok: '追加' }); if (!body) return;
-    try { const d = await api('/api/cosense/notes', { method: 'POST', json: { item_id: doc.it.id, title: dTitle(), quote: q.quote, occ: q.occ, body } }); doc.notes.push(d.note); paintNotes(); toastMid('追加しました'); } catch (e) { toast(e.message, 4000); }
+    const body = await dialog({ title: '付箋', message: q.quote.replace(/\s+/g, ' ').slice(0, 40) + (q.quote.length > 40 ? '…' : ''), input: '', ok: '追加' }); if (!body) return;
+    try { const d = await api('/api/cosense/notes', { method: 'POST', json: { item_id: doc.it.id, title: dTitle(), quote: q.quote, occ: q.occ, body } }); doc.notes.push(d.note); paintNotes(); toastMid('付箋を追加しました'); } catch (e) { toast(e.message, 4000); }
   });
   ed.addEventListener('input', paintHl);
   $('#docNotes', p).addEventListener('click', (e) => { e.currentTarget.blur(); openNoteSheet(); });
@@ -5959,7 +5959,7 @@ function openNoteSheet(focusId) {
   const cur = doc.it ? dTitle() : '', pre = doc.it ? doc.it.host_id + '／' : '';
   const list = [...doc.notes].sort((a, b) => (a.title === cur ? 0 : 1) - (b.title === cur ? 0 : 1) || a.at - b.at);
   const isAdmin = state.role === 'admin';
-  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b>コメント</b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${list.length ? list.map((n) => `<div class="ns-it${n.id === focusId ? ' on' : ''}" data-id="${esc(n.id)}"><div class="ns-q">${esc(n.quote.length > 80 ? n.quote.slice(0, 80) + '…' : n.quote)}${n.title !== cur ? `<span class="ns-tab">${esc(n.title === doc.it.host_id ? '本文' : (doc.tabs.find((t) => t.title === n.title)?.name || n.title.slice(pre.length)))}</span>` : ''}</div><div class="ns-who">${avatarHtml(n.who_name || '', 'sm')}<b>${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })}</span></div><div class="ns-b">${esc(n.body)}</div><div class="ns-m"><b class="ns-who">${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })} ${new Date(n.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</span>${(n.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`).join('') : '<div class="ns-empty">コメントなし</div>'}</div></div>`;
+  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b>付箋</b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${list.length ? list.map((n) => `<div class="ns-it c${[...String(n.who_name || '')].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 4}${n.id === focusId ? ' on' : ''}" data-id="${esc(n.id)}"><div class="ns-q">${esc(n.quote.length > 80 ? n.quote.slice(0, 80) + '…' : n.quote)}${n.title !== cur ? `<span class="ns-tab">${esc(n.title === doc.it.host_id ? '本文' : (doc.tabs.find((t) => t.title === n.title)?.name || n.title.slice(pre.length)))}</span>` : ''}</div><div class="ns-who">${avatarHtml(n.who_name || '', 'sm')}<b>${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })}</span></div><div class="ns-b">${esc(n.body)}</div><div class="ns-m"><b class="ns-who">${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })} ${new Date(n.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</span>${(n.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`).join('') : '<div class="ns-empty">付箋なし</div>'}</div></div>`;
   document.body.appendChild(sh);
   const close = () => sh.remove();
   $('.ns-bg', sh).addEventListener('click', close); $('.ns-x', sh).addEventListener('click', close);

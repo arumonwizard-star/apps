@@ -1864,3 +1864,19 @@ html, body { overscroll-behavior-y: none; }
 .ns-who .av { width: 24px; height: 24px; flex: none; }
 
 .ns-who { color: var(--text); font-size: 13px; }
+
+/* 付箋の見た目 */
+.ns-it { position: relative; border-radius: 3px 3px 3px 14px; background: #ffe680; color: #3b3300; padding: 16px 14px 10px; margin-bottom: 14px; box-shadow: 0 3px 8px rgba(0,0,0,.35); transform: rotate(-.8deg); }
+.ns-it:nth-child(even) { transform: rotate(.9deg); }
+.ns-it::before { content: ''; position: absolute; top: -7px; left: 50%; width: 54px; height: 14px; margin-left: -27px; background: rgba(255,255,255,.45); box-shadow: 0 1px 2px rgba(0,0,0,.2); transform: rotate(-2deg); }
+.ns-it.c1 { background: #ffc2d4; color: #4a1226; }
+.ns-it.c2 { background: #bfe3ff; color: #0f2e4a; }
+.ns-it.c3 { background: #c9f0c0; color: #17361a; }
+.ns-it.on { outline: 3px solid #fff; }
+.ns-q { color: inherit; opacity: .65; border-left-color: currentColor; }
+.ns-tab { background: rgba(0,0,0,.12); }
+.ns-m { color: inherit; opacity: .8; }
+.ns-who { color: inherit; }
+.ns-del { color: #b00020; }
+.ns-b { font-size: 16px; line-height: 1.5; }
+.ns-list { padding-top: 12px; }
