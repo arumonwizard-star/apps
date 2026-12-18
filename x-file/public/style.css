@@ -1904,3 +1904,8 @@ html, body { overscroll-behavior-y: none; }
 .ns-ans { margin-top: 8px; height: 34px; padding: 0 16px; border-radius: 17px; background: #d84315; color: #fff; font-weight: 700; font-size: 14px; }
 #qBar { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 78px); z-index: 80; height: 46px; border-radius: 23px; background: #d84315; color: #fff; font-size: 14px; padding: 0 18px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
 #qBar b { font-weight: 800; }
+
+.tg-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0 14px; }
+.tg-chip { height: 40px; padding: 0 16px; border-radius: 20px; background: var(--surface-2); color: var(--text); font-size: 15px; }
+.tg-chip.on { background: #d84315; color: #fff; font-weight: 700; }
+.tg-ok { width: 100%; height: 46px; margin: 0 0 10px; }

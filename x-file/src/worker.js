@@ -734,6 +734,37 @@ async function csEnsureStyle(env) {
 }
 // 用意してあるページを、Cosense に書き込む（一度だけ。終わったら用意を消す）
 async function csProbeOnce(env) {
+  if (!(await getSetting(env, 'probe_cs10'))) {
+    await setSetting(env, 'probe_cs10', '1');
+    const c10 = sj(await getSetting(env, 'cosense'), null);
+    if (c10?.sid) {
+      const out = [], pj = encodeURIComponent(c10.project), H = { cookie: 'connect.sid=' + c10.sid, 'user-agent': CS_UA, accept: 'application/json' };
+      const tr = await fetch('https://scrapbox.io/api/pages/' + pj + '/search/titles', { headers: H }); const tl = tr.ok ? await tr.json() : [];
+      out.push('titles ' + tr.status + ' sample=' + JSON.stringify(tl[0]).slice(0, 200));
+      const hit = tl.find((x) => x.title === '暗転骸骨キャラメモ') || tl.find((x) => x.title.startsWith('暗転骸骨キャラメモ／'));
+      out.push('hit=' + JSON.stringify(hit).slice(0, 200));
+      const pr = await fetch('https://scrapbox.io/api/projects/' + pj, { headers: H }); out.push('project ' + pr.status + ' ' + (await pr.text()).slice(0, 400));
+      if (hit?.id) {
+        const cr = await fetch('https://scrapbox.io/api/commits/' + pj + '/' + hit.id, { headers: H }); const ct = await cr.text();
+        out.push('commits ' + cr.status + ' len=' + ct.length + ' ' + ct.slice(0, 900));
+        const sr2 = await fetch('https://scrapbox.io/api/page-snapshots/' + pj + '/' + hit.id, { headers: H }); out.push('snap ' + sr2.status + ' ' + (await sr2.text()).slice(0, 300));
+      }
+      await writeLog(env, 'system', 'server', 'cosense-probe10', out.join('\n').slice(0, 3000));
+    }
+  }
+  if (!(await getSetting(env, 'probe_cs9'))) {
+    await setSetting(env, 'probe_cs9', '1');
+    const c9 = sj(await getSetting(env, 'cosense'), null);
+    if (c9?.sid) {
+      const out = [], pj = encodeURIComponent(c9.project), H = { cookie: 'connect.sid=' + c9.sid, 'user-agent': CS_UA, accept: 'application/json' };
+      for (const t of ['暗転骸骨キャラメモ／みのり', '暗転骸骨キャラメモ／成瀬', '暗転骸骨キャラメモ']) for (const q of ['', '?followRename=true']) {
+        const r = await fetch('https://scrapbox.io/api/pages/' + pj + '/' + encodeURIComponent(t) + q, { headers: H }); const tx = await r.text();
+        let info = ''; try { const j = JSON.parse(tx); info = 'keys=' + Object.keys(j).join(',') + ' users=' + JSON.stringify((j.collaborators || j.users || []).map((u) => ({ id: u.id, n: u.name, d: u.displayName }))) + ' line0=' + JSON.stringify(j.lines?.slice(0, 3)?.map((l) => ({ u: l.userId, c: l.created, up: l.updated }))); } catch { info = tx.slice(0, 80); }
+        out.push(t.slice(10) + q + ' ' + r.status + ' ' + info.slice(0, 500));
+      }
+      await writeLog(env, 'system', 'server', 'cosense-probe9', out.join('\n').slice(0, 3000));
+    }
+  }
   if (!(await getSetting(env, 'probe_cs8'))) {
     await setSetting(env, 'probe_cs8', '1');
     const c7 = sj(await getSetting(env, 'cosense'), null);
@@ -2800,8 +2831,9 @@ async function requestAccess(env, name, it, origin, bg) {
           const id = newId(); await env.DB.prepare('INSERT INTO doc_notes (id, item_id, title, quote, occ, body, who_id, who_name, at, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, it.id, ttl, quote, Math.max(0, parseInt(b.occ, 10) || 0), body, actor.id, who, Date.now(), b.kind === 'q' ? 'q' : null).run();
           const note = { id, title: ttl, quote, occ: Math.max(0, parseInt(b.occ, 10) || 0), body, who_id: actor.id, who_name: who, at: Date.now(), kind: b.kind === 'q' ? 'q' : null, answer: null, to: null };
           if (note.kind === 'q') {
-            let to = await lineAuthorsFor(env, it, ttl, quote, who);
-            if (!to.length && it.added_by && it.added_by !== who && !(await getSetting(env, laKey(it.id, ttl, it.host_id)) && (await lineAuthorsFor(env, it, ttl, quote, '')).length)) to = [it.added_by];   // 書いた人が分からない文は、文書を追加した人へ（自分が書いた文なら、宛先なし）
+            let to = Array.isArray(b.to) ? [...new Set(b.to.map((x) => String(x).slice(0, 40)).filter((x) => x && x !== who))].slice(0, 12) : null;
+            if (!to) to = await lineAuthorsFor(env, it, ttl, quote, who);
+            if (!Array.isArray(b.to) && !to.length && it.added_by && it.added_by !== who && !(await getSetting(env, laKey(it.id, ttl, it.host_id)) && (await lineAuthorsFor(env, it, ttl, quote, '')).length)) to = [it.added_by];   // 書いた人が分からない文は、文書を追加した人へ（自分が書いた文なら、宛先なし）
             note.to = to; note.to_names = JSON.stringify(to);
             await env.DB.prepare('UPDATE doc_notes SET to_names = ? WHERE id = ?').bind(note.to_names, id).run();
             bg.push((async () => { const n = await pushQuestion(env, it, note, url.origin, false).catch(() => 0); if (n) await env.DB.prepare('UPDATE doc_notes SET remind_at = ? WHERE id = ?').bind(Date.now(), id).run(); })());
@@ -2834,6 +2866,12 @@ async function requestAccess(env, name, it, origin, bg) {
         const { results } = await env.DB.prepare("SELECT n.id, n.item_id, n.title, n.quote, n.body, n.who_name, n.at, n.to_names, i.added_by AS iby, i.name AS item_name, i.vis, i.vis_group, i.vis_names, i.owner, i.shared FROM doc_notes n JOIN items i ON i.id = n.item_id WHERE n.kind = 'q' AND n.answer IS NULL ORDER BY n.at").all();
         const ac = await access(); const qs = (results || []).filter((r) => ac.canOpen(r) && r.who_name !== who && qTargets(r, { added_by: r.iby }).includes(who));
         return json({ questions: qs.map((r) => ({ id: r.id, item_id: r.item_id, item_name: r.item_name, quote: r.quote, body: r.body, who_name: r.who_name, at: r.at })) });
+      }
+      // 質問の宛先の候補（その文を書いたと分かっている人）
+      if (p === '/api/cosense/authors' && m === 'GET') {
+        const it = await env.DB.prepare("SELECT * FROM items WHERE id = ? AND host = 'cosense'").bind(String(url.searchParams.get('item_id') || '')).first();
+        if (!it || !(await access()).canOpen(it)) return fail('このページは開けません', 403);
+        return json({ names: await lineAuthorsFor(env, it, String(url.searchParams.get('title') || ''), String(url.searchParams.get('quote') || '').slice(0, 600), who) });
       }
       if (p === '/api/cosense/tabs' && m === 'GET') {
         const it = await env.DB.prepare("SELECT * FROM items WHERE id = ? AND host = 'cosense'").bind(String(url.searchParams.get('item_id') || '')).first();

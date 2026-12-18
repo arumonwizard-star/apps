@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.25';
+const VERSION = '0.99.26';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5947,8 +5947,10 @@ function notesSetup(p) {
   btn.addEventListener('click', async (e) => {
     const kb = e.target.closest('button'); if (!kb) return; const kind = kb.dataset.k || null;
     if (!pend || !doc.it) return; const q = pend; btn.hidden = true;
+    let to;
+    if (kind) { to = await pickTargets(q); if (!to) return; }
     const body = await dialog({ title: kind ? '質問付箋' : '付箋', message: q.quote.replace(/\s+/g, ' ').slice(0, 40) + (q.quote.length > 40 ? '…' : ''), input: '', ok: '追加' }); if (!body) return;
-    try { const d = await api('/api/cosense/notes', { method: 'POST', json: { item_id: doc.it.id, title: dTitle(), quote: q.quote, occ: q.occ, body, kind } }); doc.notes.push(d.note); paintNotes(); toastMid(kind ? '質問を送りました' : '付箋を追加しました'); } catch (e) { toast(e.message, 4000); }
+    try { const d = await api('/api/cosense/notes', { method: 'POST', json: { item_id: doc.it.id, title: dTitle(), quote: q.quote, occ: q.occ, body, kind, to } }); doc.notes.push(d.note); paintNotes(); toastMid(kind ? '質問を送りました' : '付箋を追加しました'); } catch (e) { toast(e.message, 4000); }
   });
   ed.addEventListener('input', paintHl);
   $('#docNotes', p).addEventListener('click', (e) => { e.currentTarget.blur(); openNoteSheet(); });
@@ -5977,6 +5979,21 @@ async function qPoll() {
 }
 setTimeout(qPoll, 4000); setInterval(qPoll, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) qPoll(); });
+// 質問付箋の宛先を選ぶ（文を書いたと分かっている人は、最初から選んである）
+async function pickTargets(q) {
+  const [nm, au] = await Promise.all([api('/api/people/names').then((r) => r.names || []).catch(() => []), api('/api/cosense/authors?item_id=' + encodeURIComponent(doc.it.id) + '&title=' + encodeURIComponent(dTitle()) + '&quote=' + encodeURIComponent(q.quote)).then((r) => r.names || []).catch(() => [])]);
+  const names = nm.filter((x) => x && x !== state.name);
+  return new Promise((resolve) => {
+    const sel = new Set(au.filter((x) => names.includes(x)));
+    const sh = document.createElement('div'); sh.className = 'note-sheet';
+    sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b>宛先</b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list"><div class="tg-chips">${names.map((x) => `<button type="button" class="tg-chip${sel.has(x) ? ' on' : ''}" data-n="${esc(x)}">${esc(x)}</button>`).join('') || '<div class="ns-empty">宛先なし</div>'}</div><button type="button" class="ns-ans tg-ok">次へ</button></div></div>`;
+    document.body.appendChild(sh);
+    const done = (v) => { sh.remove(); resolve(v); };
+    sh.querySelector('.ns-bg').addEventListener('click', () => done(null)); sh.querySelector('.ns-x').addEventListener('click', () => done(null));
+    sh.querySelectorAll('.tg-chip').forEach((c) => c.addEventListener('click', () => { c.classList.toggle('on'); if (c.classList.contains('on')) sel.add(c.dataset.n); else sel.delete(c.dataset.n); }));
+    sh.querySelector('.tg-ok').addEventListener('click', () => done([...sel]));
+  });
+}
 function openNoteSheet(focusId) {
   let sh = $('#noteSheet'); if (sh) sh.remove();
   sh = document.createElement('div'); sh.id = 'noteSheet'; sh.className = 'note-sheet';
