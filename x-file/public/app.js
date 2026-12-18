@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.13';
+const VERSION = '0.99.14';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5847,7 +5847,7 @@ async function docSave() {
 async function openDoc(it) {
   if (!it.host_id) { toast('この文書は開けません'); return; }
   const p = docPanel(), ed = $('#docEd', p);
-  doc.it = it; doc.dirty = false; doc.last = ''; doc.logged = false; doc.tab = null; doc.tabs = []; paintTabs();
+  doc.it = it; doc.dirty = false; doc.last = ''; doc.logged = false; doc.tab = null; doc.tabs = []; paintTabs(); $('#docH', p).hidden = false;
   $('#docTitle', p).textContent = it.name; $('#docH', p).textContent = it.host_id; docStatus('');
   ed.innerHTML = '<div class="ln sk"></div><div class="ln sk"></div><div class="ln sk"></div>'; ed.contentEditable = 'false';
   if (p.hidden) pushOverlay('doc');
@@ -5879,7 +5879,7 @@ async function switchTab(title) {
   if (doc.dirty) await docSave();
   const it = doc.it, ed = $('#docEd');
   doc.tab = title; paintTabs(); doc.dirty = false; doc.last = ''; doc.logged = true;
-  $('#docH').textContent = title ? title.slice(it.host_id.length + 1) : it.host_id;
+  $('#docH').textContent = title ? '' : it.host_id; $('#docH').hidden = !!title;
   ed.innerHTML = '<div class="ln sk"></div><div class="ln sk"></div><div class="ln sk"></div>'; ed.contentEditable = 'false';
   try {
     const d = await api('/api/cosense/page?title=' + encodeURIComponent(title || it.host_id) + '&item_id=' + encodeURIComponent(it.id) + (title ? '&tab=1' : ''));
