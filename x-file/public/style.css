@@ -1880,3 +1880,16 @@ html, body { overscroll-behavior-y: none; }
 .ns-del { color: #b00020; }
 .ns-b { font-size: 16px; line-height: 1.5; }
 .ns-list { padding-top: 12px; }
+
+.ns-it.c0 { background: #ffe680; color: #2b2b2b; }
+.ns-it.c1 { background: #ffc2d4; color: #2b2b2b; }
+.ns-it.c2 { background: #bfe3ff; color: #2b2b2b; }
+.ns-it.c3 { background: #c9f0c0; color: #2b2b2b; }
+.ns-it.c4 { background: #ffd0a1; color: #2b2b2b; }
+.ns-it.c5 { background: #e2ccff; color: #2b2b2b; }
+.ns-it.c6 { background: #b6efe3; color: #2b2b2b; }
+.ns-it.c7 { background: #e6f09a; color: #2b2b2b; }
+.ns-it.c8 { background: #ffb3a7; color: #2b2b2b; }
+.ns-it.c9 { background: #d9d9d9; color: #2b2b2b; }
+.ns-it.c10 { background: #f3c4f5; color: #2b2b2b; }
+.ns-it.c11 { background: #e8d3a8; color: #2b2b2b; }

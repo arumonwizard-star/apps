@@ -628,8 +628,8 @@ async function archiveOldPdf(env, item, oldBuf, newBuf, docAt) {
 async function csComposePreview(env, it) {
   const ord = sj(await getSetting(env, 'tabord.' + it.id), []) || [], meta = sj(await getSetting(env, 'tabmeta.' + it.id), {}) || {}, prev = sj(await getSetting(env, 'tabprev.' + it.id), {}) || {};
   const hid = meta.hidden || [], titles = [...ord, ...Object.keys(prev).filter((x) => !ord.includes(x))].filter((x) => !hid.includes(x));
-  const parts = titles.map((t) => String(prev[t] || '').trim().slice(0, 260)).filter(Boolean);
-  return parts.length ? parts.join('\n\n').slice(0, 2600) : null;
+  const parts = titles.map((t) => String(prev[t] || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 3).join('\n')).filter(Boolean);
+  return parts.length ? parts.join('\n').slice(0, 2600) : null;
 }
 async function csSetTabPrev(env, it, title, lines) {
   const key = 'tabprev.' + it.id, prev = sj(await getSetting(env, key), {}) || {};
@@ -642,7 +642,7 @@ async function csRefreshOne(env, c, r, titles) {
   const main = await lines(r.host_id);
   for (const t of tabs) { const l = await lines(t); if (l) await csSetTabPrev(env, r, t, l); }
   let pv = main ? csPreview(main) : null;
-  if (tabs.length) { const cp = await csComposePreview(env, r); if (cp) pv = pv && pv.trim() ? pv.slice(0, 260) + '\n\n' + cp : cp; }
+  if (tabs.length) { const cp = await csComposePreview(env, r); if (cp) pv = pv && pv.trim() ? pv.slice(0, 260) + '\n' + cp : cp; }
   if (pv != null) await env.DB.prepare('UPDATE items SET preview = ? WHERE id = ?').bind(pv, r.id).run();
 }
 async function csRefreshPreviews(env) {
@@ -690,8 +690,8 @@ async function csEnsureStyle(env) {
 }
 // 用意してあるページを、Cosense に書き込む（一度だけ。終わったら用意を消す）
 async function csProbeOnce(env) {
-  if (!(await getSetting(env, 'probe_cs7'))) {
-    await setSetting(env, 'probe_cs7', '1');
+  if (!(await getSetting(env, 'probe_cs8'))) {
+    await setSetting(env, 'probe_cs8', '1');
     const c7 = sj(await getSetting(env, 'cosense'), null);
     if (c7?.sid) {
       const tr = await fetch('https://scrapbox.io/api/pages/' + encodeURIComponent(c7.project) + '/search/titles', { headers: { cookie: 'connect.sid=' + c7.sid, 'user-agent': CS_UA, accept: 'application/json' } });
@@ -2821,7 +2821,7 @@ async function requestAccess(env, name, it, origin, bg) {
         let pvx = null;
         if (iid && d.lines) {
           const mp = csPreview(d.lines.map((l) => l.text)), cp = await csComposePreview(env, { id: iid });
-          pvx = cp ? (mp.trim() ? mp.slice(0, 260) + '\n\n' + cp : cp) : mp;
+          pvx = cp ? (mp.trim() ? mp.slice(0, 260) + '\n' + cp : cp) : mp;
           await env.DB.prepare("UPDATE items SET preview = ? WHERE id = ? AND host = 'cosense'").bind(pvx, iid).run();
         }
         return json({ title: d.title, lines: (d.lines || []).map((l) => l.text), exists: d.persistent !== false, updated: (d.updated || 0) * 1000, preview: pvx });
@@ -2891,7 +2891,7 @@ async function requestAccess(env, name, it, origin, bg) {
           if (itm) {
             if (body.tab) await csSetTabPrev(env, itm, title, lines);
             const cp = await csComposePreview(env, itm), mp = csPreview(lines);
-            const pv = body.tab ? cp : (cp ? (mp.trim() ? mp.slice(0, 260) + '\n\n' + cp : cp) : mp);
+            const pv = body.tab ? cp : (cp ? (mp.trim() ? mp.slice(0, 260) + '\n' + cp : cp) : mp);
             if (pv != null) await env.DB.prepare("UPDATE items SET preview = ?, updated_at = ? WHERE id = ?").bind(pv, Date.now(), itm.id).run();
           }
         }

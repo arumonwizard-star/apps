@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.20';
+const VERSION = '0.99.21';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5953,13 +5953,18 @@ function notesSetup(p) {
     if (hit && getSelection().isCollapsed) openNoteSheet(hit.id);
   });
 }
+// 書いた人ごとの色（この文書に書いた人の順に、重ならないように割り当てる。12色）
+function noteColor(name) {
+  const names = []; for (const n of doc.notes) { const w = n.who_name || ''; if (!names.includes(w)) names.push(w); }
+  return Math.max(0, names.indexOf(name || '')) % 12;
+}
 function openNoteSheet(focusId) {
   let sh = $('#noteSheet'); if (sh) sh.remove();
   sh = document.createElement('div'); sh.id = 'noteSheet'; sh.className = 'note-sheet';
   const cur = doc.it ? dTitle() : '', pre = doc.it ? doc.it.host_id + '／' : '';
   const list = [...doc.notes].sort((a, b) => (a.title === cur ? 0 : 1) - (b.title === cur ? 0 : 1) || a.at - b.at);
   const isAdmin = state.role === 'admin';
-  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b>付箋</b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${list.length ? list.map((n) => `<div class="ns-it c${[...String(n.who_name || '')].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 4}${n.id === focusId ? ' on' : ''}" data-id="${esc(n.id)}"><div class="ns-q">${esc(n.quote.length > 80 ? n.quote.slice(0, 80) + '…' : n.quote)}${n.title !== cur ? `<span class="ns-tab">${esc(n.title === doc.it.host_id ? '本文' : (doc.tabs.find((t) => t.title === n.title)?.name || n.title.slice(pre.length)))}</span>` : ''}</div><div class="ns-who">${avatarHtml(n.who_name || '', 'sm')}<b>${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })}</span></div><div class="ns-b">${esc(n.body)}</div><div class="ns-m"><b class="ns-who">${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })} ${new Date(n.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</span>${(n.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`).join('') : '<div class="ns-empty">付箋なし</div>'}</div></div>`;
+  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b>付箋</b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${list.length ? list.map((n) => `<div class="ns-it c${noteColor(n.who_name)}${n.id === focusId ? ' on' : ''}" data-id="${esc(n.id)}"><div class="ns-q">${esc(n.quote.length > 80 ? n.quote.slice(0, 80) + '…' : n.quote)}${n.title !== cur ? `<span class="ns-tab">${esc(n.title === doc.it.host_id ? '本文' : (doc.tabs.find((t) => t.title === n.title)?.name || n.title.slice(pre.length)))}</span>` : ''}</div><div class="ns-who">${avatarHtml(n.who_name || '', 'sm')}<b>${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })}</span></div><div class="ns-b">${esc(n.body)}</div><div class="ns-m"><b class="ns-who">${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })} ${new Date(n.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</span>${(n.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`).join('') : '<div class="ns-empty">付箋なし</div>'}</div></div>`;
   document.body.appendChild(sh);
   const close = () => sh.remove();
   $('.ns-bg', sh).addEventListener('click', close); $('.ns-x', sh).addEventListener('click', close);
@@ -6050,6 +6055,7 @@ function csPlain(text) {
 }
 function csSetPreview(id, text, fromLines) {
   const pv = csPlain(text);
+  if (!pv.trim() && state.items.some((i) => i.id === id && (i.preview || '').trim())) return;   // 空の本文で、タブの中身のサムネイルを消さない
   for (const arr of [state.items, state.pinned]) for (const i of arr || []) if (i.id === id) i.preview = pv;
   const card = $('#list')?.querySelector(`.card[data-id="${CSS.escape(id)}"] .cs-paper`);
   if (card) { const t = card.querySelector('b')?.outerHTML || ''; card.innerHTML = t + esc(pv).split('\n').map((l) => `<span>${l || '&nbsp;'}</span>`).join(''); }
