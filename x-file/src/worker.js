@@ -605,14 +605,34 @@ function csPreview(lines) {
     .replace(/\[https?:\/\/[^\]]+\]/g, '').replace(/\[([^\]]+)\]/g, '$1').replace(/\s+$/, ''))
     .join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 600);
 }
+// タブのある文書は、サムネイルに全部のタブの中身を並べる
+async function csComposePreview(env, it) {
+  const ord = sj(await getSetting(env, 'tabord.' + it.id), []) || [], meta = sj(await getSetting(env, 'tabmeta.' + it.id), {}) || {}, prev = sj(await getSetting(env, 'tabprev.' + it.id), {}) || {};
+  const hid = meta.hidden || [], titles = [...ord, ...Object.keys(prev).filter((x) => !ord.includes(x))].filter((x) => !hid.includes(x));
+  const parts = titles.map((t) => String(prev[t] || '').trim().slice(0, 260)).filter(Boolean);
+  return parts.length ? parts.join('\n\n').slice(0, 2600) : null;
+}
+async function csSetTabPrev(env, it, title, lines) {
+  const key = 'tabprev.' + it.id, prev = sj(await getSetting(env, key), {}) || {};
+  prev[title] = csPreview(lines).slice(0, 260); await setSetting(env, key, JSON.stringify(prev));
+}
+async function csRefreshOne(env, c, r, titles) {
+  const h = { cookie: 'connect.sid=' + c.sid, 'user-agent': CS_UA, accept: 'text/plain' }, pj = encodeURIComponent(c.project);
+  const lines = async (t) => { const x = await fetch('https://scrapbox.io/api/pages/' + pj + '/' + encodeURIComponent(t) + '/text', { headers: h }).catch(() => null); return x && x.ok ? (await x.text()).replace(/\r/g, '').split('\n') : null; };
+  const pre = r.host_id + '／', tabs = (titles || []).filter((x) => x.startsWith(pre) && x.length > pre.length);
+  const main = await lines(r.host_id);
+  for (const t of tabs) { const l = await lines(t); if (l) await csSetTabPrev(env, r, t, l); }
+  let pv = main ? csPreview(main) : null;
+  if (tabs.length) { const cp = await csComposePreview(env, r); if (cp) pv = pv && pv.trim() ? pv.slice(0, 260) + '\n\n' + cp : cp; }
+  if (pv != null) await env.DB.prepare('UPDATE items SET preview = ? WHERE id = ?').bind(pv, r.id).run();
+}
 async function csRefreshPreviews(env) {
   const c = sj(await getSetting(env, 'cosense'), null);
   if (!c?.project || !c?.sid) return;
+  const tr = await fetch('https://scrapbox.io/api/pages/' + encodeURIComponent(c.project) + '/search/titles', { headers: { cookie: 'connect.sid=' + c.sid, 'user-agent': CS_UA, accept: 'application/json' } }).catch(() => null);
+  const titles = tr && tr.ok ? (await tr.json()).map((x) => x.title) : [];
   const { results } = await env.DB.prepare("SELECT id, host_id FROM items WHERE host = 'cosense' LIMIT 80").all();
-  for (const r of results) {
-    const d = await fetch(`https://scrapbox.io/api/pages/${encodeURIComponent(c.project)}/${encodeURIComponent(r.host_id)}`, { headers: { cookie: 'connect.sid=' + c.sid, 'user-agent': CS_UA, accept: 'application/json' } }).then((x) => x.ok ? x.json() : null).catch(() => null);
-    if (d?.lines) await env.DB.prepare('UPDATE items SET preview = ? WHERE id = ?').bind(csPreview(d.lines.map((l) => l.text)), r.id).run();
-  }
+  for (const r of results) await csRefreshOne(env, c, r, titles).catch(() => {});
 }
 // Cosense の見た目の設定（settings ページの style.css）に、X-FILE の文字の飾りを書き足す（今ある中身は消さない）
 const CS_STYLE_VER = 1;
@@ -651,6 +671,17 @@ async function csEnsureStyle(env) {
 }
 // 用意してあるページを、Cosense に書き込む（一度だけ。終わったら用意を消す）
 async function csProbeOnce(env) {
+  if (!(await getSetting(env, 'probe_cs7'))) {
+    await setSetting(env, 'probe_cs7', '1');
+    const c7 = sj(await getSetting(env, 'cosense'), null);
+    if (c7?.sid) {
+      const tr = await fetch('https://scrapbox.io/api/pages/' + encodeURIComponent(c7.project) + '/search/titles', { headers: { cookie: 'connect.sid=' + c7.sid, 'user-agent': CS_UA, accept: 'application/json' } });
+      const titles = tr.ok ? (await tr.json()).map((x) => x.title) : [];
+      const rows = (await env.DB.prepare("SELECT id, host_id FROM items WHERE host = 'cosense'").all()).results.filter((r) => titles.some((t) => t.startsWith(r.host_id + '／')));
+      for (const r of rows) await csRefreshOne(env, c7, r, titles);
+      await writeLog(env, 'system', 'server', 'cosense-probe7', 'refreshed ' + rows.length);
+    }
+  }
   if (!(await getSetting(env, 'probe_cs6'))) {
     await setSetting(env, 'probe_cs6', '1');
     const c1 = sj(await getSetting(env, 'cosense'), null);
@@ -2728,6 +2759,7 @@ async function requestAccess(env, name, it, origin, bg) {
         if (b.hide) { if (!meta.hidden.includes(ttl)) meta.hidden.push(ttl); }
         else { const nm = String(b.name || '').replace(/[\r\n]/g, ' ').trim().slice(0, 60); if (!nm) return fail('名前を入力してください'); meta.names[ttl] = nm; }
         await setSetting(env, key, JSON.stringify(meta));
+        if (b.hide) { const cp = await csComposePreview(env, it); if (cp != null) await env.DB.prepare('UPDATE items SET preview = ? WHERE id = ?').bind(cp, it.id).run(); }
         return json({ ok: true });
       }
       if (p === '/api/cosense/pages' && m === 'GET') {
@@ -2760,8 +2792,13 @@ async function requestAccess(env, name, it, origin, bg) {
           // 空のページとして開くと、書いたときに元の中身を上書きしてしまうので、開かずに理由を返す
           return fail(Array.isArray(sr) ? 'Cosense にこのページがありません' : 'Cosense に接続できません。管理者のログインが切れている可能性があります', 502);
         }
-        if (iid && d.lines) await env.DB.prepare("UPDATE items SET preview = ? WHERE id = ? AND host = 'cosense'").bind(csPreview(d.lines.map((l) => l.text)), iid).run();
-        return json({ title: d.title, lines: (d.lines || []).map((l) => l.text), exists: d.persistent !== false, updated: (d.updated || 0) * 1000 });
+        let pvx = null;
+        if (iid && d.lines) {
+          const mp = csPreview(d.lines.map((l) => l.text)), cp = await csComposePreview(env, { id: iid });
+          pvx = cp ? (mp.trim() ? mp.slice(0, 260) + '\n\n' + cp : cp) : mp;
+          await env.DB.prepare("UPDATE items SET preview = ? WHERE id = ? AND host = 'cosense'").bind(pvx, iid).run();
+        }
+        return json({ title: d.title, lines: (d.lines || []).map((l) => l.text), exists: d.persistent !== false, updated: (d.updated || 0) * 1000, preview: pvx });
       }
       // 文書として追加：Cosense にページを作り（同じ名前のページがあればそれを使う）、ドライブに置く
       if (p === '/api/cosense/docs' && m === 'POST') {
@@ -2823,7 +2860,15 @@ async function requestAccess(env, name, it, origin, bg) {
         const r = await fetch(`https://scrapbox.io/api/page-data/import/${proj}.json`, { method: 'POST', body: fd, headers: csWriteHeaders(cookie, me) });
         if (!r.ok) { await writeLog(env, who, 'server', 'cosense-write ' + r.status, (await r.text()).slice(0, 300)); return fail('書き込めませんでした（' + r.status + '）', 502); }
         await writeLog(env, who, 'server', 'cosense-write', title);
-        if (body.item_id && !body.tab) await env.DB.prepare("UPDATE items SET preview = ?, updated_at = ? WHERE id = ? AND host = 'cosense'").bind(csPreview(lines), Date.now(), String(body.item_id)).run();
+        if (body.item_id) {
+          const itm = await env.DB.prepare("SELECT id, host_id FROM items WHERE id = ? AND host = 'cosense'").bind(String(body.item_id)).first();
+          if (itm) {
+            if (body.tab) await csSetTabPrev(env, itm, title, lines);
+            const cp = await csComposePreview(env, itm), mp = csPreview(lines);
+            const pv = body.tab ? cp : (cp ? (mp.trim() ? mp.slice(0, 260) + '\n\n' + cp : cp) : mp);
+            if (pv != null) await env.DB.prepare("UPDATE items SET preview = ?, updated_at = ? WHERE id = ?").bind(pv, Date.now(), itm.id).run();
+          }
+        }
         if (body.item_id && body.log && !body.tab) { const it = await env.DB.prepare('SELECT * FROM items WHERE id = ?').bind(String(body.item_id)).first(); if (it) await act(env, actor, 'edit', it); }
         return json({ ok: true, title });
       }

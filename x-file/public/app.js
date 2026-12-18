@@ -5840,7 +5840,7 @@ async function docSave() {
   if (text === doc.last) { doc.dirty = false; docStatus('保存済み'); return; }
   const it = doc.it, tb = doc.tab, ttl = dTitle();
   doc.saving = true; docStatus('保存中');
-  try { await api('/api/cosense/page', { method: 'PUT', json: { title: ttl, text, item_id: it.id, log: !doc.logged, tab: !!tb } }); doc.logged = true; if (doc.it === it && doc.tab === tb) { doc.last = text; doc.dirty = false; docStatus('保存済み'); } if (!tb) csSetPreview(it.id, text); }
+  try { await api('/api/cosense/page', { method: 'PUT', json: { title: ttl, text, item_id: it.id, log: !doc.logged, tab: !!tb } }); doc.logged = true; if (doc.it === it && doc.tab === tb) { doc.last = text; doc.dirty = false; docStatus('保存済み'); } if (!tb && !doc.tabs.length) csSetPreview(it.id, text); }
   catch (e) { docStatus('保存できません'); toast(e.offline ? 'オフラインのため保存できません。電波が戻ったら自動で保存します' : e.message, 4000); doc.timer = setTimeout(docSave, 8000); }
   finally { doc.saving = false; }
 }
@@ -5959,7 +5959,7 @@ function openNoteSheet(focusId) {
   const cur = doc.it ? dTitle() : '', pre = doc.it ? doc.it.host_id + '／' : '';
   const list = [...doc.notes].sort((a, b) => (a.title === cur ? 0 : 1) - (b.title === cur ? 0 : 1) || a.at - b.at);
   const isAdmin = state.role === 'admin';
-  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b>コメント</b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${list.length ? list.map((n) => `<div class="ns-it${n.id === focusId ? ' on' : ''}" data-id="${esc(n.id)}"><div class="ns-q">${esc(n.quote.length > 80 ? n.quote.slice(0, 80) + '…' : n.quote)}${n.title !== cur ? `<span class="ns-tab">${esc(n.title === doc.it.host_id ? '本文' : (doc.tabs.find((t) => t.title === n.title)?.name || n.title.slice(pre.length)))}</span>` : ''}</div><div class="ns-who">${avatarHtml(n.who_name || '', 'sm')}<b>${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })}</span></div><div class="ns-b">${esc(n.body)}</div><div class="ns-m">${(n.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`).join('') : '<div class="ns-empty">コメントなし</div>'}</div></div>`;
+  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b>コメント</b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${list.length ? list.map((n) => `<div class="ns-it${n.id === focusId ? ' on' : ''}" data-id="${esc(n.id)}"><div class="ns-q">${esc(n.quote.length > 80 ? n.quote.slice(0, 80) + '…' : n.quote)}${n.title !== cur ? `<span class="ns-tab">${esc(n.title === doc.it.host_id ? '本文' : (doc.tabs.find((t) => t.title === n.title)?.name || n.title.slice(pre.length)))}</span>` : ''}</div><div class="ns-who">${avatarHtml(n.who_name || '', 'sm')}<b>${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })}</span></div><div class="ns-b">${esc(n.body)}</div><div class="ns-m"><b class="ns-who">${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })} ${new Date(n.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</span>${(n.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`).join('') : '<div class="ns-empty">コメントなし</div>'}</div></div>`;
   document.body.appendChild(sh);
   const close = () => sh.remove();
   $('.ns-bg', sh).addEventListener('click', close); $('.ns-x', sh).addEventListener('click', close);
@@ -6026,7 +6026,7 @@ async function docSync() {
     const remote = docToLines(tmp).join('\n');
     if (remote === doc.last) return;
     const sel = getSelection(), off = sel && sel.rangeCount && ed.contains(sel.anchorNode) ? (() => { const r = sel.getRangeAt(0).cloneRange(); r.selectNodeContents(ed); r.setEnd(sel.anchorNode, sel.anchorOffset); return r.toString().length; })() : null;
-    ed.innerHTML = docToHtml(lines); doc.last = docToLines(ed).join('\n'); if (!tb) csSetPreview(it.id, doc.last);
+    ed.innerHTML = docToHtml(lines); doc.last = docToLines(ed).join('\n'); if (!tb && !doc.tabs.length) csSetPreview(it.id, doc.last);
     if (off != null) { const w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT); let n, left = off; while ((n = w.nextNode())) { if (left <= n.length) { const r = document.createRange(); r.setStart(n, left); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); break; } left -= n.length; } }
   } catch {} finally { docSyncBusy = false; }
 }
@@ -6042,7 +6042,7 @@ function csNeedPreview(it) {
   if (!state.config.cosenseReady || csPrevQ.has(it.id) || !it.host_id) return;
   csPrevQ.add(it.id);
   setTimeout(async () => {
-    try { const d = await api('/api/cosense/page?title=' + encodeURIComponent(it.host_id) + '&item_id=' + encodeURIComponent(it.id)); csSetPreview(it.id, (d.lines || []).slice(1).join('\n'), true); } catch {}
+    try { const d = await api('/api/cosense/page?title=' + encodeURIComponent(it.host_id) + '&item_id=' + encodeURIComponent(it.id)); csSetPreview(it.id, d.preview ?? (d.lines || []).slice(1).join('\n'), true); } catch {}
   }, 300);
 }
 function csPlain(text) {
@@ -6262,7 +6262,7 @@ async function renderDocView(box, it) {
     const top = scroller.scrollTop;
     body.innerHTML = d.exists === false ? '' : docToHtml(d.lines?.length ? d.lines : [it.host_id]);
     scroller.scrollTop = top;
-    csSetPreview(it.id, (d.lines || []).slice(1).join('\n'));
+    csSetPreview(it.id, d.preview ?? (d.lines || []).slice(1).join('\n'));
   };
   try { await load1(); } catch (e) { body.innerHTML = `<div class="empty"><h2>読み込めませんでした</h2><p>${esc(e.message)}</p></div>`; return; }
   // ほかの人が書いたら、読んでいる位置のまま中身が変わる
