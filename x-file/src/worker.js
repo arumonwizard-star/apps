@@ -2665,8 +2665,8 @@ async function requestAccess(env, name, it, origin, bg) {
             if (d && iid) await env.DB.prepare("UPDATE items SET host_id = ?, page_url = ? WHERE id = ? AND host = 'cosense'").bind(hit, `https://scrapbox.io/${proj}/${encodeURIComponent(hit)}`, iid).run();
             if (d) return json({ title: hit, lines: (d.lines || []).map((l) => l.text), exists: true, updated: (d.updated || 0) * 1000 });
           }
-          // 本当にないときは、空のページとして開く（書いたときに作られる）
-          return json({ title: t, lines: [t, ''], exists: false, updated: 0 });
+          // 空のページとして開くと、書いたときに元の中身を上書きしてしまうので、開かずに理由を返す
+          return fail(Array.isArray(sr) ? 'Cosense にこのページがありません' : 'Cosense に接続できません。管理者のログインが切れている可能性があります', 502);
         }
         if (iid && d.lines) await env.DB.prepare("UPDATE items SET preview = ? WHERE id = ? AND host = 'cosense'").bind(csPreview(d.lines.map((l) => l.text)), iid).run();
         return json({ title: d.title, lines: (d.lines || []).map((l) => l.text), exists: d.persistent !== false, updated: (d.updated || 0) * 1000 });
