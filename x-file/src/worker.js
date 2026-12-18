@@ -618,7 +618,7 @@ async function archiveOldPdf(env, item, oldBuf, newBuf) {
     folder = { id: f.id };
   }
   const d = new Date((item.pdf_at || Date.now()) + 9 * 3600 * 1000), z = (n) => String(n).padStart(2, '0');
-  const stamp = `${d.getUTCFullYear()}-${z(d.getUTCMonth() + 1)}-${z(d.getUTCDate())} ${z(d.getUTCHours())}${z(d.getUTCMinutes())}`;
+  const stamp = `${d.getUTCFullYear()}-${z(d.getUTCMonth() + 1)}-${z(d.getUTCDate())} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}`;
   const copy = { ...item, id: newId(), parent_id: folder.id, name: cleanName(String(item.name) + ' ' + stamp, 200), mime: 'application/pdf', page_url: null, thumb_url: null, src_title: null, pdf_req_at: null, pdf_req_by: null, pinned_at: null, created_at: item.pdf_at || Date.now(), updated_at: null, size: oldBuf.byteLength, preview: null, pos: null };
   const cols = Object.keys(copy).filter((k) => !['n_comments', 'reacts', 'plays'].includes(k));
   await env.DB.prepare(`INSERT INTO items (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).bind(...cols.map((c) => copy[c] ?? null)).run();
