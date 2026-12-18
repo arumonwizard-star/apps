@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.12';
+const VERSION = '0.99.13';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5836,10 +5836,11 @@ function docDirty() { doc.dirty = true; docStatus('編集中'); clearTimeout(doc
 async function docSave() {
   clearTimeout(doc.timer);
   if (!doc.it || doc.saving) { if (doc.saving) doc.timer = setTimeout(docSave, 800); return; }
-  const ed = $('#docEd'); const text = docToLines(ed).join('\n');
+  const ed = $('#docEd'); if (!ed) return; const text = docToLines(ed).join('\n');
   if (text === doc.last) { doc.dirty = false; docStatus('保存済み'); return; }
+  const it = doc.it, tb = doc.tab, ttl = dTitle();
   doc.saving = true; docStatus('保存中');
-  try { await api('/api/cosense/page', { method: 'PUT', json: { title: dTitle(), text, item_id: doc.it.id, log: !doc.logged, tab: !!doc.tab } }); doc.logged = true; doc.last = text; if (!doc.tab) csSetPreview(doc.it.id, text); doc.dirty = false; docStatus('保存済み'); }
+  try { await api('/api/cosense/page', { method: 'PUT', json: { title: ttl, text, item_id: it.id, log: !doc.logged, tab: !!tb } }); doc.logged = true; if (doc.it === it && doc.tab === tb) { doc.last = text; doc.dirty = false; docStatus('保存済み'); } if (!tb) csSetPreview(it.id, text); }
   catch (e) { docStatus('保存できません'); toast(e.offline ? 'オフラインのため保存できません。電波が戻ったら自動で保存します' : e.message, 4000); doc.timer = setTimeout(docSave, 8000); }
   finally { doc.saving = false; }
 }
