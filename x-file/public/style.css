@@ -1909,3 +1909,15 @@ html, body { overscroll-behavior-y: none; }
 .tg-chip { height: 40px; padding: 0 16px; border-radius: 20px; background: var(--surface-2); color: var(--text); font-size: 15px; }
 .tg-chip.on { background: #d84315; color: #fff; font-weight: 700; }
 .tg-ok { width: 100%; height: 46px; margin: 0 0 10px; }
+
+/* 読む画面のタブと付箋 */
+.dv-tabs { position: absolute; top: calc(var(--vtop, 64px) + 2px); left: 0; right: 0; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 38px; pointer-events: none; }
+.dv-tabs > * { pointer-events: auto; }
+.dvt-list { display: flex; gap: 6px; overflow-x: auto; flex: 1; min-width: 0; scrollbar-width: none; }
+.dvt-list::-webkit-scrollbar { display: none; }
+.dvt-list button { flex: none; height: 32px; padding: 0 14px; border-radius: 16px; background: rgba(60,60,60,.85); color: #ddd; font-size: 14px; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dvt-list button.on { background: #fff; color: #111; font-weight: 700; }
+.dv-tabs .doc-nbtn { margin-left: auto; background: rgba(60,60,60,.85); color: #eee; }
+.docview.has-bar .dv-scroll { padding-top: calc(var(--vtop, 64px) + 48px); }
+.viewer.fs .dv-tabs { top: calc(var(--safe-t) + 2px); }
+.viewer.fs .docview.has-bar .dv-scroll { padding-top: calc(var(--safe-t) + 48px); }

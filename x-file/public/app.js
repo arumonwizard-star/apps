@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.26';
+const VERSION = '0.99.27';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5600,6 +5600,9 @@ async function createCsDoc() {
 }
 const doc = { it: null, timer: null, saving: false, dirty: false, last: '', tab: null, tabs: [], notes: [], main: { name: '', hidden: false } };
 const dTitle = () => doc.tab || doc.it.host_id;
+// 読む画面（ビューア）の文書。タブの切り替えと付箋はここ
+const vw = { it: null, tab: null, tabs: [], main: { name: '', hidden: false }, notes: [], author: null, body: null, box: null };
+const vTitle = () => vw.tab || vw.it.host_id;
 // Cosense の1行 → 編集画面の HTML
 // 文字の飾り（Cosense の [記号 文字] の記法。色・フォントなどは記号ごとに決めて、Cosense 側は CSS で同じ見た目にする）
 const DD = {
@@ -5725,7 +5728,7 @@ function docPanel() {
   p = document.createElement('div'); p.id = 'docPanel'; p.className = 'doc-panel'; p.hidden = true;
   p.innerHTML = `
     <div class="doc-head"><button class="icon-btn" id="docBack" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <div class="doc-title" id="docTitle"></div><span class="doc-st" id="docSt"></span><button class="doc-nbtn" id="docNotes" type="button">付箋<b id="docNCount"></b></button></div>
+      <div class="doc-title" id="docTitle"></div><span class="doc-st" id="docSt"></span></div>
     <div class="doc-tabs" id="docTabs"></div>
     <div class="doc-tools" id="docTools">
       <button data-t="h1"><b>大見出し</b></button><button data-t="h2"><b>見出し</b></button><button data-t="p">本文</button>
@@ -5737,7 +5740,7 @@ function docPanel() {
     <div class="doc-scroll"><div class="doc-page"><h1 class="doc-h" id="docH"></h1><div class="doc-ed" id="docEd" contenteditable="true" spellcheck="false"></div></div></div>`;
   document.body.appendChild(p);
   const ed = $('#docEd', p);
-  docZoomSetup(p); notesSetup(p);
+  docZoomSetup(p);
   $('#docBack', p).addEventListener('click', (e) => { e.currentTarget.blur(); closeDoc(); });
   ed.addEventListener('input', (e) => {
     if (e.inputType === 'insertParagraph') { const l = curLine(); if (l && !l.textContent.trim()) l.classList.remove('h1', 'h2'); }
@@ -5847,7 +5850,7 @@ async function docSave() {
 async function openDoc(it) {
   if (!it.host_id) { toast('この文書は開けません'); return; }
   const p = docPanel(), ed = $('#docEd', p);
-  doc.it = it; doc.dirty = false; doc.last = ''; doc.logged = false; doc.tab = null; doc.tabs = []; doc.main = { name: '', hidden: false }; doc.notes = []; try { const c = JSON.parse(store.get('tabs.' + it.id) || 'null'); if (c) { doc.tabs = c.tabs || []; doc.main = c.main || doc.main; } } catch {} paintNotes(); paintTabs(); $('#docH', p).hidden = false; loadTabs(it);
+  doc.it = it; doc.dirty = false; doc.last = ''; doc.logged = false; doc.tab = null; doc.tabs = []; doc.main = { name: '', hidden: false }; try { const c = JSON.parse(store.get('tabs.' + it.id) || 'null'); if (c) { doc.tabs = c.tabs || []; doc.main = c.main || doc.main; } } catch {} paintTabs(); $('#docH', p).hidden = false; loadTabs(it);
   $('#docTitle', p).textContent = it.name; $('#docH', p).textContent = doc.main.name || it.host_id; docStatus('');
   ed.innerHTML = '<div class="ln sk"></div><div class="ln sk"></div><div class="ln sk"></div>'; ed.contentEditable = 'false';
   if (p.hidden) pushOverlay('doc');
@@ -5861,7 +5864,7 @@ async function openDoc(it) {
     dHist.back = []; dHist.fwd = []; dHist.lastAt = 0;
     ed.contentEditable = 'true';
     doc.last = docToLines(ed).join('\n');
-    docStatus('保存済み'); loadNotes(it);
+    docStatus('保存済み');
   } catch (e) { ed.innerHTML = `<div class="empty"><h2>読み込めませんでした</h2><p>${esc(e.message)}</p></div>`; }
 }
 // ---- 文書のタブ（Cosense の「文書名／タブ名」のページ） ----
@@ -5891,20 +5894,20 @@ async function switchTab(title) {
     if (doc.it !== it || doc.tab !== title) return;
     ed.innerHTML = docToHtml(d.lines?.length ? d.lines : [title || it.host_id]);
     dHist.back = []; dHist.fwd = []; dHist.lastAt = 0;
-    ed.contentEditable = 'true'; doc.last = docToLines(ed).join('\n'); docStatus('保存済み'); paintHl();
+    ed.contentEditable = 'true'; doc.last = docToLines(ed).join('\n'); docStatus('保存済み');
   } catch (e) { ed.innerHTML = `<div class="empty"><h2>読み込めませんでした</h2><p>${esc(e.message)}</p></div>`; }
 }
 // ---- 選んだ文にだけ付けるコメント（付箋） ----
 async function loadNotes(it) {
-  try { const d = await api('/api/cosense/notes?item_id=' + encodeURIComponent(it.id)); if (doc.it === it) { doc.notes = d.notes || []; doc.author = d.author || null; paintNotes(); if (window.__qFocus && doc.notes.some((n) => n.id === window.__qFocus)) { const f = window.__qFocus; window.__qFocus = null; openNoteSheet(f); } } } catch {}
+  try { const d = await api('/api/cosense/notes?item_id=' + encodeURIComponent(it.id)); if (vw.it === it) { vw.notes = d.notes || []; vw.author = d.author || null; paintNotes(); if (window.__qFocus && vw.notes.some((n) => n.id === window.__qFocus)) { const f = window.__qFocus; window.__qFocus = null; openNoteSheet(f); } } } catch {}
 }
 function paintNotes() {
-  const c = $('#docNCount'); if (c) c.textContent = doc.notes.length ? String(doc.notes.length) : '';
+  const c = $('#vwNCount'); if (c) c.textContent = vw.notes.length ? String(vw.notes.length) : '';
   paintHl();
 }
 // 文の中から、コメントを付けた部分の範囲を探す
 function noteRange(n) {
-  const ed = $('#docEd'); if (!ed) return null;
+  const ed = vw.body; if (!ed || !ed.isConnected) return null;
   const nodes = [], w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT); let full = '', x;
   while ((x = w.nextNode())) { nodes.push([x, full.length]); full += x.data; }
   let at = -1, from = 0;
@@ -5922,18 +5925,19 @@ function paintHl() {
   clearTimeout(hlTimer);
   hlTimer = setTimeout(() => {
     if (!window.CSS || !CSS.highlights || typeof Highlight === 'undefined') return;
-    const cur = doc.it ? dTitle() : null, rs = [];
-    for (const n of doc.notes) if (n.title === cur) { const r = noteRange(n); if (r) rs.push(r); }
+    const cur = vw.it && vw.body && vw.body.isConnected ? vTitle() : null, rs = [];
+    for (const n of vw.notes) if (n.title === cur) { const r = noteRange(n); if (r) rs.push(r); }
     try { if (rs.length) CSS.highlights.set('docnote', new Highlight(...rs)); else CSS.highlights.delete('docnote'); } catch {}
   }, 60);
 }
-function notesSetup(p) {
-  const ed = $('#docEd', p);
+let notesReady = false;
+function notesSetup() {
+  if (notesReady) return; notesReady = true;
   const btn = document.createElement('div'); btn.id = 'noteFab'; btn.hidden = true; btn.innerHTML = '<button type="button" data-k="">付箋</button><button type="button" data-k="q">質問付箋</button>'; document.body.appendChild(btn);
   let pend = null;
   const upd = () => {
-    const sel = getSelection();
-    if (!sel || sel.isCollapsed || !sel.rangeCount || !ed.contains(sel.anchorNode) || !ed.contains(sel.focusNode)) { btn.hidden = true; pend = null; return; }
+    const ed = vw.body, sel = getSelection();
+    if (!vw.it || !ed || !ed.isConnected || !sel || sel.isCollapsed || !sel.rangeCount || !ed.contains(sel.anchorNode) || !ed.contains(sel.focusNode)) { btn.hidden = true; pend = null; return; }
     const r = sel.getRangeAt(0), q = r.toString();
     if (!q.trim()) { btn.hidden = true; pend = null; return; }
     const pre = document.createRange(); pre.selectNodeContents(ed); pre.setEnd(r.startContainer, r.startOffset);
@@ -5942,28 +5946,28 @@ function notesSetup(p) {
     btn.hidden = false;
   };
   let updT = 0; const updSoon = () => { clearTimeout(updT); updT = setTimeout(upd, 150); };
-  document.addEventListener('selectionchange', () => { if (doc.it) updSoon(); });
+  document.addEventListener('selectionchange', () => { if (vw.it) updSoon(); });
   btn.addEventListener('pointerdown', (e) => e.preventDefault());
   btn.addEventListener('click', async (e) => {
     const kb = e.target.closest('button'); if (!kb) return; const kind = kb.dataset.k || null;
-    if (!pend || !doc.it) return; const q = pend; btn.hidden = true;
+    if (!pend || !vw.it) return; const q = pend, it = vw.it, tt = vTitle(); btn.hidden = true;
     let to;
     if (kind) { to = await pickTargets(q); if (!to) return; }
     const body = await dialog({ title: kind ? '質問付箋' : '付箋', message: q.quote.replace(/\s+/g, ' ').slice(0, 40) + (q.quote.length > 40 ? '…' : ''), input: '', ok: '追加' }); if (!body) return;
-    try { const d = await api('/api/cosense/notes', { method: 'POST', json: { item_id: doc.it.id, title: dTitle(), quote: q.quote, occ: q.occ, body, kind, to } }); doc.notes.push(d.note); paintNotes(); toastMid(kind ? '質問を送りました' : '付箋を追加しました'); } catch (e) { toast(e.message, 4000); }
+    try { const d = await api('/api/cosense/notes', { method: 'POST', json: { item_id: it.id, title: tt, quote: q.quote, occ: q.occ, body, kind, to } }); if (vw.it === it) { vw.notes.push(d.note); paintNotes(); } toastMid(kind ? '質問を送りました' : '付箋を追加しました'); } catch (e) { toast(e.message, 4000); }
   });
-  ed.addEventListener('input', paintHl);
-  $('#docNotes', p).addEventListener('click', (e) => { e.currentTarget.blur(); openNoteSheet(); });
-  ed.addEventListener('click', (e) => {
-    if (!doc.notes.length) return;
-    const pt = document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null; if (!pt) return;
-    const cur = dTitle(); const hit = doc.notes.find((n) => { if (n.title !== cur) return false; const r = noteRange(n); return r && r.comparePoint(pt.startContainer, pt.startOffset) === 0; });
-    if (hit && getSelection().isCollapsed) openNoteSheet(hit.id);
-  });
+}
+// 読んでいる文書の本文を押して、付箋の付いた所なら付箋を開く
+function noteHit(e) {
+  if (!vw.notes.length || !getSelection().isCollapsed) return false;
+  const pt = document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null; if (!pt) return false;
+  const cur = vTitle(); const hit = vw.notes.find((n) => { if (n.title !== cur) return false; const r = noteRange(n); return r && r.comparePoint(pt.startContainer, pt.startOffset) === 0; });
+  if (hit) { openNoteSheet(hit.id); return true; }
+  return false;
 }
 // 書いた人ごとの色（この文書に書いた人の順に、重ならないように割り当てる。12色）
 function noteColor(name) {
-  const names = []; for (const n of doc.notes) { const w = n.who_name || ''; if (!names.includes(w)) names.push(w); }
+  const names = []; for (const n of vw.notes) { const w = n.who_name || ''; if (!names.includes(w)) names.push(w); }
   return Math.max(0, names.indexOf(name || '')) % 12;
 }
 // ---- 自分宛ての質問（答えるまで、画面の下に出続ける） ----
@@ -5973,7 +5977,7 @@ async function qPoll() {
     const d = await api('/api/cosense/questions'); qList = d.questions || [];
     let bar = $('#qBar');
     if (!qList.length) { if (bar) bar.remove(); return; }
-    if (!bar) { bar = document.createElement('button'); bar.id = 'qBar'; bar.type = 'button'; document.body.appendChild(bar); bar.addEventListener('click', () => { const q = qList[0]; if (!q) return; window.__qFocus = q.id; if (doc.it && doc.it.id === q.item_id) { loadNotes(doc.it); } else goFromHash('#/go/' + q.item_id); }); }
+    if (!bar) { bar = document.createElement('button'); bar.id = 'qBar'; bar.type = 'button'; document.body.appendChild(bar); bar.addEventListener('click', () => { const q = qList[0]; if (!q) return; window.__qFocus = q.id; if (vw.it && vw.box?.isConnected && vw.it.id === q.item_id) { loadNotes(vw.it); } else goFromHash('#/go/' + q.item_id); }); }
     bar.innerHTML = `質問 <b>${qList.length}件</b>　${esc(qList[0].who_name)}：${esc(qList[0].body.slice(0, 24))}`;
   } catch {}
 }
@@ -5981,7 +5985,7 @@ setTimeout(qPoll, 4000); setInterval(qPoll, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) qPoll(); });
 // 質問付箋の宛先を選ぶ（文を書いたと分かっている人は、最初から選んである）
 async function pickTargets(q) {
-  const [nm, au] = await Promise.all([api('/api/people/names').then((r) => r.names || []).catch(() => []), api('/api/cosense/authors?item_id=' + encodeURIComponent(doc.it.id) + '&title=' + encodeURIComponent(dTitle()) + '&quote=' + encodeURIComponent(q.quote)).then((r) => r.names || []).catch(() => [])]);
+  const [nm, au] = await Promise.all([api('/api/people/names').then((r) => r.names || []).catch(() => []), api('/api/cosense/authors?item_id=' + encodeURIComponent(vw.it.id) + '&title=' + encodeURIComponent(vTitle()) + '&quote=' + encodeURIComponent(q.quote)).then((r) => r.names || []).catch(() => [])]);
   const names = nm.filter((x) => x && x !== state.name);
   return new Promise((resolve) => {
     const sel = new Set(au.filter((x) => names.includes(x)));
@@ -5997,15 +6001,15 @@ async function pickTargets(q) {
 function openNoteSheet(focusId) {
   let sh = $('#noteSheet'); if (sh) sh.remove();
   sh = document.createElement('div'); sh.id = 'noteSheet'; sh.className = 'note-sheet';
-  const cur = doc.it ? dTitle() : '', pre = doc.it ? doc.it.host_id + '／' : '';
-  const list = [...doc.notes].sort((a, b) => (a.title === cur ? 0 : 1) - (b.title === cur ? 0 : 1) || a.at - b.at);
+  const cur = doc.it ? vTitle() : '', pre = doc.it ? vw.it.host_id + '／' : '';
+  const list = [...vw.notes].sort((a, b) => (a.title === cur ? 0 : 1) - (b.title === cur ? 0 : 1) || a.at - b.at);
   const isAdmin = state.role === 'admin';
-  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b>付箋</b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${list.length ? list.map((n) => `<div class="ns-it c${noteColor(n.who_name)}${n.id === focusId ? ' on' : ''}" data-id="${esc(n.id)}"><div class="ns-q">${esc(n.quote.length > 80 ? n.quote.slice(0, 80) + '…' : n.quote)}${n.title !== cur ? `<span class="ns-tab">${esc(n.title === doc.it.host_id ? '本文' : (doc.tabs.find((t) => t.title === n.title)?.name || n.title.slice(pre.length)))}</span>` : ''}</div><div class="ns-who">${avatarHtml(n.who_name || '', 'sm')}<b>${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })}</span></div><div class="ns-b">${n.kind === 'q' ? '<span class="ns-qb">質問</span>' : ''}${esc(n.body)}</div>${n.kind === 'q' ? (n.answer ? `<div class="ns-a"><b>${esc(n.answered_by || '')}</b> ${esc(n.answer)}</div>` : (((n.to || []).includes(state.name) || isAdmin) ? '<button class="ns-ans" type="button">回答</button>' : `<div class="ns-wait">未回答　宛先 ${esc((n.to || []).join('、'))}</div>`)) : ''}<div class="ns-m"><b class="ns-who">${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })} ${new Date(n.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</span>${(n.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`).join('') : '<div class="ns-empty">付箋なし</div>'}</div></div>`;
+  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b>付箋</b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${list.length ? list.map((n) => `<div class="ns-it c${noteColor(n.who_name)}${n.id === focusId ? ' on' : ''}" data-id="${esc(n.id)}"><div class="ns-q">${esc(n.quote.length > 80 ? n.quote.slice(0, 80) + '…' : n.quote)}${n.title !== cur ? `<span class="ns-tab">${esc(n.title === vw.it.host_id ? '本文' : (vw.tabs.find((t) => t.title === n.title)?.name || n.title.slice(pre.length)))}</span>` : ''}</div><div class="ns-who">${avatarHtml(n.who_name || '', 'sm')}<b>${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })}</span></div><div class="ns-b">${n.kind === 'q' ? '<span class="ns-qb">質問</span>' : ''}${esc(n.body)}</div>${n.kind === 'q' ? (n.answer ? `<div class="ns-a"><b>${esc(n.answered_by || '')}</b> ${esc(n.answer)}</div>` : (((n.to || []).includes(state.name) || isAdmin) ? '<button class="ns-ans" type="button">回答</button>' : `<div class="ns-wait">未回答　宛先 ${esc((n.to || []).join('、'))}</div>`)) : ''}<div class="ns-m"><b class="ns-who">${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })} ${new Date(n.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</span>${(n.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`).join('') : '<div class="ns-empty">付箋なし</div>'}</div></div>`;
   document.body.appendChild(sh);
   const close = () => sh.remove();
   $('.ns-bg', sh).addEventListener('click', close); $('.ns-x', sh).addEventListener('click', close);
   sh.querySelectorAll('.ns-it').forEach((el) => {
-    const n = doc.notes.find((x) => x.id === el.dataset.id);
+    const n = vw.notes.find((x) => x.id === el.dataset.id);
     el.addEventListener('click', async (e) => {
       if (e.target.closest('.ns-ans')) {
         const ans = await dialog({ title: '回答', message: n.body.slice(0, 40), input: '', ok: '送信' }); if (!ans) return;
@@ -6015,10 +6019,10 @@ function openNoteSheet(focusId) {
       const del = e.target.closest('.ns-del');
       if (del) {
         if (!del.classList.contains('arm')) { del.classList.add('arm'); del.textContent = '削除を確定'; return; }
-        try { await api('/api/cosense/notes?id=' + encodeURIComponent(n.id), { method: 'DELETE' }); doc.notes = doc.notes.filter((x) => x.id !== n.id); paintNotes(); openNoteSheet(); } catch (er) { toast(er.message, 4000); }
+        try { await api('/api/cosense/notes?id=' + encodeURIComponent(n.id), { method: 'DELETE' }); vw.notes = vw.notes.filter((x) => x.id !== n.id); paintNotes(); openNoteSheet(); } catch (er) { toast(er.message, 4000); }
         return;
       }
-      if (n.title !== dTitle()) { close(); await switchTab(n.title === doc.it.host_id ? null : n.title); }
+      if (n.title !== vTitle()) { close(); await vw.box?._switch?.(n.title === vw.it.host_id ? null : n.title); }
       else close();
       setTimeout(() => { const r = noteRange(n); if (!r) { toast('この文は見つかりません'); return; } r.startContainer.parentElement?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 120);
     });
@@ -6302,38 +6306,66 @@ function scrollZoom(scroller, inner, apply, min = 0.6, max = 5) {
   document.addEventListener('zoom-reset', zr);
 }
 async function renderDocView(box, it) {
-  const body = box.querySelector('.dv-body'), scroller = box.querySelector('.dv-scroll'), inner = box.querySelector('.dv-inner');
+  const body = box.querySelector('.dv-body'), scroller = box.querySelector('.dv-scroll'), inner = box.querySelector('.dv-inner'), h1 = box.querySelector('.doc-h');
   scrollZoom(scroller, inner, (sc) => { inner.style.zoom = sc; });
+  notesSetup(); { const f = $('#noteFab'); if (f) f.hidden = true; }
+  Object.assign(vw, { it, tab: null, tabs: [], main: { name: '', hidden: false }, notes: [], author: null, body, box });
+  try { const c = JSON.parse(store.get('tabs.' + it.id) || 'null'); if (c) { vw.tabs = c.tabs || []; vw.main = c.main || vw.main; } } catch {}
+  box.classList.add('has-bar');
+  const bar = document.createElement('div'); bar.className = 'dv-tabs'; box.appendChild(bar);
+  const fix = () => { if (vw.tab && !vw.tabs.some((t) => t.title === vw.tab)) vw.tab = null; if (!vw.tab && vw.main.hidden && vw.tabs.length) vw.tab = vw.tabs[0].title; };
+  let last = '';
+  const paintBar = () => {
+    fix();
+    const ents = (vw.main.hidden ? [] : [{ t: null, n: vw.main.name || '本文' }]).concat(vw.tabs.map((t) => ({ t: t.title, n: t.name })));
+    bar.innerHTML = `<div class="dvt-list">${ents.length > 1 ? ents.map((e) => `<button type="button" data-tab="${esc(e.t || '')}" class="${(vw.tab || null) === e.t ? 'on' : ''}">${esc(e.n)}</button>`).join('') : ''}</div><button class="doc-nbtn" id="vwNotes" type="button">付箋<b id="vwNCount"></b></button>`;
+    paintNotes();
+  };
+  bar.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return; b.blur();
+    if (b.id === 'vwNotes') openNoteSheet(); else if (b.dataset.tab !== undefined) sw(b.dataset.tab || null);
+  });
   body.addEventListener('click', (e) => {
-    const a = e.target.closest('a'); if (!a) return;
+    const a = e.target.closest('a');
+    if (!a) { noteHit(e); return; }
     e.preventDefault();
     if (a.dataset.cs !== undefined) { const t = [...state.items, ...state.pinned].find((x) => x.host === 'cosense' && x.host_id === a.dataset.cs); if (t) openViewer(t); else toast('このページは X-FILE に入っていません'); }
     else window.open(a.href, '_blank', 'noopener');
   });
-  let last = '', extra = '', extraAt = 0;
-  // タブのある文書は、全部のタブの中身を続けて出す（30秒に1回だけ読み直す）
-  const loadTabs1 = async () => {
+  const loadTabList = async () => {
     const tl = await api('/api/cosense/tabs?item_id=' + encodeURIComponent(it.id)).catch(() => null);
-    const parts = await Promise.all((tl?.tabs || []).map((t) => api('/api/cosense/page?title=' + encodeURIComponent(t.title) + '&item_id=' + encodeURIComponent(it.id) + '&tab=1').then((x) => x.lines?.length ? docToHtml(x.lines) : '').catch(() => '')));
-    extra = parts.filter(Boolean).join('<div class="ln"><br></div>'); extraAt = Date.now();
+    if (!tl || !box.isConnected) return;
+    const k = JSON.stringify([tl.tabs, tl.main]);
+    store.set('tabs.' + it.id, JSON.stringify({ tabs: tl.tabs || [], main: tl.main || vw.main }));
+    if (k !== JSON.stringify([vw.tabs, vw.main])) { const was = vw.tab; vw.tabs = tl.tabs || []; vw.main = tl.main || vw.main; paintBar(); if (was !== vw.tab) { last = ''; } }
   };
   const load1 = async () => {
-    const d = await api('/api/cosense/page?title=' + encodeURIComponent(it.host_id) + '&item_id=' + encodeURIComponent(it.id));
-    if (!extraAt || Date.now() - extraAt > 30000) await loadTabs1();
-    const key = JSON.stringify(d.lines || []) + '|' + extra;
-    if (key === last || !box.isConnected) return;
-    last = key;
-    const top = scroller.scrollTop;
-    const mainLines = (d.lines || []).slice(1).filter((l) => l.trim());
-    body.innerHTML = (d.exists === false ? '' : (mainLines.length || !extra ? docToHtml(d.lines?.length ? d.lines : [it.host_id]) : '')) + (mainLines.length && extra ? '<div class="ln"><br></div>' : '') + extra;
-    scroller.scrollTop = top;
-    csSetPreview(it.id, d.preview ?? (d.lines || []).slice(1).join('\n'));
+    fix(); const tt = vw.tab;
+    const d = await api('/api/cosense/page?title=' + encodeURIComponent(tt || it.host_id) + '&item_id=' + encodeURIComponent(it.id) + (tt ? '&tab=1' : ''));
+    if (!box.isConnected || vw.tab !== tt) return;
+    const key = (tt || '') + '|' + JSON.stringify(d.lines || []);
+    if (key !== last) {
+      last = key;
+      const top = scroller.scrollTop;
+      if (tt) { h1.hidden = true; body.innerHTML = d.lines?.length ? docToHtml(d.lines) : ''; }
+      else { h1.hidden = false; h1.textContent = vw.main.name || it.host_id; body.innerHTML = d.exists === false ? '' : docToHtml(d.lines?.length ? d.lines : [it.host_id]); }
+      scroller.scrollTop = top; paintHl();
+    }
+    if (d.preview !== undefined || !tt) csSetPreview(it.id, d.preview ?? (d.lines || []).slice(1).join('\n'));
   };
-  try { await load1(); } catch (e) { body.innerHTML = `<div class="empty"><h2>読み込めませんでした</h2><p>${esc(e.message)}</p></div>`; return; }
+  const sw = async (title) => {
+    if ((title || null) === (vw.tab || null)) return;
+    vw.tab = title; last = ''; paintBar(); scroller.scrollTop = 0;
+    try { await load1(); } catch (e) { body.innerHTML = `<div class="empty"><h2>読み込めませんでした</h2><p>${esc(e.message)}</p></div>`; }
+  };
+  box._switch = sw;
+  paintBar();
+  try { await loadTabList(); await load1(); } catch (e) { body.innerHTML = `<div class="empty"><h2>読み込めませんでした</h2><p>${esc(e.message)}</p></div>`; return; }
+  loadNotes(it);
   // ほかの人が書いたら、読んでいる位置のまま中身が変わる
-  const poll = async () => { if (!box.isConnected) return; if (!document.hidden && !(doc.it && doc.it.id === it.id)) { try { await load1(); } catch {} } setTimeout(poll, 8000); };
+  const poll = async () => { if (!box.isConnected) return; if (!document.hidden && !(doc.it && doc.it.id === it.id)) { try { await loadTabList(); await load1(); loadNotes(it); } catch {} } setTimeout(poll, 8000); };
   setTimeout(poll, 8000);
-  box._reload = () => { last = ''; load1().catch(() => {}); };
+  box._reload = () => { last = ''; loadTabList().then(() => load1()).catch(() => {}); };
 }
 
 
