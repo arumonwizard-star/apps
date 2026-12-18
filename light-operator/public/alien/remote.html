@@ -48,6 +48,8 @@ button{font:inherit;color:inherit;border:0;background:none;touch-action:manipula
 .gobar{grid-area:go;padding:6px 12px 10px}
 .go{width:100%;height:clamp(68px,12dvh,100px);font-size:32px;font-weight:800;letter-spacing:.1em;background:var(--green);color:#082414;border-radius:14px}
 .go:active,.go.flash{filter:brightness(1.4)}
+.pend{animation:pendb .5s ease-in-out infinite alternate}@keyframes pendb{from{opacity:1}to{opacity:.45}}
+.ng{background:#d33!important;color:#fff!important;transition:none}
 .ctl .stop{color:#ff8a8d}
 .cues{grid-area:cues;display:flex;flex-direction:column;min-height:0;padding-top:var(--gap)}
 .tabs{display:flex;gap:6px;padding:0 12px 6px;overflow-x:auto;flex:none;scrollbar-width:none}
@@ -169,13 +171,46 @@ async function cloudFind(){ if(CLOUD) return; if(Date.now()-cfT<6000) return; cf
     const m=(j.macs||[]).find(x=>x.id===mac)||(j.macs||[])[0]; if(!m) return; let added=false;
     for(const ip of (m.ips||[]).slice().reverse()){ const o=`${location.protocol==='https:'?'https':'http'}://${ip}:${location.protocol==='https:'?(m.cp||8800):(m.hp||8788)}`; if(!BASES.includes(o)){ BASES.splice(1,0,o); added=true; } }
     if(added){ bi=1; try{ localStorage.setItem('al.mac', m.id); }catch(e){} } }catch(e){} }
+// ── 直通：同じテザリング・Wi-Fi にいるときは、クラウドを通さず Mac と直接つなぐ（電波が弱くても遅れない）。つながらない間はクラウド経由のまま
+const DC={pc:null, ch:null, ok:false, pend:new Map(), ck:new Map(), lastRx:0, busy:false, retry:0, lastTry:0, n:0};
+const TS={off:null, rtt:1e9, hist:[]};   // Mac の時計とのずれ（押した瞬間を Mac の時刻で伝えて、遅れて届いた操作を Mac 側で捨てるため）
+function tsAdd(a,m){ const r=Date.now(), rtt=r-a; if(!(rtt>=0)||!isFinite(m)) return; TS.hist.push({rtt, off:m-(a+r)/2, t:r}); TS.hist=TS.hist.filter(x=>r-x.t<60000).slice(-30); const b=TS.hist.reduce((p,x)=>x.rtt<p.rtt?x:p); TS.off=b.off; TS.rtt=b.rtt; }
+const b64txt=b=>new TextDecoder().decode(Uint8Array.from(atob(b||''),c=>c.charCodeAt(0)));
+function dcDown(){ const pc=DC.pc; DC.ok=false; DC.ch=null; DC.pc=null; for(const [,q] of DC.pend){ clearTimeout(q.to); q.rej(new Error('dc')); } DC.pend.clear(); DC.ck.clear(); try{ pc&&pc.close(); }catch(e){} }
+async function dcUp(){ if(!CLOUD || !MAC || DC.busy || DC.pc || !window.RTCPeerConnection) return; DC.busy=true; let pc;
+  try{ pc=new RTCPeerConnection({iceServers:[]}); const ch=pc.createDataChannel('rm',{ordered:true}); DC.pc=pc;
+    ch.onopen=()=>{ if(DC.pc!==pc) return; DC.ch=ch; DC.ok=true; DC.lastRx=Date.now(); DC.retry=0; dcPing(); if(S.pollCtl) try{ S.pollSw=true; S.pollCtl.abort(); }catch(e){} };
+    ch.onclose=()=>{ if(DC.pc===pc) dcDown(); };
+    ch.onmessage=e=>{ if(DC.pc!==pc) return; DC.lastRx=Date.now(); let j; try{ j=JSON.parse(e.data); }catch(_){ return; }
+      if(j.t==='tp'){ tsAdd(j.a,j.m); return; }
+      if(j.t==='ck'){ let a=DC.ck.get(j.rid); if(!a){ a={p:[],k:0}; DC.ck.set(j.rid,a); } if(a.p[j.i]==null){ a.p[j.i]=j.d; a.k++; } if(a.k<j.n) return; DC.ck.delete(j.rid); try{ j=JSON.parse(a.p.join('')); }catch(_){ return; } }
+      if(j.t==='res'){ const q=DC.pend.get(j.rid); if(q){ DC.pend.delete(j.rid); clearTimeout(q.to); q.res(j); } } };
+    pc.onconnectionstatechange=()=>{ if(DC.pc===pc && (pc.connectionState==='failed'||pc.connectionState==='closed')) dcDown(); };
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise(res=>{ if(pc.iceGatheringState==='complete') return res(); const t=setTimeout(res,1200); pc.addEventListener('icegatheringstatechange',()=>{ if(pc.iceGatheringState==='complete'){ clearTimeout(t); res(); } }); });
+    const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),15000);
+    const r=await fetch('/api/offer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mac:MAC,id:'rm:'+ID,nm:NM||MD,sdp:pc.localDescription.sdp}),signal:ctl.signal}); clearTimeout(to);
+    if(!r.ok) throw 0; const a=await r.json(); if(!a.sdp || DC.pc!==pc) throw 0;
+    await pc.setRemoteDescription({type:'answer',sdp:a.sdp});
+    setTimeout(()=>{ if(DC.pc===pc && !DC.ok){ dcDown(); DC.retry++; } }, 8000);
+  }catch(e){ if(DC.pc===pc) dcDown(); DC.retry++; }
+  DC.busy=false; }
+function dcPing(){ if(DC.ok) try{ DC.ch.send(JSON.stringify({t:'tp',a:Date.now()})); }catch(e){} }
+async function httpTime(){ try{ const a=Date.now(), ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),4000); const r=await fetch(`${base()}/alien/api/now`,{cache:'no-store',signal:ctl.signal}); clearTimeout(to); if(r.ok){ const j=await r.json(); tsAdd(a,+j.m); } }catch(e){} }
+let tsT=0;
+setInterval(()=>{ if(!CLOUD) return; const tn=Date.now();
+  if(DC.ok){ if(tn-DC.lastRx>5000){ dcDown(); return; } dcPing(); }
+  else { if(!DC.busy && !DC.pc && tn-DC.lastTry>Math.min(20000, 2500*(1+DC.retry))){ DC.lastTry=tn; dcUp(); } if(tn-tsT>8000){ tsT=tn; httpTime(); } } }, 1500);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && CLOUD){ if(DC.ok && Date.now()-DC.lastRx>3000) dcDown(); DC.lastTry=0; DC.retry=0; } });
+function dcReq(p, m, b, ms){ return new Promise((res,rej)=>{ const rid=(++DC.n).toString(36)+Math.random().toString(36).slice(2,8); const to=setTimeout(()=>{ DC.pend.delete(rid); rej(new Error('timeout')); }, ms); DC.pend.set(rid,{res,rej,to}); try{ DC.ch.send(JSON.stringify({t:'req',rid,m,p,b:b||''})); }catch(e){ clearTimeout(to); DC.pend.delete(rid); rej(e); } }); }
 async function poll(){
   let fails=0;
   for(;;){
     try{
-      const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),26000);
-      const r=await fetch(`${base()}/alien/api/poll?key=${encodeURIComponent(KEY)}&id=${ID}&nm=${encodeURIComponent(NM)}&md=${encodeURIComponent(MD)}&v=${S.v}&lv=${S.lv}`,{cache:'no-store',signal:ctl.signal});
-      clearTimeout(to);
+      const qp=`/alien/api/poll?key=${encodeURIComponent(KEY)}&id=${ID}&nm=${encodeURIComponent(NM)}&md=${encodeURIComponent(MD)}&v=${S.v}&lv=${S.lv}`; let r;
+      if(CLOUD && DC.ok){ const x=await dcReq(qp,'GET','',30000); r={status:x.s, json:async()=>JSON.parse(b64txt(x.b64))}; if(r.status!==200 && r.status!==403) throw 0; }
+      else { const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),26000); S.pollCtl=ctl; S.pollSw=false;
+        try{ r=await fetch(`${base()}${qp}`,{cache:'no-store',signal:ctl.signal}); } finally { clearTimeout(to); S.pollCtl=null; } }
       if(r.status===403){ S.ok=false; setStatus(); $('st').textContent='アドレスの鍵が違います'; await sleep(3000); continue; }
       const j=await r.json(); fails=0;
       S.ok=true; S.mac=!!j.mac; S.v=j.v; S.lv=j.lv;
@@ -183,7 +218,7 @@ async function poll(){
       if(j.live){ S.live=j.live; S.recv=Date.now(); renderLive(); applyScene(mergeScene(j.live)); }
       if(j.fv!==S.fv){ S.fv=j.fv; loadFrame(); }
       setStatus();
-    }catch(e){ fails++; S.ok=false; setStatus(); cloudFind(); if(fails>=2 && BASES.length>1){ bi++; fails=0; } await sleep(1200); }
+    }catch(e){ if(S.pollSw){ S.pollSw=false; continue; } fails++; if(fails>=2||!CLOUD){ S.ok=false; setStatus(); } cloudFind(); if(fails>=2 && BASES.length>1){ bi++; fails=0; } await sleep(CLOUD&&DC.ok?200:1200); }
   }
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -192,16 +227,27 @@ $('fs').addEventListener('click',()=>{ $('fs').style.display='none'; });
 function loadFrame(){
   if(S.frameBusy) return; S.frameBusy=true;
   const im=new Image(); im.onload=()=>{ $('img').src=im.src; if($('fs').style.display==='flex') $('fsi').src=im.src; S.frameBusy=false; }; im.onerror=()=>{ S.frameBusy=false; };
-  im.src=`${base()}/alien/api/frame?key=${encodeURIComponent(KEY)}&f=${S.fv}`;
+  const qp=`/alien/api/frame?key=${encodeURIComponent(KEY)}&f=${S.fv}`;
+  if(CLOUD && DC.ok){ dcReq(qp,'GET','',6000).then(x=>{ if(x.s!==200||!x.b64){ S.frameBusy=false; return; } const u=URL.createObjectURL(new Blob([Uint8Array.from(atob(x.b64),c=>c.charCodeAt(0))],{type:x.ct||'image/jpeg'})); const old=S.frameUrl; S.frameUrl=u; im.src=u; if(old) setTimeout(()=>URL.revokeObjectURL(old),3000); }).catch(()=>{ S.frameBusy=false; }); return; }
+  im.src=`${base()}${qp}`;
 }
 async function send(c,id,v){
   if(c==='ed'){} else if(canVib) try{ navigator.vibrate(12); }catch(e){} else try{ HX.click(); }catch(e){}
-  const body=JSON.stringify({c,id:id||'',from:ID,n:Math.random().toString(36).slice(2,9),v:v||''});
-  for(let k=0;k<4;k++){ const b=BASES[(bi+k)%BASES.length]; try{ const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),1500); const r=await fetch(`${b}/alien/api/cmd?key=${encodeURIComponent(KEY)}`,{method:'POST',headers:{'Content-Type':'text/plain'},body,keepalive:true,signal:ctl.signal}); clearTimeout(to); if(r.ok||r.status===204) return; }catch(e){} }
+  const o={c,id:id||'',from:ID,n:Math.random().toString(36).slice(2,9),v:v||''}; if(CLOUD && TS.off!=null && TS.rtt<3000) o.mt=Math.round(Date.now()+TS.off);  // 押した瞬間（Mac の時刻）
+  const body=JSON.stringify(o), qp=`/alien/api/cmd?key=${encodeURIComponent(KEY)}`;
+  if(CLOUD && DC.ok){ try{ const x=await dcReq(qp,'POST',body,c==='ed'?3000:2500); return x.s; }catch(e){} }
+  const tries=c==='ed'?1:4;
+  for(let k=0;k<tries;k++){ const b=BASES[(bi+k)%BASES.length]; try{ const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),c==='ed'?3000:1500); const r=await fetch(`${b}${qp}`,{method:'POST',headers:{'Content-Type':'text/plain'},body,keepalive:true,signal:ctl.signal}); clearTimeout(to); if(r.ok||r.status===204||r.status===409) return r.status; }catch(e){} }
+  return 0;
 }
+// 届くまでは同じボタンをもう一度押しても送らない（電波が戻った瞬間にまとめて飛ぶのを防ぐ）。押している間はボタンが薄く点滅、届かなかったら赤く光る
+const PEND=new Set();
+function sendOnce(c,id,el){ const k=c+':'+(id||''); if(PEND.has(k)) return; PEND.add(k); if(el) el.classList.add('pend');
+  const done=st=>{ PEND.delete(k); if(el){ el.classList.remove('pend'); if(!(st===204||st===200)){ el.classList.add('ng'); setTimeout(()=>el.classList.remove('ng'),700); } } };
+  const t=setTimeout(()=>done(-1), 7000); send(c,id).then(st=>{ clearTimeout(t); if(PEND.has(k)) done(st); }).catch(()=>{ clearTimeout(t); done(0); }); }
 const PAUSE_IC='<svg viewBox="0 0 16 16" width="22" height="22" fill="currentColor"><rect x="3.5" y="3" width="3" height="10" rx=".6"/><rect x="9.5" y="3" width="3" height="10" rx=".6"/></svg>', PLAY_IC='<svg viewBox="0 0 16 16" width="22" height="22" fill="currentColor"><path d="M4 2.5l9 5.5-9 5.5z"/></svg>';
 document.querySelectorAll('.ctl button,.sub button,.go').forEach(b=>{
-  b.addEventListener('pointerdown',e=>{ e.preventDefault(); const c=b.dataset.c; if(c==='go'){ b.classList.add('flash'); setTimeout(()=>b.classList.remove('flash'),150); } send(c); });
+  b.addEventListener('pointerdown',e=>{ e.preventDefault(); const c=b.dataset.c; if(c==='go'){ b.classList.add('flash'); setTimeout(()=>b.classList.remove('flash'),150); } if(['stop','panic'].includes(c)) send(c); else sendOnce(c,'',b); });
   b.addEventListener('click',e=>{ e.preventDefault(); b.blur(); }); });
 
 function icon(t){ return (S.list&&S.list.icons&&S.list.icons[t])||''; }
@@ -250,7 +296,7 @@ function renderLive(force){
   if(lv.ph!==lastPh || force){ lastPh=lv.ph; const el=document.querySelector('.row.isph'); if(el){ const b=$('list'), r=el.getBoundingClientRect(), br=b.getBoundingClientRect(); if(r.top<br.top||r.bottom>br.bottom) el.scrollIntoView({block:'center'}); } }
 }
 $('list').addEventListener('click',e=>{
-  const f=e.target.closest('[data-fire]'); if(f){ f.blur(); send('fire',f.dataset.fire); return; }
+  const f=e.target.closest('[data-fire]'); if(f){ f.blur(); sendOnce('fire',f.dataset.fire,f); return; }
   const eb=e.target.closest('[data-ed]'); if(eb){ eb.blur(); openEd(eb.dataset.ed); return; }
   const r=e.target.closest('.row'); if(r) send('ph',r.dataset.id);
 });
@@ -301,7 +347,10 @@ const EQC=['#ff5a4f','#ff9f43','#e8e83a','#5ee65e','#3ad6c4','#4aa8ff','#a77bff'
 const toN=v=>{ v=String(v).replace(/[０-９．－ー−]/g,c=>c==='．'?'.':'－ー−'.includes(c)?'-':String.fromCharCode(c.charCodeAt(0)-0xFEE0)); const x=parseFloat(v); return isFinite(x)?x:null; };
 const edData=()=>S.list&&S.list.ed&&S.list.ed[ED.id];
 let edQ=new Map(), edT=0;
-function edSend(o, key){ edQ.set(key||JSON.stringify(Object.keys(o)), o); if(edT) return; edT=setTimeout(()=>{ edT=0; for(const v of edQ.values()) send('ed', ED.id, JSON.stringify(v)); edQ.clear(); }, 90); }
+// フェーダーは最新の値だけを送る。前の値が届くまで次は送らず、待っている間に動かした分は一番新しい値にまとめる（電波が弱くても遅れがたまらない）
+let edBusy=false;
+function edSend(o, key){ edQ.set(key||JSON.stringify(Object.keys(o)), o); if(edT||edBusy) return; edT=setTimeout(edFlush, 40); }
+async function edFlush(){ edT=0; if(edBusy||!edQ.size) return; edBusy=true; const vs=[...edQ.values()], id=ED.id; edQ.clear(); try{ await Promise.all(vs.map(v=>send('ed', id, JSON.stringify(v)))); }catch(e){} edBusy=false; if(edQ.size) edT=setTimeout(edFlush, 15); }
 function openEd(id){ ED.id=id; ED.open=null; $('ed').style.display='flex'; renderEd(); }
 $('edX').addEventListener('click',()=>{ $('ed').style.display='none'; ED.id=null; });
 function edSync(){ if(!ED.id || $('ed').style.display!=='flex') return; if(!S.list.edit || !edData()){ $('ed').style.display='none'; ED.id=null; return; } if(ED.busy || ($('edB').contains(document.activeElement) && document.activeElement.matches('input'))) return; renderEd(); }

@@ -771,8 +771,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.51';
-const BUILT_AT = 1797567446000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.52';
+const BUILT_AT = 1797582040000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -4677,15 +4677,43 @@ function macBeacon(force){ if(!SRV) return; const ips=(SRV.lan||[]).map(u=>(u.ma
 // クラウドの受付：スマホは「Alien Lab カメラ」（クラウドのページ）から、ここ経由で Mac に申し込む。映像はスマホと Mac が同じ Wi-Fi で直接やりとり
 let goWs=null;
 // スマホ操作の中継：クラウド経由で来た問い合わせを、この Mac の受付（127.0.0.1）にそのまま聞いて返す（どのネットにいても、QR はいつも同じ）
-async function relayReq(ws, j){ let out={t:'res', rid:j.rid, s:502, ct:'', b64:''};
-  try{ if(!SRV||!SRV.port) throw 0; const ac=new AbortController(), to=setTimeout(()=>ac.abort(), /\/poll/.test(j.p)?28000:7000);
+// スマホ操作の問い合わせに答える（クラウド経由でも、直通でも同じ）
+const RM_STALE=['go','fire','next','prev','bo','pause'];  // 遅れて届いたら捨てる操作（電波が戻った瞬間にまとめて飛ばないように）
+async function relayCore(j){ let out={s:502, ct:'', b64:''};
+  try{ if(!/^\/alien\/api\/[\w-]+(\?|$)/.test(j.p||'')) return {s:404, ct:'', b64:''};
+    if(/^\/alien\/api\/now(\?|$)/.test(j.p)) return {s:200, ct:'application/json', b64:btoa(JSON.stringify({m:Date.now()}))};
+    if(/^\/alien\/api\/cmd(\?|$)/.test(j.p) && j.m==='POST'){ let o={}; try{ o=JSON.parse(String(j.b||'')); }catch(e){}
+      const late=o.mt? Date.now()-o.mt : 0;
+      if(o.mt && RM_STALE.includes(o.c) && late>2000){ log(`スマホ: ${RM_NAME[o.c]||o.c} が ${(late/1000).toFixed(1)} 秒遅れて届いたので無視`); return {s:409, ct:'', b64:''}; } }
+    if(!SRV||!SRV.port) throw 0; const ac=new AbortController(), to=setTimeout(()=>ac.abort(), /\/poll/.test(j.p)?28000:7000);
     const r=await fetch(`http://127.0.0.1:${SRV.port}${j.p}`, {method:j.m==='POST'?'POST':'GET', headers:j.m==='POST'?{'Content-Type':'text/plain'}:{}, body:j.m==='POST'?String(j.b||''):undefined, cache:'no-store', signal:ac.signal}); clearTimeout(to);
     const buf=new Uint8Array(await r.arrayBuffer()); let bin=''; for(let i=0;i<buf.length;i+=0x8000) bin+=String.fromCharCode.apply(null, buf.subarray(i,i+0x8000));
-    out={t:'res', rid:j.rid, s:r.status, ct:r.headers.get('content-type')||'', b64:btoa(bin)}; }catch(e){}
-  try{ ws.send(JSON.stringify(out)); }catch(e){} }
+    out={s:r.status, ct:r.headers.get('content-type')||'', b64:btoa(bin)}; }catch(e){}
+  return out; }
+async function relayReq(ws, j){ const o=await relayCore(j); try{ ws.send(JSON.stringify({t:'res', rid:j.rid, ...o})); }catch(e){} }
+// スマホ操作の直通：同じテザリング・Wi-Fi にいるスマホとは、クラウドを通さず直接つなぐ（電波が弱くても操作が遅れない）
+const rmPcs=new Map();
+async function rmOffer(o, reply){
+  try{ const id=String(o.id||'').slice(3,40); if(!id) throw new Error('id');
+    const old=rmPcs.get(id); if(old){ try{ old.close(); }catch(e){} rmPcs.delete(id); }
+    if(rmPcs.size>=40){ const k=rmPcs.keys().next().value; try{ rmPcs.get(k).close(); }catch(e){} rmPcs.delete(k); }
+    const pc=new RTCPeerConnection({iceServers:[]}); rmPcs.set(id, pc); const nm=String(o.nm||id).slice(0,30);
+    pc.ondatachannel=ev=>{ const ch=ev.channel;
+      const tx=obj=>{ if(ch.readyState!=='open') return; const str=JSON.stringify(obj); if(str.length<=15000){ ch.send(str); return; } const n=Math.ceil(str.length/15000); for(let i=0;i<n;i++) ch.send(JSON.stringify({t:'ck', rid:obj.rid, i, n, d:str.slice(i*15000,(i+1)*15000)})); };
+      ch.onopen=()=>log(`スマホ操作: ${nm} と直通でつながりました`);
+      ch.onmessage=m=>{ let j; try{ j=JSON.parse(m.data); }catch(e){ return; }
+        if(j.t==='tp'){ try{ ch.send(JSON.stringify({t:'tp', a:j.a, m:Date.now()})); }catch(e){} return; }
+        if(j.t==='req' && j.rid) relayCore(j).then(r=>{ try{ tx({t:'res', rid:j.rid, ...r}); }catch(e){} }); }; };
+    pc.onconnectionstatechange=()=>{ const st=pc.connectionState; if((st==='failed'||st==='closed') && rmPcs.get(id)===pc){ rmPcs.delete(id); try{ pc.close(); }catch(e){} } };
+    await pc.setRemoteDescription({type:'offer', sdp:String(o.sdp||'')});
+    await pc.setLocalDescription(await pc.createAnswer());
+    await new Promise(res=>{ if(pc.iceGatheringState==='complete') return res(); const t=setTimeout(res,1500); pc.addEventListener('icegatheringstatechange',()=>{ if(pc.iceGatheringState==='complete'){ clearTimeout(t); res(); } }); });
+    reply(pc.localDescription.sdp);
+  }catch(e){ reply(null); } }
 function goConnect(){ if(!APP || !APP.remote || goWs) return; let ws; try{ ws=new WebSocket(GO_HOST.replace(/^http/,'ws')+'/api/ws?mac='+encodeURIComponent(MAC_ID)); }catch(e){ setTimeout(goConnect, 5000); return; } goWs=ws;
   ws.onmessage=e=>{ if(e.data==='pong') return; let j; try{ j=JSON.parse(e.data); }catch(_){ return; }
     if(j.t==='req' && j.rid && /^\/alien\/api\/[\w-]+(\?|$)/.test(j.p||'')) { relayReq(ws, j); return; }
+    if(j.t==='offer' && j.rid && /^rm:/.test(j.id||'')){ rmOffer(j, sdp=>{ try{ ws.send(JSON.stringify({t:'answer', rid:j.rid, sdp})); }catch(_){} }); return; }
     if(j.t==='offer' && j.rid) camOfferCore({id:String(j.id||'').slice(0,60), nm:String(j.nm||'').slice(0,30), sdp:String(j.sdp||''), ip:''}, sdp=>{ try{ ws.send(JSON.stringify({t:'answer', rid:j.rid, sdp})); }catch(_){} }); };
   ws.onclose=()=>{ if(goWs===ws){ goWs=null; setTimeout(goConnect, 3000); } };
   ws.onerror=()=>{ try{ ws.close(); }catch(_){} }; }
@@ -4763,7 +4791,7 @@ const RM_NAME={ed:'編集', go:'GO', stop:'STOP', panic:'RESET', pause:'PAUSE', 
 function rmExec(m){
   const c=m.id?find(m.id):null; if(m.c!=='ed') log(`スマホ: ${RM_NAME[m.c]||m.c}${c?' '+cueLabel(c):''}`);
   switch(m.c){
-    case 'go': go(); break;
+    case 'go': { const tn=performance.now(), k='gol'+m.from; if(RM[k] && tn-RM[k]<250) break; RM[k]=tn; go(); break; }  // 同じスマホから一瞬で2回届いたGOは1回にする
     case 'stop': stopAll(); break;
     case 'panic': panic(); break;
     case 'pause': pauseAll(); render(); break;
