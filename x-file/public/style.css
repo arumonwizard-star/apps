@@ -1834,3 +1834,6 @@ html, body { overscroll-behavior-y: none; }
 .doc-tabs button { flex: none; height: 32px; padding: 0 14px; border-radius: 8px 8px 0 0; color: var(--muted, #9aa); font-size: 14px; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doc-tabs button.on { background: var(--surface-2); color: var(--text); font-weight: 700; }
 .doc-tabs button.add { min-width: 36px; padding: 0 8px; }
+
+.doc-tabs button.act { margin-left: auto; color: var(--muted, #9aa); font-size: 13px; }
+.doc-tabs button.act + button.act { margin-left: 0; }

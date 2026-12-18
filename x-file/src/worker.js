@@ -651,6 +651,32 @@ async function csEnsureStyle(env) {
 }
 // 用意してあるページを、Cosense に書き込む（一度だけ。終わったら用意を消す）
 async function csProbeOnce(env) {
+  if (!(await getSetting(env, 'probe_cs6'))) {
+    await setSetting(env, 'probe_cs6', '1');
+    const c1 = sj(await getSetting(env, 'cosense'), null);
+    if (c1?.sid) {
+      const h1 = { cookie: 'connect.sid=' + c1.sid, 'user-agent': CS_UA, accept: 'text/plain' }, pj1 = encodeURIComponent(c1.project);
+      const tx = async (n) => (await (await fetch('https://scrapbox.io/api/pages/' + pj1 + '/' + encodeURIComponent('暗転骸骨キャラメモ／' + n) + '/text', { headers: h1 })).text()).split('\n').slice(1);
+      const a = await tx('成瀬'), b = await tx('成瀬ヒロヤ'), sb = new Set(b), sa = new Set(a);
+      await writeLog(env, 'system', 'server', 'cosense-probe6', '成瀬だけにある:\n' + a.filter((l) => !sb.has(l)).join('\n').slice(0, 1200) + '\n---ヒロヤだけにある:\n' + b.filter((l) => !sa.has(l)).join('\n').slice(0, 1200));
+    }
+  }
+  if (!(await getSetting(env, 'probe_cs5'))) {
+    await setSetting(env, 'probe_cs5', '1');
+    const c0 = sj(await getSetting(env, 'cosense'), null);
+    if (c0?.sid) {
+      const out = [], h = { cookie: 'connect.sid=' + c0.sid, 'user-agent': CS_UA, accept: 'text/plain' }, pj = encodeURIComponent(c0.project);
+      const tr = await fetch('https://scrapbox.io/api/pages/' + pj + '/search/titles', { headers: { ...h, accept: 'application/json' } }); const tl = tr.ok ? await tr.json() : [];
+      const ts = tl.map((x) => x.title).filter((x) => x.startsWith('暗転骸骨キャラメモ'));
+      out.push('titles ' + ts.length + ' ' + ts.join(' | '));
+      for (const t of ts) {
+        const r = await fetch('https://scrapbox.io/api/pages/' + pj + '/' + encodeURIComponent(t) + '/text', { headers: h }); const tx = r.ok ? await r.text() : ''; const ln = tx.split('\n');
+        const seen = new Map(); for (const l of ln) if (l.trim().length > 6) seen.set(l, (seen.get(l) || 0) + 1);
+        out.push(t.slice(10) + ' st=' + r.status + ' lines=' + ln.length + ' len=' + tx.length + ' dup=' + [...seen].filter(([, n]) => n > 1).length + ' first=' + ln.slice(0, 3).join('/').slice(0, 80));
+      }
+      await writeLog(env, 'system', 'server', 'cosense-probe5', out.join('\n'));
+    }
+  }
   const raw = await getSetting(env, 'cs_apply'); if (!raw) return;
   await env.DB.prepare("DELETE FROM settings WHERE key = 'cs_apply'").run();
   const c = sj(await getSetting(env, 'cosense'), null); if (!c?.sid) return;
@@ -2662,12 +2688,26 @@ async function requestAccess(env, name, it, origin, bg) {
         if (!it) return fail('このページは開けません', 403);
         if (!(await access()).canOpen(it)) return fail('🔒 鍵がかかっています', 403);
         const sr = await get('/search/titles'); const pre = it.host_id + '／';
-        const have = (Array.isArray(sr) ? sr : []).map((x) => x.title).filter((x) => x.startsWith(pre) && x.length > pre.length);
+        const meta = sj(await getSetting(env, 'tabmeta.' + it.id), {}) || {}, hid = meta.hidden || [], nms = meta.names || {};
+        const have = (Array.isArray(sr) ? sr : []).map((x) => x.title).filter((x) => x.startsWith(pre) && x.length > pre.length && !hid.includes(x));
         // 並びは、決めた順を覚えておく（新しいタブは後ろに足す）
         const ordKey = 'tabord.' + it.id, saved = sj(await getSetting(env, ordKey), []) || [];
         const tabs = [...saved.filter((x) => have.includes(x)), ...have.filter((x) => !saved.includes(x)).sort((a, b) => a.localeCompare(b, 'ja', { numeric: true }))];
         if (JSON.stringify(tabs) !== JSON.stringify(saved)) await setSetting(env, ordKey, JSON.stringify(tabs));
-        return json({ tabs: tabs.map((x) => ({ title: x, name: x.slice(pre.length) })) });
+        return json({ tabs: tabs.map((x) => ({ title: x, name: nms[x] || x.slice(pre.length) })) });
+      }
+      // タブの名前を変える・非表示にする（X-FILE 上だけ。Cosense のページ名と中身は変えない）
+      if (p === '/api/cosense/tabmeta' && m === 'POST') {
+        const b = await req.json().catch(() => ({}));
+        const it = await env.DB.prepare("SELECT * FROM items WHERE id = ? AND host = 'cosense'").bind(String(b.item_id || '')).first();
+        const ttl = String(b.title || '');
+        if (!it || !ttl.startsWith(it.host_id + '／')) return fail('このタブは変えられません', 403);
+        if (!(await access()).canOpen(it)) return fail('🔒 鍵がかかっています', 403);
+        const key = 'tabmeta.' + it.id, meta = sj(await getSetting(env, key), {}) || {}; meta.names = meta.names || {}; meta.hidden = meta.hidden || [];
+        if (b.hide) { if (!meta.hidden.includes(ttl)) meta.hidden.push(ttl); }
+        else { const nm = String(b.name || '').replace(/[\r\n]/g, ' ').trim().slice(0, 60); if (!nm) return fail('名前を入力してください'); meta.names[ttl] = nm; }
+        await setSetting(env, key, JSON.stringify(meta));
+        return json({ ok: true });
       }
       if (p === '/api/cosense/pages' && m === 'GET') {
         const q = (url.searchParams.get('q') || '').trim(), skip = Math.max(0, parseInt(url.searchParams.get('skip') || '0', 10) || 0);

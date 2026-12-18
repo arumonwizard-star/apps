@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.14';
+const VERSION = '0.99.15';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5868,8 +5868,8 @@ async function openDoc(it) {
 function paintTabs() {
   const el = $('#docTabs'); if (!el) return;
   const cur = doc.tab;
-  el.innerHTML = `<button data-tab="" class="${cur ? '' : 'on'}">本文</button>` + doc.tabs.map((t) => `<button data-tab="${esc(t.title)}" class="${cur === t.title ? 'on' : ''}">${esc(t.name)}</button>`).join('') + '<button data-add="1" class="add" aria-label="タブ追加">＋</button>';
-  el.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { b.blur(); if (b.dataset.add) addTab(); else switchTab(b.dataset.tab || null); }));
+  el.innerHTML = `<button data-tab="" class="${cur ? '' : 'on'}">本文</button>` + doc.tabs.map((t) => `<button data-tab="${esc(t.title)}" class="${cur === t.title ? 'on' : ''}">${esc(t.name)}</button>`).join('') + '<button data-add="1" class="add" aria-label="タブ追加">＋</button>' + (cur ? '<button data-ren="1" class="act">名前</button><button data-hide="1" class="act">非表示</button>' : '');
+  el.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { b.blur(); if (b.dataset.add) addTab(); else if (b.dataset.ren) renameTab(); else if (b.dataset.hide) hideTab(b); else switchTab(b.dataset.tab || null); }));
 }
 async function loadTabs(it) {
   try { const d = await api('/api/cosense/tabs?item_id=' + encodeURIComponent(it.id)); if (doc.it === it) { doc.tabs = d.tabs || []; paintTabs(); } } catch {}
@@ -5888,6 +5888,20 @@ async function switchTab(title) {
     dHist.back = []; dHist.fwd = []; dHist.lastAt = 0;
     ed.contentEditable = 'true'; doc.last = docToLines(ed).join('\n'); docStatus('保存済み');
   } catch (e) { ed.innerHTML = `<div class="empty"><h2>読み込めませんでした</h2><p>${esc(e.message)}</p></div>`; }
+}
+async function renameTab() {
+  if (!doc.it || !doc.tab) return;
+  const t = doc.tabs.find((x) => x.title === doc.tab); if (!t) return;
+  const nm = await dialog({ title: 'タブ名', input: t.name, ok: '変更' }); if (!nm || nm === t.name) return;
+  try { await api('/api/cosense/tabmeta', { method: 'POST', json: { item_id: doc.it.id, title: t.title, name: nm } }); t.name = nm; paintTabs(); } catch (e) { toast(e.message, 4000); }
+}
+let hideArm = null;
+async function hideTab(b) {
+  if (!doc.it || !doc.tab) return;
+  if (hideArm !== doc.tab) { hideArm = doc.tab; b.textContent = '非表示を確定'; setTimeout(() => { if (hideArm === doc.tab) { hideArm = null; paintTabs(); } }, 4000); return; }
+  hideArm = null;
+  try { await api('/api/cosense/tabmeta', { method: 'POST', json: { item_id: doc.it.id, title: doc.tab, hide: true } }); } catch (e) { toast(e.message, 4000); return; }
+  doc.tabs = doc.tabs.filter((x) => x.title !== doc.tab); await switchTab(null);
 }
 async function addTab() {
   if (!doc.it) return;
