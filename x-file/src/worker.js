@@ -606,7 +606,7 @@ function csPreview(lines) {
     .join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 600);
 }
 // PDF が新しく届いたとき、それまで最新だった版を「旧台本」フォルダに PDF として残す
-async function archiveOldPdf(env, item, oldBuf, newBuf) {
+async function archiveOldPdf(env, item, oldBuf, newBuf, docAt) {
   const sha = async (b) => [...new Uint8Array(await crypto.subtle.digest('SHA-1', b))].map((x) => x.toString(16).padStart(2, '0')).join('');
   if (oldBuf.byteLength === newBuf.byteLength && (await sha(oldBuf)) === (await sha(newBuf))) return;
   const par = item.parent_id || null, own = item.owner || null;
@@ -617,12 +617,12 @@ async function archiveOldPdf(env, item, oldBuf, newBuf) {
     await env.DB.prepare(`INSERT INTO items (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).bind(...cols.map((c) => f[c])).run();
     folder = { id: f.id };
   }
-  const d = new Date((item.pdf_at || Date.now()) + 9 * 3600 * 1000), z = (n) => String(n).padStart(2, '0');
+  const when = docAt || item.pdf_at || Date.now(), d = new Date(when + 9 * 3600 * 1000), z = (n) => String(n).padStart(2, '0');
   const stamp = `${d.getUTCFullYear()}-${z(d.getUTCMonth() + 1)}-${z(d.getUTCDate())}`;
-  const copy = { ...item, id: newId(), parent_id: folder.id, name: cleanName(String(item.name) + ' ' + stamp, 200), mime: 'application/pdf', page_url: null, thumb_url: null, src_title: null, pdf_req_at: null, pdf_req_by: null, pinned_at: null, created_at: item.pdf_at || Date.now(), updated_at: null, size: oldBuf.byteLength, preview: null, pos: null };
+  const copy = { ...item, id: newId(), parent_id: folder.id, name: cleanName(String(item.name) + ' ' + stamp, 200), mime: 'application/pdf', page_url: null, thumb_url: null, src_title: null, pdf_req_at: null, pdf_req_by: null, pinned_at: null, created_at: when, updated_at: null, size: oldBuf.byteLength, preview: null, pos: null };
   const cols = Object.keys(copy).filter((k) => !['n_comments', 'reacts', 'plays'].includes(k));
   await env.DB.prepare(`INSERT INTO items (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).bind(...cols.map((c) => copy[c] ?? null)).run();
-  await env.PDFS.put('pdf:' + copy.id, oldBuf, { metadata: { at: item.pdf_at, size: oldBuf.byteLength } });
+  await env.PDFS.put('pdf:' + copy.id, oldBuf, { metadata: { at: item.pdf_at, size: oldBuf.byteLength, doc: when } });
 }
 // タブのある文書は、サムネイルに全部のタブの中身を並べる
 async function csComposePreview(env, it) {
@@ -1546,7 +1546,7 @@ async function requestAccess(env, name, it, origin, bg) {
     const { results } = await env.DB.prepare("SELECT id, name, src_title, mime, pdf_at, page_url, pdf_req_at FROM items WHERE type = 'file' AND host = 'link' AND mime LIKE 'icloud/%'").all();
     // name：Mac で探す書類名（iCloud での名前。X-FILE で名前を変えても探せるように）
     // 「更新」が押されたときだけ Mac が書き出す（自動で何度も届いて通知が多くならないように）
-    return json({ cfg: { interval: 6, quiet: 0, list: 6, script: 7, mode: 'request' }, items: results.map((r) => ({ id: r.id, name: r.src_title || r.name, kind: String(r.mime).split(';')[0].split('/')[1], pdf_at: r.pdf_at, url: r.page_url, req: r.pdf_req_at || 0 })) });
+    return json({ cfg: { interval: 6, quiet: 0, list: 6, script: 8, mode: 'request' }, items: results.map((r) => ({ id: r.id, name: r.src_title || r.name, kind: String(r.mime).split(';')[0].split('/')[1], pdf_at: r.pdf_at, url: r.page_url, req: r.pdf_req_at || 0 })) });
   }
   // 書類が見つからないとき：iCloud で名前が変わっていないか確かめて、新しい名前を返す
   const syncTitle = p.match(/^\/api\/sync\/title\/([\w-]+)$/);
@@ -1572,10 +1572,12 @@ async function requestAccess(env, name, it, origin, bg) {
     const now = Date.now();
     try {
       const full = await env.DB.prepare('SELECT * FROM items WHERE id = ?').bind(it.id).first();
-      const oldBuf = full?.pdf_at ? await env.PDFS.get('pdf:' + it.id, 'arrayBuffer') : null;
-      if (oldBuf) await archiveOldPdf(env, full, oldBuf, buf);
+      const old = full?.pdf_at ? await env.PDFS.getWithMetadata('pdf:' + it.id, 'arrayBuffer') : null;
+      // 「いつまでに書かれた台本か」＝書類を最後に編集した日（Mac が前回の PDF を作ったときの書類の更新日時）
+      const prevDoc = Number(req.headers.get('x-prev-mtime') || 0) * 1000 || old?.metadata?.doc || null;
+      if (old?.value) await archiveOldPdf(env, full, old.value, buf, prevDoc);
     } catch (e) { await writeLog(env, 'system', 'server', 'pdf-archive-error', String(e && e.message || e)); }
-    await env.PDFS.put('pdf:' + it.id, buf, { metadata: { at: now, size: buf.byteLength } });
+    await env.PDFS.put('pdf:' + it.id, buf, { metadata: { at: now, size: buf.byteLength, doc: Number(req.headers.get('x-doc-mtime') || 0) * 1000 || null } });
     await env.DB.prepare('UPDATE items SET pdf_at = ?, size = ?, updated_at = ? WHERE id = ?').bind(now, buf.byteLength, now, it.id).run();
     await act(env, { ...actor, name: 'Mac（自動）', id: 'sync' }, 'pdf', it, '最新版の PDF');
     return json({ ok: true, at: now });

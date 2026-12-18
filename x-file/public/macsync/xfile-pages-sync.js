@@ -2,7 +2,7 @@
 // （ログイン時に裏で起動し、3 分おきに確認します。Dock には出ません）
 const API = 'https://x-file.xfile-drive.workers.dev';
 const TOKEN = '__TOKEN__';
-const VERSION = '7';
+const VERSION = '8';
 let REQ_MODE = false;   // true：アプリで「更新」が押されたときだけ書き出す
 let INTERVAL = 15;        // 1 分おきに、書類が保存されたかだけを Mac の中で確かめる（軽い）
 let QUIET = 20;          // 最後の書き込みから 3 分たって、書き込みが止まっていたら PDF にする
@@ -110,7 +110,7 @@ function syncOnce() {
       sh('rm -f ' + q(out));
       exportPdf(it.kind, f.path, out);
       if (!exists(out)) throw new Error('PDF ができませんでした');
-      const res = sh('curl -fsS -m 300 -X PUT -H ' + AUTH + ' -H "content-type: application/pdf" --data-binary @' + q(out) + ' ' + q(API + '/api/sync/pdf/' + it.id));
+      const res = sh('curl -fsS -m 300 -X PUT -H ' + AUTH + ' -H "content-type: application/pdf" -H "x-prev-mtime: ' + (st[it.id] || '') + '" -H "x-doc-mtime: ' + mt + '" --data-binary @' + q(out) + ' ' + q(API + '/api/sync/pdf/' + it.id));
       sh('rm -f ' + q(out));
       st[it.id] = mt; if (it.req) st['done:' + it.id] = it.req; delete st['err:' + it.id]; saveState(st);
       it.pdf_at = Date.now();
