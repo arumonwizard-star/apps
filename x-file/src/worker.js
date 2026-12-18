@@ -605,6 +605,7 @@ function csPreview(lines) {
     .replace(/\[https?:\/\/[^\]]+\]/g, '').replace(/\[([^\]]+)\]/g, '$1').replace(/\s+$/, ''))
     .join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 600);
 }
+const TITLES_CACHE = new Map();
 let notesReady = false;
 async function ensureNotes(env) {
   if (notesReady) return;
@@ -613,7 +614,7 @@ async function ensureNotes(env) {
   notesReady = true;
 }
 // 質問付箋：その文を書いた人に届く（通知しない時間は守る。答えるまで、1日1回だけ知らせ直す）
-const qTargets = (n, it) => { const t = sj(n.to_names, null); return Array.isArray(t) && t.length ? t : (it.added_by ? [it.added_by] : []); };
+const qTargets = (n, it) => { const t = sj(n.to_names, null); return Array.isArray(t) ? t : (it.added_by ? [it.added_by] : []); };
 async function pushQuestion(env, it, note, origin, remind) {
   const names = qTargets(note, it).filter((x) => x !== note.who_name); if (!names.length) return 0;
   const prefs = await allPrefs(env); let sent = 0;
@@ -2800,7 +2801,7 @@ async function requestAccess(env, name, it, origin, bg) {
           const note = { id, title: ttl, quote, occ: Math.max(0, parseInt(b.occ, 10) || 0), body, who_id: actor.id, who_name: who, at: Date.now(), kind: b.kind === 'q' ? 'q' : null, answer: null, to: null };
           if (note.kind === 'q') {
             let to = await lineAuthorsFor(env, it, ttl, quote, who);
-            if (!to.length && it.added_by && it.added_by !== who) to = [it.added_by];   // 書いた人が分からない文は、文書を追加した人へ
+            if (!to.length && it.added_by && it.added_by !== who && !(await getSetting(env, laKey(it.id, ttl, it.host_id)) && (await lineAuthorsFor(env, it, ttl, quote, '')).length)) to = [it.added_by];   // 書いた人が分からない文は、文書を追加した人へ（自分が書いた文なら、宛先なし）
             note.to = to; note.to_names = JSON.stringify(to);
             await env.DB.prepare('UPDATE doc_notes SET to_names = ? WHERE id = ?').bind(note.to_names, id).run();
             bg.push((async () => { const n = await pushQuestion(env, it, note, url.origin, false).catch(() => 0); if (n) await env.DB.prepare('UPDATE doc_notes SET remind_at = ? WHERE id = ?').bind(Date.now(), id).run(); })());
@@ -2831,28 +2832,28 @@ async function requestAccess(env, name, it, origin, bg) {
       if (p === '/api/cosense/questions' && m === 'GET') {
         await ensureNotes(env);
         const { results } = await env.DB.prepare("SELECT n.id, n.item_id, n.title, n.quote, n.body, n.who_name, n.at, n.to_names, i.added_by AS iby, i.name AS item_name, i.vis, i.vis_group, i.vis_names, i.owner, i.shared FROM doc_notes n JOIN items i ON i.id = n.item_id WHERE n.kind = 'q' AND n.answer IS NULL ORDER BY n.at").all();
-        const ac = await access(); const qs = (results || []).filter((r) => ac.canOpen(r) && qTargets(r, { added_by: r.iby }).includes(who));
+        const ac = await access(); const qs = (results || []).filter((r) => ac.canOpen(r) && r.who_name !== who && qTargets(r, { added_by: r.iby }).includes(who));
         return json({ questions: qs.map((r) => ({ id: r.id, item_id: r.item_id, item_name: r.item_name, quote: r.quote, body: r.body, who_name: r.who_name, at: r.at })) });
       }
       if (p === '/api/cosense/tabs' && m === 'GET') {
         const it = await env.DB.prepare("SELECT * FROM items WHERE id = ? AND host = 'cosense'").bind(String(url.searchParams.get('item_id') || '')).first();
         if (!it) return fail('このページは開けません', 403);
         if (!(await access()).canOpen(it)) return fail('🔒 鍵がかかっています', 403);
-        const sr = await get('/search/titles'); const pre = it.host_id + '／';
+        let sr = TITLES_CACHE.get(proj); if (!sr || Date.now() - sr.at > 20000) { const lst = await get('/search/titles'); sr = { at: Date.now(), v: lst }; TITLES_CACHE.set(proj, sr); } sr = sr.v; const pre = it.host_id + '／';
         const meta = sj(await getSetting(env, 'tabmeta.' + it.id), {}) || {}, hid = meta.hidden || [], nms = meta.names || {};
         const have = (Array.isArray(sr) ? sr : []).map((x) => x.title).filter((x) => x.startsWith(pre) && x.length > pre.length && !hid.includes(x));
         // 並びは、決めた順を覚えておく（新しいタブは後ろに足す）
         const ordKey = 'tabord.' + it.id, saved = sj(await getSetting(env, ordKey), []) || [];
         const tabs = [...saved.filter((x) => have.includes(x)), ...have.filter((x) => !saved.includes(x)).sort((a, b) => a.localeCompare(b, 'ja', { numeric: true }))];
         if (JSON.stringify(tabs) !== JSON.stringify(saved)) await setSetting(env, ordKey, JSON.stringify(tabs));
-        return json({ tabs: tabs.map((x) => ({ title: x, name: nms[x] || x.slice(pre.length) })) });
+        return json({ tabs: tabs.map((x) => ({ title: x, name: nms[x] || x.slice(pre.length) })), main: { name: nms.__main || '', hidden: hid.includes('__main') } });
       }
       // タブの名前を変える・非表示にする（X-FILE 上だけ。Cosense のページ名と中身は変えない）
       if (p === '/api/cosense/tabmeta' && m === 'POST') {
         const b = await req.json().catch(() => ({}));
         const it = await env.DB.prepare("SELECT * FROM items WHERE id = ? AND host = 'cosense'").bind(String(b.item_id || '')).first();
         const ttl = String(b.title || '');
-        if (!it || !ttl.startsWith(it.host_id + '／')) return fail('このタブは変えられません', 403);
+        if (!it || !(ttl === '__main' || ttl.startsWith(it.host_id + '／'))) return fail('このタブは変えられません', 403);
         if (!(await access()).canOpen(it)) return fail('🔒 鍵がかかっています', 403);
         const key = 'tabmeta.' + it.id, meta = sj(await getSetting(env, key), {}) || {}; meta.names = meta.names || {}; meta.hidden = meta.hidden || [];
         if (b.hide) { if (!meta.hidden.includes(ttl)) meta.hidden.push(ttl); }
@@ -2960,6 +2961,7 @@ async function requestAccess(env, name, it, origin, bg) {
         fd.append('import-file', new Blob([JSON.stringify({ pages: [{ title, lines }] })], { type: 'application/octet-stream' }), 'import.json');
         const r = await fetch(`https://scrapbox.io/api/page-data/import/${proj}.json`, { method: 'POST', body: fd, headers: csWriteHeaders(cookie, me) });
         if (!r.ok) { await writeLog(env, who, 'server', 'cosense-write ' + r.status, (await r.text()).slice(0, 300)); return fail('書き込めませんでした（' + r.status + '）', 502); }
+        TITLES_CACHE.delete(proj);
         await writeLog(env, who, 'server', 'cosense-write', title);
         if (body.item_id) {
           const itm = await env.DB.prepare("SELECT id, host_id FROM items WHERE id = ? AND host = 'cosense'").bind(String(body.item_id)).first();

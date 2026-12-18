@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.24';
+const VERSION = '0.99.25';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5598,7 +5598,7 @@ async function createCsDoc() {
     load(); openDoc(r.item);
   } catch (e) { toast(e.offline ? 'オフラインのため、電波があるときに作ってください' : e.message, 5000); }
 }
-const doc = { it: null, timer: null, saving: false, dirty: false, last: '', tab: null, tabs: [], notes: [] };
+const doc = { it: null, timer: null, saving: false, dirty: false, last: '', tab: null, tabs: [], notes: [], main: { name: '', hidden: false } };
 const dTitle = () => doc.tab || doc.it.host_id;
 // Cosense の1行 → 編集画面の HTML
 // 文字の飾り（Cosense の [記号 文字] の記法。色・フォントなどは記号ごとに決めて、Cosense 側は CSS で同じ見た目にする）
@@ -5847,8 +5847,8 @@ async function docSave() {
 async function openDoc(it) {
   if (!it.host_id) { toast('この文書は開けません'); return; }
   const p = docPanel(), ed = $('#docEd', p);
-  doc.it = it; doc.dirty = false; doc.last = ''; doc.logged = false; doc.tab = null; doc.tabs = []; doc.notes = []; paintNotes(); paintTabs(); $('#docH', p).hidden = false;
-  $('#docTitle', p).textContent = it.name; $('#docH', p).textContent = it.host_id; docStatus('');
+  doc.it = it; doc.dirty = false; doc.last = ''; doc.logged = false; doc.tab = null; doc.tabs = []; doc.main = { name: '', hidden: false }; doc.notes = []; try { const c = JSON.parse(store.get('tabs.' + it.id) || 'null'); if (c) { doc.tabs = c.tabs || []; doc.main = c.main || doc.main; } } catch {} paintNotes(); paintTabs(); $('#docH', p).hidden = false; loadTabs(it);
+  $('#docTitle', p).textContent = it.name; $('#docH', p).textContent = doc.main.name || it.host_id; docStatus('');
   ed.innerHTML = '<div class="ln sk"></div><div class="ln sk"></div><div class="ln sk"></div>'; ed.contentEditable = 'false';
   if (p.hidden) pushOverlay('doc');
   p.hidden = false; document.body.classList.add('doc-open');
@@ -5861,25 +5861,30 @@ async function openDoc(it) {
     dHist.back = []; dHist.fwd = []; dHist.lastAt = 0;
     ed.contentEditable = 'true';
     doc.last = docToLines(ed).join('\n');
-    docStatus('保存済み'); loadTabs(it); loadNotes(it);
+    docStatus('保存済み'); loadNotes(it);
   } catch (e) { ed.innerHTML = `<div class="empty"><h2>読み込めませんでした</h2><p>${esc(e.message)}</p></div>`; }
 }
 // ---- 文書のタブ（Cosense の「文書名／タブ名」のページ） ----
 function paintTabs() {
   const el = $('#docTabs'); if (!el) return;
   const cur = doc.tab;
-  el.innerHTML = `<button data-tab="" class="${cur ? '' : 'on'}">本文</button>` + doc.tabs.map((t) => `<button data-tab="${esc(t.title)}" class="${cur === t.title ? 'on' : ''}">${esc(t.name)}</button>`).join('') + '<button data-add="1" class="add" aria-label="タブ追加">＋</button>' + (cur ? '<button data-ren="1" class="act">名前</button><button data-hide="1" class="act">非表示</button>' : '');
+  el.innerHTML = (doc.main.hidden ? '' : `<button data-tab="" class="${cur ? '' : 'on'}">${esc(doc.main.name || '本文')}</button>`) + doc.tabs.map((t) => `<button data-tab="${esc(t.title)}" class="${cur === t.title ? 'on' : ''}">${esc(t.name)}</button>`).join('') + '<button data-add="1" class="add" aria-label="タブ追加">＋</button>' + '<button data-ren="1" class="act">名前</button><button data-hide="1" class="act">非表示</button>';
   el.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { b.blur(); if (b.dataset.add) addTab(); else if (b.dataset.ren) renameTab(); else if (b.dataset.hide) hideTab(b); else switchTab(b.dataset.tab || null); }));
 }
 async function loadTabs(it) {
-  try { const d = await api('/api/cosense/tabs?item_id=' + encodeURIComponent(it.id)); if (doc.it === it) { doc.tabs = d.tabs || []; paintTabs(); } } catch {}
+  try {
+    const d = await api('/api/cosense/tabs?item_id=' + encodeURIComponent(it.id));
+    store.set('tabs.' + it.id, JSON.stringify({ tabs: d.tabs || [], main: d.main || { name: '', hidden: false } }));
+    if (doc.it === it) { doc.tabs = d.tabs || []; doc.main = d.main || { name: '', hidden: false }; paintTabs(); paintMainHead(); if (doc.main.hidden && !doc.tab && doc.tabs.length && !doc.dirty) switchTab(doc.tabs[0].title); }
+  } catch {}
 }
+function paintMainHead() { const h = $('#docH'); if (!h || !doc.it) return; if (!doc.tab) { h.textContent = doc.main.name || doc.it.host_id; h.hidden = false; } }
 async function switchTab(title) {
   if (!doc.it || (title || null) === doc.tab) return;
   if (doc.dirty) await docSave();
   const it = doc.it, ed = $('#docEd');
   doc.tab = title; paintTabs(); doc.dirty = false; doc.last = ''; doc.logged = true;
-  $('#docH').textContent = title ? '' : it.host_id; $('#docH').hidden = !!title;
+  $('#docH').textContent = title ? '' : (doc.main.name || it.host_id); $('#docH').hidden = !!title;
   ed.innerHTML = '<div class="ln sk"></div><div class="ln sk"></div><div class="ln sk"></div>'; ed.contentEditable = 'false';
   try {
     const d = await api('/api/cosense/page?title=' + encodeURIComponent(title || it.host_id) + '&item_id=' + encodeURIComponent(it.id) + (title ? '&tab=1' : ''));
@@ -6003,18 +6008,28 @@ function openNoteSheet(focusId) {
   });
 }
 async function renameTab() {
-  if (!doc.it || !doc.tab) return;
+  if (!doc.it) return;
+  if (!doc.tab) {
+    const cur = doc.main.name || doc.it.host_id;
+    const nm = await dialog({ title: 'タブ名', input: cur, ok: '変更' }); if (!nm || nm === cur) return;
+    try { await api('/api/cosense/tabmeta', { method: 'POST', json: { item_id: doc.it.id, title: '__main', name: nm } }); doc.main.name = nm; paintTabs(); paintMainHead(); store.set('tabs.' + doc.it.id, JSON.stringify({ tabs: doc.tabs, main: doc.main })); } catch (e) { toast(e.message, 4000); }
+    return;
+  }
   const t = doc.tabs.find((x) => x.title === doc.tab); if (!t) return;
   const nm = await dialog({ title: 'タブ名', input: t.name, ok: '変更' }); if (!nm || nm === t.name) return;
-  try { await api('/api/cosense/tabmeta', { method: 'POST', json: { item_id: doc.it.id, title: t.title, name: nm } }); t.name = nm; paintTabs(); } catch (e) { toast(e.message, 4000); }
+  try { await api('/api/cosense/tabmeta', { method: 'POST', json: { item_id: doc.it.id, title: t.title, name: nm } }); t.name = nm; paintTabs(); store.set('tabs.' + doc.it.id, JSON.stringify({ tabs: doc.tabs, main: doc.main })); } catch (e) { toast(e.message, 4000); }
 }
 let hideArm = null;
 async function hideTab(b) {
-  if (!doc.it || !doc.tab) return;
-  if (hideArm !== doc.tab) { hideArm = doc.tab; b.textContent = '非表示を確定'; setTimeout(() => { if (hideArm === doc.tab) { hideArm = null; paintTabs(); } }, 4000); return; }
+  if (!doc.it) return;
+  const cur = doc.tab || '__main';
+  if (cur === '__main' && !doc.tabs.length) { toast('最後のタブは非表示にできません', 3000); return; }
+  if (hideArm !== cur) { hideArm = cur; b.textContent = '非表示を確定'; setTimeout(() => { if (hideArm === cur) { hideArm = null; paintTabs(); } }, 4000); return; }
   hideArm = null;
-  try { await api('/api/cosense/tabmeta', { method: 'POST', json: { item_id: doc.it.id, title: doc.tab, hide: true } }); } catch (e) { toast(e.message, 4000); return; }
-  doc.tabs = doc.tabs.filter((x) => x.title !== doc.tab); await switchTab(null);
+  try { await api('/api/cosense/tabmeta', { method: 'POST', json: { item_id: doc.it.id, title: cur, hide: true } }); } catch (e) { toast(e.message, 4000); return; }
+  if (cur === '__main') { doc.main.hidden = true; store.set('tabs.' + doc.it.id, JSON.stringify({ tabs: doc.tabs, main: doc.main })); await switchTab(doc.tabs[0].title); paintTabs(); return; }
+  doc.tabs = doc.tabs.filter((x) => x.title !== cur); store.set('tabs.' + doc.it.id, JSON.stringify({ tabs: doc.tabs, main: doc.main }));
+  await switchTab(doc.main.hidden ? (doc.tabs[0] && doc.tabs[0].title) || null : null);
 }
 async function addTab() {
   if (!doc.it) return;
