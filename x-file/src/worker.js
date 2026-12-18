@@ -2651,9 +2651,23 @@ async function requestAccess(env, name, it, origin, bg) {
         return json({ pages: (d.pages || []).map((x) => ({ title: x.title, desc: (x.descriptions || []).join(' '), image: x.image || null, updated: (x.updated || 0) * 1000 })), count: d.count || 0 });
       }
       if (p === '/api/cosense/page' && m === 'GET') {
-        const t = url.searchParams.get('title') || '';
-        const d = await get('/' + encodeURIComponent(t));
+        let t = url.searchParams.get('title') || '';
         const iid = url.searchParams.get('item_id');
+        let d = await get('/' + encodeURIComponent(t)).catch(() => null);
+        if (!d || d.persistent === false) {
+          // 名前が変わった・記号の違いなどで見つからないときは、似た名前のページを探して付け直す
+          const nz = (x) => String(x || '').normalize('NFKC').replace(/[\s_]+/g, '').toLowerCase();
+          const sr = await get('/search/titles').catch(() => null);
+          const names = (Array.isArray(sr) ? sr : []).map((x) => x.title);
+          const hit = names.find((x) => nz(x) === nz(t)) || names.find((x) => nz(x).startsWith(nz(t)) || nz(t).startsWith(nz(x)) && nz(x).length >= 4);
+          if (hit) {
+            d = await get('/' + encodeURIComponent(hit)).catch(() => null);
+            if (d && iid) await env.DB.prepare("UPDATE items SET host_id = ?, page_url = ? WHERE id = ? AND host = 'cosense'").bind(hit, `https://scrapbox.io/${proj}/${encodeURIComponent(hit)}`, iid).run();
+            if (d) return json({ title: hit, lines: (d.lines || []).map((l) => l.text), exists: true, updated: (d.updated || 0) * 1000 });
+          }
+          // 本当にないときは、空のページとして開く（書いたときに作られる）
+          return json({ title: t, lines: [t, ''], exists: false, updated: 0 });
+        }
         if (iid && d.lines) await env.DB.prepare("UPDATE items SET preview = ? WHERE id = ? AND host = 'cosense'").bind(csPreview(d.lines.map((l) => l.text)), iid).run();
         return json({ title: d.title, lines: (d.lines || []).map((l) => l.text), exists: d.persistent !== false, updated: (d.updated || 0) * 1000 });
       }
