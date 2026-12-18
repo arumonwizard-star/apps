@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.21';
+const VERSION = '0.99.22';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5891,7 +5891,7 @@ async function switchTab(title) {
 }
 // ---- 選んだ文にだけ付けるコメント（付箋） ----
 async function loadNotes(it) {
-  try { const d = await api('/api/cosense/notes?item_id=' + encodeURIComponent(it.id)); if (doc.it === it) { doc.notes = d.notes || []; paintNotes(); } } catch {}
+  try { const d = await api('/api/cosense/notes?item_id=' + encodeURIComponent(it.id)); if (doc.it === it) { doc.notes = d.notes || []; doc.author = d.author || null; paintNotes(); if (window.__qFocus && doc.notes.some((n) => n.id === window.__qFocus)) { const f = window.__qFocus; window.__qFocus = null; openNoteSheet(f); } } } catch {}
 }
 function paintNotes() {
   const c = $('#docNCount'); if (c) c.textContent = doc.notes.length ? String(doc.notes.length) : '';
@@ -5924,7 +5924,7 @@ function paintHl() {
 }
 function notesSetup(p) {
   const ed = $('#docEd', p);
-  const btn = document.createElement('button'); btn.id = 'noteFab'; btn.type = 'button'; btn.hidden = true; btn.textContent = '付箋'; document.body.appendChild(btn);
+  const btn = document.createElement('div'); btn.id = 'noteFab'; btn.hidden = true; btn.innerHTML = '<button type="button" data-k="">付箋</button><button type="button" data-k="q">質問付箋</button>'; document.body.appendChild(btn);
   let pend = null;
   const upd = () => {
     const sel = getSelection();
@@ -5939,10 +5939,11 @@ function notesSetup(p) {
   let updT = 0; const updSoon = () => { clearTimeout(updT); updT = setTimeout(upd, 150); };
   document.addEventListener('selectionchange', () => { if (doc.it) updSoon(); });
   btn.addEventListener('pointerdown', (e) => e.preventDefault());
-  btn.addEventListener('click', async () => {
+  btn.addEventListener('click', async (e) => {
+    const kb = e.target.closest('button'); if (!kb) return; const kind = kb.dataset.k || null;
     if (!pend || !doc.it) return; const q = pend; btn.hidden = true;
-    const body = await dialog({ title: '付箋', message: q.quote.replace(/\s+/g, ' ').slice(0, 40) + (q.quote.length > 40 ? '…' : ''), input: '', ok: '追加' }); if (!body) return;
-    try { const d = await api('/api/cosense/notes', { method: 'POST', json: { item_id: doc.it.id, title: dTitle(), quote: q.quote, occ: q.occ, body } }); doc.notes.push(d.note); paintNotes(); toastMid('付箋を追加しました'); } catch (e) { toast(e.message, 4000); }
+    const body = await dialog({ title: kind ? '質問付箋' : '付箋', message: q.quote.replace(/\s+/g, ' ').slice(0, 40) + (q.quote.length > 40 ? '…' : ''), input: '', ok: '追加' }); if (!body) return;
+    try { const d = await api('/api/cosense/notes', { method: 'POST', json: { item_id: doc.it.id, title: dTitle(), quote: q.quote, occ: q.occ, body, kind } }); doc.notes.push(d.note); paintNotes(); toastMid(kind ? '質問を送りました' : '付箋を追加しました'); } catch (e) { toast(e.message, 4000); }
   });
   ed.addEventListener('input', paintHl);
   $('#docNotes', p).addEventListener('click', (e) => { e.currentTarget.blur(); openNoteSheet(); });
@@ -5958,19 +5959,37 @@ function noteColor(name) {
   const names = []; for (const n of doc.notes) { const w = n.who_name || ''; if (!names.includes(w)) names.push(w); }
   return Math.max(0, names.indexOf(name || '')) % 12;
 }
+// ---- 自分宛ての質問（答えるまで、画面の下に出続ける） ----
+let qList = [];
+async function qPoll() {
+  try {
+    const d = await api('/api/cosense/questions'); qList = d.questions || [];
+    let bar = $('#qBar');
+    if (!qList.length) { if (bar) bar.remove(); return; }
+    if (!bar) { bar = document.createElement('button'); bar.id = 'qBar'; bar.type = 'button'; document.body.appendChild(bar); bar.addEventListener('click', () => { const q = qList[0]; if (!q) return; window.__qFocus = q.id; if (doc.it && doc.it.id === q.item_id) { loadNotes(doc.it); } else goFromHash('#/go/' + q.item_id); }); }
+    bar.innerHTML = `質問 <b>${qList.length}件</b>　${esc(qList[0].who_name)}：${esc(qList[0].body.slice(0, 24))}`;
+  } catch {}
+}
+setTimeout(qPoll, 4000); setInterval(qPoll, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) qPoll(); });
 function openNoteSheet(focusId) {
   let sh = $('#noteSheet'); if (sh) sh.remove();
   sh = document.createElement('div'); sh.id = 'noteSheet'; sh.className = 'note-sheet';
   const cur = doc.it ? dTitle() : '', pre = doc.it ? doc.it.host_id + '／' : '';
   const list = [...doc.notes].sort((a, b) => (a.title === cur ? 0 : 1) - (b.title === cur ? 0 : 1) || a.at - b.at);
   const isAdmin = state.role === 'admin';
-  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b>付箋</b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${list.length ? list.map((n) => `<div class="ns-it c${noteColor(n.who_name)}${n.id === focusId ? ' on' : ''}" data-id="${esc(n.id)}"><div class="ns-q">${esc(n.quote.length > 80 ? n.quote.slice(0, 80) + '…' : n.quote)}${n.title !== cur ? `<span class="ns-tab">${esc(n.title === doc.it.host_id ? '本文' : (doc.tabs.find((t) => t.title === n.title)?.name || n.title.slice(pre.length)))}</span>` : ''}</div><div class="ns-who">${avatarHtml(n.who_name || '', 'sm')}<b>${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })}</span></div><div class="ns-b">${esc(n.body)}</div><div class="ns-m"><b class="ns-who">${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })} ${new Date(n.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</span>${(n.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`).join('') : '<div class="ns-empty">付箋なし</div>'}</div></div>`;
+  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b>付箋</b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${list.length ? list.map((n) => `<div class="ns-it c${noteColor(n.who_name)}${n.id === focusId ? ' on' : ''}" data-id="${esc(n.id)}"><div class="ns-q">${esc(n.quote.length > 80 ? n.quote.slice(0, 80) + '…' : n.quote)}${n.title !== cur ? `<span class="ns-tab">${esc(n.title === doc.it.host_id ? '本文' : (doc.tabs.find((t) => t.title === n.title)?.name || n.title.slice(pre.length)))}</span>` : ''}</div><div class="ns-who">${avatarHtml(n.who_name || '', 'sm')}<b>${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })}</span></div><div class="ns-b">${n.kind === 'q' ? '<span class="ns-qb">質問</span>' : ''}${esc(n.body)}</div>${n.kind === 'q' ? (n.answer ? `<div class="ns-a"><b>${esc(n.answered_by || '')}</b> ${esc(n.answer)}</div>` : ((doc.author === state.name || isAdmin) ? '<button class="ns-ans" type="button">回答</button>' : '<div class="ns-wait">未回答</div>')) : ''}<div class="ns-m"><b class="ns-who">${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })} ${new Date(n.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</span>${(n.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`).join('') : '<div class="ns-empty">付箋なし</div>'}</div></div>`;
   document.body.appendChild(sh);
   const close = () => sh.remove();
   $('.ns-bg', sh).addEventListener('click', close); $('.ns-x', sh).addEventListener('click', close);
   sh.querySelectorAll('.ns-it').forEach((el) => {
     const n = doc.notes.find((x) => x.id === el.dataset.id);
     el.addEventListener('click', async (e) => {
+      if (e.target.closest('.ns-ans')) {
+        const ans = await dialog({ title: '回答', message: n.body.slice(0, 40), input: '', ok: '送信' }); if (!ans) return;
+        try { const r = await api('/api/cosense/notes/answer', { method: 'POST', json: { id: n.id, body: ans } }); n.answer = r.answer; n.answered_by = r.answered_by; n.answered_at = r.answered_at; openNoteSheet(n.id); qPoll(); } catch (er) { toast(er.message, 4000); }
+        return;
+      }
       const del = e.target.closest('.ns-del');
       if (del) {
         if (!del.classList.contains('arm')) { del.classList.add('arm'); del.textContent = '削除を確定'; return; }

@@ -1893,3 +1893,14 @@ html, body { overscroll-behavior-y: none; }
 .ns-it.c9 { background: #d9d9d9; color: #2b2b2b; }
 .ns-it.c10 { background: #f3c4f5; color: #2b2b2b; }
 .ns-it.c11 { background: #e8d3a8; color: #2b2b2b; }
+
+#noteFab { display: flex; gap: 8px; background: none; box-shadow: none; padding: 0; height: auto; }
+#noteFab[hidden] { display: none; }
+#noteFab button { height: 46px; padding: 0 20px; border-radius: 23px; background: #ffd54a; color: #222; font-weight: 700; font-size: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+#noteFab button[data-k="q"] { background: #ff8a65; }
+.ns-qb { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 6px; background: #d84315; color: #fff; font-size: 12px; font-weight: 700; }
+.ns-a { margin-top: 8px; padding: 8px 10px; border-radius: 6px; background: rgba(255,255,255,.55); font-size: 14px; }
+.ns-wait { margin-top: 6px; font-size: 12px; opacity: .7; }
+.ns-ans { margin-top: 8px; height: 34px; padding: 0 16px; border-radius: 17px; background: #d84315; color: #fff; font-weight: 700; font-size: 14px; }
+#qBar { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 78px); z-index: 80; height: 46px; border-radius: 23px; background: #d84315; color: #fff; font-size: 14px; padding: 0 18px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+#qBar b { font-weight: 800; }

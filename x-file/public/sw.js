@@ -1,6 +1,6 @@
 // ホーム画面に追加できるようにするための最小限のサービスワーカー。
 // 画面のファイルだけキャッシュし、データ（/api）は常にネットから取ります。
-const CACHE = 'x-file-v249';
+const CACHE = 'x-file-v250';
 const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/guide/guide.js', '/icon-192.png', '/favicon.png', '/manifest.webmanifest', '/art/ufo.svg', '/art/cow.png', '/art/sheep.png'];
 
 self.addEventListener('install', (e) => {
@@ -33,6 +33,7 @@ self.addEventListener('push', (e) => {
     badge: '/favicon.png',
     tag: d.tag || 'x-file',
     renotify: true,
+    requireInteraction: !!d.sticky,
     data: { url: d.url || '/' },
   }));
 });
