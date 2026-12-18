@@ -1857,3 +1857,8 @@ html, body { overscroll-behavior-y: none; }
 .ns-m { margin-top: 6px; font-size: 12px; color: var(--muted, #9aa); display: flex; align-items: center; gap: 8px; }
 .ns-del { margin-left: auto; font-size: 12px; color: #ff6b6b; padding: 4px 8px; }
 .ns-empty { padding: 24px; text-align: center; color: var(--muted, #9aa); }
+
+.ns-who { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 14px; }
+.ns-who .avatar, .ns-who img { width: 22px; height: 22px; border-radius: 50%; flex: none; }
+.ns-who span { margin-left: auto; font-size: 12px; color: var(--muted, #9aa); }
+.ns-who .av { width: 24px; height: 24px; flex: none; }
