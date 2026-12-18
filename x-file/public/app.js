@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.22';
+const VERSION = '0.99.23';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -6278,14 +6278,22 @@ async function renderDocView(box, it) {
     if (a.dataset.cs !== undefined) { const t = [...state.items, ...state.pinned].find((x) => x.host === 'cosense' && x.host_id === a.dataset.cs); if (t) openViewer(t); else toast('このページは X-FILE に入っていません'); }
     else window.open(a.href, '_blank', 'noopener');
   });
-  let last = '';
+  let last = '', extra = '', extraAt = 0;
+  // タブのある文書は、全部のタブの中身を続けて出す（30秒に1回だけ読み直す）
+  const loadTabs1 = async () => {
+    const tl = await api('/api/cosense/tabs?item_id=' + encodeURIComponent(it.id)).catch(() => null);
+    const parts = await Promise.all((tl?.tabs || []).map((t) => api('/api/cosense/page?title=' + encodeURIComponent(t.title) + '&item_id=' + encodeURIComponent(it.id) + '&tab=1').then((x) => x.lines?.length ? docToHtml(x.lines) : '').catch(() => '')));
+    extra = parts.filter(Boolean).join('<div class="ln"><br></div>'); extraAt = Date.now();
+  };
   const load1 = async () => {
     const d = await api('/api/cosense/page?title=' + encodeURIComponent(it.host_id) + '&item_id=' + encodeURIComponent(it.id));
-    const key = JSON.stringify(d.lines || []);
+    if (!extraAt || Date.now() - extraAt > 30000) await loadTabs1();
+    const key = JSON.stringify(d.lines || []) + '|' + extra;
     if (key === last || !box.isConnected) return;
     last = key;
     const top = scroller.scrollTop;
-    body.innerHTML = d.exists === false ? '' : docToHtml(d.lines?.length ? d.lines : [it.host_id]);
+    const mainLines = (d.lines || []).slice(1).filter((l) => l.trim());
+    body.innerHTML = (d.exists === false ? '' : (mainLines.length || !extra ? docToHtml(d.lines?.length ? d.lines : [it.host_id]) : '')) + (mainLines.length && extra ? '<div class="ln"><br></div>' : '') + extra;
     scroller.scrollTop = top;
     csSetPreview(it.id, d.preview ?? (d.lines || []).slice(1).join('\n'));
   };
