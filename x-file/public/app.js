@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.27';
+const VERSION = '0.99.28';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -6318,7 +6318,11 @@ async function renderDocView(box, it) {
   const paintBar = () => {
     fix();
     const ents = (vw.main.hidden ? [] : [{ t: null, n: vw.main.name || '本文' }]).concat(vw.tabs.map((t) => ({ t: t.title, n: t.name })));
+    const keep = bar.querySelector('.dvt-list')?.scrollLeft || 0;
     bar.innerHTML = `<div class="dvt-list">${ents.length > 1 ? ents.map((e) => `<button type="button" data-tab="${esc(e.t || '')}" class="${(vw.tab || null) === e.t ? 'on' : ''}">${esc(e.n)}</button>`).join('') : ''}</div><button class="doc-nbtn" id="vwNotes" type="button">付箋<b id="vwNCount"></b></button>`;
+    const ls = bar.querySelector('.dvt-list'), on = ls.querySelector('.on');
+    ls.scrollLeft = keep;
+    if (on) { const l = on.offsetLeft, r = l + on.offsetWidth; if (l < ls.scrollLeft) ls.scrollLeft = l - 8; else if (r > ls.scrollLeft + ls.clientWidth) ls.scrollLeft = r - ls.clientWidth + 8; }
     paintNotes();
   };
   bar.addEventListener('click', (e) => {

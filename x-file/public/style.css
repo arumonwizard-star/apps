@@ -1921,3 +1921,10 @@ html, body { overscroll-behavior-y: none; }
 .docview.has-bar .dv-scroll { padding-top: calc(var(--vtop, 64px) + 48px); }
 .viewer.fs .dv-tabs { top: calc(var(--safe-t) + 2px); }
 .viewer.fs .docview.has-bar .dv-scroll { padding-top: calc(var(--safe-t) + 48px); }
+
+/* タブらしい見た目：選んだタブが本文の紙につながる */
+.dv-tabs { height: 46px; align-items: flex-end; padding: 0 12px; }
+.dvt-list { gap: 3px; align-items: flex-end; }
+.dvt-list button { height: 34px; border-radius: 12px 12px 0 0; background: #262626; color: #9a9a9a; padding: 0 16px; font-size: 14px; }
+.dvt-list button.on { height: 40px; background: #fff; color: #111; font-weight: 700; }
+.dv-tabs .doc-nbtn { margin-bottom: 6px; }
