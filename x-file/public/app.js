@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.18';
+const VERSION = '0.99.19';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -4748,7 +4748,7 @@ function showViewerItem() {
     $('#vOpen').onclick = (e) => { e.preventDefault(); e.currentTarget.blur(); openDoc(it); };
   } else if (isLink(it) && it.pdf_at) {
     // Mac から届いた最新の PDF を、全ページそのままアプリの中で読む
-    cur.innerHTML = `<div class="pdfview"><div class="pdf-bar"><span class="small pdf-when">最新版：${fmtWhen(it.pdf_at)}</span><span class="pdf-zoom">${String(it.mime || '').startsWith('icloud/') ? '<button type="button" class="pdf-upd" data-upd>更新</button>' : ''}<span class="seg pdf-seg"><button type="button" data-sp="0">1ページ</button><button type="button" data-sp="1">見開き</button></span></span></div><div class="pdf-pages"><div class="pdf-loading">${LOAD_SCOPE}</div></div></div>`;
+    cur.innerHTML = `<div class="pdfview"><div class="pdf-bar"><span class="small pdf-when">${String(it.mime || '').startsWith('icloud/') ? '最新版' : '旧版'}：${fmtWhen(it.pdf_at)}</span><span class="pdf-zoom">${String(it.mime || '').startsWith('icloud/') ? '<button type="button" class="pdf-upd" data-upd>更新</button>' : ''}<span class="seg pdf-seg"><button type="button" data-sp="0">1ページ</button><button type="button" data-sp="1">見開き</button></span></span></div><div class="pdf-pages"><div class="pdf-loading">${LOAD_SCOPE}</div></div></div>`;
     renderPdf(cur.querySelector('.pdfview'), it);
     $('#vOpen').hidden = false;
     $('#vOpen').innerHTML = `${ICON.ext} Pages で表示`;

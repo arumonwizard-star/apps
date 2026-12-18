@@ -605,6 +605,25 @@ function csPreview(lines) {
     .replace(/\[https?:\/\/[^\]]+\]/g, '').replace(/\[([^\]]+)\]/g, '$1').replace(/\s+$/, ''))
     .join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 600);
 }
+// PDF が新しく届いたとき、それまで最新だった版を「旧台本」フォルダに PDF として残す
+async function archiveOldPdf(env, item, oldBuf, newBuf) {
+  const sha = async (b) => [...new Uint8Array(await crypto.subtle.digest('SHA-1', b))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  if (oldBuf.byteLength === newBuf.byteLength && (await sha(oldBuf)) === (await sha(newBuf))) return;
+  const par = item.parent_id || null, own = item.owner || null;
+  let folder = await env.DB.prepare("SELECT id FROM items WHERE type = 'folder' AND name = '旧台本' AND IFNULL(parent_id, '') = IFNULL(?, '') AND IFNULL(owner, '') = IFNULL(?, '') LIMIT 1").bind(par, own).first();
+  if (!folder) {
+    const f = { id: newId(), parent_id: par, type: 'folder', name: '旧台本', added_by: 'Mac（自動）', created_at: Date.now(), owner: own, vis: item.vis ?? null, vis_group: item.vis_group ?? null, vis_names: item.vis_names ?? null, shared: item.shared ?? null };
+    const cols = Object.keys(f);
+    await env.DB.prepare(`INSERT INTO items (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).bind(...cols.map((c) => f[c])).run();
+    folder = { id: f.id };
+  }
+  const d = new Date((item.pdf_at || Date.now()) + 9 * 3600 * 1000), z = (n) => String(n).padStart(2, '0');
+  const stamp = `${d.getUTCFullYear()}-${z(d.getUTCMonth() + 1)}-${z(d.getUTCDate())} ${z(d.getUTCHours())}${z(d.getUTCMinutes())}`;
+  const copy = { ...item, id: newId(), parent_id: folder.id, name: cleanName(String(item.name) + ' ' + stamp, 200), mime: 'application/pdf', page_url: null, thumb_url: null, src_title: null, pdf_req_at: null, pdf_req_by: null, pinned_at: null, created_at: item.pdf_at || Date.now(), updated_at: null, size: oldBuf.byteLength, preview: null, pos: null };
+  const cols = Object.keys(copy).filter((k) => !['n_comments', 'reacts', 'plays'].includes(k));
+  await env.DB.prepare(`INSERT INTO items (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).bind(...cols.map((c) => copy[c] ?? null)).run();
+  await env.PDFS.put('pdf:' + copy.id, oldBuf, { metadata: { at: item.pdf_at, size: oldBuf.byteLength } });
+}
 // タブのある文書は、サムネイルに全部のタブの中身を並べる
 async function csComposePreview(env, it) {
   const ord = sj(await getSetting(env, 'tabord.' + it.id), []) || [], meta = sj(await getSetting(env, 'tabmeta.' + it.id), {}) || {}, prev = sj(await getSetting(env, 'tabprev.' + it.id), {}) || {};
@@ -1551,6 +1570,11 @@ async function requestAccess(env, name, it, origin, bg) {
     if (buf.byteLength < 100 || buf.byteLength > 24 * 1024 * 1024) return fail('PDF の大きさが合いません');
     if (new TextDecoder().decode(new Uint8Array(buf, 0, 5)) !== '%PDF-') return fail('PDF ではありません');
     const now = Date.now();
+    try {
+      const full = await env.DB.prepare('SELECT * FROM items WHERE id = ?').bind(it.id).first();
+      const oldBuf = full?.pdf_at ? await env.PDFS.get('pdf:' + it.id, 'arrayBuffer') : null;
+      if (oldBuf) await archiveOldPdf(env, full, oldBuf, buf);
+    } catch (e) { await writeLog(env, 'system', 'server', 'pdf-archive-error', String(e && e.message || e)); }
     await env.PDFS.put('pdf:' + it.id, buf, { metadata: { at: now, size: buf.byteLength } });
     await env.DB.prepare('UPDATE items SET pdf_at = ?, size = ?, updated_at = ? WHERE id = ?').bind(now, buf.byteLength, now, it.id).run();
     await act(env, { ...actor, name: 'Mac（自動）', id: 'sync' }, 'pdf', it, '最新版の PDF');
