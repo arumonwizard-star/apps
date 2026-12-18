@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.16';
+const VERSION = '0.99.17';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5929,19 +5929,19 @@ function notesSetup(p) {
   const upd = () => {
     const sel = getSelection();
     if (!sel || sel.isCollapsed || !sel.rangeCount || !ed.contains(sel.anchorNode) || !ed.contains(sel.focusNode)) { btn.hidden = true; pend = null; return; }
-    const q = sel.toString().replace(/\s+$/, '').replace(/^\s+/, '');
-    if (!q || /[\r\n]/.test(q)) { btn.hidden = true; pend = null; return; }
-    const r = sel.getRangeAt(0), pre = document.createRange(); pre.selectNodeContents(ed); pre.setEnd(r.startContainer, r.startOffset);
+    const r = sel.getRangeAt(0), q = r.toString();
+    if (!q.trim()) { btn.hidden = true; pend = null; return; }
+    const pre = document.createRange(); pre.selectNodeContents(ed); pre.setEnd(r.startContainer, r.startOffset);
     let occ = 0, from = 0; const before = pre.toString(); for (;;) { const i = before.indexOf(q, from); if (i < 0) break; occ++; from = i + q.length; }
-    pend = { quote: q.slice(0, 300), occ };
-    const b = r.getBoundingClientRect();
-    btn.style.top = Math.max(60, b.top - 46) + 'px'; btn.style.left = Math.min(innerWidth - 110, Math.max(8, b.left)) + 'px'; btn.hidden = false;
+    pend = { quote: q.slice(0, 600), occ };
+    btn.hidden = false;
   };
-  document.addEventListener('selectionchange', () => { if (doc.it) upd(); });
+  let updT = 0; const updSoon = () => { clearTimeout(updT); updT = setTimeout(upd, 150); };
+  document.addEventListener('selectionchange', () => { if (doc.it) updSoon(); });
   btn.addEventListener('pointerdown', (e) => e.preventDefault());
   btn.addEventListener('click', async () => {
     if (!pend || !doc.it) return; const q = pend; btn.hidden = true;
-    const body = await dialog({ title: 'コメント', message: q.quote.length > 40 ? q.quote.slice(0, 40) + '…' : q.quote, input: '', ok: '追加' }); if (!body) return;
+    const body = await dialog({ title: 'コメント', message: q.quote.replace(/\s+/g, ' ').slice(0, 40) + (q.quote.length > 40 ? '…' : ''), input: '', ok: '追加' }); if (!body) return;
     try { const d = await api('/api/cosense/notes', { method: 'POST', json: { item_id: doc.it.id, title: dTitle(), quote: q.quote, occ: q.occ, body } }); doc.notes.push(d.note); paintNotes(); toastMid('追加しました'); } catch (e) { toast(e.message, 4000); }
   });
   ed.addEventListener('input', paintHl);

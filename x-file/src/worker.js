@@ -2693,7 +2693,7 @@ async function requestAccess(env, name, it, origin, bg) {
         if (!(await access()).canOpen(it)) return fail('🔒 鍵がかかっています', 403);
         if (m === 'GET') { const { results } = await env.DB.prepare('SELECT id, title, quote, occ, body, who_id, who_name, at FROM doc_notes WHERE item_id = ? ORDER BY at').bind(it.id).all(); return json({ notes: results || [] }); }
         if (m === 'POST') {
-          const ttl = String(b.title || ''), quote = String(b.quote || '').replace(/[\r\n]/g, ' ').slice(0, 300), body = String(b.body || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 1000);
+          const ttl = String(b.title || ''), quote = String(b.quote || '').slice(0, 600), body = String(b.body || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 1000);
           if (!(ttl === it.host_id || ttl.startsWith(it.host_id + '／')) || !quote || !body) return fail('コメントを追加できません');
           const id = newId(); await env.DB.prepare('INSERT INTO doc_notes (id, item_id, title, quote, occ, body, who_id, who_name, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, it.id, ttl, quote, Math.max(0, parseInt(b.occ, 10) || 0), body, actor.id, who, Date.now()).run();
           return json({ note: { id, title: ttl, quote, occ: Math.max(0, parseInt(b.occ, 10) || 0), body, who_id: actor.id, who_name: who, at: Date.now() } });
