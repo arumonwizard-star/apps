@@ -609,25 +609,44 @@ let notesReady = false;
 async function ensureNotes(env) {
   if (notesReady) return;
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS doc_notes (id TEXT PRIMARY KEY, item_id TEXT NOT NULL, title TEXT NOT NULL, quote TEXT NOT NULL, occ INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL, who_id TEXT, who_name TEXT, at INTEGER NOT NULL)').run();
-  for (const c of ['kind TEXT', 'answer TEXT', 'answered_by TEXT', 'answered_at INTEGER', 'remind_at INTEGER']) await env.DB.prepare('ALTER TABLE doc_notes ADD COLUMN ' + c).run().catch(() => {});
+  for (const c of ['kind TEXT', 'answer TEXT', 'answered_by TEXT', 'answered_at INTEGER', 'remind_at INTEGER', 'to_names TEXT']) await env.DB.prepare('ALTER TABLE doc_notes ADD COLUMN ' + c).run().catch(() => {});
   notesReady = true;
 }
-// 質問付箋：消せない通知（開くまで、何度でも届く。画面の質問の帯も、答えるまで消えない）
-async function pushQuestion(env, who, it, note, origin, remind) {
-  if (!it.added_by || it.added_by === who) return;
-  const subs = (await env.DB.prepare('SELECT * FROM push_subs WHERE name = ?').bind(it.added_by).all()).results;
+// 質問付箋：その文を書いた人に届く（通知しない時間は守る。答えるまで、1日1回だけ知らせ直す）
+const qTargets = (n, it) => { const t = sj(n.to_names, null); return Array.isArray(t) && t.length ? t : (it.added_by ? [it.added_by] : []); };
+async function pushQuestion(env, it, note, origin, remind) {
+  const names = qTargets(note, it).filter((x) => x !== note.who_name); if (!names.length) return 0;
+  const prefs = await allPrefs(env); let sent = 0;
   const msg = { title: remind ? '質問（未回答）' : '質問', body: `${note.who_name}：${String(note.body).slice(0, 80)}（「${String(it.name).slice(0, 30)}」）`, tag: 'q-' + note.id, url: '/#/go/' + it.id, sticky: true };
-  await Promise.allSettled(subs.slice(0, 10).map((t) => sendPush(env, t, msg, origin || 'https://x-file.app', 'high')));
+  for (const nm of names) {
+    if (inQuiet(prefOf(prefs, nm).quiet)) continue;   // 通知しない時間は鳴らさない（明けてから）
+    const subs = (await env.DB.prepare('SELECT * FROM push_subs WHERE name = ?').bind(nm).all()).results;
+    const rs = await Promise.allSettled(subs.slice(0, 10).map((t) => sendPush(env, t, msg, origin || 'https://x-file.app', 'high')));
+    if (rs.length) sent++;
+  }
+  return sent;
 }
 async function qRemind(env) {
   await ensureNotes(env);
   const now = Date.now();
-  const { results } = await env.DB.prepare("SELECT n.*, i.name AS iname, i.added_by AS iby, i.id AS iid FROM doc_notes n JOIN items i ON i.id = n.item_id WHERE n.kind = 'q' AND n.answer IS NULL AND n.at < ? AND IFNULL(n.remind_at, n.at) < ? LIMIT 30").bind(now - 60 * 60e3, now - 3 * 60 * 60e3).all();
+  const { results } = await env.DB.prepare("SELECT n.*, i.name AS iname, i.added_by AS iby, i.id AS iid FROM doc_notes n JOIN items i ON i.id = n.item_id WHERE n.kind = 'q' AND n.answer IS NULL AND IFNULL(n.remind_at, 0) < ? LIMIT 30").bind(now - 20 * 3600e3).all();
   for (const n of results) {
-    const hr = new Date(now + 9 * 3600e3).getUTCHours(); if (hr < 8 || hr >= 23) continue;   // 夜中は鳴らさない
-    await env.DB.prepare('UPDATE doc_notes SET remind_at = ? WHERE id = ?').bind(now, n.id).run();
-    await pushQuestion(env, n.who_name, { id: n.iid, name: n.iname, added_by: n.iby }, n, null, true).catch(() => {});
+    const sent = await pushQuestion(env, { id: n.iid, name: n.iname, added_by: n.iby }, n, null, !!n.remind_at).catch(() => 0);
+    if (sent) await env.DB.prepare('UPDATE doc_notes SET remind_at = ? WHERE id = ?').bind(now, n.id).run();
   }
+}
+// 行ごとの「最後に書いた人」を覚える（その文を書いた人に質問を届けるため）
+const laKey = (itemId, title, hostId) => 'la.' + itemId + '.' + (title === hostId ? 'm' : title);
+async function recordLineAuthors(env, item, title, lines, who, oldText) {
+  const key = laKey(item.id, title, item.host_id); let prev = sj(await getSetting(env, key), null);
+  if (!prev) { prev = {}; for (const l of String(oldText || '').split('\n').slice(1)) { const t = l.trim(); if (t) prev[t] = ''; } }   // 以前から書いてあった行は、書いた人が分からない
+  const next = {}; for (const l of lines.slice(1)) { const t = l.trim(); if (!t) continue; next[t] = Object.prototype.hasOwnProperty.call(prev, t) ? prev[t] : who; }
+  await setSetting(env, key, JSON.stringify(next).slice(0, 400000));
+}
+async function lineAuthorsFor(env, item, title, quote, asker) {
+  const map = sj(await getSetting(env, laKey(item.id, title, item.host_id)), {}) || {}, out = [];
+  for (const [t, nm] of Object.entries(map)) if (nm && nm !== asker && t.length >= 2 && (quote.includes(t) || t.includes(quote)) && !out.includes(nm)) out.push(nm);
+  return out;
 }
 // PDF が新しく届いたとき、それまで最新だった版を「旧台本」フォルダに PDF として残す
 async function archiveOldPdf(env, item, oldBuf, newBuf, docAt) {
@@ -2773,13 +2792,19 @@ async function requestAccess(env, name, it, origin, bg) {
         const it = await env.DB.prepare("SELECT * FROM items WHERE id = ? AND host = 'cosense'").bind(iid).first();
         if (!it) return fail('このページは開けません', 403);
         if (!(await access()).canOpen(it)) return fail('🔒 鍵がかかっています', 403);
-        if (m === 'GET') { const { results } = await env.DB.prepare('SELECT id, title, quote, occ, body, who_id, who_name, at, kind, answer, answered_by, answered_at FROM doc_notes WHERE item_id = ? ORDER BY at').bind(it.id).all(); return json({ notes: results || [], author: it.added_by || null }); }
+        if (m === 'GET') { const { results } = await env.DB.prepare('SELECT id, title, quote, occ, body, who_id, who_name, at, kind, answer, answered_by, answered_at, to_names FROM doc_notes WHERE item_id = ? ORDER BY at').bind(it.id).all(); return json({ notes: (results || []).map((r) => ({ ...r, to: r.kind === 'q' ? qTargets(r, it) : null, to_names: undefined })), author: it.added_by || null }); }
         if (m === 'POST') {
           const ttl = String(b.title || ''), quote = String(b.quote || '').slice(0, 600), body = String(b.body || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 1000);
           if (!(ttl === it.host_id || ttl.startsWith(it.host_id + '／')) || !quote || !body) return fail('コメントを追加できません');
           const id = newId(); await env.DB.prepare('INSERT INTO doc_notes (id, item_id, title, quote, occ, body, who_id, who_name, at, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, it.id, ttl, quote, Math.max(0, parseInt(b.occ, 10) || 0), body, actor.id, who, Date.now(), b.kind === 'q' ? 'q' : null).run();
-          const note = { id, title: ttl, quote, occ: Math.max(0, parseInt(b.occ, 10) || 0), body, who_id: actor.id, who_name: who, at: Date.now(), kind: b.kind === 'q' ? 'q' : null, answer: null };
-          if (note.kind === 'q') bg.push(pushQuestion(env, who, it, note, url.origin).catch(() => {}));
+          const note = { id, title: ttl, quote, occ: Math.max(0, parseInt(b.occ, 10) || 0), body, who_id: actor.id, who_name: who, at: Date.now(), kind: b.kind === 'q' ? 'q' : null, answer: null, to: null };
+          if (note.kind === 'q') {
+            let to = await lineAuthorsFor(env, it, ttl, quote, who);
+            if (!to.length && it.added_by && it.added_by !== who) to = [it.added_by];   // 書いた人が分からない文は、文書を追加した人へ
+            note.to = to; note.to_names = JSON.stringify(to);
+            await env.DB.prepare('UPDATE doc_notes SET to_names = ? WHERE id = ?').bind(note.to_names, id).run();
+            bg.push((async () => { const n = await pushQuestion(env, it, note, url.origin, false).catch(() => 0); if (n) await env.DB.prepare('UPDATE doc_notes SET remind_at = ? WHERE id = ?').bind(Date.now(), id).run(); })());
+          }
           return json({ note });
         }
         if (m === 'DELETE') {
@@ -2795,7 +2820,7 @@ async function requestAccess(env, name, it, origin, bg) {
         const nm = await env.DB.prepare('SELECT * FROM doc_notes WHERE id = ?').bind(String(b.id || '')).first();
         const it = nm && await env.DB.prepare("SELECT * FROM items WHERE id = ? AND host = 'cosense'").bind(nm.item_id).first();
         if (!it || nm.kind !== 'q') return fail('見つかりません', 404);
-        if (!(await access()).canOpen(it) || (it.added_by !== who && role !== 'admin')) return fail('答えられません', 403);
+        if (!(await access()).canOpen(it) || (!qTargets(nm, it).includes(who) && role !== 'admin')) return fail('答えられません', 403);
         const ans = String(b.body || '').trim().slice(0, 1000); if (!ans) return fail('回答を入力してください');
         await env.DB.prepare('UPDATE doc_notes SET answer = ?, answered_by = ?, answered_at = ? WHERE id = ?').bind(ans, who, Date.now(), nm.id).run();
         const subs = (await env.DB.prepare('SELECT * FROM push_subs WHERE name = ?').bind(nm.who_name).all()).results;
@@ -2805,8 +2830,8 @@ async function requestAccess(env, name, it, origin, bg) {
       // 自分宛ての、まだ答えていない質問
       if (p === '/api/cosense/questions' && m === 'GET') {
         await ensureNotes(env);
-        const { results } = await env.DB.prepare("SELECT n.id, n.item_id, n.title, n.quote, n.body, n.who_name, n.at, i.name AS item_name, i.vis, i.vis_group, i.vis_names, i.owner, i.shared FROM doc_notes n JOIN items i ON i.id = n.item_id WHERE n.kind = 'q' AND n.answer IS NULL AND i.added_by = ? ORDER BY n.at").bind(who).all();
-        const ac = await access(); const qs = (results || []).filter((r) => ac.canOpen(r));
+        const { results } = await env.DB.prepare("SELECT n.id, n.item_id, n.title, n.quote, n.body, n.who_name, n.at, n.to_names, i.added_by AS iby, i.name AS item_name, i.vis, i.vis_group, i.vis_names, i.owner, i.shared FROM doc_notes n JOIN items i ON i.id = n.item_id WHERE n.kind = 'q' AND n.answer IS NULL ORDER BY n.at").all();
+        const ac = await access(); const qs = (results || []).filter((r) => ac.canOpen(r) && qTargets(r, { added_by: r.iby }).includes(who));
         return json({ questions: qs.map((r) => ({ id: r.id, item_id: r.item_id, item_name: r.item_name, quote: r.quote, body: r.body, who_name: r.who_name, at: r.at })) });
       }
       if (p === '/api/cosense/tabs' && m === 'GET') {
@@ -2929,6 +2954,8 @@ async function requestAccess(env, name, it, origin, bg) {
         const lines = [title, ...String(body.text || '').replace(/\r/g, '').split('\n')];
         const me = await csMe(env, cookie);
         if ((!me.csrfToken && !me.noCsrf) || me.isGuest) return fail('Cosense のログインが切れています', 401);
+        let oldText = '';
+        if (body.item_id) { const it0 = await env.DB.prepare("SELECT id, host_id FROM items WHERE id = ? AND host = 'cosense'").bind(String(body.item_id)).first(); if (it0 && !(await getSetting(env, laKey(it0.id, title, it0.host_id)))) { const ot = await fetch(`https://scrapbox.io/api/pages/${proj}/${encodeURIComponent(title)}/text`, { headers: { cookie, 'user-agent': CS_UA } }).catch(() => null); oldText = ot && ot.ok ? await ot.text() : ''; } }
         const fd = new FormData();
         fd.append('import-file', new Blob([JSON.stringify({ pages: [{ title, lines }] })], { type: 'application/octet-stream' }), 'import.json');
         const r = await fetch(`https://scrapbox.io/api/page-data/import/${proj}.json`, { method: 'POST', body: fd, headers: csWriteHeaders(cookie, me) });
@@ -2937,6 +2964,7 @@ async function requestAccess(env, name, it, origin, bg) {
         if (body.item_id) {
           const itm = await env.DB.prepare("SELECT id, host_id FROM items WHERE id = ? AND host = 'cosense'").bind(String(body.item_id)).first();
           if (itm) {
+            await recordLineAuthors(env, itm, title, lines, who, oldText).catch(() => {});
             if (body.tab) await csSetTabPrev(env, itm, title, lines);
             const cp = await csComposePreview(env, itm), mp = csPreview(lines);
             const pv = body.tab ? cp : (cp ? (mp.trim() ? mp.slice(0, 260) + '\n' + cp : cp) : mp);
