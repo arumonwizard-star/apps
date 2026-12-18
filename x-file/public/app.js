@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.10';
+const VERSION = '0.99.12';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5598,7 +5598,8 @@ async function createCsDoc() {
     load(); openDoc(r.item);
   } catch (e) { toast(e.offline ? 'オフラインのため、電波があるときに作ってください' : e.message, 5000); }
 }
-const doc = { it: null, timer: null, saving: false, dirty: false, last: '' };
+const doc = { it: null, timer: null, saving: false, dirty: false, last: '', tab: null, tabs: [] };
+const dTitle = () => doc.tab || doc.it.host_id;
 // Cosense の1行 → 編集画面の HTML
 // 文字の飾り（Cosense の [記号 文字] の記法。色・フォントなどは記号ごとに決めて、Cosense 側は CSS で同じ見た目にする）
 const DD = {
@@ -5725,6 +5726,7 @@ function docPanel() {
   p.innerHTML = `
     <div class="doc-head"><button class="icon-btn" id="docBack" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
       <div class="doc-title" id="docTitle"></div><span class="doc-st" id="docSt"></span></div>
+    <div class="doc-tabs" id="docTabs"></div>
     <div class="doc-tools" id="docTools">
       <button data-t="h1"><b>大見出し</b></button><button data-t="h2"><b>見出し</b></button><button data-t="p">本文</button>
       <i></i><button data-t="bold" aria-label="太字"><b>B</b></button><button data-t="italic" aria-label="斜体"><i>I</i></button><button data-t="strike" aria-label="取り消し線"><s>S</s></button><button data-t="u" aria-label="下線"><u>U</u></button>
@@ -5837,14 +5839,14 @@ async function docSave() {
   const ed = $('#docEd'); const text = docToLines(ed).join('\n');
   if (text === doc.last) { doc.dirty = false; docStatus('保存済み'); return; }
   doc.saving = true; docStatus('保存中');
-  try { await api('/api/cosense/page', { method: 'PUT', json: { title: doc.it.host_id, text, item_id: doc.it.id, log: !doc.logged } }); doc.logged = true; doc.last = text; csSetPreview(doc.it.id, text); doc.dirty = false; docStatus('保存済み'); }
+  try { await api('/api/cosense/page', { method: 'PUT', json: { title: dTitle(), text, item_id: doc.it.id, log: !doc.logged, tab: !!doc.tab } }); doc.logged = true; doc.last = text; if (!doc.tab) csSetPreview(doc.it.id, text); doc.dirty = false; docStatus('保存済み'); }
   catch (e) { docStatus('保存できません'); toast(e.offline ? 'オフラインのため保存できません。電波が戻ったら自動で保存します' : e.message, 4000); doc.timer = setTimeout(docSave, 8000); }
   finally { doc.saving = false; }
 }
 async function openDoc(it) {
   if (!it.host_id) { toast('この文書は開けません'); return; }
   const p = docPanel(), ed = $('#docEd', p);
-  doc.it = it; doc.dirty = false; doc.last = ''; doc.logged = false;
+  doc.it = it; doc.dirty = false; doc.last = ''; doc.logged = false; doc.tab = null; doc.tabs = []; paintTabs();
   $('#docTitle', p).textContent = it.name; $('#docH', p).textContent = it.host_id; docStatus('');
   ed.innerHTML = '<div class="ln sk"></div><div class="ln sk"></div><div class="ln sk"></div>'; ed.contentEditable = 'false';
   if (p.hidden) pushOverlay('doc');
@@ -5858,8 +5860,45 @@ async function openDoc(it) {
     dHist.back = []; dHist.fwd = []; dHist.lastAt = 0;
     ed.contentEditable = 'true';
     doc.last = docToLines(ed).join('\n');
-    docStatus('保存済み');
+    docStatus('保存済み'); loadTabs(it);
   } catch (e) { ed.innerHTML = `<div class="empty"><h2>読み込めませんでした</h2><p>${esc(e.message)}</p></div>`; }
+}
+// ---- 文書のタブ（Cosense の「文書名／タブ名」のページ） ----
+function paintTabs() {
+  const el = $('#docTabs'); if (!el) return;
+  const cur = doc.tab;
+  el.innerHTML = `<button data-tab="" class="${cur ? '' : 'on'}">本文</button>` + doc.tabs.map((t) => `<button data-tab="${esc(t.title)}" class="${cur === t.title ? 'on' : ''}">${esc(t.name)}</button>`).join('') + '<button data-add="1" class="add" aria-label="タブ追加">＋</button>';
+  el.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { b.blur(); if (b.dataset.add) addTab(); else switchTab(b.dataset.tab || null); }));
+}
+async function loadTabs(it) {
+  try { const d = await api('/api/cosense/tabs?item_id=' + encodeURIComponent(it.id)); if (doc.it === it) { doc.tabs = d.tabs || []; paintTabs(); } } catch {}
+}
+async function switchTab(title) {
+  if (!doc.it || (title || null) === doc.tab) return;
+  if (doc.dirty) await docSave();
+  const it = doc.it, ed = $('#docEd');
+  doc.tab = title; paintTabs(); doc.dirty = false; doc.last = ''; doc.logged = true;
+  $('#docH').textContent = title ? title.slice(it.host_id.length + 1) : it.host_id;
+  ed.innerHTML = '<div class="ln sk"></div><div class="ln sk"></div><div class="ln sk"></div>'; ed.contentEditable = 'false';
+  try {
+    const d = await api('/api/cosense/page?title=' + encodeURIComponent(title || it.host_id) + '&item_id=' + encodeURIComponent(it.id) + (title ? '&tab=1' : ''));
+    if (doc.it !== it || doc.tab !== title) return;
+    ed.innerHTML = docToHtml(d.lines?.length ? d.lines : [title || it.host_id]);
+    dHist.back = []; dHist.fwd = []; dHist.lastAt = 0;
+    ed.contentEditable = 'true'; doc.last = docToLines(ed).join('\n'); docStatus('保存済み');
+  } catch (e) { ed.innerHTML = `<div class="empty"><h2>読み込めませんでした</h2><p>${esc(e.message)}</p></div>`; }
+}
+async function addTab() {
+  if (!doc.it) return;
+  const name = await dialog({ title: 'タブ追加', input: '', ok: '追加' });
+  const nm = String(name || '').replace(/[\/／\r\n]/g, ' ').trim(); if (!nm) return;
+  if (doc.dirty) await docSave();
+  const it = doc.it, title = it.host_id + '／' + nm;
+  if (!doc.tabs.some((t) => t.title === title)) {
+    try { await api('/api/cosense/page', { method: 'PUT', json: { title, text: '', item_id: it.id, tab: true } }); } catch (e) { toast(e.message, 4000); return; }
+    doc.tabs.push({ title, name: nm });
+  }
+  await switchTab(title);
 }
 async function closeDoc(o = {}) {
   if (!o.fromPop) { try { ignorePop++; history.back(); } catch {} }
@@ -5875,14 +5914,15 @@ async function docSync() {
   const it = doc.it, ed = $('#docEd'); if (!ed || ed.contentEditable !== 'true') return;
   docSyncBusy = true;
   try {
-    const d = await api('/api/cosense/page?title=' + encodeURIComponent(it.host_id) + '&item_id=' + encodeURIComponent(it.id));
-    if (doc.it !== it || doc.dirty || doc.saving) return;
-    const lines = d.lines?.length ? d.lines : [it.host_id];
+    const tb = doc.tab;
+    const d = await api('/api/cosense/page?title=' + encodeURIComponent(tb || it.host_id) + '&item_id=' + encodeURIComponent(it.id) + (tb ? '&tab=1' : ''));
+    if (doc.it !== it || doc.tab !== tb || doc.dirty || doc.saving) return;
+    const lines = d.lines?.length ? d.lines : [tb || it.host_id];
     const tmp = document.createElement('div'); tmp.innerHTML = docToHtml(lines);
     const remote = docToLines(tmp).join('\n');
     if (remote === doc.last) return;
     const sel = getSelection(), off = sel && sel.rangeCount && ed.contains(sel.anchorNode) ? (() => { const r = sel.getRangeAt(0).cloneRange(); r.selectNodeContents(ed); r.setEnd(sel.anchorNode, sel.anchorOffset); return r.toString().length; })() : null;
-    ed.innerHTML = docToHtml(lines); doc.last = docToLines(ed).join('\n'); csSetPreview(it.id, doc.last);
+    ed.innerHTML = docToHtml(lines); doc.last = docToLines(ed).join('\n'); if (!tb) csSetPreview(it.id, doc.last);
     if (off != null) { const w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT); let n, left = off; while ((n = w.nextNode())) { if (left <= n.length) { const r = document.createRange(); r.setStart(n, left); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); break; } left -= n.length; } }
   } catch {} finally { docSyncBusy = false; }
 }

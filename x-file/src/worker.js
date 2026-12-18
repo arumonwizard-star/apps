@@ -649,6 +649,16 @@ async function csEnsureStyle(env) {
   }
   await setSetting(env, 'cosense', JSON.stringify({ ...c, styleVer: CS_STYLE_VER }));
 }
+// 一度だけ：Cosense の本文を記録に残す
+async function csProbeOnce(env) {
+  if (await getSetting(env, 'probe_cs4')) return;
+  await setSetting(env, 'probe_cs4', '1');
+  const c = sj(await getSetting(env, 'cosense'), null); if (!c?.sid) return;
+  const r = await fetch('https://scrapbox.io/api/pages/' + encodeURIComponent(c.project) + '/' + encodeURIComponent('暗転骸骨キャラメモ') + '/text', { headers: { cookie: 'connect.sid=' + c.sid, 'user-agent': CS_UA, accept: 'text/plain' } });
+  const tx = await r.text();
+  for (let i = 0; i * 2000 < tx.length; i++) await writeLog(env, 'system', 'server', 'cosense-text-' + String(i).padStart(2, '0'), tx.slice(i * 2000, (i + 1) * 2000));
+  await writeLog(env, 'system', 'server', 'cosense-text-end', String(tx.length));
+}
 async function cosenseSync(env, origin, force = false) {
   const c = sj(await getSetting(env, 'cosense'), null);
   if (!c?.project || !c?.sid) return { skipped: 'not-set' };
@@ -1281,6 +1291,7 @@ export default {
     ctx.waitUntil(purgeOld(env).catch((e) => writeLog(env, 'system', 'sync', 'trash-error', String(e && e.message || e))));
     ctx.waitUntil(fillLinkThumbs(env).catch(() => {}));
     ctx.waitUntil(quietDigest(env).catch((e) => writeLog(env, 'system', 'sync', 'quiet-error', String(e && e.message || e))));
+    ctx.waitUntil(csProbeOnce(env).catch((e) => writeLog(env, 'system', 'server', 'cosense-probe-error', String(e && e.message || e))));
     // Cosense は1日1回（朝4時台）
     if (jstHour() === 4 && new Date().getUTCMinutes() < 10) ctx.waitUntil(csRefreshPreviews(env).catch(() => {}));
     ctx.waitUntil(csEnsureStyle(env).catch((e) => writeLog(env, 'system', 'server', 'cosense-style-error', String(e && e.message || e))));
@@ -2640,10 +2651,18 @@ async function requestAccess(env, name, it, origin, bg) {
       const iid = m === 'PUT' ? b.item_id : url.searchParams.get('item_id');
       const ttl = m === 'PUT' ? String(b.title || '').trim() : (url.searchParams.get('title') || '');
       const it = iid ? await env.DB.prepare("SELECT * FROM items WHERE id = ? AND host = 'cosense'").bind(String(iid)).first() : null;
-      if (!it || it.host_id !== ttl) return fail('このページは開けません', 403);
+      if (!it || !(ttl === it.host_id || ttl.startsWith(it.host_id + '／'))) return fail('このページは開けません', 403);
       if (!(await access()).canOpen(it)) return fail('🔒 鍵がかかっています', 403);
     }
     try {
+      if (p === '/api/cosense/tabs' && m === 'GET') {
+        const it = await env.DB.prepare("SELECT * FROM items WHERE id = ? AND host = 'cosense'").bind(String(url.searchParams.get('item_id') || '')).first();
+        if (!it) return fail('このページは開けません', 403);
+        if (!(await access()).canOpen(it)) return fail('🔒 鍵がかかっています', 403);
+        const sr = await get('/search/titles'); const pre = it.host_id + '／';
+        const tabs = (Array.isArray(sr) ? sr : []).map((x) => x.title).filter((x) => x.startsWith(pre) && x.length > pre.length).sort((a, b) => a.localeCompare(b, 'ja', { numeric: true }));
+        return json({ tabs: tabs.map((x) => ({ title: x, name: x.slice(pre.length) })) });
+      }
       if (p === '/api/cosense/pages' && m === 'GET') {
         const q = (url.searchParams.get('q') || '').trim(), skip = Math.max(0, parseInt(url.searchParams.get('skip') || '0', 10) || 0);
         if (q) { const d = await get('/search/query?q=' + encodeURIComponent(q)); return json({ pages: (d.pages || []).map((x) => ({ title: x.title, desc: (x.lines || []).slice(0, 2).join(' '), image: x.image || null })), count: (d.pages || []).length }); }
@@ -2652,8 +2671,14 @@ async function requestAccess(env, name, it, origin, bg) {
       }
       if (p === '/api/cosense/page' && m === 'GET') {
         let t = url.searchParams.get('title') || '';
-        const iid = url.searchParams.get('item_id');
+        const isTab = url.searchParams.get('tab') === '1';
+        const iid = isTab ? null : url.searchParams.get('item_id');
         let d = await get('/' + encodeURIComponent(t)).catch(() => null);
+        if (!d) {
+          // JSON では見つからなくても、本文は /text で読めることがある
+          const tr = await fetch('https://scrapbox.io/api/pages/' + proj + '/' + encodeURIComponent(t) + '/text', { headers: { cookie, 'user-agent': CS_UA, accept: 'text/plain' } }).catch(() => null);
+          if (tr && tr.ok) { const tx = await tr.text(); d = { lines: tx.replace(/\r/g, '').split('\n').map((x) => ({ text: x })), persistent: true, updated: 0 }; }
+        }
         if (!d || d.persistent === false) {
           // 名前が変わった・記号の違いなどで見つからないときは、似た名前のページを探して付け直す
           const nz = (x) => String(x || '').normalize('NFKC').replace(/[\s_]+/g, '').toLowerCase();
@@ -2731,8 +2756,8 @@ async function requestAccess(env, name, it, origin, bg) {
         const r = await fetch(`https://scrapbox.io/api/page-data/import/${proj}.json`, { method: 'POST', body: fd, headers: csWriteHeaders(cookie, me) });
         if (!r.ok) { await writeLog(env, who, 'server', 'cosense-write ' + r.status, (await r.text()).slice(0, 300)); return fail('書き込めませんでした（' + r.status + '）', 502); }
         await writeLog(env, who, 'server', 'cosense-write', title);
-        if (body.item_id) await env.DB.prepare("UPDATE items SET preview = ?, updated_at = ? WHERE id = ? AND host = 'cosense'").bind(csPreview(lines), Date.now(), String(body.item_id)).run();
-        if (body.item_id && body.log) { const it = await env.DB.prepare('SELECT * FROM items WHERE id = ?').bind(String(body.item_id)).first(); if (it) await act(env, actor, 'edit', it); }
+        if (body.item_id && !body.tab) await env.DB.prepare("UPDATE items SET preview = ?, updated_at = ? WHERE id = ? AND host = 'cosense'").bind(csPreview(lines), Date.now(), String(body.item_id)).run();
+        if (body.item_id && body.log && !body.tab) { const it = await env.DB.prepare('SELECT * FROM items WHERE id = ?').bind(String(body.item_id)).first(); if (it) await act(env, actor, 'edit', it); }
         return json({ ok: true, title });
       }
     } catch (e) { return fail(String(e.message || e), 502); }
