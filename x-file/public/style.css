@@ -1798,14 +1798,7 @@ html, body { overscroll-behavior-y: none; }
 .viewer-bottom #vOpen { justify-self: start; }
 .viewer-bottom #vCall, .viewer-bottom #vOpen { width: 40px; padding: 0 !important; justify-content: center; }
 .viewer-bottom #vOpen[hidden] { display: none; }
-/* 長押しののぞき見 */
 .card { -webkit-touch-callout: none; }
-.peek { position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.5); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); opacity: 0; transition: opacity .16s ease-out; pointer-events: none; }
-.peek.on { opacity: 1; }
-.peek-card { width: min(88vw, 560px); transform: scale(.92); transition: transform .18s cubic-bezier(.2,.8,.2,1); border-radius: 18px; overflow: hidden; background: #1c1c1e; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
-.peek.on .peek-card { transform: scale(1); }
-.peek-card img { display: block; width: 100%; max-height: 70vh; object-fit: contain; background: #000; }
-.peek-name { padding: 12px 16px; font-size: 14px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 縦型の動画 */
 .vp[data-portrait] { width: min(100%, calc((100dvh - 260px) * 9 / 16)); margin: 0 auto; }
@@ -1815,19 +1808,7 @@ html, body { overscroll-behavior-y: none; }
 /* 真ん中に出す表示 */
 .toast-mid { position: fixed; left: 50%; top: 50%; z-index: 400; padding: 14px 26px; border-radius: 16px; background: rgba(28,28,30,.92); color: #fff; font-size: 16px; font-weight: 600; transform: translate(-50%, -50%) scale(.92); opacity: 0; transition: opacity .18s ease-out, transform .18s ease-out; pointer-events: none; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .toast-mid.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-.peek-ic { display: grid; place-items: center; height: 180px; background: #111; }
-.peek-ic svg { width: 84px; height: 84px; }
-.peek-meta { padding: 0 16px 14px; font-size: 12px; color: #aaa; }
 
-.peek-ic.filled { display: block; height: auto; padding: 12px; }
-.peek-ic.empty { height: 120px; }
-.peek-empty { color: #aaa; font-size: 14px; }
-.peek-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.peek-item { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.peek-item img, .peek-ico { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: #222; display: grid; place-items: center; }
-.peek-ico svg { width: 44%; height: 44%; }
-.peek-item span { font-size: 11px; color: #ddd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.peek-more { padding-top: 8px; font-size: 12px; color: #aaa; text-align: center; }
 
 .doc-tabs { display: flex; gap: 4px; padding: 6px 10px 0; overflow-x: auto; flex: none; scrollbar-width: none; border-bottom: 1px solid var(--line); }
 .doc-tabs::-webkit-scrollbar { display: none; }

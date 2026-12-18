@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.28';
+const VERSION = '0.99.29';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -1431,7 +1431,7 @@ $('#list').addEventListener('contextmenu', (e) => {
 });
 $('#list').addEventListener('click', (e) => {
   const pk = e.target.closest('[data-pick]');
-  if (pk && state.mode !== 'trash' && state.selecting) {
+  if (pk && state.mode !== 'trash') {
     const c = pk.closest('.card[data-id]');
     if (c && !c.classList.contains('locked') && !dragState.suppressClick) { e.stopPropagation(); toggleSel(c.dataset.id); return; }
   }
@@ -1443,7 +1443,7 @@ $('#list').addEventListener('click', (e) => {
   const pc = e.target.closest('.card.pending');
   if (pc) { e.stopPropagation(); pendingMenu(state.pending.find((q) => q.id === pc.dataset.q), e.target.closest('[data-qmore]') || { x: e.clientX, y: e.clientY }); return; }
   if (dragState.suppressClick) { dragState.suppressClick = false; e.stopPropagation(); e.preventDefault(); return; }
-  if (state.selecting && state.mode !== 'trash' && state.mode !== 'albums') {
+  if ((state.selecting || e.metaKey || e.ctrlKey || e.shiftKey) && state.mode !== 'trash' && state.mode !== 'albums') {
     const c = e.target.closest('.card[data-id]'); if (!c || (e.target.closest('[data-more]') && !state.selecting)) return;
     e.stopPropagation(); e.preventDefault();
     toggleSel(c.dataset.id);
@@ -3831,19 +3831,15 @@ function folderIconEditor(x, img, url) {
 // ---------- 複数選択（スマホは長押し・PC は ⌘／Ctrl／Shift ＋クリック） ----------
 state.sel = new Set();
 const selItems = () => { const all = [...state.items, ...state.pinned]; return [...state.sel].map((id) => all.find((i) => i.id === id)).filter(Boolean); };
-// 複数選択は、「選択」ボタンを押したときだけ（ほかの操作では選択にならない）
-function beginSelect() { state.selMode = true; state.sel = new Set(); paintSelect(); }
 function toggleSel(id, on = null) {
-  if (!state.selMode) return;
   const want = on ?? !state.sel.has(id);
   want ? state.sel.add(id) : state.sel.delete(id);
+  state.selecting = state.sel.size > 0;
   haptic(want);
   paintSelect();
 }
-function endSelect() { state.sel = new Set(); state.selMode = false; paintSelect(); }
+function endSelect() { state.sel = new Set(); state.selecting = false; paintSelect(); }
 function paintSelect() {
-  state.selecting = !!state.selMode;
-  { const b = $('#selBtn'); if (b) b.hidden = state.selecting || state.mode === 'trash' || state.mode === 'albums'; }
   document.body.classList.toggle('selecting', !!state.selecting);
   $('#selBar').hidden = !state.selecting;
   $('#list').querySelectorAll('.card[data-id]').forEach((c) => {
@@ -3857,8 +3853,7 @@ function paintSelect() {
   $('#selBar [data-sel="dup"]').hidden = !list.length || list.some((i) => i.type === 'folder');
   $('#selBar [data-sel="album"]').hidden = !list.some((i) => i.type === 'image' || i.type === 'video');
 }
-window.addEventListener('hashchange', () => { if (state.selecting) endSelect(); else paintSelect(); });
-$('#selBtn')?.addEventListener('click', (e) => { e.currentTarget.blur(); beginSelect(); });
+window.addEventListener('hashchange', () => { if (state.selecting) endSelect(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.selecting && $('#sheetWrap').hidden) endSelect(); });
 $('#selCancel').addEventListener('click', (e) => { e.currentTarget.blur(); endSelect(); });
 $('#selBar').addEventListener('click', async (e) => {
@@ -3948,13 +3943,13 @@ const dragState = { suppressClick: false };
     const home = el.closest('#sideHome, [data-bn="home"]'); if (home) return { el: home, id: null };
     return null;
   };
-  const cancel = () => { clearTimeout(timer); timer = null; start = null; hidePeek(); };
+  const cancel = () => { clearTimeout(timer); timer = null; start = null; };
   // 掴んだカードそのものが指についてくる（ホーム画面のアプリを動かすときのように）
   let grab = null;
   const beginDrag = (e) => {
     const id = start.id;
-    const all0 = [...state.items, ...state.pinned];
-    const items = state.selMode && state.sel.has(id) ? selItems() : [all0.find((i) => i.id === id)].filter(Boolean);
+    if (!state.sel.has(id)) { if (!isTouch(e)) { state.sel = new Set(); } toggleSel(id, true); }
+    const items = selItems();
     dragging = { ids: new Set(items.map((i) => i.id)), items, reordered: false };
     dragging.canOrder = items.length === 1 && items[0].type === 'folder' && !state.query && (state.mode === 'folder' || state.mode === 'home' || !state.mode) && !!list.querySelector(`.card.folder[data-id="${CSS.escape(items[0].id)}"]`);
     const src = list.querySelector(`.card[data-id="${CSS.escape(id)}"]`);
@@ -4050,9 +4045,7 @@ const dragState = { suppressClick: false };
         if (!start) return;
         start.armed = true;
         dragState.suppressClick = true; setTimeout(() => { dragState.suppressClick = false; }, 600);
-        const it = state.items.find((x) => x.id === start.id);
-        const src = it && (it.type === 'image' ? (it.image_url || it.thumb_url) : it.thumb_url || null);
-        if (it) showPeek(it, src);   // 開かずに中身を見る（指を離すと閉じる。指を動かすと並べ替え）
+        if (!state.sel.has(start.id)) toggleSel(start.id, true);
         haptic(true);
       }, 420);
     }
@@ -4062,7 +4055,7 @@ const dragState = { suppressClick: false };
     if (!start || e.pointerId !== start.pid) return;
     const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y);
     if (!start.armed) { if (dist > 10) cancel(); return; }   // 長押しの前に動いたらスクロール
-    if (dist > 8) { hidePeek(); beginDrag(e); }
+    if (dist > 8) beginDrag(e);
   });
   window.addEventListener('pointerup', () => { if (dragging) finish(); cancel(); });
   window.addEventListener('pointercancel', () => { if (dragging) finish(); cancel(); });
@@ -4071,41 +4064,6 @@ const dragState = { suppressClick: false };
 })();
 
 
-// ---------- 長押しで、開かずに中身を見る ----------
-let peekEl = null;
-function showPeek(it, src) {
-  hidePeek();
-  const kind = it.type === 'folder' ? 'フォルダ' : it.type === 'video' ? '動画' : it.type === 'image' ? '画像' : it.host === 'audiocom' ? '音源' : it.host === 'cosense' ? 'ドキュメント' : isLink(it) ? 'リンク' : 'ファイル';
-  const meta = `${it.added_by ? esc(it.added_by) + ' · ' : ''}${fmtDate(it.created_at)}`;
-  const body = src ? `<img src="${esc(src)}" alt="" referrerpolicy="no-referrer">` : `<div class="peek-ic">${it.type === 'folder' ? ICON.folder : ICON.file}</div>`;
-  const el = document.createElement('div'); el.className = 'peek';
-  el.innerHTML = `<div class="peek-card">${body}<div class="peek-name">${esc(it.name || '')}</div><div class="peek-meta">${kind} · ${meta}</div></div>`;
-  document.body.appendChild(el); peekEl = el;
-  requestAnimationFrame(() => el.classList.add('on'));
-  if (it.type === 'folder' && !it.locked) peekFolder(it, el);
-}
-// フォルダは、中に何が入っているかを並べる
-const peekCache = new Map();
-async function peekFolder(it, el) {
-  const slot = el.querySelector('.peek-ic'); if (!slot) return;
-  let list = peekCache.get(it.id);
-  if (!list || Date.now() - list.at > 20000) {
-    try { const d = await api('/api/items?parent=' + encodeURIComponent(it.id)); list = { at: Date.now(), items: d.items || [] }; peekCache.set(it.id, list); }
-    catch { return; }
-  }
-  if (peekEl !== el) return;
-  const items = list.items, shown = items.slice(0, 8);
-  if (!items.length) { slot.innerHTML = '<span class="peek-empty">空のフォルダ</span>'; slot.classList.add('empty'); return; }
-  slot.classList.add('filled');
-  slot.innerHTML = `<div class="peek-grid">${shown.map((x) => {
-    const u = x.locked ? '' : (x.thumb_url || (x.type === 'image' ? x.image_url : ''));
-    return `<div class="peek-item">${u ? `<img src="${esc(u)}" alt="" referrerpolicy="no-referrer">` : `<div class="peek-ico">${x.type === 'folder' ? ICON.folder : ICON.file}</div>`}<span>${esc(x.name || '')}</span></div>`;
-  }).join('')}</div>${items.length > shown.length ? `<div class="peek-more">ほか ${items.length - shown.length} 件</div>` : ''}`;
-}
-function hidePeek() {
-  const el = peekEl; if (!el) return; peekEl = null;
-  el.classList.remove('on'); setTimeout(() => el.remove(), 180);
-}
 // ---------- 共有：スマホの共有画面（LINE・メッセージ・メールなど、入っているアプリがずらっと出る） ----------
 // 受け取った人がリンクを押すと、アプリのその場所が開く
 function shareItem(id, name) {
