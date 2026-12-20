@@ -1143,15 +1143,19 @@ async function notifyName(env, name, body, url, origin = 'https://x-file.xfile-d
   await Promise.allSettled(results.map((s) => sendPush(env, s, { title: 'X-FILE', body, tag: 'req-' + Date.now(), url }, origin)));
 }
 // 追加は少し待ってから送る。同じ人が続けて追加していたら、最後の1件から15秒たったところで1つの通知にまとめる
-async function notifyAddBatch(env, who) {
-  const mine = Date.now();
-  await new Promise((r) => setTimeout(r, 15000));
-  const last = (await env.DB.prepare("SELECT MAX(at) AS t FROM activity WHERE action = 'add' AND who_name = ?").bind(who.name).first())?.t || 0;
-  if (last > mine + 500) return;   // あとから追加された分の通知が、まとめて送る
-  const key = 'push_add_' + who.name;
-  const since = Math.max(Number(await getSetting(env, key)) || 0, mine - 30 * 60e3);
-  const { results: acts } = await env.DB.prepare("SELECT item_id FROM activity WHERE action = 'add' AND who_name = ? AND at > ? ORDER BY at DESC LIMIT 300").bind(who.name, since).all();
-  await setSetting(env, key, String(Date.now()));
+// 追加の通知は、20分ごとにまとめて送る（追加した人ごとに1件）。10分おきの定時処理から呼ばれる
+async function addDigest(env) {
+  const now = Date.now(), key = 'push_add_win';
+  const win = Number(await getSetting(env, key)) || now - 20 * 60e3;
+  if (now - win < 19 * 60e3) return;
+  await setSetting(env, key, String(now));
+  const { results: rows } = await env.DB.prepare("SELECT who_name, item_id FROM activity WHERE action = 'add' AND at > ? AND at <= ? ORDER BY at DESC LIMIT 600").bind(win, now).all();
+  const by = new Map();
+  for (const r of rows) { if (!by.has(r.who_name)) by.set(r.who_name, []); by.get(r.who_name).push(r.item_id); }
+  for (const [name, ids] of by) await addDigestFor(env, { name, origin: 'https://x-file.xfile-drive.workers.dev' }, ids);
+}
+async function addDigestFor(env, who, ids) {
+  const acts = ids.map((item_id) => ({ item_id }));
   if (!acts.length) return;
   const items = (await Promise.all([...new Set(acts.map((a) => a.item_id))].map((id) => env.DB.prepare('SELECT * FROM items WHERE id = ?').bind(id).first()))).filter(Boolean);
   if (!items.length) return;
@@ -1172,7 +1176,7 @@ async function notifyAddBatch(env, who) {
   await Promise.allSettled(sends);
 }
 async function notifyAll(env, who, action, item, detail) {
-  if (action === 'add') return notifyAddBatch(env, who);
+  if (action === 'add') return;   // 追加の通知は、20分ごとのまとめ（addDigest）で送る
   let targets;
   if (action === 'react') {
     // リアクションは、その項目を追加した人にだけ
@@ -1457,6 +1461,7 @@ export default {
     ctx.waitUntil(fillLinkThumbs(env).catch(() => {}));
     ctx.waitUntil(quietDigest(env).catch((e) => writeLog(env, 'system', 'sync', 'quiet-error', String(e && e.message || e))));
     ctx.waitUntil(qRemind(env).catch(() => {}));
+    ctx.waitUntil(addDigest(env).catch((e) => writeLog(env, 'system', 'sync', 'add-digest-error', String(e && e.message || e))));
     ctx.waitUntil(csProbeOnce(env).catch((e) => writeLog(env, 'system', 'server', 'cosense-probe-error', String(e && e.message || e))));
     // Cosense は1日1回（朝4時台）
     if (jstHour() === 4 && new Date().getUTCMinutes() < 10) ctx.waitUntil(csRefreshPreviews(env).catch(() => {}));
