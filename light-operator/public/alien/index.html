@@ -772,8 +772,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.53';
-const BUILT_AT = 1797731365000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.54';
+const BUILT_AT = 1797732318000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1145,7 +1145,9 @@ function load(){
   if(!lists.length) lists = sampleLists();
   migrateSurfaces();
   if(!Array.isArray(settings.outputs)||!settings.outputs.length) settings.outputs=[{name:'ディスプレイ 1'}];
-  if(!Array.isArray(settings.cameras)) settings.cameras=[{id:'cam1',name:'Camera 1（客席センター）',type:'sim',online:true,res:'1920x1080'},{id:'cam2',name:'Camera 2（下手袖）',type:'sim',online:true,res:'1280x720'}];
+  if(!Array.isArray(settings.cameras)) settings.cameras=[];
+  // 最初から入っていた見本のカメラ（実在しない）は消す
+  settings.cameras=settings.cameras.filter(x=>!(x.type==='sim' && ((x.id==='cam1'&&/^Camera 1（客席センター）$/.test(x.name))||(x.id==='cam2'&&/^Camera 2（下手袖）$/.test(x.name)))));
   fixIds();
   if(!lists.some(l=>l.id===activeId)) activeId=lists[0].id; cues=curList().cues;
   const gl = lists.find(l=>l.id===goListId && l.type==='list') || lists.find(l=>l.type==='list'); goListId = gl ? gl.id : null;
@@ -1793,6 +1795,8 @@ function boostSdp(sdp){ const L=sdp.split('\r\n'); const out=[]; let vid=false; 
 function phoneRename(cam, nm){ cam.phoneNm=nm; if(cam.name===nm) return; log(`スマホカメラの名前: ${cam.name} → ${nm}`); cam.name=nm; setDirty(true); save(); renderCams(); render(); }
 // ---- 予備カメラ：カメラごとに「切れたらこのカメラ」を決めておく。映している最中に切れたら自動で予備へ（そのキューが終わるまで予備のまま） ----
 function camBackup(cam){ return cam && cam.backup ? (settings.cameras||[]).find(x=>x.id===cam.backup && x.id!==cam.id) : null; }
+// 選べるカメラ：いまつながっているものと、このキューで使っているものだけ（いないカメラは並べない）
+function camChoices(c){ return (settings.cameras||[]).filter(x=>x.id===(c&&c.camDevice) || (x.type==='phone' ? !!x.online : x.online!==false)); }
 function camAlive(cam){ if(!cam) return false; if(cam.type==='sim') return cam.online!==false; if(cam.type==='phone'){ const pc=phonePc.get(cam.phoneId); return !!(cam.online && pc && pc.connectionState==='connected' && Date.now()-(pc._rx||0)<2000); } const st=camStreams.get(cam.id); return !!(st && st.active) || cam.online!==false; }
 function camCut(cam){ return !!cam && cam.type==='phone' && !camAlive(cam); }
 let camCutKey='';
@@ -3048,7 +3052,7 @@ function tabBody(c, tab){
     if(c.type==='mic'){ if(!micDevs.length) setTimeout(scanMics,0); const cd=c.micDevice;
       inH=field('音声入力', `<select class="sel2" data-k="micDevice" style="flex:1;min-width:0"><option value="">既定のマイク</option>${micDevs.map(x=>`<option value="${esc(x.id)}"${x.id===cd?' selected':''}>${esc(x.name)}</option>`).join('')}${cd&&!micDevs.some(x=>x.id===cd)?`<option value="${esc(cd)}" selected>✕ 未接続</option>`:''}</select>`);
       outH=au+field('', chk('micRelay', c.micRelay!==false, '中継')+'<span style="width:14px"></span>'+(APP?chk('micRec', !!c.micRec, '録音'):'')); }
-    else if(c.type==='camera'){ const cams=settings.cameras||[], cam=camOf(c);
+    else if(c.type==='camera'){ const cams=camChoices(c), cam=camOf(c);
       inH=field('映像入力', `<select class="sel2" data-k="camDevice" style="flex:1;min-width:0"><option value="">（選択）</option>${cams.map(x=>`<option value="${x.id}"${x.id===c.camDevice?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`+(cam?`<span class="small" style="margin-left:10px;color:${cam.online?'#3ec36b':'var(--err)'}">${cam.online?'● 接続中':'✕ 未接続'}</span>`:''))+(cam?ro('映像形式',`${CAM_TYPES[cam.type]||cam.type} ・ ${cam.res}`):'');
       outH=voV; }
     else if(c.type==='text'){ inH=ro('テキスト',(c.text||'').split('\n')[0]); outH=voV; }
@@ -3092,7 +3096,7 @@ function tabBody(c, tab){
     </div></div>`;
   }
   if(tab==='Camera'){
-    const cams=settings.cameras||[], cam=camOf(c);
+    const cams=camChoices(c), cam=camOf(c);
     return `<div class="grid2"><div>
       ${field('カメラ', `<select class="sel2" data-k="camDevice"><option value="">（選択）</option>${cams.map(x=>`<option value="${x.id}"${x.id===c.camDevice?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`
         + (cam ? `<span class="small" style="color:${cam.online?'#3ec36b':'var(--err)'}">${cam.online?'● 接続中':'✕ 未接続'}</span>` : ''))}
@@ -4002,7 +4006,7 @@ $('toolbar').addEventListener('click', e=>{
   const POS=b._pos||null; b._pos=null;
   if(type==='group' && !isCart() && (multi.size || (selected && find(selected)))){ groupSelection(); return; }
   snapshot();
-  const c = mk({type, number: ['memo','wait'].includes(type)?'':nextNumber(), duration:DEFAULT_DUR[type]||0, children: type==='group'?[]:null, text: type==='text'?'テキスト':'', camDevice: type==='camera' ? ((settings.cameras||[])[0]?.id||'') : ''});
+  const c = mk({type, number: ['memo','wait'].includes(type)?'':nextNumber(), duration:DEFAULT_DUR[type]||0, children: type==='group'?[]:null, text: type==='text'?'テキスト':'', camDevice: type==='camera' ? (camChoices(null)[0]?.id||'') : ''});  /* 新しいカメラキューは、いまつながっているカメラから */
   let sc = selected && find(selected); if(type==='fade' && sc && !(multi.size>1)) sc=fadeTargetFor(sc);
   if(HAS_TARGET_CUE.has(type) && sc && sc.id!==c.id){
     if(!sc.number){ sc.number=nextNumber(); c.number=nextNumber(); }
@@ -4674,7 +4678,7 @@ let beaconK='', beaconT=0;
 function macBeacon(force){ if(!SRV) return; const ips=(SRV.lan||[]).map(u=>(u.match(/\/\/([\d.]+):/)||[])[1]).filter(Boolean);
   const cp=+(((SRV.cam&&SRV.cam.https)||'').match(/:(\d+)\//)||[])[1]||8800, hp=+SRV.port||8788, k=JSON.stringify([ips,cp,hp]);
   if(!force && k===beaconK && Date.now()-beaconT<55000) return; beaconK=k; beaconT=Date.now(); if(!ips.length) return;
-  fetch(GO_HOST+'/api/mac',{method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:MAC_ID, name:(SRV.cam&&SRV.cam.https||'').replace(/^https:\/\/|:.*$/g,''), ips, cp, hp}), cache:'no-store'}).catch(()=>{}); }
+  fetch(GO_HOST+'/api/mac',{method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:MAC_ID, name:(SRV.cam&&SRV.cam.https||'').replace(/^https:\/\/|:.*$/g,''), ips, cp, hp}), cache:'no-store'}).then(r=>{ if(!r.ok) beaconK=''; }).catch(()=>{ beaconK=''; }); }  /* 届かなかったら次の確認（4秒後）でもう一度 */
 // クラウドの受付：スマホは「Alien Lab カメラ」（クラウドのページ）から、ここ経由で Mac に申し込む。映像はスマホと Mac が同じ Wi-Fi で直接やりとり
 let goWs=null;
 // スマホ操作の中継：クラウド経由で来た問い合わせを、この Mac の受付（127.0.0.1）にそのまま聞いて返す（どのネットにいても、QR はいつも同じ）
@@ -4711,14 +4715,19 @@ async function rmOffer(o, reply){
     await new Promise(res=>{ if(pc.iceGatheringState==='complete') return res(); const t=setTimeout(res,1500); pc.addEventListener('icegatheringstatechange',()=>{ if(pc.iceGatheringState==='complete'){ clearTimeout(t); res(); } }); });
     reply(pc.localDescription.sdp);
   }catch(e){ reply(null); } }
-function goConnect(){ if(!APP || !APP.remote || goWs) return; let ws; try{ ws=new WebSocket(GO_HOST.replace(/^http/,'ws')+'/api/ws?mac='+encodeURIComponent(MAC_ID)); }catch(e){ setTimeout(goConnect, 5000); return; } goWs=ws;
-  ws.onmessage=e=>{ if(e.data==='pong') return; let j; try{ j=JSON.parse(e.data); }catch(_){ return; }
+let goPong=0;
+// ネットが切り替わったら（別の Wi-Fi に移って戻ってきた等）、クラウドとのつながりをすぐ張り直す
+function goKick(){ const w=goWs; goWs=null; try{ w&&w.close(); }catch(_){} goConnect(); }
+function goConnect(){ if(!APP || !APP.remote || goWs) return; let ws; try{ ws=new WebSocket(GO_HOST.replace(/^http/,'ws')+'/api/ws?mac='+encodeURIComponent(MAC_ID)); }catch(e){ setTimeout(goConnect, 5000); return; } goWs=ws; ws._t=Date.now();
+  ws.onopen=()=>{ goPong=Date.now(); macBeacon(true); };
+  ws.onmessage=e=>{ goPong=Date.now(); if(e.data==='pong') return; let j; try{ j=JSON.parse(e.data); }catch(_){ return; }
     if(j.t==='req' && j.rid && /^\/alien\/api\/[\w-]+(\?|$)/.test(j.p||'')) { relayReq(ws, j); return; }
     if(j.t==='offer' && j.rid && /^rm:/.test(j.id||'')){ rmOffer(j, sdp=>{ try{ ws.send(JSON.stringify({t:'answer', rid:j.rid, sdp})); }catch(_){} }); return; }
     if(j.t==='offer' && j.rid) camOfferCore({id:String(j.id||'').slice(0,60), nm:String(j.nm||'').slice(0,30), sdp:String(j.sdp||''), ip:''}, sdp=>{ try{ ws.send(JSON.stringify({t:'answer', rid:j.rid, sdp})); }catch(_){} }); };
-  ws.onclose=()=>{ if(goWs===ws){ goWs=null; setTimeout(goConnect, 3000); } };
+  ws.onclose=()=>{ if(goWs===ws){ goWs=null; setTimeout(goConnect, 1500); } };
   ws.onerror=()=>{ try{ ws.close(); }catch(_){} }; }
-setInterval(()=>{ try{ if(goWs && goWs.readyState===1) goWs.send('ping'); else if(!goWs) goConnect(); }catch(e){} }, 25000);
+setInterval(()=>{ try{ if(goWs && goWs.readyState===1){ if(Date.now()-goPong>25000){ goKick(); return; } goWs.send('ping'); } else if(goWs && goWs.readyState===0 && Date.now()-(goWs._t||0)>15000) goKick(); else if(!goWs) goConnect(); }catch(e){} }, 8000);
+addEventListener('online', ()=>{ try{ goKick(); macBeacon(true); }catch(e){} });
 const camGoURL=()=>GO_HOST+'/c?m='+MAC_ID, remoteGoURL=()=>GO_HOST+'/r/'+MAC_ID;
 const camQR=()=>(SRV&&SRV.offline) ? camURL() : camGoURL();
 const camURL=()=>{ const c=SRV&&SRV.cam; if(!c) return ''; return (c.lan&&c.lan.find(u=>/\/\/(10|192\.168|172)\./.test(u)))||c.url; };
@@ -4832,7 +4841,7 @@ function renderRemote(){
 }
 $('btnRemote').addEventListener('click', e=>{ e.currentTarget.blur(); renderRemote(); openModal('mRemote'); });
 if(SRV){ setInterval(rmPump, 250); rmCmdLoop(); }
-else if(APP){ const tryInfo=()=>APP.remote.info().then(sv=>{ if(!sv){ setTimeout(tryInfo,10000); return; } SRV=sv; macBeacon(); setInterval(macBeacon, 60000); goConnect(); setInterval(rmPump, 250); setInterval(()=>APP.remote.info().then(n=>{ if(!n) return; const k=JSON.stringify([SRV.lan,SRV.offline]); SRV=n; macBeacon(); if(k!==JSON.stringify([n.lan,n.offline]) && !$('mRemote').classList.contains('hide')) renderRemote(); }).catch(()=>{}), 4000); APP.remote.onCmd(m=>{ try{ rmExec(m); }catch(e){ log('スマホ操作エラー: '+e.message); } }); }).catch(()=>setTimeout(tryInfo,10000)); tryInfo(); }
+else if(APP){ const tryInfo=()=>APP.remote.info().then(sv=>{ if(!sv){ setTimeout(tryInfo,10000); return; } SRV=sv; macBeacon(); setInterval(macBeacon, 60000); goConnect(); setInterval(rmPump, 250); setInterval(()=>APP.remote.info().then(n=>{ if(!n) return; const k=JSON.stringify([SRV.lan,SRV.offline]); SRV=n; if(k!==JSON.stringify([n.lan,n.offline])){ log('ネットの切り替わりを検出 → つなぎ直し'); goKick(); } macBeacon(); if(k!==JSON.stringify([n.lan,n.offline]) && !$('mRemote').classList.contains('hide')) renderRemote(); }).catch(()=>{}), 4000); APP.remote.onCmd(m=>{ try{ rmExec(m); }catch(e){ log('スマホ操作エラー: '+e.message); } }); }).catch(()=>setTimeout(tryInfo,10000)); tryInfo(); }
 
 document.querySelector('#mSettings .qside').addEventListener('click', e=>{ const b=e.target.closest('[data-spage]'); if(!b) return; b.blur();
   document.querySelectorAll('#mSettings .sside').forEach(x=>x.classList.toggle('on', x===b)); document.querySelectorAll('#mSettings .spage').forEach(x=>x.classList.toggle('hide', x.dataset.page!==b.dataset.spage)); });
