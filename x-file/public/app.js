@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.40';
+const VERSION = '0.99.41';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -403,7 +403,7 @@ async function load(quiet = false) {
   // 前に見たフォルダは、まず覚えている中身をすぐ出して、そのあと最新に入れ替える（読み込みを待たせない）
   let shown = false;
   if (!quiet && key && key.startsWith('items:') && state.mode === 'folder') { const c = store.get(key); if (c && Array.isArray(c.items)) { state.items = c.items; state.path = c.path || []; state.space = c.space || null; state.project = c.project || null; render(); shown = true; } }
-  if (!quiet && !shown) list.innerHTML = Array.from({ length: 6 }, () => '<div class="skeleton"></div>').join('');
+  if (!quiet && !shown) { list._keep = false; list.innerHTML = Array.from({ length: 6 }, () => '<div class="skeleton"></div>').join(''); }
   try {
     if (state.mode === 'bookmarks' && !state.query) {
       const d = await api('/api/bookmarks'); if (stale()) return;
@@ -493,6 +493,20 @@ function renderSide() {
 
 let penWritten = null, albumsSig = '';   // アルバムの一覧を出たら忘れる（開くたびに書く）
 const PENCIL = '<svg viewBox="0 0 24 24"><path d="M3 21l1.2-4.6L16.6 4a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L7.6 19.8z" fill="#f4c542" stroke="#3a2a10" stroke-width="1.2" stroke-linejoin="round"/><path d="M3 21l1.2-4.6 3.4 3.4z" fill="#e9d3a8" stroke="#3a2a10" stroke-width="1.2" stroke-linejoin="round"/><path d="M3 21l.5-1.9 1.4 1.4z" fill="#333"/><path d="M15.2 5.4l3.4 3.4" stroke="#3a2a10" stroke-width="1.2"/></svg>';
+// 一覧の描き直し：中身が同じカードはそのまま残す（サムネが一瞬消えて、チカチカするのを防ぐ）
+function setListHtml(list, html) {
+  const old = new Map();
+  if (list._keep) for (const n of list.children) if (n.dataset && n.dataset.id && n._h) old.set(n.dataset.id, n);
+  const t = document.createElement('template'); t.innerHTML = html;
+  const out = [];
+  for (const n of [...t.content.children]) {
+    const id = n.dataset && n.dataset.id, h = n.outerHTML, o = id && old.get(id);
+    if (o && o._h === h) { out.push(o); continue; }
+    n._h = h; out.push(n);
+  }
+  list._keep = true;
+  list.replaceChildren(...out);
+}
 function render() {
   { const fb = $('#fNotes'); if (fb && (!state.parent || state.mode !== 'folder' || state.query || fb.dataset.id !== state.parent)) fb.remove(); }
   if (state.mode !== 'albums' || state.query) { penWritten = null; albumsSig = ''; }
@@ -566,7 +580,7 @@ function render() {
     return;
   }
   list.classList.remove('lal');
-  list.innerHTML = html;
+  setListHtml(list, html);
   paintHere();
   paintSelect();
   fitNames();
