@@ -2830,9 +2830,12 @@ async function requestAccess(env, name, it, origin, bg) {
   const mm = p.match(/^\/api\/folders\/([\w-]+)\/memo(\/comments)?$/), cd = p.match(/^\/api\/folder-comments\/([\w-]+)$/);
   if ((mm && (m === 'GET' || m === 'PUT' || (mm[2] && m === 'POST'))) || (cd && (m === 'DELETE' || m === 'PUT'))) {
     const ac = await access();
-    await env.DB.prepare('CREATE TABLE IF NOT EXISTS folder_memos (item_id TEXT PRIMARY KEY, body TEXT, by_name TEXT, at INTEGER)').run();
-    await env.DB.prepare('CREATE TABLE IF NOT EXISTS folder_replies (id TEXT PRIMARY KEY, item_id TEXT, parent_id TEXT, at INTEGER, who_id TEXT, who_name TEXT, body TEXT)').run();
-    if (!globalThis.__fre) { globalThis.__fre = 1; await env.DB.prepare('ALTER TABLE folder_replies ADD COLUMN edited_at INTEGER').run().catch(() => {}); }
+    if (!globalThis.__fre) {
+      await env.DB.prepare('CREATE TABLE IF NOT EXISTS folder_memos (item_id TEXT PRIMARY KEY, body TEXT, by_name TEXT, at INTEGER)').run();
+      await env.DB.prepare('CREATE TABLE IF NOT EXISTS folder_replies (id TEXT PRIMARY KEY, item_id TEXT, parent_id TEXT, at INTEGER, who_id TEXT, who_name TEXT, body TEXT)').run();
+      await env.DB.prepare('ALTER TABLE folder_replies ADD COLUMN edited_at INTEGER').run().catch(() => {});
+      globalThis.__fre = 1;
+    }
     if (cd) {
       const c = await env.DB.prepare('SELECT * FROM folder_replies WHERE id = ?').bind(cd[1]).first();
       if (!c) return fail('見つかりません', 404);

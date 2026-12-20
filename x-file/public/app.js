@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.39';
+const VERSION = '0.99.40';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -395,7 +395,9 @@ async function route() {
   await load();
 }
 
+let loadSeq = 0;
 async function load(quiet = false) {
+  const seq = ++loadSeq, stale = () => seq !== loadSeq;   // 遅れて届いた前の画面の答えで、今の画面を上書きしない
   const list = $('#list');
   const key = state.query ? null : state.mode === 'albums' ? 'albums' : state.mode === 'album' ? 'album:' + state.albumId : 'items:' + (state.parent || 'root');
   // 前に見たフォルダは、まず覚えている中身をすぐ出して、そのあと最新に入れ替える（読み込みを待たせない）
@@ -404,41 +406,42 @@ async function load(quiet = false) {
   if (!quiet && !shown) list.innerHTML = Array.from({ length: 6 }, () => '<div class="skeleton"></div>').join('');
   try {
     if (state.mode === 'bookmarks' && !state.query) {
-      const d = await api('/api/bookmarks');
+      const d = await api('/api/bookmarks'); if (stale()) return;
       state.items = d.items; state.path = []; state.bms = new Set(d.items.map((i) => i.id)); store.set('bms', [...state.bms]);
       store.set('bookmarks', d.items);
       render(); return;
     }
     if (state.mode === 'recent' && !state.query) {
-      const d = await api('/api/recent');
+      const d = await api('/api/recent'); if (stale()) return;
       state.items = d.items; state.path = []; store.set('recent', d.items);
       render(); return;
     }
     if (state.mode === 'trash' && !state.query) {
-      const d = await api('/api/trash');
+      const d = await api('/api/trash'); if (stale()) return;
       state.items = d.items; state.path = []; state.trashDays = d.days;
       render(); return;
     }
     if (state.mode === 'albums' && !state.query) {
-      state.albums = (await api('/api/albums')).albums; store.set(key, state.albums);
+      const al = (await api('/api/albums')).albums; store.set(key, al); if (stale()) return; state.albums = al;
       renderAlbums(); return;
     }
     if (state.mode === 'album' && !state.query) {
-      const d = await api('/api/albums/' + state.albumId);
+      const d = await api('/api/albums/' + state.albumId); if (stale()) return;
       state.album = d.album; state.items = d.items; state.path = [];
       store.set(key, { album: d.album, items: d.items });
       render(); return;
     }
     if (state.query) {
-      const data = await api('/api/search?q=' + encodeURIComponent(state.query));
+      const data = await api('/api/search?q=' + encodeURIComponent(state.query)); if (stale()) return;
       state.items = data.items;
     } else {
-      const data = await api('/api/items?parent=' + (state.parent || 'root'));
+      const data = await api('/api/items?parent=' + (state.parent || 'root')); if (stale()) { store.set(key, { items: data.items, path: data.path, space: data.space || null, project: data.project || null }); return; }
       state.items = data.items; state.path = data.path; state.space = data.space || null; state.project = data.project || null;
       store.set(key, { items: data.items, path: data.path, space: state.space, project: state.project });
     }
     render(); paintFolderNotes();
   } catch (e) {
+    if (stale()) return;
     if (e.offline) {
       // オフライン：前に見た内容をそのまま出す
       const c = key && store.get(key);
@@ -491,7 +494,7 @@ function renderSide() {
 let penWritten = null, albumsSig = '';   // アルバムの一覧を出たら忘れる（開くたびに書く）
 const PENCIL = '<svg viewBox="0 0 24 24"><path d="M3 21l1.2-4.6L16.6 4a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L7.6 19.8z" fill="#f4c542" stroke="#3a2a10" stroke-width="1.2" stroke-linejoin="round"/><path d="M3 21l1.2-4.6 3.4 3.4z" fill="#e9d3a8" stroke="#3a2a10" stroke-width="1.2" stroke-linejoin="round"/><path d="M3 21l.5-1.9 1.4 1.4z" fill="#333"/><path d="M15.2 5.4l3.4 3.4" stroke="#3a2a10" stroke-width="1.2"/></svg>';
 function render() {
-  if (!state.parent || state.mode !== 'folder' || state.query) $('#fNotes')?.remove();
+  { const fb = $('#fNotes'); if (fb && (!state.parent || state.mode !== 'folder' || state.query || fb.dataset.id !== state.parent)) fb.remove(); }
   if (state.mode !== 'albums' || state.query) { penWritten = null; albumsSig = ''; }
   // アルバムの一覧を開いているときは、アルバムの一覧を描き直す（ほかの画面に変わらないように）
   if (state.mode === 'albums' && !state.query) { renderAlbums(); return; }
@@ -5984,6 +5987,7 @@ async function paintFolderNotes() {
   const seq = ++fnSeq, id = state.parent;
   let box = $('#fNotes');
   if (!id || state.mode !== 'folder' || state.query) { if (box) box.remove(); return; }
+  if (box && box.dataset.id !== id) { box.remove(); box = null; }
   if (box && box.dataset.id === id && (fnDirty === id || box._busy)) return;   // 書いている途中は、上書きしない
   let d;
   try { d = await api('/api/folders/' + id + '/memo'); } catch { return; }
