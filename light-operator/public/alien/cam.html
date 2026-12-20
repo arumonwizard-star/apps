@@ -138,6 +138,8 @@ const CAMMODE = location.protocol==='https:' || location.hostname==='localhost';
 async function connect(){
   if(busy || flipping || LOCAL || !CAMMODE) return; busy=true; clearTimeout(retryT); setDot('wait');
   try{
+    // ネットがないときは、カメラを開く前に Mac へ直接つなぐ（先に開くと、直接つないだ画面でもう一度カメラの許可を聞かれるため）
+    if(CLOUD && (!stream || !stream.active)){ let up=navigator.onLine!==false; if(up){ try{ const r=await tfL('/api/find?id='+encodeURIComponent(MAC||''),3000); up=r.ok; }catch(e){ up=false; } } if(!up && await localTry()) return; }
     if(!stream || !stream.active) await openCam();
     if(pc){ try{ pc.close(); }catch(e){} }
     const p=pc=new RTCPeerConnection({iceServers:[]});

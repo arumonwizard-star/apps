@@ -773,8 +773,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.65';
-const BUILT_AT = 1797744381000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.66';
+const BUILT_AT = 1797744670000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1139,6 +1139,8 @@ function msFieldMixed(X,c,el){ const k=el.dataset.k, mk=el.dataset.mk;
 function msTabMixed(X,c,t){ try{ const h=tabBody(c,t); for(const k of X.tops){ if((k==='vfx'||k==='afx')){ if(t==='Effects') return true; continue; } if(k==='map'){ if(t==='Geometry') return true; continue; } if(h.includes('"'+k+'"')) return true; } }catch(e){} return false; }
 function save(){ try{ msPropagate(); }catch(e){ console.error(e); } clearTimeout(saveT); saveT=setTimeout(()=>{ try{ const l=curList(); if(l){ l.selected=selected; if(l.type==='list') l.playhead=playhead; } localStorage.setItem(KEY, JSON.stringify({lists,activeId,goListId,settings})); }catch(e){} }, 300); }
 function migrateSurfaces(){ walkAll(x=>{ if(x.type==='group' && x.name==='グループ') x.name=''; if(x.flat) x.flat=false; }); if(!settings.surfaces) settings.surfaces={}; for(const [n,v] of Object.entries(settings.surfaces)){ if(v && !v.map){ walkAll(x=>{ if(x.surface===n){ x.map=Object.assign(defMap(), cloneMap(v)); x.surface=''; } }); delete settings.surfaces[n]; } } }
+// 最初から入っていた見本のカメラ（実在しない）は消す。保存してあるプロジェクトを開いたときも
+function dropSampleCams(){ if(!Array.isArray(settings.cameras)) return; settings.cameras=settings.cameras.filter(x=>!(x.type==='sim' && /^Camera [12]（(客席センター|下手袖)）$/.test(String(x.name||'').trim()))); }
 function load(){
   try{ const s = APP ? null : JSON.parse(localStorage.getItem(KEY)||'null');
     if(s && Array.isArray(s.lists)){ lists = s.lists.map(l=>({...l, cues:l.cues.map(mk)})); activeId=s.activeId; goListId=s.goListId; Object.assign(settings, s.settings||{}); }
@@ -1148,7 +1150,7 @@ function load(){
   if(!Array.isArray(settings.outputs)||!settings.outputs.length) settings.outputs=[{name:'ディスプレイ 1'}];
   if(!Array.isArray(settings.cameras)) settings.cameras=[];
   // 最初から入っていた見本のカメラ（実在しない）は消す
-  settings.cameras=settings.cameras.filter(x=>!(x.type==='sim' && ((x.id==='cam1'&&/^Camera 1（客席センター）$/.test(x.name))||(x.id==='cam2'&&/^Camera 2（下手袖）$/.test(x.name)))));
+  dropSampleCams();
   fixIds();
   if(!lists.some(l=>l.id===activeId)) activeId=lists[0].id; cues=curList().cues;
   const gl = lists.find(l=>l.id===goListId && l.type==='list') || lists.find(l=>l.type==='list'); goListId = gl ? gl.id : null;
@@ -3903,7 +3905,7 @@ function openProjectText(text, fname){
   const gl = lists.find(l=>l.id===d.goListId && l.type==='list') || lists.find(l=>l.type==='list'); goListId = gl?gl.id:null;
   playhead = gl ? (gl.playhead && find(gl.playhead) ? gl.playhead : gl.cues[0]?.id||null) : null;
   selected = curList().selected && find(curList().selected) ? curList().selected : (curList().type==='list'?playhead:null);
-  if(!Array.isArray(settings.outputs)||!settings.outputs.length) settings.outputs=[{name:'ディスプレイ 1'}]; ensureOutputs();
+  if(!Array.isArray(settings.outputs)||!settings.outputs.length) settings.outputs=[{name:'ディスプレイ 1'}]; ensureOutputs(); dropSampleCams();
   buildPhones(); lastSec=-1; setDirty(false); render();
   let miss=0; walkAll(c=>{ if(problem(c) && (c.type==='audio'||c.type==='video') && c.file) miss++; });
   log(`開く: ${fname}（${lists.length}リスト・${allCount()}Cue・見つからない素材 ${miss}件）`);
