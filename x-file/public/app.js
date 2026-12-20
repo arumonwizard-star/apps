@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.35';
+const VERSION = '0.99.36';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -2729,7 +2729,7 @@ function addMenu(at = null) {
     <button class="menu-item" data-a="content"><span class="ic">${ICON.upload}</span><span>コンテンツを追加</span></button>
     <button class="menu-item" data-a="link"><span class="ic file">${ICON.link}</span><span>リンクを追加</span></button>
     ${state.mode === 'album' ? '' : `<button class="menu-item" data-a="folder"><span class="ic folder">${ICON.folder.replace('type-ic folder', '').replace('<path', '<path fill="currentColor" stroke="none"')}</span><span>${isTopProject() ? 'プロジェクトを作成' : 'フォルダを作成'}</span></button>`}
-    ${state.mode === 'folder' && state.parent && !$('#fNotes') ? `<button class="menu-item" data-a="memo"><span class="ic">${ICON.edit}</span><span>メモ</span></button>` : ''}
+    ${state.mode === 'folder' && state.parent && !$('#fNotes') ? `<button class="menu-item" data-a="memo"><span class="ic">${ICON.edit}</span><span>付箋</span></button>` : ''}
     <button class="menu-item" data-a="csdoc"><span class="ic cs-ic">${ICON.doc}</span><span>Cosense ドキュメント</span></button>
     <button class="menu-item" data-a="gdoc"><span class="ic gapp gdoc"><i></i></span><span>ドキュメント</span></button>
     <button class="menu-item" data-a="gsheet"><span class="ic gapp gsheet"><i></i></span><span>スプレッドシート</span></button>
@@ -4275,7 +4275,7 @@ function itemMenu(it, fromViewer = false, anchor = null) {
     ${it.type !== 'folder' && !isLink(it) && it.host !== 'cosense' ? `<button class="menu-item" data-a="download"><span class="ic">${ICON.download}</span><span>ダウンロード</span></button>` : ''}
     ${it.host === 'audiocom' ? `<button class="menu-item" data-a="open"><span class="ic">${ICON.ext}</span><span>元のファイル</span></button>` : ''}
     ${it.type === 'file' && it.host !== 'audiocom' ? `<button class="menu-item" data-a="open"><span class="ic">${isLink(it) ? ICON.ext : ICON.drive}</span><span>${isLink(it) ? '表示' : it.host === 'cosense' ? 'Cosense で表示' : 'ドライブで表示'}</span></button>` : ''}
-    ${it.type === 'folder' ? `<button class="menu-item" data-a="memo"><span class="ic">${ICON.edit}</span><span>メモ</span></button><button class="menu-item" data-a="comments"><span class="ic">${ICON.comment || ICON.info}</span><span>コメント</span></button>` : ''}
+    ${it.type === 'folder' ? `<button class="menu-item" data-a="memo"><span class="ic">${ICON.edit}</span><span>付箋</span></button>` : ''}
     <button class="menu-item" data-a="pin"><span class="ic">${ICON.pin}</span><span>${it.pinned_at ? 'ピン留めを解除' : 'ピン留め'}</span></button>
     <button class="menu-item" data-a="share"><span class="ic">${ICON.share}</span><span>共有</span></button>
     <button class="menu-item" data-a="notify"><span class="ic">${ICON.bell || ICON.share}</span><span>通知を送る</span></button>
@@ -5961,34 +5961,60 @@ async function qPoll() {
 }
 setTimeout(qPoll, 4000); setInterval(qPoll, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) qPoll(); });
-// フォルダのメモ欄：開いたとき上に出る。見られる人なら、だれでも書き換えられる
+// フォルダの付箋：開いたとき上に出る。見られる人なら、だれでも書き換えられて、コメントと返信もつけられる
 let fnSeq = 0, fnTimer = 0, fnDirty = null, fnOpen = null;   // fnOpen：メモを書き始めるために開いたフォルダ
 async function fnSave(id, body, box) {
   const st = box.querySelector('.fm-st'); st.textContent = '保存中';
   try { const r = await api('/api/folders/' + id + '/memo', { method: 'PUT', json: { body } }); if (fnDirty === id && box.querySelector('textarea').value === body) fnDirty = null; st.textContent = '保存済み'; box.querySelector('.fm-by').textContent = r.by ? r.by + ' · ' + new Date(r.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) : ''; }
   catch (e) { st.textContent = '保存できません'; toast(e.message, 4000); }
 }
+// 付箋に付いたコメントと、その返信
+function fnThread(box, d) {
+  const el = box.querySelector('.fm-th'), dt = (t) => new Date(t).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) + ' ' + new Date(t).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+  const isAdmin = state.role === 'admin', cs = d.comments || [], tops = cs.filter((c) => !c.parent_id);
+  const one = (c, reply) => `<div class="fm-c${reply ? ' re' : ''}" data-id="${esc(c.id)}"><div class="fm-cw">${avatarHtml(c.who_name || '', 'xs')}<b>${esc(c.who_name || '名前なし')}</b><span>${dt(c.at)}</span></div><div class="fm-cb">${esc(c.body)}</div><div class="fm-ca">${reply ? '' : '<button type="button" class="fm-re">返信</button>'}${(c.who_id === state.config?.uid || c.who_name === state.name || isAdmin) ? '<button type="button" class="fm-del">削除</button>' : ''}</div></div>`;
+  el.innerHTML = tops.map((c) => one(c, false) + cs.filter((r) => r.parent_id === c.id).map((r) => one(r, true)).join('')).join('');
+  box._comments = cs;
+}
 async function paintFolderNotes() {
   const seq = ++fnSeq, id = state.parent;
   let box = $('#fNotes');
   if (!id || state.mode !== 'folder' || state.query) { if (box) box.remove(); return; }
-  if (box && box.dataset.id === id && fnDirty === id) return;   // 書いている途中は、上書きしない
+  if (box && box.dataset.id === id && (fnDirty === id || box._busy)) return;   // 書いている途中は、上書きしない
   let d;
   try { d = await api('/api/folders/' + id + '/memo'); } catch { return; }
   if (seq !== fnSeq || state.parent !== id) return;
-  // メモを書いたフォルダにだけ、欄を出す（書き始めるときは、メニューの「メモ」から）
-  if (!d.body && fnOpen !== id && fnDirty !== id) { if (box) box.remove(); return; }
+  // 付箋を書いたフォルダにだけ、欄を出す（書き始めるときは、メニューの「付箋」から）
+  if (!d.body && !(d.comments || []).length && fnOpen !== id && fnDirty !== id) { if (box) box.remove(); return; }
   if (!box || box.dataset.id !== id) {
     if (box) box.remove();
     box = document.createElement('div'); box.id = 'fNotes'; box.dataset.id = id;
-    box.innerHTML = '<div class="fm-h"><b>メモ</b><span class="fm-by"></span><span class="fm-st"></span></div><textarea rows="1" maxlength="5000" placeholder="メモ"></textarea>';
+    box.innerHTML = '<div class="fm-h"><b>付箋</b><span class="fm-by"></span><span class="fm-st"></span></div><textarea rows="1" maxlength="5000" placeholder="付箋"></textarea><div class="fm-th"></div><form class="fm-f"><div class="fm-to" hidden></div><div class="fm-row"><input type="text" maxlength="1000" placeholder="コメント" enterkeyhint="send"><button type="submit">送信</button></div></form>';
     $('#list').before(box);
     const ta = box.querySelector('textarea'), fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 360) + 'px'; };
-    box._fit = fit;
+    box._fit = fit; box._to = null;
     ta.addEventListener('input', () => { fit(); fnDirty = id; box.querySelector('.fm-st').textContent = ''; clearTimeout(fnTimer); fnTimer = setTimeout(() => fnSave(id, ta.value, box), 900); });
     ta.addEventListener('blur', () => { if (fnDirty === id) { clearTimeout(fnTimer); fnSave(id, ta.value, box); } });
+    const inp = box.querySelector('.fm-f input'), toEl = box.querySelector('.fm-to');
+    const setTo = (c) => { box._to = c ? c.id : null; toEl.hidden = !c; toEl.innerHTML = c ? `${esc(c.who_name)} への返信<button type="button" aria-label="返信をやめる">×</button>` : ''; inp.placeholder = c ? '返信' : 'コメント'; };
+    toEl.addEventListener('click', (e) => { if (e.target.closest('button')) setTo(null); });
+    box.querySelector('.fm-f').addEventListener('submit', async (e) => {
+      e.preventDefault(); const body = inp.value.trim(); if (!body || box._busy) return; box._busy = true;
+      try { await api('/api/folders/' + id + '/memo/comments', { method: 'POST', json: { body, parent_id: box._to } }); inp.value = ''; setTo(null); box._busy = false; fnDirty = null; await paintFolderNotes(); }
+      catch (er) { toast(er.message, 4000); } finally { box._busy = false; }
+    });
+    box.querySelector('.fm-th').addEventListener('click', async (e) => {
+      const c = e.target.closest('.fm-c'); if (!c) return; const cm = box._comments.find((x) => x.id === c.dataset.id); if (!cm) return;
+      if (e.target.closest('.fm-re')) { setTo(cm); inp.focus(); return; }
+      const del = e.target.closest('.fm-del');
+      if (del) {
+        if (!del.classList.contains('arm')) { del.classList.add('arm'); del.textContent = '削除を確定'; return; }
+        try { await api('/api/folder-comments/' + encodeURIComponent(cm.id), { method: 'DELETE' }); if (box._to === cm.id) setTo(null); await paintFolderNotes(); } catch (er) { toast(er.message, 4000); }
+      }
+    });
   }
   const ta = box.querySelector('textarea'); ta.value = d.body || ''; box._fit();
+  fnThread(box, d);
   if (fnOpen === id) { fnOpen = null; ta.focus(); }
   box.querySelector('.fm-by').textContent = d.by ? d.by + ' · ' + new Date(d.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) : '';
 }

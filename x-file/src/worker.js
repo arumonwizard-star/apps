@@ -2826,14 +2826,36 @@ async function requestAccess(env, name, it, origin, bg) {
     return json({ item: ac.present(copy) });
   }
 
-  // フォルダのメモ欄：そのフォルダを見られる人なら、だれでも書き換えられる
-  const mm = p.match(/^\/api\/folders\/([\w-]+)\/memo$/);
-  if (mm && (m === 'GET' || m === 'PUT')) {
-    const ac = await access(); const f = ac.folder(mm[1]);
+  // フォルダの付箋：そのフォルダを見られる人なら、だれでも書き換えられる。付箋には、コメントと返信がつく
+  const mm = p.match(/^\/api\/folders\/([\w-]+)\/memo(\/comments)?$/), cd = p.match(/^\/api\/folder-comments\/([\w-]+)$/);
+  if ((mm && (m === 'GET' || m === 'PUT' || (mm[2] && m === 'POST'))) || (cd && m === 'DELETE')) {
+    const ac = await access();
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS folder_memos (item_id TEXT PRIMARY KEY, body TEXT, by_name TEXT, at INTEGER)').run();
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS folder_replies (id TEXT PRIMARY KEY, item_id TEXT, parent_id TEXT, at INTEGER, who_id TEXT, who_name TEXT, body TEXT)').run();
+    if (cd) {
+      const c = await env.DB.prepare('SELECT * FROM folder_replies WHERE id = ?').bind(cd[1]).first();
+      if (!c) return fail('見つかりません', 404);
+      const f = ac.folder(c.item_id); if (!f || !ac.canOpen(f)) return fail('🔒 鍵がかかっています', 403);
+      if (c.who_id !== actor.id && role !== 'admin') return fail('削除できません', 403);
+      await env.DB.prepare('DELETE FROM folder_replies WHERE id = ? OR parent_id = ?').bind(c.id, c.id).run();
+      return json({ ok: true });
+    }
+    const f = ac.folder(mm[1]);
     if (!f) return fail('フォルダが見つかりません', 404);
     if (!ac.canOpen(f)) return fail('🔒 鍵がかかっています', 403);
-    await env.DB.prepare('CREATE TABLE IF NOT EXISTS folder_memos (item_id TEXT PRIMARY KEY, body TEXT, by_name TEXT, at INTEGER)').run();
-    if (m === 'GET') { const r = await env.DB.prepare('SELECT body, by_name, at FROM folder_memos WHERE item_id = ?').bind(f.id).first(); return json({ body: r?.body || '', by: r?.by_name || null, at: r?.at || null }); }
+    if (mm[2]) {
+      const b = await req.json().catch(() => ({})); const body = String(b.body || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, 1000);
+      if (!body) return fail('コメントを入力してください');
+      let parent = null;
+      if (b.parent_id) { const pr = await env.DB.prepare('SELECT id, parent_id FROM folder_replies WHERE id = ? AND item_id = ?').bind(String(b.parent_id), f.id).first(); if (!pr) return fail('返信先が見つかりません', 404); parent = pr.parent_id || pr.id; }   // 返信は1段だけ
+      const row = { id: newId(), at: Date.now() };
+      await env.DB.prepare('INSERT INTO folder_replies (id, item_id, parent_id, at, who_id, who_name, body) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(row.id, f.id, parent, row.at, actor.id, who, body).run();
+      return json({ comment: { id: row.id, parent_id: parent, at: row.at, who_id: actor.id, who_name: who, body } });
+    }
+    if (m === 'GET') {
+      const [r, cs] = await Promise.all([env.DB.prepare('SELECT body, by_name, at FROM folder_memos WHERE item_id = ?').bind(f.id).first(), env.DB.prepare('SELECT id, parent_id, at, who_id, who_name, body FROM folder_replies WHERE item_id = ? ORDER BY at').bind(f.id).all()]);
+      return json({ body: r?.body || '', by: r?.by_name || null, at: r?.at || null, comments: cs.results || [] });
+    }
     const b = await req.json().catch(() => ({})); const body = String(b.body ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, 5000);
     const at = Date.now();
     await env.DB.prepare('INSERT INTO folder_memos (item_id, body, by_name, at) VALUES (?, ?, ?, ?) ON CONFLICT(item_id) DO UPDATE SET body = excluded.body, by_name = excluded.by_name, at = excluded.at').bind(f.id, body, who, at).run();
