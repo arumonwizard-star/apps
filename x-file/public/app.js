@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.38';
+const VERSION = '0.99.39';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5969,7 +5969,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) qPol
 let fnSeq = 0, fnTimer = 0, fnDirty = null, fnOpen = null;   // fnOpen：メモを書き始めるために開いたフォルダ
 async function fnSave(id, body, box) {
   const st = box.querySelector('.fm-st'); st.textContent = '保存中';
-  try { const r = await api('/api/folders/' + id + '/memo', { method: 'PUT', json: { body } }); if (fnDirty === id && box.querySelector('textarea').value === body) fnDirty = null; st.textContent = '保存済み'; box.querySelector('.fm-by').textContent = r.by ? r.by + ' · ' + new Date(r.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) : ''; }
+  try { const r = await api('/api/folders/' + id + '/memo', { method: 'PUT', json: { body } }); if (fnDirty === id && box.querySelector('textarea').value === body) fnDirty = null; st.textContent = '保存済み'; box.querySelector('.fm-by').textContent = r.by ? r.by + ' · ' + noteDt(r.at) : ''; }
   catch (e) { st.textContent = '保存できません'; toast(e.message, 4000); }
 }
 // 付箋に付いたコメントと、その返信
@@ -6025,7 +6025,7 @@ async function paintFolderNotes() {
   const ta = box.querySelector('textarea'); ta.value = d.body || ''; box._fit();
   fnThread(box, d);
   if (fnOpen === id) { fnOpen = null; ta.focus(); }
-  box.querySelector('.fm-by').textContent = d.by ? d.by + ' · ' + new Date(d.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) : '';
+  box.querySelector('.fm-by').textContent = d.by ? d.by + ' · ' + noteDt(d.at) : '';
 }
 // 質問付箋の宛先を選ぶ（文を書いたと分かっている人は、最初から選んである）
 async function pickTargets(q) {
@@ -6048,7 +6048,7 @@ function openNoteSheet(focusId) {
   const cur = vw.it ? vTitle() : '', pre = vw.it ? (vw.it.host_id || '') + '／' : '';
   const list = [...vw.notes].sort((a, b) => (a.title === cur ? 0 : 1) - (b.title === cur ? 0 : 1) || a.at - b.at);
   const isAdmin = state.role === 'admin';
-  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b></b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${list.length ? list.map((n) => `<div class="ns-it c${noteColor(n.who_name)}${n.id === focusId ? ' on' : ''}" data-id="${esc(n.id)}"><div class="ns-q">${esc(n.quote.length > 80 ? n.quote.slice(0, 80) + '…' : n.quote)}${n.title !== cur ? `<span class="ns-tab">${esc(n.title === vw.it.host_id ? '本文' : (vw.tabs.find((t) => t.title === n.title)?.name || n.title.slice(pre.length)))}</span>` : ''}</div><div class="ns-who">${avatarHtml(n.who_name || '', 'sm')}<b>${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })}</span></div><div class="ns-b">${n.kind === 'q' ? '<span class="ns-qb">質問</span>' : ''}${esc(n.body)}</div>${n.kind === 'q' ? (n.answer ? `<div class="ns-a"><b>${esc(n.answered_by || '')}</b> ${esc(n.answer)}</div>` : (((n.to || []).includes(state.name) || isAdmin) ? '<button class="ns-ans" type="button">回答</button>' : `<div class="ns-wait">未回答　宛先 ${esc((n.to || []).join('、'))}</div>`)) : ''}<div class="ns-m"><b class="ns-who">${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })} ${new Date(n.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</span>${editedMark(n)}${n.who_name === state.name ? '<button class="ns-ed" type="button">編集</button>' : ''}${(n.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`).join('') : '<div class="ns-empty">付箋なし</div>'}</div></div>`;
+  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b></b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${list.length ? list.map((n) => `<div class="ns-it c${noteColor(n.who_name)}${n.id === focusId ? ' on' : ''}" data-id="${esc(n.id)}"><div class="ns-q">${esc(n.quote.length > 80 ? n.quote.slice(0, 80) + '…' : n.quote)}${n.title !== cur ? `<span class="ns-tab">${esc(n.title === vw.it.host_id ? '本文' : (vw.tabs.find((t) => t.title === n.title)?.name || n.title.slice(pre.length)))}</span>` : ''}</div><div class="ns-who">${avatarHtml(n.who_name || '', 'sm')}<b>${esc(n.who_name || '名前なし')}</b><span>${noteDt(n.at)}</span></div><div class="ns-b">${n.kind === 'q' ? '<span class="ns-qb">質問</span>' : ''}${esc(n.body)}</div>${n.kind === 'q' ? (n.answer ? `<div class="ns-a"><b>${esc(n.answered_by || '')}</b> ${esc(n.answer)}</div>` : (((n.to || []).includes(state.name) || isAdmin) ? '<button class="ns-ans" type="button">回答</button>' : `<div class="ns-wait">未回答　宛先 ${esc((n.to || []).join('、'))}</div>`)) : ''}<div class="ns-m"><b class="ns-who">${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })} ${new Date(n.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</span>${editedMark(n)}${n.who_name === state.name ? '<button class="ns-ed" type="button">編集</button>' : ''}${(n.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`).join('') : '<div class="ns-empty">付箋なし</div>'}</div></div>`;
   document.body.appendChild(sh);
   const close = () => sh.remove();
   $('.ns-bg', sh).addEventListener('click', close); $('.ns-x', sh).addEventListener('click', close);
