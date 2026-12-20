@@ -773,8 +773,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.67';
-const BUILT_AT = 1797745512000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.68';
+const BUILT_AT = 1797746402000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -2237,6 +2237,12 @@ const chOn=(c,s)=> c['mu'+s] ? 0 : ((c.soL||c.soR) && !c['so'+s]) ? 0 : 1;
 let lvShowIn=true;
 function applyPlayer(r, a){
   const p=r.player, c=r.cue, m=envelope(r,a);
+  // 同時に出したカメラ（グループなど）は、全部に最初のコマが来てから同じ瞬間に出す（来るまで最大 0.7 秒待つ）。アニメーションも同じ瞬間から始める
+  if(p.kind==='camera' && p.layer && !r.camSync && (r.phase==='act'||r.phase==='hold')){ const tn=now(), rd=x=>{ const e=x.player&&x.player.el; return !!(e && e.readyState>=2 && e.videoWidth>0); };
+    const mates=[...running.values()].filter(x=>x.player && x.player.kind==='camera' && x.player.layer && !x.camSync && (x.phase==='act'||x.phase==='hold') && Math.abs((x.actStart||0)-(r.actStart||0))<0.08);
+    if(r.camT0==null) r.camT0=tn; const t0=Math.min(...mates.map(x=>x.camT0??tn));
+    if(!mates.every(rd) && tn-t0<0.7){ mates.forEach(x=>{ x.actStart=tn; if(x.camT0==null) x.camT0=tn; }); renderVisual(p, c, 0); return; }
+    mates.forEach(x=>{ x.camSync=true; x.actStart=tn; }); }
   if(p.el && p.el.playbackRate!=null && p.kind!=='image' && p.kind!=='camera'){ const rt=clamp(+c.rate||1,0.1,4); if(Math.abs(p.el.playbackRate-rt)>1e-4){ try{ const ct=p.el.currentTime; p.el.playbackRate=rt; r.actStart=now()-Math.max(0,ct-(c.startOff||0))/rt; }catch(e){} } const kp=c.keepPitch!==false; if(p.el.preservesPitch!==kp) try{ p.el.preservesPitch=kp; }catch(e){} }
   const ea = (c.env&&c.env.length) ? dbToGain(envAt(c.env, p.el&&p.el.currentTime!=null ? p.el.currentTime : a, c.envSmooth)) : 1;
   if(p.gain && actx) p.gain.gain.setTargetAtTime(dbToGain(p.level+(c.trim||0))*m*ea*(c.muM?0:1)*(c.type==='mic'&&c.micRelay===false?0:1), actx.currentTime, 0.015);
