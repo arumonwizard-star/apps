@@ -1910,6 +1910,10 @@ html, body { overscroll-behavior-y: none; }
 .dvt-list button.on { height: 40px; background: #fff; color: #111; font-weight: 700; }
 .dv-tabs .doc-nbtn { margin-bottom: 6px; }
 
-/* フォルダの付箋（フォルダを開いたとき上に出る） */
-#fNotes { display: flex; flex-wrap: wrap; gap: 14px; padding: 14px 16px 2px; }
-#fNotes .ns-it { flex: 1 1 220px; max-width: 360px; margin: 0; }
+/* フォルダのメモ欄 */
+#fNotes { margin: 12px 16px 4px; padding: 10px 14px 8px; border-radius: 14px; background: var(--surface-2); }
+#fNotes .fm-h { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted, #9aa); margin-bottom: 4px; }
+#fNotes .fm-h b { color: var(--text); font-size: 14px; }
+#fNotes .fm-by { margin-left: auto; }
+#fNotes .fm-st { min-width: 3.5em; text-align: right; }
+#fNotes textarea { display: block; width: 100%; box-sizing: border-box; border: 0; outline: 0; resize: none; background: transparent; color: var(--text); font: inherit; font-size: 16px; line-height: 1.5; min-height: 28px; padding: 0; }

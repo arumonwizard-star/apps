@@ -2826,14 +2826,27 @@ async function requestAccess(env, name, it, origin, bg) {
     return json({ item: ac.present(copy) });
   }
 
+  // フォルダのメモ欄：そのフォルダを見られる人なら、だれでも書き換えられる
+  const mm = p.match(/^\/api\/folders\/([\w-]+)\/memo$/);
+  if (mm && (m === 'GET' || m === 'PUT')) {
+    const ac = await access(); const f = ac.folder(mm[1]);
+    if (!f) return fail('フォルダが見つかりません', 404);
+    if (!ac.canOpen(f)) return fail('🔒 鍵がかかっています', 403);
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS folder_memos (item_id TEXT PRIMARY KEY, body TEXT, by_name TEXT, at INTEGER)').run();
+    if (m === 'GET') { const r = await env.DB.prepare('SELECT body, by_name, at FROM folder_memos WHERE item_id = ?').bind(f.id).first(); return json({ body: r?.body || '', by: r?.by_name || null, at: r?.at || null }); }
+    const b = await req.json().catch(() => ({})); const body = String(b.body ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, 5000);
+    const at = Date.now();
+    await env.DB.prepare('INSERT INTO folder_memos (item_id, body, by_name, at) VALUES (?, ?, ?, ?) ON CONFLICT(item_id) DO UPDATE SET body = excluded.body, by_name = excluded.by_name, at = excluded.at').bind(f.id, body, who, at).run();
+    return json({ ok: true, by: who, at });
+  }
+
   // ---- 管理者：Cosense バックアップ ----
   // Cosense をアプリの中で読む・書く（管理者が連携したプロジェクト）
   if (p.startsWith('/api/cosense')) {
     const c = sj(await getSetting(env, 'cosense'), null);
     if (p === '/api/cosense' && m === 'GET') return json({ ready: !!(c?.project && c?.sid), project: c?.project || null });
-    const noteApi = p === '/api/cosense/notes' || p === '/api/cosense/notes/answer' || p === '/api/cosense/questions';   // 付箋はフォルダにも付くので、Cosense につながっていなくても使える
-    if (!noteApi && (!c?.project || !c?.sid)) return fail('Cosense が連携されていません', 409);
-    const cookie = 'connect.sid=' + (c?.sid || ''), proj = encodeURIComponent(c?.project || '');
+    if (!c?.project || !c?.sid) return fail('Cosense が連携されていません', 409);
+    const cookie = 'connect.sid=' + c.sid, proj = encodeURIComponent(c.project);
     const get = async (path) => { const r = await fetch('https://scrapbox.io/api/pages/' + proj + path, { headers: { cookie, 'user-agent': CS_UA, accept: 'application/json' } }); if (!r.ok) throw new Error('Cosense ' + r.status); return r.json(); };
     // 公開範囲：管理者以外は、自分が見られる Cosense ドキュメントのページだけ読み書きできる
     if (role !== 'admin' && (p === '/api/cosense/pages' || (p === '/api/cosense/page'))) {
@@ -2851,20 +2864,19 @@ async function requestAccess(env, name, it, origin, bg) {
         const nm = m === 'DELETE' ? await env.DB.prepare('SELECT * FROM doc_notes WHERE id = ?').bind(String(url.searchParams.get('id') || '')).first() : null;
         const b = m === 'POST' ? await req.json().catch(() => ({})) : {};
         const iid = nm ? nm.item_id : (m === 'POST' ? String(b.item_id || '') : String(url.searchParams.get('item_id') || ''));
-        const it = await env.DB.prepare("SELECT * FROM items WHERE id = ? AND (host = 'cosense' OR type = 'folder')").bind(iid).first();
+        const it = await env.DB.prepare("SELECT * FROM items WHERE id = ? AND host = 'cosense'").bind(iid).first();
         if (!it) return fail('このページは開けません', 403);
         if (!(await access()).canOpen(it)) return fail('🔒 鍵がかかっています', 403);
-        const isF = it.type === 'folder';
         if (m === 'GET') { const { results } = await env.DB.prepare('SELECT id, title, quote, occ, body, who_id, who_name, at, kind, answer, answered_by, answered_at, to_names FROM doc_notes WHERE item_id = ? ORDER BY at').bind(it.id).all(); return json({ notes: (results || []).map((r) => ({ ...r, to: r.kind === 'q' ? qTargets(r, it) : null, to_names: undefined })), author: it.added_by || null }); }
         if (m === 'POST') {
           const ttl = String(b.title || ''), quote = String(b.quote || '').slice(0, 600), body = String(b.body || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 1000);
-          if (isF ? !body : (!(ttl === it.host_id || ttl.startsWith(it.host_id + '／')) || !quote || !body)) return fail('コメントを追加できません');
+          if (!(ttl === it.host_id || ttl.startsWith(it.host_id + '／')) || !quote || !body) return fail('コメントを追加できません');
           const id = newId(); await env.DB.prepare('INSERT INTO doc_notes (id, item_id, title, quote, occ, body, who_id, who_name, at, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, it.id, ttl, quote, Math.max(0, parseInt(b.occ, 10) || 0), body, actor.id, who, Date.now(), b.kind === 'q' ? 'q' : null).run();
           const note = { id, title: ttl, quote, occ: Math.max(0, parseInt(b.occ, 10) || 0), body, who_id: actor.id, who_name: who, at: Date.now(), kind: b.kind === 'q' ? 'q' : null, answer: null, to: null };
           if (note.kind === 'q') {
             let to = Array.isArray(b.to) ? [...new Set(b.to.map((x) => String(x).slice(0, 40)).filter((x) => x && x !== who))].slice(0, 12) : null;
-            if (!to) to = isF ? [] : await lineAuthorsFor(env, it, ttl, quote, who);
-            if (!isF && !Array.isArray(b.to) && !to.length && it.added_by && it.added_by !== who && !(await getSetting(env, laKey(it.id, ttl, it.host_id)) && (await lineAuthorsFor(env, it, ttl, quote, '')).length)) to = [it.added_by];   // 書いた人が分からない文は、文書を追加した人へ（自分が書いた文なら、宛先なし）
+            if (!to) to = await lineAuthorsFor(env, it, ttl, quote, who);
+            if (!Array.isArray(b.to) && !to.length && it.added_by && it.added_by !== who && !(await getSetting(env, laKey(it.id, ttl, it.host_id)) && (await lineAuthorsFor(env, it, ttl, quote, '')).length)) to = [it.added_by];   // 書いた人が分からない文は、文書を追加した人へ（自分が書いた文なら、宛先なし）
             note.to = to; note.to_names = JSON.stringify(to);
             await env.DB.prepare('UPDATE doc_notes SET to_names = ? WHERE id = ?').bind(note.to_names, id).run();
             bg.push((async () => { const n = await pushQuestion(env, it, note, url.origin, false).catch(() => 0); if (n) await env.DB.prepare('UPDATE doc_notes SET remind_at = ? WHERE id = ?').bind(Date.now(), id).run(); })());
@@ -2882,7 +2894,7 @@ async function requestAccess(env, name, it, origin, bg) {
         await ensureNotes(env);
         const b = await req.json().catch(() => ({}));
         const nm = await env.DB.prepare('SELECT * FROM doc_notes WHERE id = ?').bind(String(b.id || '')).first();
-        const it = nm && await env.DB.prepare("SELECT * FROM items WHERE id = ? AND (host = 'cosense' OR type = 'folder')").bind(nm.item_id).first();
+        const it = nm && await env.DB.prepare("SELECT * FROM items WHERE id = ? AND host = 'cosense'").bind(nm.item_id).first();
         if (!it || nm.kind !== 'q') return fail('見つかりません', 404);
         if (!(await access()).canOpen(it) || (!qTargets(nm, it).includes(who) && role !== 'admin')) return fail('答えられません', 403);
         const ans = String(b.body || '').trim().slice(0, 1000); if (!ans) return fail('回答を入力してください');
@@ -2894,9 +2906,9 @@ async function requestAccess(env, name, it, origin, bg) {
       // 自分宛ての、まだ答えていない質問
       if (p === '/api/cosense/questions' && m === 'GET') {
         await ensureNotes(env);
-        const { results } = await env.DB.prepare("SELECT n.id, n.item_id, n.title, n.quote, n.body, n.who_name, n.at, n.to_names, i.added_by AS iby, i.name AS item_name, i.type AS itype, i.vis, i.vis_group, i.vis_names, i.owner, i.shared FROM doc_notes n JOIN items i ON i.id = n.item_id WHERE n.kind = 'q' AND n.answer IS NULL ORDER BY n.at").all();
+        const { results } = await env.DB.prepare("SELECT n.id, n.item_id, n.title, n.quote, n.body, n.who_name, n.at, n.to_names, i.added_by AS iby, i.name AS item_name, i.vis, i.vis_group, i.vis_names, i.owner, i.shared FROM doc_notes n JOIN items i ON i.id = n.item_id WHERE n.kind = 'q' AND n.answer IS NULL ORDER BY n.at").all();
         const ac = await access(); const qs = (results || []).filter((r) => ac.canOpen(r) && r.who_name !== who && qTargets(r, { added_by: r.iby }).includes(who));
-        return json({ questions: qs.map((r) => ({ id: r.id, item_id: r.item_id, item_name: r.item_name, folder: r.itype === 'folder', quote: r.quote, body: r.body, who_name: r.who_name, at: r.at })) });
+        return json({ questions: qs.map((r) => ({ id: r.id, item_id: r.item_id, item_name: r.item_name, quote: r.quote, body: r.body, who_name: r.who_name, at: r.at })) });
       }
       // 質問の宛先の候補（その文を書いたと分かっている人）
       if (p === '/api/cosense/authors' && m === 'GET') {
