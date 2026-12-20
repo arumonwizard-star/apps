@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.33';
+const VERSION = '0.99.34';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -2729,6 +2729,7 @@ function addMenu(at = null) {
     <button class="menu-item" data-a="content"><span class="ic">${ICON.upload}</span><span>コンテンツを追加</span></button>
     <button class="menu-item" data-a="link"><span class="ic file">${ICON.link}</span><span>リンクを追加</span></button>
     ${state.mode === 'album' ? '' : `<button class="menu-item" data-a="folder"><span class="ic folder">${ICON.folder.replace('type-ic folder', '').replace('<path', '<path fill="currentColor" stroke="none"')}</span><span>${isTopProject() ? 'プロジェクトを作成' : 'フォルダを作成'}</span></button>`}
+    ${state.mode === 'folder' && state.parent && !$('#fNotes') ? `<button class="menu-item" data-a="memo"><span class="ic">${ICON.edit}</span><span>メモ</span></button>` : ''}
     <button class="menu-item" data-a="csdoc"><span class="ic cs-ic">${ICON.doc}</span><span>Cosense ドキュメント</span></button>
     <button class="menu-item" data-a="gdoc"><span class="ic gapp gdoc"><i></i></span><span>ドキュメント</span></button>
     <button class="menu-item" data-a="gsheet"><span class="ic gapp gsheet"><i></i></span><span>スプレッドシート</span></button>
@@ -2738,6 +2739,7 @@ function addMenu(at = null) {
     if (a === 'content') { if (at) closePopover(); pickContent(); }
     if (a === 'link') { closeSheet(); addLink(); }
     if (a === 'gdoc' || a === 'gsheet' || a === 'gslide') { closeSheet(); createGdoc(a.slice(1)); }
+    if (a === 'memo') { closeSheet(); fnOpen = state.parent; paintFolderNotes(); }
     if (a === 'csdoc') { closeSheet(); createCsDoc(); }
     if (a === 'folder') { closeSheet(); createFolder(); }
   }));
@@ -4273,7 +4275,7 @@ function itemMenu(it, fromViewer = false, anchor = null) {
     ${it.type !== 'folder' && !isLink(it) && it.host !== 'cosense' ? `<button class="menu-item" data-a="download"><span class="ic">${ICON.download}</span><span>ダウンロード</span></button>` : ''}
     ${it.host === 'audiocom' ? `<button class="menu-item" data-a="open"><span class="ic">${ICON.ext}</span><span>元のファイル</span></button>` : ''}
     ${it.type === 'file' && it.host !== 'audiocom' ? `<button class="menu-item" data-a="open"><span class="ic">${isLink(it) ? ICON.ext : ICON.drive}</span><span>${isLink(it) ? '表示' : it.host === 'cosense' ? 'Cosense で表示' : 'ドライブで表示'}</span></button>` : ''}
-    ${it.type === 'folder' ? `<button class="menu-item" data-a="comments"><span class="ic">${ICON.comment || ICON.info}</span><span>コメント</span></button>` : ''}
+    ${it.type === 'folder' ? `<button class="menu-item" data-a="memo"><span class="ic">${ICON.edit}</span><span>メモ</span></button><button class="menu-item" data-a="comments"><span class="ic">${ICON.comment || ICON.info}</span><span>コメント</span></button>` : ''}
     <button class="menu-item" data-a="pin"><span class="ic">${ICON.pin}</span><span>${it.pinned_at ? 'ピン留めを解除' : 'ピン留め'}</span></button>
     <button class="menu-item" data-a="share"><span class="ic">${ICON.share}</span><span>共有</span></button>
     <button class="menu-item" data-a="notify"><span class="ic">${ICON.bell || ICON.share}</span><span>通知を送る</span></button>
@@ -4297,6 +4299,7 @@ function itemMenu(it, fromViewer = false, anchor = null) {
     if (a === 'dup') duplicateItems([it]);
     if (a === 'shareYt') shareLink(`https://youtu.be/${it.youtube_id}`, it.name);
     if (a === 'comments') commentSheet(it);
+    if (a === 'memo') { if (fromViewer) closeViewer(); fnOpen = it.id; goFolder(it.id); }
     if (a === 'toAlbum') albumPicker(it);
     if (a === 'bm') toggleBookmark(it);
     if (a === 'vis') visSheet({ title: it.proj ? `「${it.name}」のメンバー` : `「${it.name}」を見られる人`, top: !!it.proj, current: it, onSave: async (v) => {
@@ -5959,7 +5962,7 @@ async function qPoll() {
 setTimeout(qPoll, 4000); setInterval(qPoll, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) qPoll(); });
 // フォルダのメモ欄：開いたとき上に出る。見られる人なら、だれでも書き換えられる
-let fnSeq = 0, fnTimer = 0, fnDirty = null;
+let fnSeq = 0, fnTimer = 0, fnDirty = null, fnOpen = null;   // fnOpen：メモを書き始めるために開いたフォルダ
 async function fnSave(id, body, box) {
   const st = box.querySelector('.fm-st'); st.textContent = '保存中';
   try { const r = await api('/api/folders/' + id + '/memo', { method: 'PUT', json: { body } }); if (fnDirty === id && box.querySelector('textarea').value === body) fnDirty = null; st.textContent = '保存済み'; box.querySelector('.fm-by').textContent = r.by ? r.by + ' · ' + new Date(r.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) : ''; }
@@ -5973,6 +5976,8 @@ async function paintFolderNotes() {
   let d;
   try { d = await api('/api/folders/' + id + '/memo'); } catch { return; }
   if (seq !== fnSeq || state.parent !== id) return;
+  // メモを書いたフォルダにだけ、欄を出す（書き始めるときは、メニューの「メモ」から）
+  if (!d.body && fnOpen !== id && fnDirty !== id) { if (box) box.remove(); return; }
   if (!box || box.dataset.id !== id) {
     if (box) box.remove();
     box = document.createElement('div'); box.id = 'fNotes'; box.dataset.id = id;
@@ -5984,6 +5989,7 @@ async function paintFolderNotes() {
     ta.addEventListener('blur', () => { if (fnDirty === id) { clearTimeout(fnTimer); fnSave(id, ta.value, box); } });
   }
   const ta = box.querySelector('textarea'); ta.value = d.body || ''; box._fit();
+  if (fnOpen === id) { fnOpen = null; ta.focus(); }
   box.querySelector('.fm-by').textContent = d.by ? d.by + ' · ' + new Date(d.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) : '';
 }
 // 質問付箋の宛先を選ぶ（文を書いたと分かっている人は、最初から選んである）
