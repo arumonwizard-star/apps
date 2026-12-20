@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.29';
+const VERSION = '0.99.30';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -31,6 +31,7 @@ const state = {
 
 // ---------- アイコン ----------
 const ICON = {
+  project: '<svg viewBox="0 0 24 24" class="type-ic folder proj"><path fill-rule="evenodd" d="M3 6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 9.2h18v1.7H3z"/></svg>',
   folder: '<svg viewBox="0 0 24 24" class="type-ic folder"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>',
   video: '<svg viewBox="0 0 24 24" class="type-ic video"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.2v5.6l4.6-2.8z" fill="currentColor"/></svg>',
   image: '<svg viewBox="0 0 24 24" class="type-ic image"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.8"/><path d="M21 16l-5.5-5.5L5 20"/></svg>',
@@ -303,18 +304,20 @@ function logout(silent) {
 async function start() {
   $('#login').hidden = true; $('#app').hidden = false;
   paintMyAvatar();
-  try {
-    state.config = await api('/api/config');
-    store.set('config', state.config);
-    if (state.config.name && state.config.name !== state.name) { state.name = state.config.name; store.set('name', state.name); }
-  } catch (e) {
+  // 設定は、前に受け取ったものですぐ画面を出し、サーバーからの最新は裏で受け取る（待たない）
+  const applyCfg = () => { state.role = state.config.role; state.limited = !!state.config.limited; document.body.classList.toggle('limited', state.limited); };
+  const cfgP = api('/api/config').then((c) => {
+    state.config = c; store.set('config', c);
+    if (c.name && c.name !== state.name) { state.name = c.name; store.set('name', state.name); }
+  }).catch((e) => {
     if (!state.token) return;
     state.config = store.get('config', state.config);
     if (!e.offline) toast(e.message);
-  }
-  state.role = state.config.role;
-  state.limited = !!state.config.limited;
-  document.body.classList.toggle('limited', state.limited);
+  });
+  const cc = store.get('config', null);
+  if (cc && cc.role) { state.config = cc; cfgP.then(() => { const r = state.role, l = state.limited; applyCfg(); if (r !== state.role || l !== state.limited) render(); }); }
+  else await cfgP;
+  applyCfg();
   applyView();
   loadTheme();
   loadPeople();
@@ -394,8 +397,11 @@ async function route() {
 
 async function load(quiet = false) {
   const list = $('#list');
-  if (!quiet) list.innerHTML = Array.from({ length: 6 }, () => '<div class="skeleton"></div>').join('');
   const key = state.query ? null : state.mode === 'albums' ? 'albums' : state.mode === 'album' ? 'album:' + state.albumId : 'items:' + (state.parent || 'root');
+  // 前に見たフォルダは、まず覚えている中身をすぐ出して、そのあと最新に入れ替える（読み込みを待たせない）
+  let shown = false;
+  if (!quiet && key && key.startsWith('items:') && state.mode === 'folder') { const c = store.get(key); if (c && Array.isArray(c.items)) { state.items = c.items; state.path = c.path || []; state.space = c.space || null; state.project = c.project || null; render(); shown = true; } }
+  if (!quiet && !shown) list.innerHTML = Array.from({ length: 6 }, () => '<div class="skeleton"></div>').join('');
   try {
     if (state.mode === 'bookmarks' && !state.query) {
       const d = await api('/api/bookmarks');
@@ -428,8 +434,8 @@ async function load(quiet = false) {
       state.items = data.items;
     } else {
       const data = await api('/api/items?parent=' + (state.parent || 'root'));
-      state.items = data.items; state.path = data.path; state.space = data.space || null;
-      store.set(key, { items: data.items, path: data.path, space: state.space });
+      state.items = data.items; state.path = data.path; state.space = data.space || null; state.project = data.project || null;
+      store.set(key, { items: data.items, path: data.path, space: state.space, project: state.project });
     }
     render();
   } catch (e) {
@@ -697,21 +703,24 @@ function nudgePassword() {
 }
 
 // ---------- 鍵（公開範囲）を選ぶ ----------
-async function visSheet({ title, current, onSave, okLabel = '決定' }) {
+async function visSheet({ title, current, onSave, okLabel = '決定', top = false }) {
   let groups = [], names = [];
   try { [groups, names] = await Promise.all([api('/api/groups').then((r) => r.groups), api('/api/people/names').then((r) => r.names)]); }
   catch (e) { toast(e.offline ? 'オフラインのため、電波があるときにしてください' : e.message); return; }
   let sel = current?.vis ? (current.vis === 'group' ? 'g:' + current.vis_group : current.vis) : 'all';
   let picked = new Set(Array.isArray(current?.vis_names) ? current.vis_names : (() => { try { return JSON.parse(current?.vis_names || '[]'); } catch { return []; } })());
-  const others = names.filter((n) => n !== state.name);
+  // プロジェクトの中では「全員」はプロジェクトのメンバー全員。選べる人もメンバーの中から
+  const pm = !top && state.project?.members ? state.project : null;
+  if (pm) groups = groups.filter((g) => g.members.every((m) => pm.members.includes(m)));
+  const others = names.filter((n) => n !== state.name && (!pm || pm.members.includes(n)));
   const opt = (v, ic, ttl, sub) => `<button type="button" class="vis-opt${sel === v ? ' on' : ''}" data-v="${esc(v)}"><span class="vo-ic">${ic}</span><span class="vo-t">${ttl}${sub ? `<span class="sub">${sub}</span>` : ''}</span><span class="vo-r"></span></button>`;
   const draw = (sheet) => {
     sheet.querySelector('.vis-body').innerHTML = `
-      ${opt('all', ICON.globe, '全員', '')}
+      ${opt('all', ICON.globe, '全員', pm ? `${esc(pm.name)}のメンバー ${pm.members.length}人` : '')}
       ${opt('me', ICON.lock, '自分', '')}
       ${groups.map((g) => `<div class="vis-g">${opt('g:' + g.id, ICON.users, `${esc(g.name)}のみ`, `${g.members.length}人：${esc(g.members.slice(0, 6).join('・'))}${g.members.length > 6 ? ' ほか' : ''}`)}${g.created_by === state.name || state.role === 'admin' ? `<button type="button" class="vis-ge" data-ge="${esc(g.id)}" aria-label="グループの編集">${ICON.edit}</button>` : ''}</div>`).join('')}
       <button type="button" class="vis-opt add" data-newgroup>＋ グループの作成</button>
-      ${opt('people', ICON.people, '選んだ人', picked.size ? esc([...picked].join('・')) : '')}
+      ${opt('people', ICON.people, top ? 'メンバーを選ぶ' : '選んだ人', picked.size ? esc([...picked].join('・')) : '')}
       ${sel === 'people' ? `<div class="pick-people">${others.map((n) => `<button type="button" class="pp${picked.has(n) ? ' on' : ''}" data-pp="${esc(n)}">${avatarHtml(n, 'xs')}${esc(n)}</button>`).join('') || '<p class="muted small">まだほかの人がいません</p>'}</div>` : ''}`;
   };
   const labelOf = () => sel === 'all' ? '全員' : sel === 'me' ? `${state.name}のみ` : sel === 'people' ? ([state.name, ...picked].length <= 3 ? `${[state.name, ...picked].join('・')}のみ` : `${picked.size + 1}人のみ`) : `${groups.find((g) => 'g:' + g.id === sel)?.name || 'グループ'}のみ`;
@@ -729,14 +738,14 @@ async function visSheet({ title, current, onSave, okLabel = '決定' }) {
       if (b.dataset.ge) {
         const keep = sel === 'people' ? { vis: 'people', vis_names: [...picked] } : sel.startsWith('g:') ? { vis: 'group', vis_group: sel.slice(2) } : sel === 'me' ? { vis: 'me' } : null;
         await groupEditor(groups.find((g) => g.id === b.dataset.ge), names);
-        visSheet({ title, current: keep, onSave, okLabel });
+        visSheet({ title, current: keep, onSave, okLabel, top });
         return;
       }
       if (b.dataset.newgroup !== undefined) {
         // グループを作ったら、この画面に戻って新しいグループを選んだ状態にする
         const keep = sel === 'people' ? { vis: 'people', vis_names: [...picked] } : sel.startsWith('g:') ? { vis: 'group', vis_group: sel.slice(2) } : sel === 'me' ? { vis: 'me' } : null;
         const g = await groupEditor(null, names);
-        visSheet({ title, current: g ? { vis: 'group', vis_group: g.id } : keep, onSave, okLabel });
+        visSheet({ title, current: g ? { vis: 'group', vis_group: g.id } : keep, onSave, okLabel, top });
         return;
       }
       if (b.id === 'visOk') {
@@ -1051,7 +1060,7 @@ const cardThumb = (it) => (it.type === 'video' ? String(it.thumb_url || '').repl
 function lockedCardHtml(it) {
   const label = esc(it.vis_label || '鍵つき');
   const meta = `${it.added_by ? avatarHtml(it.added_by, 'xs') + esc(it.added_by) + ' · ' : ''}${fmtDate(it.created_at)}`;
-  const info = `<div class="info">${it.type === 'folder' ? ICON.folder : ICON.lock}<div class="ttl"><div class="name">${esc(it.name)}<span class="lock-tag">${ICON.lock}${label}</span></div><div class="meta">${meta}</div></div>${state.role === 'admin' ? `<button class="icon-btn more" data-more="${it.id}" aria-label="${esc(it.name)} のメニュー">${ICON.more}</button>` : ''}</div>`;
+  const info = `<div class="info">${it.type === 'folder' ? (it.proj ? ICON.project : ICON.folder) : ICON.lock}<div class="ttl"><div class="name">${esc(it.name)}<span class="lock-tag">${ICON.lock}${label}</span></div><div class="meta">${meta}</div></div>${state.role === 'admin' ? `<button class="icon-btn more" data-more="${it.id}" aria-label="${esc(it.name)} のメニュー">${ICON.more}</button>` : ''}</div>`;
   if (it.type === 'folder') return `<div class="card folder locked" data-id="${it.id}" role="button" tabindex="0">${info}</div>`;
   return `<div class="card locked" data-id="${it.id}" role="button" tabindex="0"><div class="thumb"><div class="lock-thumb">${ICON.lock}<span>${label}</span></div></div>${info}</div>`;
 }
@@ -1113,7 +1122,11 @@ function mountRecord(cur) {
   sk?.addEventListener('change', () => { if (au.duration) au.currentTime = sk.value / 1000 * au.duration; seeking = false; });
 }
 const FOLDER_COLORS = ['', '#ff4d6d', '#ff9f1c', '#ffd60a', '#2ec4b6', '#4cc9f0', '#7b6cff', '#c77dff', '#f5f5f5', '#8d99ae'];
-const folderIcon = (it) => (it.icon ? `<img class="type-ic folder ficon" src="/api/folder-icon/${it.id}?k=${encodeURIComponent(it.icon)}" alt="" draggable="false">` : it.color ? ICON.folder.replace('class="type-ic folder"', `class="type-ic folder" style="color:${it.color};fill:${it.color}"`) : ICON.folder);
+const folderIcon = (it) => {
+  if (it.icon) return `<img class="type-ic folder ficon" src="/api/folder-icon/${it.id}?k=${encodeURIComponent(it.icon)}" alt="" draggable="false">`;
+  const base = it.proj ? ICON.project : ICON.folder, cls = it.proj ? 'class="type-ic folder proj"' : 'class="type-ic folder"';
+  return it.color ? base.replace(cls, `${cls} style="color:${it.color};fill:${it.color}"`) : base;
+};
 function cardHtml(it) {
   if (it.locked) return lockedCardHtml(it);
   const meta = it.type === 'folder' ? '' : `${it.added_by ? avatarHtml(it.added_by, 'xs') + esc(it.added_by) + ' · ' : ''}${fmtDate(it.created_at)}${it.type === 'file' && it.size ? ' · ' + fmtSize(it.size) : ''}`;
@@ -2714,7 +2727,7 @@ function addMenu(at = null) {
     <h2${at ? ' class="pop-title"' : ''}>「${esc(folderName())}」に追加</h2>
     <button class="menu-item" data-a="content"><span class="ic">${ICON.upload}</span><span>コンテンツを追加</span></button>
     <button class="menu-item" data-a="link"><span class="ic file">${ICON.link}</span><span>リンクを追加</span></button>
-    ${state.mode === 'album' ? '' : `<button class="menu-item" data-a="folder"><span class="ic folder">${ICON.folder.replace('type-ic folder', '').replace('<path', '<path fill="currentColor" stroke="none"')}</span><span>フォルダを作成</span></button>`}
+    ${state.mode === 'album' ? '' : `<button class="menu-item" data-a="folder"><span class="ic folder">${ICON.folder.replace('type-ic folder', '').replace('<path', '<path fill="currentColor" stroke="none"')}</span><span>${isTopProject() ? 'プロジェクトを作成' : 'フォルダを作成'}</span></button>`}
     <button class="menu-item" data-a="csdoc"><span class="ic cs-ic">${ICON.doc}</span><span>Cosense ドキュメント</span></button>
     <button class="menu-item" data-a="gdoc"><span class="ic gapp gdoc"><i></i></span><span>ドキュメント</span></button>
     <button class="menu-item" data-a="gsheet"><span class="ic gapp gsheet"><i></i></span><span>スプレッドシート</span></button>
@@ -2737,8 +2750,8 @@ document.addEventListener('contextmenu', (e) => {
   e.preventDefault(); addMenu({ x: e.clientX, y: e.clientY });
 });
 // 追加する前に、公開範囲を聞く（前回選んだものが最初から選ばれている）
-function askVis(next) {
-  visSheet({ title: '公開範囲', current: state.nextVis ? { vis: state.nextVis.vis, vis_group: state.nextVis.vis_group, vis_names: state.nextVis.vis_names } : null, okLabel: '次へ', onSave: (v, label) => {
+function askVis(next, ttl = null) {
+  visSheet({ title: ttl || '公開範囲', top: ttl === 'メンバー', current: state.nextVis ? { vis: state.nextVis.vis, vis_group: state.nextVis.vis_group, vis_names: state.nextVis.vis_names } : null, okLabel: '次へ', onSave: (v, label) => {
     state.nextVis = v ? { ...v, label } : null; store.set('nextVis', state.nextVis);
     next();
   } });
@@ -2794,11 +2807,13 @@ async function createGdoc(kind) {
   } catch (e) { if (!e.canceled) toast(e.offline ? 'オフラインのため、電波があるときに作ってください' : e.message, 5000); }
 }
 
+const isTopProject = () => state.mode === 'folder' && !state.parent && state.space !== 'me';
 async function createFolder() {
-  const name = await dialog({ title: '新しいフォルダ', input: '', ok: '次へ' });
+  const pj = isTopProject();
+  const name = await dialog({ title: pj ? '新しいプロジェクト' : '新しいフォルダ', input: '', ok: '次へ' });
   if (!name) return;
-  await new Promise((r) => askVis(r));
-  try { const r = await api('/api/folders', { method: 'POST', json: { name, parent_id: state.parent, ...visPayload() } }); if (r.item?.id) { const id = r.item.id; pushUndo('フォルダの作成', () => api('/api/items/' + id, { method: 'DELETE' })); } toast('フォルダを作成しました'); load(); }
+  await new Promise((r) => askVis(r, pj ? 'メンバー' : null));
+  try { const r = await api('/api/folders', { method: 'POST', json: { name, parent_id: state.parent, ...visPayload() } }); if (r.item?.id) { const id = r.item.id; pushUndo('フォルダの作成', () => api('/api/items/' + id, { method: 'DELETE' })); } toast(pj ? 'プロジェクトを作成しました' : 'フォルダを作成しました'); load(); }
   catch (e) { toast(e.message); }
 }
 
@@ -4262,7 +4277,7 @@ function itemMenu(it, fromViewer = false, anchor = null) {
     <button class="menu-item" data-a="notify"><span class="ic">${ICON.bell || ICON.share}</span><span>通知を送る</span></button>
     ${(it.type === 'image' || it.type === 'video') ? `<button class="menu-item" data-a="toAlbum"><span class="ic">${ICON.album.replace('type-ic album', '')}</span><span>アルバムに追加</span></button>` : ''}
     ${state.mode === 'album' && it.type !== 'folder' ? `<button class="menu-item" data-a="fromAlbum"><span class="ic">${ICON.album.replace('type-ic album', '')}</span><span>このアルバムから削除</span></button>` : ''}
-    ${!it.locked && !it.owner && (it.added_by === state.name || state.role === 'admin') ? `<button class="menu-item" data-a="vis"><span class="ic">${ICON.lock}</span><span>公開範囲</span></button>` : ''}
+    ${!it.locked && !it.owner && (it.added_by === state.name || state.role === 'admin') ? `<button class="menu-item" data-a="vis"><span class="ic">${ICON.lock}</span><span>${it.proj ? 'メンバー' : '公開範囲'}</span></button>` : ''}
     <button class="menu-item" data-a="move"><span class="ic">${ICON.move}</span><span>移動</span></button>
     ${it.type !== 'folder' ? `<button class="menu-item" data-a="dup"><span class="ic">${ICON.copy}</span><span>複製</span></button>` : ''}
     <button class="menu-item" data-a="details"><span class="ic">${ICON.info}</span><span>詳細</span></button>
@@ -4282,7 +4297,7 @@ function itemMenu(it, fromViewer = false, anchor = null) {
     if (a === 'comments') commentSheet(it);
     if (a === 'toAlbum') albumPicker(it);
     if (a === 'bm') toggleBookmark(it);
-    if (a === 'vis') visSheet({ title: `「${it.name}」を見られる人`, current: it, onSave: async (v) => {
+    if (a === 'vis') visSheet({ title: it.proj ? `「${it.name}」のメンバー` : `「${it.name}」を見られる人`, top: !!it.proj, current: it, onSave: async (v) => {
       try { await api('/api/items/' + it.id, { method: 'PATCH', json: v ? { vis: v.vis, vis_group: v.vis_group || null, vis_names: v.vis_names || null } : { vis: null } }); toast(v ? '鍵をかけました' : '全員が見られるようにしました'); if (fromViewer) closeViewer(); load(true); }
       catch (ex) { toast(ex.message); }
     } });

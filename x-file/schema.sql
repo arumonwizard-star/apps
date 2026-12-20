@@ -34,7 +34,8 @@ CREATE TABLE IF NOT EXISTS items (
   pdf_req_by  TEXT,              -- 押した人
   color       TEXT,              -- フォルダの色（#rrggbb）
   owner       TEXT,              -- マイドライブの持ち主（NULL ならハイパードライブ）
-  shared      TEXT               -- 共有した人の名前（JSON 配列）。ここから下だけ見られる
+  shared      TEXT,              -- 共有した人の名前（JSON 配列）。ここから下だけ見られる
+  proj        INTEGER            -- 1 = プロジェクト（いちばん上のフォルダ。メンバーを選んで、そのメンバーだけに見える）
 );
 CREATE INDEX IF NOT EXISTS idx_items_parent ON items (parent_id);
 

@@ -112,13 +112,21 @@ async function youtubeTitle(id) {
     return (await r.json()).title || null;
   } catch { return null; }
 }
+// 設定は、同じ処理の中で何度も読むので、数秒だけ覚えておく（データベースへの往復を減らす）
+const SET_CACHE = new Map();
 async function getSetting(env, key) {
+  const c = SET_CACHE.get(key);
+  if (c && Date.now() - c.at < 6000) return c.v;
   const row = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(key).first();
-  return row ? row.value : null;
+  const v = row ? row.value : null;
+  if (!/^(probe_|cs_apply)/.test(key)) SET_CACHE.set(key, { v, at: Date.now() });
+  return v;
 }
 async function setSetting(env, key, value) {
+  SET_CACHE.delete(key);
   await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
     .bind(key, value).run();
+  SET_CACHE.delete(key);
 }
 // 連携した YouTube アカウント（複数可）と「デフォルト」アカウント
 async function getAccounts(env) {
@@ -1238,10 +1246,14 @@ const cleanName = (s, max = 120) => String(s || '').replace(/[\u0000-\u001f]/g, 
 // ---------- 鍵（公開範囲） ----------
 const sj = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
 async function accessData(env) {
-  const { results: gs } = await env.DB.prepare('SELECT * FROM groups').all();
-  const { results: fs } = await env.DB.prepare("SELECT id, parent_id, name, added_by, vis, vis_group, vis_names, owner, shared FROM items WHERE type = 'folder'").all();
-  const { results: lm } = await env.DB.prepare('SELECT name FROM limited').all().catch(() => ({ results: [] }));
-  return { groups: new Map(gs.map((g) => [g.id, { ...g, members: sj(g.members, []) }])), folders: new Map(fs.map((f) => [f.id, f])), limited: new Set(lm.map((r) => r.name)) };
+  // 3つの問い合わせを、1回の往復でまとめて行う
+  const [g, f, l] = await env.DB.batch([
+    env.DB.prepare('SELECT * FROM groups'),
+    env.DB.prepare("SELECT id, parent_id, name, added_by, vis, vis_group, vis_names, owner, shared, proj FROM items WHERE type = 'folder'"),
+    env.DB.prepare('SELECT name FROM limited'),
+  ]).catch(async () => [await env.DB.prepare('SELECT * FROM groups').all(), await env.DB.prepare("SELECT id, parent_id, name, added_by, vis, vis_group, vis_names, owner, shared, proj FROM items WHERE type = 'folder'").all(), { results: [] }]);
+  const gs = g.results, fs = f.results, lm = l.results || [];
+  return { groups: new Map(gs.map((x) => [x.id, { ...x, members: sj(x.members, []) }])), folders: new Map(fs.map((x) => [x.id, x])), limited: new Set(lm.map((r) => r.name)) };
 }
 function visLabel(it, groups) {
   if (!it?.vis) return null;
@@ -1943,19 +1955,24 @@ async function requestAccess(env, name, it, origin, bg) {
       if (list.every((a) => a.id !== 'legacy')) await saveAccounts(env, list, def);
     }
     const defAcc = list.find((a) => a.id === def);
+    const [directUpload, hasPassword, drive, audio, cs] = await Promise.all([
+      directUploadReady(env, role),
+      auth.memberId ? env.DB.prepare('SELECT 1 AS x FROM users WHERE name = ?').bind(who).first().then((r) => !!r) : Promise.resolve(null),
+      getDrive(env), audioAccount(env), getSetting(env, 'cosense').then((x) => sj(x, null)),
+    ]);
     const out = {
       role,
       limited,
       name: auth.name,
-      directUpload: await directUploadReady(env, role),
+      directUpload,
       directUploadEnabled: env.YT_DIRECT_UPLOAD === 'true' || (env.YT_DIRECT_UPLOAD === 'admin' && (role === 'admin' || role === 'reviewer')),
       imageHost: imageHost(env),
       uid: actor.id,
-      hasPassword: auth.memberId ? !!(await env.DB.prepare('SELECT 1 AS x FROM users WHERE name = ?').bind(who).first()) : null,
-      driveConnected: !!(await getDrive(env))?.refresh_token,
-      audioConnected: !!(await audioAccount(env))?.refresh_token,
-      cosenseReady: await (async () => { const c = sj(await getSetting(env, 'cosense'), null); return !!(c?.project && c?.sid); })(),
-      cosenseProject: (sj(await getSetting(env, 'cosense'), null) || {}).project || null,
+      hasPassword,
+      driveConnected: !!drive?.refresh_token,
+      audioConnected: !!audio?.refresh_token,
+      cosenseReady: !!(cs?.project && cs?.sid),
+      cosenseProject: cs?.project || null,
       youtubeConnected: list.length > 0,
       // 表示はチャンネル名。「変更」で打ち込んだチャンネル名・メールアドレスは端末側でハッシュを照合する
       defaultAccount: accLabel(defAcc),
@@ -2000,10 +2017,10 @@ async function requestAccess(env, name, it, origin, bg) {
   if (p === '/api/items' && m === 'GET') {
     const rawParent = url.searchParams.get('parent');
     const parent = normParent(rawParent);
-    if (!(await folderExists(env, parent))) return fail('フォルダが見つかりません', 404);
     const ac = await access();
+    if (parent && !ac.folder(parent)) return fail('フォルダが見つかりません', 404);   // フォルダの一覧は、鍵の判定のために読み込み済み
     const blk = parent ? ac.blockOf(parent) : null;
-    const pf = parent ? await env.DB.prepare('SELECT * FROM items WHERE id = ?').bind(parent).first() : null;
+    const pf = parent ? ac.folder(parent) : null;
     const pOwner = pf?.owner || null;
     if (pf && !ac.mine(pf)) return json({ error: '🔒 見られません', locked: true }, 403);
     // 自分あてに共有されたもの（いちばん上のものだけ）。共有されたものだけ見られる人はハイパードライブに、ほかの人はマイドライブに出す
@@ -2018,14 +2035,24 @@ async function requestAccess(env, name, it, origin, bg) {
     // フォルダには「中にほかの人が最後に追加した日時」をつける（新着の目印用）
     const { results } = await env.DB.prepare(`SELECT i.*, CASE WHEN i.type = 'folder' THEN (SELECT MAX(c.created_at) FROM items c WHERE c.parent_id = i.id AND IFNULL(c.added_by, '') != ?) END AS latest_child, ${SOCIAL_COLS} FROM items i WHERE i.parent_id IS ? ${spaceSql} ORDER BY i.created_at DESC`).bind(who, parent, who).all();
     // 共有で入った人には、共有されたところより上は見せない
-    let path = parent ? await breadcrumb(env, parent) : [], cut = false;
+    const crumbs = (id) => { const o = []; for (let c = id, i = 0; c && i < 50; i++) { const f = ac.folder(c); if (!f) break; o.unshift({ id: f.id, name: f.name }); c = f.parent_id; } return o; };
+    let path = parent ? crumbs(parent) : [], cut = false;
     if (parent && (ac.lim || (pOwner ? pOwner !== who : role !== 'admin'))) {
       let k = -1; path.forEach((x, j) => { const f = ac.folder(x.id); if (f && !ac.canOpen(f)) k = j; });
       if (k >= 0) { path = path.slice(k + 1); cut = true; }
     }
+    // 大元のプロジェクト：この中の「全員」は、プロジェクトのメンバー全員のこと
+    let project = null;
+    if (parent) {
+      let top = null; for (let c = parent, i = 0; c && i < 60; i++) { const f = ac.folder(c); if (!f) break; top = f; c = f.parent_id; }
+      if (top?.proj) {
+        const members = top.vis === 'people' ? [...new Set([top.added_by, ...sj(top.vis_names, [])].filter(Boolean))] : top.vis === 'group' ? (ac.groups.get(top.vis_group)?.members || []) : top.vis === 'me' ? [top.added_by].filter(Boolean) : null;
+        project = { id: top.id, name: top.name, members };
+      }
+    }
     const space = ac.lim ? null : parent ? (cut || pOwner ? 'me' : null) : rawParent === 'me' ? 'me' : null;
     const extra = !parent && rawParent === 'me' ? await sharedTops() : [];
-    return json({ items: [...results, ...extra].map(ac.present), path, space });
+    return json({ items: [...results, ...extra].map(ac.present), path, space, project });
   }
 
   if (p === '/api/search' && m === 'GET') {
@@ -2086,6 +2113,8 @@ async function requestAccess(env, name, it, origin, bg) {
     await env.DB.prepare('INSERT INTO items (id, parent_id, type, name, added_by, created_at, pos) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .bind(item.id, item.parent_id, item.type, item.name, item.added_by, item.created_at, item.pos).run();
     const vf = visFrom((k) => body[k], ac.groups); await applyVis(env, item.id, vf); Object.assign(item, vf || {}); await applyOwner(env, item, (k) => body[k], who);
+    // いちばん上（ハイパードライブ）のフォルダは「プロジェクト」
+    if (!parent && !item.owner) { await env.DB.prepare('UPDATE items SET proj = 1 WHERE id = ?').bind(item.id).run(); item.proj = 1; }
     await act(env, actor, 'add', item);
     return json({ item });
   }
