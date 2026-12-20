@@ -773,8 +773,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.61';
-const BUILT_AT = 1797740583000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.62';
+const BUILT_AT = 1797741220000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -2212,12 +2212,12 @@ function onMediaEnd(p, c){
   if(c.loop===0 || --p.loopsLeft>0){ p.el.currentTime=c.startOff||0; p.el.play().catch(()=>{}); }
   else p.done=true;
 }
-function envelope(r, a){
+function envelope(r, a, vis){  // vis: 映像の濃さ用。アウトのアニメーション（ブラウン管など）があるときは、その動き自体で消すので、ここで一緒に薄くしない
   const c=r.cue; const dur=actDur(c);
   let m = 1;
   if(c.fadeIn>0) m *= clamp(a/c.fadeIn,0,1);
   if(c.fadeOut>0 && isFinite(dur) && dur>0 && r.phase==='act') m *= clamp((dur-a)/c.fadeOut,0,1);
-  if(r.outT0!=null && r.outSpec && r.outSpec.dur>0) m *= clamp(1-(now()-r.outT0)/r.outSpec.dur,0,1);
+  if(r.outT0!=null && r.outSpec && r.outSpec.dur>0 && !vis) m *= clamp(1-(now()-r.outT0)/r.outSpec.dur,0,1);
   return m*panicMult;
 }
 function envAt(env, t, sm){ const n=env.length; if(!n) return 0; if(t<=env[0].t) return env[0].db; if(t>=env[n-1].t) return env[n-1].db;
@@ -2236,7 +2236,7 @@ function applyPlayer(r, a){
   if(p.ax) applyFx(p, c);
   const aop = (p.layer && p.kind!=='text' && (c.animOn || r.outSpec)) ? visAnim(p,c,a,r) : 1;
   if(p.kind==='text' && p.layer) textAnim(p, c, a, r); // 先に決めておく（遅れて1コマだけ全開で出るチカつき防止）
-  if(p.layer) renderVisual(p, c, p.opacity*(c.opacity/100)*m*aop);
+  if(p.layer) renderVisual(p, c, p.opacity*(c.opacity/100)*(r.outSpec?envelope(r,a,true):m)*aop);
   if(p.kind==='text') textAnim(p, c, a, r);
   if(p.el && p.kind!=='image' && c.endOff>0 && !p.done && p.el.currentTime>=c.endOff) onMediaEnd(p,c);
 }
