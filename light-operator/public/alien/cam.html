@@ -102,7 +102,9 @@ setInterval(()=>{ if(!stream || camLock || flipping || document.visibilityState!
 const rv=document.createElement('video'); rv.muted=true; rv.playsInline=true; rv.setAttribute('playsinline','');
 const rcv=document.createElement('canvas'); rcv.width=1920; rcv.height=1080; const rctx=rcv.getContext('2d', {alpha:false, desynchronized:true});
 rctx.fillStyle='#000'; rctx.fillRect(0,0,1920,1080);
-const rotTrack=rcv.captureStream(30).getVideoTracks()[0];
+// カメラのコマが来た瞬間にだけ 1 コマ送る（決まった間隔で拾うと、カメラのコマとずれて定期的にカクつくため）
+const rotTrack=(()=>{ try{ const t=rcv.captureStream(0).getVideoTracks()[0]; if(t && typeof t.requestFrame==='function') return t; }catch(e){} return rcv.captureStream(30).getVideoTracks()[0]; })();
+const pushFrame=()=>{ try{ rotTrack.requestFrame && rotTrack.requestFrame(); }catch(e){} };
 function ori(){ if(typeof window.orientation!=='number') return 90; const o=window.orientation; return ((o%360)+360)%360; }
 function rotNeed(vw,vh){ const o=ori(); if(vh>vw) return o===180?90:-90; return o===270?180:0; }
 const curSend=()=>rotTrack;
@@ -110,12 +112,12 @@ let rotLast=0;
 function drawNow(){ const vw=rv.videoWidth, vh=rv.videoHeight; if(!vw||!vh||rv.readyState<2) return false;
   const d=rotNeed(vw,vh), sw=d%180?vh:vw, sh=d%180?vw:vh, k=Math.max(1920/sw, 1080/sh);
   rctx.setTransform(1,0,0,1,0,0); rctx.translate(960,540); rctx.rotate(d*Math.PI/180); rctx.scale(k,k); rctx.drawImage(rv,-vw/2,-vh/2,vw,vh); return true; }
-function rotDraw(){ if(drawNow()) rotLast=performance.now(); if(rv.requestVideoFrameCallback) rv.requestVideoFrameCallback(rotDraw); else requestAnimationFrame(rotDraw); }
+function rotDraw(){ if(drawNow()){ rotLast=performance.now(); pushFrame(); } if(rv.requestVideoFrameCallback) rv.requestVideoFrameCallback(rotDraw); else requestAnimationFrame(rotDraw); }
 rotDraw();
 function ensureSend(){ const v=$('v'); if(!v.srcObject || v.srcObject.getVideoTracks()[0]!==rotTrack){ v.srcObject=new MediaStream([rotTrack]); v.play().catch(()=>{}); }
   const sd=pc && pc.getSenders()[0]; if(sd && sd.track!==rotTrack){ try{ sd.replaceTrack(rotTrack); }catch(e){} } }
 // コマの呼び出しが途切れたら（カメラを替えた直後など）描き直しを再開する
-let rvSrc=null; setInterval(()=>{ if(rv.srcObject!==rvSrc){ rvSrc=rv.srcObject; rotDraw(); } else if(performance.now()-rotLast>1000) drawNow(); }, 500);
+let rvSrc=null; setInterval(()=>{ if(rv.srcObject!==rvSrc){ rvSrc=rv.srcObject; rotDraw(); } else if(performance.now()-rotLast>1000){ if(drawNow()) pushFrame(); } }, 500);
 // ---- 画面：Alien Lab で実際に出る範囲だけを、その比率で見せる（切り取り・はみ出しは Mac から届く）＋中央の十字 ----
 let CROP=[0,0,0,0];
 // スマホの画面は回さない：いつも固定の横持ちで見たときの向きに、画面ごと逆に回して見せる

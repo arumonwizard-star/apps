@@ -773,8 +773,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.59';
-const BUILT_AT = 1797735571000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.60';
+const BUILT_AT = 1797739966000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1839,7 +1839,7 @@ const camOfferCore = async (o, reply)=>{
       if(old){ try{ old.close(); }catch(e){} }
       const pc=new RTCPeerConnection({iceServers:[]}); pc._inst=o.inst; phonePc.set(o.id, pc);
       { let lf=0; const rxT=setInterval(async()=>{ if(phonePc.get(o.id)!==pc || pc.connectionState==='closed'){ clearInterval(rxT); return; } try{ (await pc.getStats()).forEach(x=>{ if(x.type==='inbound-rtp' && x.kind==='video'){ const f=x.framesDecoded||0; if(f-lf>=5) pc._rx=Date.now(); lf=f; } }); }catch(e){} }, 1000); } // 1秒に5コマ以上届いているときだけ「映っている」とみなす（裏に回った画面の黒いコマは数えない）
-      pc.ontrack=e=>{ try{ e.receiver.jitterBufferTarget=60; }catch(x){} try{ e.receiver.playoutDelayHint=0.06; }catch(x){} /* ため込みは 0.06 秒だけ：電波の揺れでコマの間隔がばらついてカクつくのをならしつつ、遅れはほぼ増やさない */ const st=(e.streams&&e.streams[0])||new MediaStream([e.track]); phoneSt.set(o.id, st); camStreams.set(cam.id, st); const was=cam.online; cam.online=true; attachCam(cam, st);
+      pc.ontrack=e=>{ try{ e.receiver.jitterBufferTarget=100; }catch(x){} try{ e.receiver.playoutDelayHint=0.1; }catch(x){} /* ため込みは 0.1 秒だけ：電波の揺れでコマの間隔がばらついてカクつくのをならしつつ、遅れはほぼ増やさない */ const st=(e.streams&&e.streams[0])||new MediaStream([e.track]); phoneSt.set(o.id, st); camStreams.set(cam.id, st); const was=cam.online; cam.online=true; attachCam(cam, st);
         if(!was){ log(`スマホカメラ接続: ${cam.name}（${o.ip||''}）`); toast(`● ${cam.name}`); } renderCams(); render(); resumeLost(cam); };
       pc.ondatachannel=ev=>{ phoneDc.set(o.id, ev.channel); ev.channel._ck=''; ev.channel.onmessage=m=>{ if(phonePc.get(o.id)!==pc) return; let j; try{ j=JSON.parse(m.data); }catch(e){ return; }
         if(j.nm && !j.dflt && j.nm!==cam.phoneNm) phoneRename(cam, String(j.nm).slice(0,30));
@@ -1851,7 +1851,7 @@ const camOfferCore = async (o, reply)=>{
       await new Promise(res=>{ if(pc.iceGatheringState==='complete') return res(); const t=setTimeout(res,1500); pc.addEventListener('icegatheringstatechange',()=>{ if(pc.iceGatheringState==='complete'){ clearTimeout(t); res(); } }); });
       reply(boostSdp(pc.localDescription.sdp));
       // 画質の記録（10秒ごと）：解像度・fps・ビットレート
-      let lastB=0, lastT=0; const stT=setInterval(async()=>{ if(phonePc.get(o.id)!==pc || pc.connectionState==='closed'){ clearInterval(stT); return; } try{ const st=await pc.getStats(); st.forEach(x=>{ if(x.type==='inbound-rtp' && x.kind==='video'){ const now=x.timestamp, b=x.bytesReceived; if(lastT){ const mbps=((b-lastB)*8/((now-lastT)/1000)/1e6).toFixed(1); cam.q=`${x.frameWidth||'?'}x${x.frameHeight||'?'} ${Math.round(x.framesPerSecond||0)}fps ${mbps}Mbps`; log(`スマホカメラ ${cam.name}: ${cam.q}`); } lastB=b; lastT=now; } }); }catch(e){} }, 10000);
+      let lastB=0, lastT=0; const stT=setInterval(async()=>{ if(phonePc.get(o.id)!==pc || pc.connectionState==='closed'){ clearInterval(stT); return; } try{ const st=await pc.getStats(); st.forEach(x=>{ if(x.type==='inbound-rtp' && x.kind==='video'){ const now=x.timestamp, b=x.bytesReceived; if(lastT){ const mbps=((b-lastB)*8/((now-lastT)/1000)/1e6).toFixed(1), dl=(k)=>(x[k]||0)-((pc._st||{})[k]||0); cam.q=`${x.frameWidth||'?'}x${x.frameHeight||'?'} ${Math.round(x.framesPerSecond||0)}fps ${mbps}Mbps`; log(`スマホカメラ ${cam.name}: ${cam.q} 欠け${dl('packetsLost')} 捨てコマ${dl('framesDropped')} 固まり${dl('freezeCount')} ゆれ${Math.round((x.jitter||0)*1000)}ms`); } lastB=b; lastT=now; pc._st={packetsLost:x.packetsLost, framesDropped:x.framesDropped, freezeCount:x.freezeCount}; } }); }catch(e){} }, 10000);
     }catch(e){ log('スマホカメラ接続エラー: '+(e.message||e)); reply(null); }
 };
 if(APP && APP.remote && APP.remote.onCamOffer){
