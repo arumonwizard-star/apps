@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.31';
+const VERSION = '0.99.32';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -437,7 +437,7 @@ async function load(quiet = false) {
       state.items = data.items; state.path = data.path; state.space = data.space || null; state.project = data.project || null;
       store.set(key, { items: data.items, path: data.path, space: state.space, project: state.project });
     }
-    render();
+    render(); paintFolderNotes();
   } catch (e) {
     if (e.offline) {
       // オフライン：前に見た内容をそのまま出す
@@ -491,6 +491,7 @@ function renderSide() {
 let penWritten = null, albumsSig = '';   // アルバムの一覧を出たら忘れる（開くたびに書く）
 const PENCIL = '<svg viewBox="0 0 24 24"><path d="M3 21l1.2-4.6L16.6 4a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L7.6 19.8z" fill="#f4c542" stroke="#3a2a10" stroke-width="1.2" stroke-linejoin="round"/><path d="M3 21l1.2-4.6 3.4 3.4z" fill="#e9d3a8" stroke="#3a2a10" stroke-width="1.2" stroke-linejoin="round"/><path d="M3 21l.5-1.9 1.4 1.4z" fill="#333"/><path d="M15.2 5.4l3.4 3.4" stroke="#3a2a10" stroke-width="1.2"/></svg>';
 function render() {
+  if (!state.parent || state.mode !== 'folder' || state.query) $('#fNotes')?.remove();
   if (state.mode !== 'albums' || state.query) { penWritten = null; albumsSig = ''; }
   // アルバムの一覧を開いているときは、アルバムの一覧を描き直す（ほかの画面に変わらないように）
   if (state.mode === 'albums' && !state.query) { renderAlbums(); return; }
@@ -5958,6 +5959,33 @@ async function qPoll() {
 }
 setTimeout(qPoll, 4000); setInterval(qPoll, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) qPoll(); });
+// フォルダを開いたとき、そのフォルダに付いた付箋を上に出す（消したいときは消せる）
+let fnSeq = 0;
+async function paintFolderNotes() {
+  const seq = ++fnSeq, id = state.parent;
+  let box = $('#fNotes');
+  if (!id || state.mode !== 'folder' || state.query) { if (box) box.remove(); return; }
+  let notes;
+  try { notes = (await api('/api/cosense/notes?item_id=' + encodeURIComponent(id))).notes || []; } catch { return; }
+  if (seq !== fnSeq || state.parent !== id) return;
+  if (!notes.length) { if (box) box.remove(); return; }
+  if (!box) { box = document.createElement('div'); box.id = 'fNotes'; $('#list').before(box); box.addEventListener('click', async (e) => {
+    const el = e.target.closest('.ns-it'); if (!el) return; const nid = el.dataset.id;
+    if (e.target.closest('.ns-ans')) {
+      const n = box._notes.find((x) => x.id === nid); const ans = await dialog({ title: '回答', message: n.body.slice(0, 40), input: '', ok: '送信' }); if (!ans) return;
+      try { await api('/api/cosense/notes/answer', { method: 'POST', json: { id: nid, body: ans } }); paintFolderNotes(); qPoll(); } catch (er) { toast(er.message, 4000); }
+      return;
+    }
+    const del = e.target.closest('.ns-del');
+    if (del) {
+      if (!del.classList.contains('arm')) { del.classList.add('arm'); del.textContent = '削除を確定'; return; }
+      try { await api('/api/cosense/notes?id=' + encodeURIComponent(nid), { method: 'DELETE' }); paintFolderNotes(); qPoll(); } catch (er) { toast(er.message, 4000); }
+    }
+  }); }
+  box._notes = notes;
+  const isAdmin = state.role === 'admin', dt = (t) => new Date(t).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' });
+  box.innerHTML = notes.map((n) => `<div class="ns-it c${noteColor(n.who_name)}" data-id="${esc(n.id)}"><div class="ns-who">${avatarHtml(n.who_name || '', 'sm')}<b>${esc(n.who_name || '名前なし')}</b><span>${dt(n.at)}</span></div><div class="ns-b">${n.kind === 'q' ? '<span class="ns-qb">質問</span>' : ''}${esc(n.body)}</div>${n.kind === 'q' ? (n.answer ? `<div class="ns-a"><b>${esc(n.answered_by || '')}</b> ${esc(n.answer)}</div>` : (((n.to || []).includes(state.name) || isAdmin) ? '<button class="ns-ans" type="button">回答</button>' : `<div class="ns-wait">未回答　宛先 ${esc((n.to || []).join('、'))}</div>`)) : ''}<div class="ns-m">${(n.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`).join('');
+}
 // フォルダの質問付箋：宛先を選んで、質問を送る
 async function folderQSheet(it, focusId) {
   try { const d = await api('/api/cosense/notes?item_id=' + encodeURIComponent(it.id)); Object.assign(vw, { it: { id: it.id, name: it.name, type: 'folder', host_id: '' }, tab: null, tabs: [], notes: d.notes || [], author: null, body: null, box: null }); }
@@ -5967,7 +5995,7 @@ async function folderQSheet(it, focusId) {
 async function addFolderQuestion(it) {
   const to = await pickTargets({ quote: '', folder: true }); if (!to) return;
   const body = await dialog({ title: '質問付箋', message: it.name.slice(0, 40), input: '', ok: '追加' }); if (!body) return;
-  try { await api('/api/cosense/notes', { method: 'POST', json: { item_id: it.id, title: '', quote: '', occ: 0, body, kind: 'q', to } }); toastMid('質問を送りました'); folderQSheet(it); }
+  try { await api('/api/cosense/notes', { method: 'POST', json: { item_id: it.id, title: '', quote: '', occ: 0, body, kind: 'q', to } }); toastMid('質問を送りました'); folderQSheet(it); paintFolderNotes(); }
   catch (e) { toast(e.message, 4000); }
 }
 // 質問付箋の宛先を選ぶ（文を書いたと分かっている人は、最初から選んである）

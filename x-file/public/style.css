@@ -1909,3 +1909,7 @@ html, body { overscroll-behavior-y: none; }
 .dvt-list button { height: 34px; border-radius: 12px 12px 0 0; background: #262626; color: #9a9a9a; padding: 0 16px; font-size: 14px; }
 .dvt-list button.on { height: 40px; background: #fff; color: #111; font-weight: 700; }
 .dv-tabs .doc-nbtn { margin-bottom: 6px; }
+
+/* フォルダの付箋（フォルダを開いたとき上に出る） */
+#fNotes { display: flex; flex-wrap: wrap; gap: 14px; padding: 14px 16px 2px; }
+#fNotes .ns-it { flex: 1 1 220px; max-width: 360px; margin: 0; }
