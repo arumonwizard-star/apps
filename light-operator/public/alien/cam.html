@@ -95,6 +95,8 @@ async function openCam1(){
   $('box').style.transform = facing==='user' ? 'scaleX(-1)' : '';
   rotLast=0; ensureSend();
 }
+// iPhone の「カメラ収録を停止しますか？」で OK を押されても、すぐにカメラを開き直す（止まっている間も Mac には最後のコマが出続ける）
+setInterval(()=>{ if(!stream || camLock || flipping || document.visibilityState!=='visible') return; const t=stream.getVideoTracks()[0]; if(!t || t.readyState==='ended') openCam().catch(()=>{}); }, 600);
 // ---- 送る映像はいつも 1920×1080 の横長1本：スマホの向き・前後カメラ・レンズを変えても、Mac に届く映像の大きさと向きは変わらない（投影が乱れない） ----
 // 固定の向き＝スマホの下（スピーカー側）が右に来る横持ち。ほかの持ち方では、その向きのまま見えるよう回して描く
 const rv=document.createElement('video'); rv.muted=true; rv.playsInline=true; rv.setAttribute('playsinline','');
