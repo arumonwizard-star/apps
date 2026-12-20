@@ -773,8 +773,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.57';
-const BUILT_AT = 1797734142000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.58';
+const BUILT_AT = 1797735242000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -3010,7 +3010,7 @@ function tabBody(c, tab){
     return m('all','同時に開始','中のCueをすべて同時に動かす') + m('first','順に開始','最初のCueだけ開始。以降は各Cueの継続設定');
   }
   if(tab==='Time & Loops' && c.type==='group'){
-    return `<div class="f"><label>ループ</label><label class="chk"><input type="checkbox" data-k="loopOn"${c.loop!==1?' checked':''}> する</label>
+    return `<div class="f"><label>ループ</label><label class="chk"><input type="checkbox" data-k="loopOn"${c.loop!==1?' checked':''}></label>
         ${c.loop!==1?`<label class="w" style="margin-left:14px">回数</label><input class="in num" data-k="loop" value="${c.loop===0?'∞':c.loop}" spellcheck="false"><span class="small">回</span>`:''}</div>
       <div class="f"><label>フェードイン</label>${inp('fadeIn', c.fadeIn, 'in num')}<span class="small">秒</span><label class="w" style="margin-left:14px">フェードアウト</label>${inp('fadeOut', c.fadeOut, 'in num')}<span class="small">秒</span></div>`; }
   if(tab==='Time & Loops'){
@@ -3021,9 +3021,9 @@ function tabBody(c, tab){
       ${img ? '' : `
       <div class="f"><label>開始</label>${inp('startOff', fmt(c.startOff),'in time')}<label class="w" style="margin-left:10px">終了</label>${inp('endOff', c.endOff?fmt(c.endOff):'','in time','placeholder="最後まで"')}
         <label class="w" style="margin-left:18px">速度</label>${inp('rate', c.rate||1,'in num')}<span class="small">倍</span>${chk('keepPitch', c.keepPitch!==false, '音程を保つ')}<button class="fbtn envbtn${ENV_EDIT?' on':''}" data-envedit title="音量カーブを書く"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="1.5,4 6,11 10.5,8 14.5,4"/><circle cx="6" cy="11" r="1.4" fill="currentColor"/><circle cx="10.5" cy="8" r="1.4" fill="currentColor"/></svg></button></div>
-      <div class="f"><label>ループ</label><label class="chk"><input type="checkbox" data-k="loopOn"${c.loop!==1?' checked':''}> する</label>
+      <div class="f"><label>ループ</label><label class="chk"><input type="checkbox" data-k="loopOn"${c.loop!==1?' checked':''}></label>
         ${c.loop!==1?`<label class="w" style="margin-left:14px">回数</label><input class="in num" data-k="loop" value="${c.loop===0?'∞':c.loop}" spellcheck="false"><span class="small">回</span>`:''}</div>
-      ${c.type==='video'?`<div class="f"><label>終わったら</label><select class="sel2" data-k="holdLast"><option value="0"${c.holdLast?'':' selected'}>映像を消す</option><option value="1"${c.holdLast?' selected':''}>最後の絵を残す</option></select></div>`:''}
+      ${c.type==='video'?`<div class="f"><label>終了時</label><span class="small" style="margin-right:8px">最後のフレームを</span><select class="sel2" data-k="holdLast"><option value="1"${c.holdLast?' selected':''}>残す</option><option value="0"${c.holdLast?'':' selected'}>消す</option></select></div>`:''}
       <div class="f"><label>フェードイン</label>${inp('fadeIn', c.fadeIn, 'in num')}<span class="small">秒</span><label class="w" style="margin-left:14px">フェードアウト</label>${inp('fadeOut', c.fadeOut, 'in num')}<span class="small">秒</span>
 </div>`}`;
   }
@@ -4311,15 +4311,18 @@ const wYdb=(y,h)=>clamp(ENV_MAX-((y-W_RULER-ENV_PAD)/(h-W_RULER-ENV_PAD*2))*(ENV
 function syncTrimInputs(c){ for(const k of ['startOff','endOff']){ const el=ibody.querySelector(`[data-k="${k}"]`); if(el&&document.activeElement!==el) el.value = k==='endOff'&&!c.endOff ? '' : fmt(c[k]); } }
 onIb('pointerdown', e=>{ const cv=e.target.closest('[data-wavecur]'); if(!cv) return; const c=find(ibody.dataset.cue); if(!c||c.locked||!(c.mediaDur>0)) return; e.preventDefault();
   const [x,y,w,h]=waveXY(e,cv), md=c.mediaDur, V=wvOf(c), X=t=>(t-V.t0)/V.span*w, T=xx=>V.t0+xx/w*V.span, Y=db=>envY(db,h); c.env=c.env||[];
-  if(y<W_RULER){ if(e.detail>=2){ wView={id:c.id,t0:0,span:md}; drawWave(c); } return; }
+  const tn=performance.now(), L=window._wvLast, dbl=e.detail>=2 || (L && tn-L.t<400 && Math.hypot(L.x-e.clientX,L.y-e.clientY)<6); window._wvLast=dbl?null:{t:tn,x:e.clientX,y:e.clientY};  /* ダブルクリック（ブラウザによって detail が来ないので自分で数える） */
+  if(y<W_RULER){ if(dbl){ wView={id:c.id,t0:0,span:md}; drawWave(c); } return; }
   // トリムの取っ手（頭・お尻）
   const sx=X(c.startOff||0), ex=X(c.endOff>0?c.endOff:md);
   const ht = Math.abs(x-sx)<=7 && (Math.abs(x-sx)<=Math.abs(x-ex)) ? 'startOff' : Math.abs(x-ex)<=7 ? 'endOff' : null;
   let i=c.env.findIndex(q=>Math.hypot(X(q.t)-x,Y(q.db)-y)<9);
-  if(ht && e.detail>=2){ snapshot(); c[ht]=0; syncTrimInputs(c); drawWave(c); save(); applyTrimChange(c); return; }
+  if(ht && dbl){ snapshot(); c[ht]=0; syncTrimInputs(c); drawWave(c); save(); applyTrimChange(c); return; }
   if(ht && (i<0 || Math.abs(x-(ht==='startOff'?sx:ex))<=4)){ snapshot(); wDrag={c,trim:ht,cv}; cv.setPointerCapture(e.pointerId); return; }
   if(!ENV_EDIT) return;
-  if((e.detail>=2||e.altKey) && i>=0){ snapshot(); c.env.splice(i,1); if(c.env.length===2&&c.env.every(q=>q.db===0)) c.env=[]; save(); drawWave(c); return; }
+  if(dbl && i>=0){ snapshot(); const q=c.env[i], cur=q.sm!==undefined?!!q.sm:!!c.envSmooth; q.sm=!cur; wSel={id:c.id,q}; save(); drawWave(c); return; }  /* ダブルクリックで、その点をなめらか（ベジェ）⇄ 直線 */
+  if(dbl) return;  /* 2回目のクリックで点を増やさない */
+  if(e.altKey && i>=0){ snapshot(); c.env.splice(i,1); if(c.env.length===2&&c.env.every(q=>q.db===0)) c.env=[]; save(); drawWave(c); return; }
   snapshot();
   if(i<0){ const q={t:clamp(T(x),0,md), db:0, sm:false}; if(!c.env.length){ c.env.push({t:0,db:0,sm:false},{t:md,db:0,sm:false}); } q.db=Math.round(envAt(c.env,q.t,c.envSmooth)*10)/10; /* 書くまでは水平。置いた点は今の高さのまま、ドラッグで動かす */
     c.env.push(q); c.env.sort((a,b)=>a.t-b.t); i=c.env.indexOf(q); }
@@ -4603,7 +4606,7 @@ document.addEventListener('keydown', e=>{
   if(hk){ let tc=null; walkAll(c=>{ if(!tc && c.hotkey && normHK(c.hotkey)===hk) tc=c; });
     if(tc){ e.preventDefault(); if(e.repeat) return; ac(); log(`Hotkey ${hk}: ${cueLabel(tc)}`); fire(tc,false); toast(`ホットキー ${hk} → ${cueLabel(tc)}`); return; }
     if(hk!=='B' && hk!=='P'){ log(`キー入力 ${hk}（割り当てなし）`); toast(`${hk} —`); } }
-  if(!mod && (e.key==='Delete'||e.key==='Backspace') && wSel && wSel.id===selected && inspTab==='Time & Loops'){ const cc=find(wSel.id), ii=cc&&cc.env?cc.env.indexOf(wSel.q):-1; if(ii>=0&&!cc.locked){ e.preventDefault(); snapshot(); cc.env.splice(ii,1); wSel=null; if(cc.env.length===2&&cc.env.every(q=>q.db===0)) cc.env=[]; save(); drawWave(cc); return; } }
+  if(!mod && ENV_EDIT && (e.key==='Delete'||e.key==='Backspace') && wSel && wSel.id===selected && inspTab==='Time & Loops'){ const cc=find(wSel.id), ii=cc&&cc.env?cc.env.indexOf(wSel.q):-1; if(ii>=0&&!cc.locked){ e.preventDefault(); snapshot(); cc.env.splice(ii,1); wSel=null; if(cc.env.length===2&&cc.env.every(q=>q.db===0)) cc.env=[]; save(); drawWave(cc); return; } }
   if(!mod && e.code==='KeyB'){ e.preventDefault(); setBlackout(!blackout); return; }
   if(!mod && e.code==='KeyP'){ e.preventDefault(); pauseAll(); return; }
   if(mod && e.code==='KeyS'){ e.preventDefault(); const ae=document.activeElement; if(ae&&ae.matches&&ae.matches('input,textarea')&&ae!==document.body) ae.blur(); const sa=e.shiftKey; setTimeout(()=>{ try{ uSettle(); }catch(_){} saveProject(sa); },0); return; }
