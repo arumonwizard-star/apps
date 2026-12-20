@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.30';
+const VERSION = '0.99.31';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -4272,6 +4272,7 @@ function itemMenu(it, fromViewer = false, anchor = null) {
     ${it.type !== 'folder' && !isLink(it) && it.host !== 'cosense' ? `<button class="menu-item" data-a="download"><span class="ic">${ICON.download}</span><span>ダウンロード</span></button>` : ''}
     ${it.host === 'audiocom' ? `<button class="menu-item" data-a="open"><span class="ic">${ICON.ext}</span><span>元のファイル</span></button>` : ''}
     ${it.type === 'file' && it.host !== 'audiocom' ? `<button class="menu-item" data-a="open"><span class="ic">${isLink(it) ? ICON.ext : ICON.drive}</span><span>${isLink(it) ? '表示' : it.host === 'cosense' ? 'Cosense で表示' : 'ドライブで表示'}</span></button>` : ''}
+    ${it.type === 'folder' ? `<button class="menu-item" data-a="comments"><span class="ic">${ICON.comment || ICON.info}</span><span>コメント</span></button><button class="menu-item" data-a="fq"><span class="ic">${ICON.info}</span><span>質問付箋</span></button>` : ''}
     <button class="menu-item" data-a="pin"><span class="ic">${ICON.pin}</span><span>${it.pinned_at ? 'ピン留めを解除' : 'ピン留め'}</span></button>
     <button class="menu-item" data-a="share"><span class="ic">${ICON.share}</span><span>共有</span></button>
     <button class="menu-item" data-a="notify"><span class="ic">${ICON.bell || ICON.share}</span><span>通知を送る</span></button>
@@ -4295,6 +4296,7 @@ function itemMenu(it, fromViewer = false, anchor = null) {
     if (a === 'dup') duplicateItems([it]);
     if (a === 'shareYt') shareLink(`https://youtu.be/${it.youtube_id}`, it.name);
     if (a === 'comments') commentSheet(it);
+    if (a === 'fq') folderQSheet(it);
     if (a === 'toAlbum') albumPicker(it);
     if (a === 'bm') toggleBookmark(it);
     if (a === 'vis') visSheet({ title: it.proj ? `「${it.name}」のメンバー` : `「${it.name}」を見られる人`, top: !!it.proj, current: it, onSave: async (v) => {
@@ -5950,16 +5952,28 @@ async function qPoll() {
     const d = await api('/api/cosense/questions'); qList = d.questions || [];
     let bar = $('#qBar');
     if (!qList.length) { if (bar) bar.remove(); return; }
-    if (!bar) { bar = document.createElement('button'); bar.id = 'qBar'; bar.type = 'button'; document.body.appendChild(bar); bar.addEventListener('click', () => { const q = qList[0]; if (!q) return; window.__qFocus = q.id; if (vw.it && vw.box?.isConnected && vw.it.id === q.item_id) { loadNotes(vw.it); } else goFromHash('#/go/' + q.item_id); }); }
+    if (!bar) { bar = document.createElement('button'); bar.id = 'qBar'; bar.type = 'button'; document.body.appendChild(bar); bar.addEventListener('click', () => { const q = qList[0]; if (!q) return; window.__qFocus = q.id; if (q.folder) { folderQSheet({ id: q.item_id, name: q.item_name }, q.id); return; } if (vw.it && vw.box?.isConnected && vw.it.id === q.item_id) { loadNotes(vw.it); } else goFromHash('#/go/' + q.item_id); }); }
     bar.innerHTML = `質問 <b>${qList.length}件</b>　${esc(qList[0].who_name)}：${esc(qList[0].body.slice(0, 24))}`;
   } catch {}
 }
 setTimeout(qPoll, 4000); setInterval(qPoll, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) qPoll(); });
+// フォルダの質問付箋：宛先を選んで、質問を送る
+async function folderQSheet(it, focusId) {
+  try { const d = await api('/api/cosense/notes?item_id=' + encodeURIComponent(it.id)); Object.assign(vw, { it: { id: it.id, name: it.name, type: 'folder', host_id: '' }, tab: null, tabs: [], notes: d.notes || [], author: null, body: null, box: null }); }
+  catch (e) { toast(e.message, 4000); return; }
+  openNoteSheet(focusId);
+}
+async function addFolderQuestion(it) {
+  const to = await pickTargets({ quote: '', folder: true }); if (!to) return;
+  const body = await dialog({ title: '質問付箋', message: it.name.slice(0, 40), input: '', ok: '追加' }); if (!body) return;
+  try { await api('/api/cosense/notes', { method: 'POST', json: { item_id: it.id, title: '', quote: '', occ: 0, body, kind: 'q', to } }); toastMid('質問を送りました'); folderQSheet(it); }
+  catch (e) { toast(e.message, 4000); }
+}
 // 質問付箋の宛先を選ぶ（文を書いたと分かっている人は、最初から選んである）
 async function pickTargets(q) {
-  const [nm, au] = await Promise.all([api('/api/people/names').then((r) => r.names || []).catch(() => []), api('/api/cosense/authors?item_id=' + encodeURIComponent(vw.it.id) + '&title=' + encodeURIComponent(vTitle()) + '&quote=' + encodeURIComponent(q.quote)).then((r) => r.names || []).catch(() => [])]);
-  const names = nm.filter((x) => x && x !== state.name);
+  const [nm, au] = await Promise.all([api('/api/people/names').then((r) => r.names || []).catch(() => []), q.folder ? Promise.resolve([]) : api('/api/cosense/authors?item_id=' + encodeURIComponent(vw.it.id) + '&title=' + encodeURIComponent(vTitle()) + '&quote=' + encodeURIComponent(q.quote)).then((r) => r.names || []).catch(() => [])]);
+  const names = nm.filter((x) => x && x !== state.name && (!q.folder || !state.project?.members || state.project.members.includes(x)));
   return new Promise((resolve) => {
     const sel = new Set(au.filter((x) => names.includes(x)));
     const sh = document.createElement('div'); sh.className = 'note-sheet';
@@ -5974,13 +5988,14 @@ async function pickTargets(q) {
 function openNoteSheet(focusId) {
   let sh = $('#noteSheet'); if (sh) sh.remove();
   sh = document.createElement('div'); sh.id = 'noteSheet'; sh.className = 'note-sheet';
-  const cur = doc.it ? vTitle() : '', pre = doc.it ? vw.it.host_id + '／' : '';
+  const cur = vw.it ? vTitle() : '', pre = vw.it ? (vw.it.host_id || '') + '／' : '';
   const list = [...vw.notes].sort((a, b) => (a.title === cur ? 0 : 1) - (b.title === cur ? 0 : 1) || a.at - b.at);
   const isAdmin = state.role === 'admin';
-  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b>付箋</b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${list.length ? list.map((n) => `<div class="ns-it c${noteColor(n.who_name)}${n.id === focusId ? ' on' : ''}" data-id="${esc(n.id)}"><div class="ns-q">${esc(n.quote.length > 80 ? n.quote.slice(0, 80) + '…' : n.quote)}${n.title !== cur ? `<span class="ns-tab">${esc(n.title === vw.it.host_id ? '本文' : (vw.tabs.find((t) => t.title === n.title)?.name || n.title.slice(pre.length)))}</span>` : ''}</div><div class="ns-who">${avatarHtml(n.who_name || '', 'sm')}<b>${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })}</span></div><div class="ns-b">${n.kind === 'q' ? '<span class="ns-qb">質問</span>' : ''}${esc(n.body)}</div>${n.kind === 'q' ? (n.answer ? `<div class="ns-a"><b>${esc(n.answered_by || '')}</b> ${esc(n.answer)}</div>` : (((n.to || []).includes(state.name) || isAdmin) ? '<button class="ns-ans" type="button">回答</button>' : `<div class="ns-wait">未回答　宛先 ${esc((n.to || []).join('、'))}</div>`)) : ''}<div class="ns-m"><b class="ns-who">${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })} ${new Date(n.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</span>${(n.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`).join('') : '<div class="ns-empty">付箋なし</div>'}</div></div>`;
+  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b>付箋</b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${list.length ? list.map((n) => `<div class="ns-it c${noteColor(n.who_name)}${n.id === focusId ? ' on' : ''}" data-id="${esc(n.id)}"><div class="ns-q"${n.quote ? '' : ' hidden'}>${esc(n.quote.length > 80 ? n.quote.slice(0, 80) + '…' : n.quote)}${n.title !== cur ? `<span class="ns-tab">${esc(n.title === vw.it.host_id ? '本文' : (vw.tabs.find((t) => t.title === n.title)?.name || n.title.slice(pre.length)))}</span>` : ''}</div><div class="ns-who">${avatarHtml(n.who_name || '', 'sm')}<b>${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })}</span></div><div class="ns-b">${n.kind === 'q' ? '<span class="ns-qb">質問</span>' : ''}${esc(n.body)}</div>${n.kind === 'q' ? (n.answer ? `<div class="ns-a"><b>${esc(n.answered_by || '')}</b> ${esc(n.answer)}</div>` : (((n.to || []).includes(state.name) || isAdmin) ? '<button class="ns-ans" type="button">回答</button>' : `<div class="ns-wait">未回答　宛先 ${esc((n.to || []).join('、'))}</div>`)) : ''}<div class="ns-m"><b class="ns-who">${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })} ${new Date(n.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</span>${(n.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`).join('') : '<div class="ns-empty">付箋なし</div>'}${vw.it.type === 'folder' ? '<button class="ns-ans fq-add" type="button">質問付箋</button>' : ''}</div></div>`;
   document.body.appendChild(sh);
   const close = () => sh.remove();
   $('.ns-bg', sh).addEventListener('click', close); $('.ns-x', sh).addEventListener('click', close);
+  $('.fq-add', sh)?.addEventListener('click', () => { close(); addFolderQuestion(vw.it); });
   sh.querySelectorAll('.ns-it').forEach((el) => {
     const n = vw.notes.find((x) => x.id === el.dataset.id);
     el.addEventListener('click', async (e) => {
@@ -5995,6 +6010,7 @@ function openNoteSheet(focusId) {
         try { await api('/api/cosense/notes?id=' + encodeURIComponent(n.id), { method: 'DELETE' }); vw.notes = vw.notes.filter((x) => x.id !== n.id); paintNotes(); openNoteSheet(); } catch (er) { toast(er.message, 4000); }
         return;
       }
+      if (vw.it.type === 'folder') return;
       if (n.title !== vTitle()) { close(); await vw.box?._switch?.(n.title === vw.it.host_id ? null : n.title); }
       else close();
       setTimeout(() => { const r = noteRange(n); if (!r) { toast('この文は見つかりません'); return; } r.startContainer.parentElement?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 120);
