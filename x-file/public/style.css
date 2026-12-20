@@ -1917,3 +1917,6 @@ html, body { overscroll-behavior-y: none; }
 #fNotes .fm-by { margin-left: auto; }
 #fNotes .fm-st { min-width: 3.5em; text-align: right; }
 #fNotes textarea { display: block; width: 100%; box-sizing: border-box; border: 0; outline: 0; resize: none; background: transparent; color: var(--text); font: inherit; font-size: 16px; line-height: 1.5; min-height: 28px; padding: 0; }
+/* 長い URL などが、確認画面からはみ出してボタンが押せなくならないように */
+.dialog { grid-template-columns: minmax(0, 1fr); max-height: calc(100vh - 48px); overflow-y: auto; }
+.dialog h2, .dialog p { overflow-wrap: anywhere; word-break: break-all; }
