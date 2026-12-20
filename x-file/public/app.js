@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.36';
+const VERSION = '0.99.37';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -2760,7 +2760,7 @@ function askVis(next, ttl = null) {
   } });
 }
 // 「コンテンツを追加」：選んだファイルの種類で、動画・画像・音源・ファイルに自動で振り分ける
-const IMG_EXT = /\.(jpe?g|png|gif|webp|heic|heif|bmp|tiff?)$/i, VID_EXT = /\.(mp4|mov|m4v|webm|avi|mkv|3gp)$/i;
+const IMG_EXT = /\.(jpe?g|png|gif|webp|heic|heif|avif|bmp|tiff?)$/i, VID_EXT = /\.(mp4|mov|m4v|webm|avi|mkv|3gp)$/i;
 const kindOfFile = (f) => (/^image\//.test(f.type) || (!f.type && IMG_EXT.test(f.name)) || IMG_EXT.test(f.name) && !/^video|^audio/.test(f.type) ? 'image'
   : /^video\//.test(f.type) || VID_EXT.test(f.name) ? 'video'
   : audioMime(f) ? 'audio' : 'file');
@@ -3570,7 +3570,9 @@ function pickImages() {
 }
 // iPhone の写真（HEIC）は JPEG に変えてから送る
 async function toJpegIfHeic(f) {
-  if (!/hei[cf]/i.test(f.type) && !/\.hei[cf]$/i.test(f.name)) return f;
+  // Gyazo が受け付ける JPEG・PNG・GIF・WebP 以外（HEIC・AVIF・BMP・TIFF など）は、PNG に変えてから送る
+  const okType = /^image\/(jpe?g|png|gif|webp)$/i.test(f.type) || (!f.type && /\.(jpe?g|png|gif|webp)$/i.test(f.name));
+  if (okType || (!/^image\//i.test(f.type) && !IMG_EXT.test(f.name))) return f;
   try {
     const url = URL.createObjectURL(f);
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
