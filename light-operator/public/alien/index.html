@@ -212,10 +212,10 @@ button{font:inherit;color:inherit}
 .in:focus,.sel2:focus{border-color:#4d78b4}
 .in:disabled,.sel2:disabled{color:#777}
 .in.time{width:86px;font-variant-numeric:tabular-nums;text-align:right}
-.dial{display:inline-flex;align-items:center;gap:4px;margin-left:10px;position:relative;background:#1b1b1b;border-radius:8px;padding:0 8px}.dial.off{opacity:.3;pointer-events:none}
-.dial::before{content:'';position:absolute;left:4px;right:4px;top:26px;height:26px;border-radius:6px;background:rgba(255,255,255,.09);pointer-events:none}
+.tdial{display:inline-flex;align-items:center;gap:4px;margin-left:10px;position:relative;background:#1b1b1b;border-radius:8px;padding:0 8px}.tdial.off{opacity:.3;pointer-events:none}
+.tdial::before{content:'';position:absolute;left:4px;right:4px;top:26px;height:26px;border-radius:6px;background:rgba(255,255,255,.09);pointer-events:none}
 .dcol{height:78px;width:40px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;font-variant-numeric:tabular-nums;font-size:17px;font-weight:700;text-align:center;mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
-.dcol::-webkit-scrollbar{display:none}.dcol div{height:26px;line-height:26px;scroll-snap-align:center}.dcol .pad{scroll-snap-align:none}.dial b{font-size:17px}
+.dcol::-webkit-scrollbar{display:none}.dcol div{height:26px;line-height:26px;scroll-snap-align:center}.dcol .pad{scroll-snap-align:none}.tdial b{font-size:17px}
 .in.num{width:70px;text-align:right}
 .in.grow{flex:1}
 textarea.in{height:auto;padding:6px;resize:none;width:100%}
@@ -715,7 +715,7 @@ body.placing #rows{cursor:copy}
     <div class="qsetb"><div class="qside"><button class="sside on" data-spage="general"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg><span>一般</span></button><button class="sside" data-spage="audio"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 6h2.5l3-2.5v9L5 10H2.5z"/><path d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.3 6.3 0 0 1 0 9"/></svg><span>音声</span></button><button class="sside" data-spage="video"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="3" width="13" height="8.5" rx="1"/><path d="M5.5 14h5"/></svg><span>映像</span></button><button class="sside" data-spage="media"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1.5 4.5h4l1.5 1.5h7.5v7h-13z"/></svg><span>素材</span></button><button class="sside" data-spage="camera"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="4.5" width="9" height="7" rx="1"/><path d="M10.5 7l4-2v6l-4-2"/></svg><span>カメラ</span></button><button class="sside" data-spage="midi"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6.3"/><circle cx="5" cy="7" r=".7" fill="currentColor"/><circle cx="11" cy="7" r=".7" fill="currentColor"/><circle cx="8" cy="5" r=".7" fill="currentColor"/><circle cx="6" cy="10" r=".7" fill="currentColor"/><circle cx="10" cy="10" r=".7" fill="currentColor"/></svg><span>MIDI</span></button><button class="sside" data-spage="devices"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="1.5" width="6" height="13" rx="1.3"/><path d="M7 12.5h2"/></svg><span>デバイス</span></button></div><div class="qmain"><div class="spage" data-page="general"><div class="sptitle">一般</div>      <div class="f"><label>プロジェクト名</label><input class="in" id="setName" style="width:220px" spellcheck="false"><span class="small">.alienlab</span></div>
       <div class="f"><label>フォント</label><select class="sel2" id="uiFont" style="display:none"></select><button class="in" id="uiFontBtn" style="flex:1;min-width:0;max-width:300px;text-align:left;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"></button><button class="btn" id="uiFontReset" title="標準">↺</button></div>
       <div class="f"><label>フェードのカーブ</label><span class="segb" id="defCurve"></span></div>
-      <div class="f"><label>開演時刻</label><input type="checkbox" id="setStartOn"><div class="dial" id="dialStart"><div class="dcol" id="dH"></div><b>:</b><div class="dcol" id="dM"></div></div></div>
+      <div class="f"><label>開演時刻</label><input type="checkbox" id="setStartOn"><div class="tdial" id="dialStart"><div class="dcol" id="dH"></div><b>:</b><div class="dcol" id="dM"></div></div></div>
       <div class="f"><label>GO 連打防止</label><input class="in num" id="setGuard" spellcheck="false"><span class="small">秒</span></div>
       <div class="f"><label>キュー番号</label><label class="chk"><input type="checkbox" id="setAutoNum"> 自動で付ける</label></div>
       <div class="f"><label>RESET</label><span class="small">Esc　1s FO + BLACKOUT ／ Esc×2　■</span></div>
@@ -773,8 +773,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.62';
-const BUILT_AT = 1797741220000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.63';
+const BUILT_AT = 1797742603000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -3942,7 +3942,7 @@ function seekRun(r, c, T){ const el=r.player&&r.player.el; if(!el) return; const
   if(el.readyState>=1) apply(); else el.addEventListener('loadedmetadata', apply, {once:true}); }
 function scrubTo(c, T){
   let r=runsOf(c).find(x=>x.player&&x.player.el&&x.player.kind!=='image');
-  if(r){ if(r.phase==='paused') togglePause(r); seekRun(r,c,T); return; }
+  if(r){ if(r.phase==='paused') togglePause(r); if(r.phase==='hold'){ r.phase='act'; delete r.holdAt; r.player.done=false; r.player.loopsLeft=c.loop||1; } seekRun(r,c,T); try{ r.player.el.play().catch(()=>{}); }catch(e){} return; }  // 最後まで行って止まっている映像も、押した所から再生し直す
   ac(); fire(c,false); r=runsOf(c)[0]; if(!r) return; if(r.phase==='pre') r.t0=now()-(c.preWait||0)-0.001;
   let n=0; const wait=()=>{ const rr=runsOf(c).find(x=>x.player&&x.player.el); if(rr){ seekRun(rr,c,T); return; } if(++n<60) requestAnimationFrame(wait); }; wait();
 }
@@ -3962,12 +3962,16 @@ $('stripBox').addEventListener('pointerleave', ()=>{ stripHover=null; hoverThumb
 /* タイムラインにカーソルを置くと、その時点の小さな絵を出す（YouTube のように） */
 const HT={vid:null, url:'', busy:false, want:null, box:null, cv:null, tm:null};
 function hoverThumbHide(){ if(HT.box) HT.box.style.display='none'; HT.want=null; }
-function hoverThumbAt(c, x){ if(!c || c.type!=='video' || isImage(c) || isBroken(c)){ hoverThumbHide(); return; } const m=mediaOf(c); if(!m||!m.url){ hoverThumbHide(); return; }
+function hoverThumbAt(c, x, Tfix){ if(!c || c.type!=='video' || isImage(c) || isBroken(c)){ hoverThumbHide(); return; } const m=mediaOf(c); if(!m||!m.url){ hoverThumbHide(); return; }
   if(!HT.box){ const b=document.createElement('div'); b.style.cssText='position:fixed;z-index:9000;pointer-events:none;display:none;background:#000;border:1px solid #666;border-radius:6px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.6)'; const cv=document.createElement('canvas'); cv.width=192; cv.height=108; cv.style.cssText='display:block;width:192px;height:108px'; const tm=document.createElement('div'); tm.style.cssText='position:absolute;left:0;right:0;bottom:0;text-align:center;font:600 11px/16px -apple-system,sans-serif;color:#fff;background:rgba(0,0,0,.55)'; b.appendChild(cv); b.appendChild(tm); document.body.appendChild(b); HT.box=b; HT.cv=cv; HT.tm=tm; }
   if(!HT.vid){ const v=document.createElement('video'); v.muted=true; v.preload='auto'; v.playsInline=true; v.addEventListener('seeked', ()=>{ HT.busy=false; try{ const g=HT.cv.getContext('2d'); const vw=v.videoWidth||16, vh=v.videoHeight||9, k=Math.min(192/vw,108/vh); g.fillStyle='#000'; g.fillRect(0,0,192,108); g.drawImage(v,(192-vw*k)/2,(108-vh*k)/2,vw*k,vh*k); }catch(_){} if(HT.want!=null && Math.abs(HT.want-v.currentTime)>0.04){ const t=HT.want; HT.busy=true; v.currentTime=t; } }); HT.vid=v; }
   if(HT.url!==m.url){ HT.url=m.url; HT.vid.src=m.url; HT.busy=false; }
-  const T=stripTimeAt(c, x), sr=$('stripBox').getBoundingClientRect(), bw=194;
-  HT.box.style.display='block'; HT.box.style.left=clamp(x-bw/2, 4, innerWidth-bw-4)+'px'; HT.box.style.top=(sr.bottom+6)+'px'; HT.tm.textContent=fmt(T);
+  if(Tfix!=null){ htSeek(Tfix); return; } const T=stripTimeAt(c, x), sr=$('stripBox').getBoundingClientRect(); htPlace(T, x, sr.bottom+6); htSeek(T); }
+function htPlace(T, x, top){ if(!HT.box) return; const bw=194;
+  HT.box.style.display='block'; HT.box.style.left=clamp(x-bw/2, 4, innerWidth-bw-4)+'px'; HT.box.style.top=top+'px'; HT.tm.textContent=fmt(T); }
+/* インスペクタの波形でも：カーソルの位置・切っている位置のコマを出す（映像のとき） */
+function waveThumb(c, T, x, cv){ if(!c || c.type!=='video' || isImage(c) || isBroken(c) || !cv || cv.ownerDocument!==document){ hoverThumbHide(); return; } const m=mediaOf(c); if(!m||!m.url){ hoverThumbHide(); return; } hoverThumbAt(c, null, T); const r=cv.getBoundingClientRect(); htPlace(T, x, r.top-116>4 ? r.top-116 : r.bottom+6); }
+function htSeek(T){
   HT.want=T; if(!HT.busy && HT.vid.readyState>=1){ HT.busy=true; HT.vid.currentTime=T; } else if(HT.vid.readyState<1){ HT.vid.addEventListener('loadedmetadata', ()=>{ if(HT.want!=null){ HT.busy=true; HT.vid.currentTime=HT.want; } }, {once:true}); } }
 
 $('go').addEventListener('click', e=>{ e.currentTarget.blur(); go(); });
@@ -4304,7 +4308,7 @@ onIb('pointermove', e=>{ if(!fDrag) return; const {st,c,k,y0,v0,fine,y2v}=fDrag;
 onIb('pointerup', ()=>{ if(fDrag){ fDrag=null; save(); } });
 let wDrag=null, wSel=null;
 let ENV_EDIT=false;  // 音量カーブは、カーブのボタンを押して書くモードにしたときだけ書ける（QLab と同じ）
-function wEnd(){ clearTimeout(window._envLP); if(!wDrag) return; const t=wDrag.trim; wDrag=null; save(); if(t){ const c=find(ibody.dataset.cue); if(c) applyTrimChange(c); } }
+function wEnd(){ clearTimeout(window._envLP); if(!wDrag) return; hoverThumbHide(); const t=wDrag.trim; wDrag=null; save(); if(t){ const c=find(ibody.dataset.cue); if(c) applyTrimChange(c); } }
 addEventListener('pointerup', wEnd, true); addEventListener('pointercancel', wEnd, true); addEventListener('blur', wEnd);
 function waveXY(e,cv){ const r=cv.getBoundingClientRect(); return [e.clientX-r.left, e.clientY-r.top, r.width, r.height]; }
 const wYdb=(y,h)=>clamp(ENV_MAX-((y-W_RULER-ENV_PAD)/(h-W_RULER-ENV_PAD*2))*(ENV_MAX-ENV_MIN),ENV_MIN,ENV_MAX);
@@ -4329,10 +4333,11 @@ onIb('pointerdown', e=>{ const cv=e.target.closest('[data-wavecur]'); if(!cv) re
   wSel={id:c.id,q:c.env[i]}; wDrag={c,i,cv}; cv.setPointerCapture(e.pointerId); drawWave(c);
   clearTimeout(window._envLP); if(e.pointerType!=='mouse'){ const q=c.env[i], px=e.clientX, py=e.clientY, wd=wDrag; window._envLP=setTimeout(()=>{ if(wDrag===wd&&!wd.moved){ wDrag=null; openEnvMenu(c,q,cv.ownerDocument,px,py); } },550); } });
 onIb('pointermove', e=>{ const cv0=e.target.closest&&e.target.closest('[data-wavecur]');
-  if(cv0&&!wDrag){ wHover=e.clientX-cv0.getBoundingClientRect().left; const c0=find(ibody.dataset.cue); if(c0){ const [x,y,w,h]=waveXY(e,cv0), V=wvOf(c0), md=c0.mediaDur||0, X=t=>(t-V.t0)/V.span*w; const nearTrim=md>0&&(Math.abs(x-X(c0.startOff||0))<=7||Math.abs(x-X(c0.endOff>0?c0.endOff:md))<=7); cv0.style.cursor=y<W_RULER?'default':nearTrim?'ew-resize':ENV_EDIT?'crosshair':'default'; } drawWaveCursor(); }
+  if(cv0&&!wDrag){ wHover=e.clientX-cv0.getBoundingClientRect().left; const c0=find(ibody.dataset.cue); if(c0){ const [x,y,w,h]=waveXY(e,cv0), V=wvOf(c0), md=c0.mediaDur||0, X=t=>(t-V.t0)/V.span*w; const nearTrim=md>0&&(Math.abs(x-X(c0.startOff||0))<=7||Math.abs(x-X(c0.endOff>0?c0.endOff:md))<=7); cv0.style.cursor=y<W_RULER?'default':nearTrim?'ew-resize':ENV_EDIT?'crosshair':'default'; waveThumb(c0, clamp(V.t0+x/w*V.span,0,md), e.clientX, cv0); } drawWaveCursor(); }
   if(wDrag && e.pointerType==='mouse' && e.buttons===0){ wEnd(); return; }  /* ボタンを離していたら、もうついてこない */
-  if(!wDrag) return; const {c,i,cv,trim}=wDrag; const [x,y,w,h]=waveXY(e,cv), md=c.mediaDur, V=wvOf(c), T=xx=>V.t0+xx/w*V.span;
-  if(trim){ let t=clamp(T(x),0,md); if(Math.abs(t)<0.02*V.span) t=0; if(trim==='startOff'){ const lim=(c.endOff>0?c.endOff:md)-0.05; c.startOff=Math.round(Math.min(t,lim)*100)/100; } else { const lo=(c.startOff||0)+0.05; t=Math.max(t,lo); c.endOff = t>=md-0.02*V.span ? 0 : Math.round(t*100)/100; } syncTrimInputs(c); drawWave(c); return; }
+  if(!wDrag) return; if(!wDrag.cv.isConnected){ const n=ibody.querySelector('[data-wavecur]'); if(n) wDrag.cv=n; }  /* 画面が描き直されても、今の波形で位置を測る（測り損ねて端まで飛ぶのを防ぐ） */
+  const {c,i,cv,trim}=wDrag; const [x,y,w,h]=waveXY(e,cv), md=c.mediaDur, V=wvOf(c), T=xx=>V.t0+xx/w*V.span;
+  if(trim){ let t=clamp(T(x),0,md); if(Math.abs(t)<0.02*V.span) t=0; if(trim==='startOff'){ const lim=(c.endOff>0?c.endOff:md)-0.05; c.startOff=Math.round(Math.min(t,lim)*100)/100; } else { const lo=(c.startOff||0)+0.05; t=Math.max(t,lo); c.endOff = t>=md-0.02*V.span ? 0 : Math.round(t*100)/100; } syncTrimInputs(c); drawWave(c); waveThumb(c, trim==='startOff'?(c.startOff||0):(c.endOff>0?c.endOff:md), e.clientX, cv); return; }
   if(Math.abs(e.movementX)+Math.abs(e.movementY)>2){ wDrag.moved=true; clearTimeout(window._envLP); }
   const p=c.env[i]; if(!p) return;
   const lo=i>0?c.env[i-1].t:0, hi=i<c.env.length-1?c.env[i+1].t:md; p.t=clamp(T(x),lo,hi); let db=wYdb(y,h); if(Math.abs(db)<1.2) db=0; p.db=Math.round(db*10)/10; drawWave(c); });
@@ -4368,6 +4373,7 @@ function openEnvMenu(c,q,doc,x,y){ closeEnvMenu(); const m=doc.createElement('di
   const off=e=>{ if(!m.contains(e.target)){ m.remove(); doc.removeEventListener('pointerdown',off,true); } }; setTimeout(()=>doc.addEventListener('pointerdown',off,true),0); }
 onIb('pointerleave', ()=>{ wHover=null; drawWaveCursor(); }, true);
 onIb('pointerup', wEnd);
+onIb('pointerout', e=>{ const cv=e.target.closest&&e.target.closest('[data-wavecur]'); if(cv && !wDrag && !(e.relatedTarget && cv.contains(e.relatedTarget))) hoverThumbHide(); });
 onIb('click', e=>{ const b=e.target.closest('[data-envedit]'); if(!b) return; b.blur(); ENV_EDIT=!ENV_EDIT; b.classList.toggle('on',ENV_EDIT); const c=find(ibody.dataset.cue); if(c) drawWave(c); });
 function applyTrimChange(c){ const r=runsOf(c)[0]; if(r&&r.player&&r.player.el){ try{ if(r.player.el.currentTime<c.startOff) r.player.el.currentTime=c.startOff; }catch(e){} } stripKey=''; }
 onIb('wheel', e=>{ const cv=e.target.closest('[data-wavecur]'); if(!cv) return; const c=find(ibody.dataset.cue); if(!c||!(c.mediaDur>0)) return;
@@ -4590,6 +4596,7 @@ document.addEventListener('keydown', e=>{
   if(e.key==='Escape' && modalOpen){ e.preventDefault(); closeModals(); return; }
   if(e.key==='Escape' && !typing){ e.preventDefault(); if(!e._escDone) escKey(); return; }
   if((e.key==='ArrowLeft'||e.key==='ArrowRight') && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !isCart()){ let c=find(selected); if(c){ if(e.key==='ArrowLeft'){ if(!(c.children && !c.collapsed)){ const pg=parentOf(c); if(pg){ c=pg; selected=pg.id; } } if(c.children){ c.collapsed=true; } } else if(c.children){ c.collapsed=false; } e.preventDefault(); save(); render(); return; } }
+  if(typing && !modalOpen && e.code==='Space' && !e.metaKey && !e.ctrlKey && !e.altKey && t.matches('input.num,input.time,input[type=number]')){ e.preventDefault(); t.blur(); if(!e.repeat) go(); return; }  // 数字・時間の欄にいてもスペースは GO（数字にスペースは入らないので）
   if(typing || modalOpen) return;
   const mod = e.metaKey || e.ctrlKey;
   if(e.code==='Space'){ e.preventDefault(); if(!e.repeat) go(); return; }

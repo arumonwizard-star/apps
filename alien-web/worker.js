@@ -48,7 +48,7 @@ export class Reg extends DurableObject {
       const id = u.searchParams.get('id') || '', pub = u.searchParams.get('pub') || '';
       const macs = Object.values(all).filter((m) => (id && m.id === id) || (pub && m.pub === pub))
         .sort((a, b) => ((b.id === id) - (a.id === id)) || (b.t - a.t))
-        .map((m) => ({ id: m.id, name: m.name, ips: m.ips, cp: m.cp, hp: m.hp, age: Math.round((now - m.t) / 1000), live: this.ctx.getWebSockets(m.id).length > 0 }));
+        .map((m) => ({ id: m.id, name: m.name, ips: m.ips, cp: m.cp, hp: m.hp, age: Math.round((now - m.t) / 1000), live: this.ctx.getWebSockets(m.id).length > 0, same: !!(pub && m.pub === pub) }));
       return Response.json({ macs });
     }
     return new Response('', { status: 404 });
