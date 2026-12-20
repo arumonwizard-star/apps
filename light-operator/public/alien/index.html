@@ -773,8 +773,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.60';
-const BUILT_AT = 1797739966000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.61';
+const BUILT_AT = 1797740583000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -4744,9 +4744,7 @@ addEventListener('online', ()=>{ try{ goKick(); macBeacon(true); }catch(e){} });
 const camGoURL=()=>GO_HOST+'/c?m='+MAC_ID, remoteGoURL=()=>GO_HOST+'/r/'+MAC_ID;
 // ネットにつながっていない（クラウドに届かない）ときは、QR を同じ Wi-Fi で直接つながる番号にする
 const netOff=()=>!!(SRV && (SRV.offline || !(goWs && goWs.readyState===1 && Date.now()-goPong<40000)));
-const camQR=()=>netOff() ? camLanURL() : camGoURL();
-// ネットがないときのカメラ用：https（カメラは https でないと使えない）で、一番つながりやすい番号
-function camLanURL(){ const c=SRV&&SRV.cam; if(!c||!c.https) return camURL(); const cp=(c.https.match(/:(\d+)\//)||[])[1]||'8800'; const lan=(SRV.lan||[]).filter(b=>ipRank(b)<6).sort((a,b)=>ipRank(a)-ipRank(b)); const ip=lan.length?(lan[0].match(/\/\/([\d.]+):/)||[])[1]:''; return ip?`https://${ip}:${cp}/alien/cam`:c.https; }
+const camQR=()=>netOff() ? camURL() : camGoURL();  // ネットがないときは Mac の http の入口：部品（認証）が入っていなければ入れる画面、入っていればそのままカメラへ
 let netOffWas=null; setInterval(()=>{ try{ const v=netOff(); if(v!==netOffWas){ netOffWas=v; if(!$('mRemote').classList.contains('hide')) renderRemote(); } }catch(e){} }, 3000);
 const camURL=()=>{ const c=SRV&&SRV.cam; if(!c) return ''; return (c.lan&&c.lan.find(u=>/\/\/(10|192\.168|172)\./.test(u)))||c.url; };
 // スマホが一番つながりやすい番号を先頭に：iPhone のテザリング（172.20.10.x）→ ふつうの Wi-Fi → Mac のインターネット共有（192.168.2.x）→ 自動の番号（169.254.x）
