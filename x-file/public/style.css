@@ -1938,3 +1938,7 @@ html, body { overscroll-behavior-y: none; }
 /* 長い URL などが、確認画面からはみ出してボタンが押せなくならないように */
 .dialog { grid-template-columns: minmax(0, 1fr); max-height: calc(100vh - 48px); overflow-y: auto; }
 .dialog h2, .dialog p { overflow-wrap: anywhere; word-break: break-all; }
+.ed { font-style: normal; opacity: .7; margin-left: 6px; font-size: 11px; }
+.ns-ed { margin-left: auto; font-size: 12px; padding: 4px 8px; }
+.ns-ed + .ns-del { margin-left: 0; }
+.fm-ca .fm-ed { font-size: 12px; }

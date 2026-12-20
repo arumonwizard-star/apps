@@ -618,7 +618,7 @@ let notesReady = false;
 async function ensureNotes(env) {
   if (notesReady) return;
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS doc_notes (id TEXT PRIMARY KEY, item_id TEXT NOT NULL, title TEXT NOT NULL, quote TEXT NOT NULL, occ INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL, who_id TEXT, who_name TEXT, at INTEGER NOT NULL)').run();
-  for (const c of ['kind TEXT', 'answer TEXT', 'answered_by TEXT', 'answered_at INTEGER', 'remind_at INTEGER', 'to_names TEXT']) await env.DB.prepare('ALTER TABLE doc_notes ADD COLUMN ' + c).run().catch(() => {});
+  for (const c of ['edited_at INTEGER', 'kind TEXT', 'answer TEXT', 'answered_by TEXT', 'answered_at INTEGER', 'remind_at INTEGER', 'to_names TEXT']) await env.DB.prepare('ALTER TABLE doc_notes ADD COLUMN ' + c).run().catch(() => {});
   notesReady = true;
 }
 // 質問付箋：その文を書いた人に届く（通知しない時間は守る。答えるまで、1日1回だけ知らせ直す）
@@ -2828,14 +2828,21 @@ async function requestAccess(env, name, it, origin, bg) {
 
   // フォルダの付箋：そのフォルダを見られる人なら、だれでも書き換えられる。付箋には、コメントと返信がつく
   const mm = p.match(/^\/api\/folders\/([\w-]+)\/memo(\/comments)?$/), cd = p.match(/^\/api\/folder-comments\/([\w-]+)$/);
-  if ((mm && (m === 'GET' || m === 'PUT' || (mm[2] && m === 'POST'))) || (cd && m === 'DELETE')) {
+  if ((mm && (m === 'GET' || m === 'PUT' || (mm[2] && m === 'POST'))) || (cd && (m === 'DELETE' || m === 'PUT'))) {
     const ac = await access();
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS folder_memos (item_id TEXT PRIMARY KEY, body TEXT, by_name TEXT, at INTEGER)').run();
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS folder_replies (id TEXT PRIMARY KEY, item_id TEXT, parent_id TEXT, at INTEGER, who_id TEXT, who_name TEXT, body TEXT)').run();
+    if (!globalThis.__fre) { globalThis.__fre = 1; await env.DB.prepare('ALTER TABLE folder_replies ADD COLUMN edited_at INTEGER').run().catch(() => {}); }
     if (cd) {
       const c = await env.DB.prepare('SELECT * FROM folder_replies WHERE id = ?').bind(cd[1]).first();
       if (!c) return fail('見つかりません', 404);
       const f = ac.folder(c.item_id); if (!f || !ac.canOpen(f)) return fail('🔒 鍵がかかっています', 403);
+      if (m === 'PUT') {
+        if (c.who_id !== actor.id) return fail('自分の付箋だけ直せます', 403);
+        const b = await req.json().catch(() => ({})); const body = String(b.body || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, 1000); if (!body) return fail('内容を入力してください');
+        const at = Date.now(); await env.DB.prepare('UPDATE folder_replies SET body = ?, edited_at = ? WHERE id = ?').bind(body, at, c.id).run();
+        return json({ ok: true, body, edited_at: at });
+      }
       if (c.who_id !== actor.id && role !== 'admin') return fail('削除できません', 403);
       await env.DB.prepare('DELETE FROM folder_replies WHERE id = ? OR parent_id = ?').bind(c.id, c.id).run();
       return json({ ok: true });
@@ -2853,7 +2860,7 @@ async function requestAccess(env, name, it, origin, bg) {
       return json({ comment: { id: row.id, parent_id: parent, at: row.at, who_id: actor.id, who_name: who, body } });
     }
     if (m === 'GET') {
-      const [r, cs] = await Promise.all([env.DB.prepare('SELECT body, by_name, at FROM folder_memos WHERE item_id = ?').bind(f.id).first(), env.DB.prepare('SELECT id, parent_id, at, who_id, who_name, body FROM folder_replies WHERE item_id = ? ORDER BY at').bind(f.id).all()]);
+      const [r, cs] = await Promise.all([env.DB.prepare('SELECT body, by_name, at FROM folder_memos WHERE item_id = ?').bind(f.id).first(), env.DB.prepare('SELECT id, parent_id, at, edited_at, who_id, who_name, body FROM folder_replies WHERE item_id = ? ORDER BY at').bind(f.id).all()]);
       return json({ body: r?.body || '', by: r?.by_name || null, at: r?.at || null, comments: cs.results || [] });
     }
     const b = await req.json().catch(() => ({})); const body = String(b.body ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, 5000);
@@ -2883,13 +2890,13 @@ async function requestAccess(env, name, it, origin, bg) {
     try {
       if (p === '/api/cosense/notes') {
         await ensureNotes(env);
-        const nm = m === 'DELETE' ? await env.DB.prepare('SELECT * FROM doc_notes WHERE id = ?').bind(String(url.searchParams.get('id') || '')).first() : null;
-        const b = m === 'POST' ? await req.json().catch(() => ({})) : {};
+        const b = m === 'POST' || m === 'PUT' ? await req.json().catch(() => ({})) : {};
+        const nm = m === 'DELETE' || m === 'PUT' ? await env.DB.prepare('SELECT * FROM doc_notes WHERE id = ?').bind(String(m === 'PUT' ? b.id || '' : url.searchParams.get('id') || '')).first() : null;
         const iid = nm ? nm.item_id : (m === 'POST' ? String(b.item_id || '') : String(url.searchParams.get('item_id') || ''));
         const it = await env.DB.prepare("SELECT * FROM items WHERE id = ? AND host = 'cosense'").bind(iid).first();
         if (!it) return fail('このページは開けません', 403);
         if (!(await access()).canOpen(it)) return fail('🔒 鍵がかかっています', 403);
-        if (m === 'GET') { const { results } = await env.DB.prepare('SELECT id, title, quote, occ, body, who_id, who_name, at, kind, answer, answered_by, answered_at, to_names FROM doc_notes WHERE item_id = ? ORDER BY at').bind(it.id).all(); return json({ notes: (results || []).map((r) => ({ ...r, to: r.kind === 'q' ? qTargets(r, it) : null, to_names: undefined })), author: it.added_by || null }); }
+        if (m === 'GET') { const { results } = await env.DB.prepare('SELECT id, title, quote, occ, body, who_id, who_name, at, edited_at, kind, answer, answered_by, answered_at, to_names FROM doc_notes WHERE item_id = ? ORDER BY at').bind(it.id).all(); return json({ notes: (results || []).map((r) => ({ ...r, to: r.kind === 'q' ? qTargets(r, it) : null, to_names: undefined })), author: it.added_by || null }); }
         if (m === 'POST') {
           const ttl = String(b.title || ''), quote = String(b.quote || '').slice(0, 600), body = String(b.body || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 1000);
           if (!(ttl === it.host_id || ttl.startsWith(it.host_id + '／')) || !quote || !body) return fail('コメントを追加できません');
@@ -2904,6 +2911,13 @@ async function requestAccess(env, name, it, origin, bg) {
             bg.push((async () => { const n = await pushQuestion(env, it, note, url.origin, false).catch(() => 0); if (n) await env.DB.prepare('UPDATE doc_notes SET remind_at = ? WHERE id = ?').bind(Date.now(), id).run(); })());
           }
           return json({ note });
+        }
+        if (m === 'PUT') {
+          if (!nm) return fail('見つかりません', 404);
+          if (nm.who_id !== actor.id) return fail('自分の付箋だけ直せます', 403);
+          const body = String(b.body || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 1000); if (!body) return fail('内容を入力してください');
+          const at = Date.now(); await env.DB.prepare('UPDATE doc_notes SET body = ?, edited_at = ? WHERE id = ?').bind(body, at, nm.id).run();
+          return json({ ok: true, body, edited_at: at });
         }
         if (m === 'DELETE') {
           if (!nm) return fail('見つかりません', 404);
