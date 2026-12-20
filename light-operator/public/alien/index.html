@@ -772,8 +772,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.55';
-const BUILT_AT = 1797732383000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.56';
+const BUILT_AT = 1797733677000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -909,7 +909,7 @@ const DEFAULTS = {slot:null,type:'memo',number:'',targetList:'',sndCat:'',sndNo:
   midiPort:'',midiMsg:'note_on',midiCh:1,midiNum:60,midiVal:100,midiSysex:'F0 7E 7F 06 01 F7',mscDev:127,mscCue:'',
   netProto:'http_get',netUrl:'http://192.168.0.10/',netBody:'',netType:'application/json',
   midiTrig:null,
-  fadeCurve:'smooth',fadeFxOn:false,animOn:false,animIn:'fade',animInDur:0.6,animOut:'fade',animOutDur:0.6,animInDir:'l',animOutDir:'l',animEase:'out',
+  fadeCurve:'smooth',fadeFxOn:false,animOn:false,animIn:'fade',animInDur:1,animOut:'fade',animOutDur:1,animInDir:'l',animOutDir:'l',animEase:'out',
   tcOn:false,tcTime:'01:00:00:00',tcStart:'01:00:00:00',tcRate:30,tcPort:'',
   output:0,
   hotkey:'',hkOnly:false,wallOn:false,wallTime:'19:00:00',surface:'',
