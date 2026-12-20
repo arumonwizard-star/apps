@@ -773,8 +773,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.69';
-const BUILT_AT = 1797746907000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.70';
+const BUILT_AT = 1797747293000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -3444,7 +3444,7 @@ $('rows').addEventListener('contextmenu', e=>{ const row0=e.target.closest('.row
     setTimeout(()=>addEventListener('mousedown', function off(ev){ if(!m.contains(ev.target)){ m.remove(); removeEventListener('mousedown', off); } }),0); return; }
   const row=row0; if(!row) return; e.preventDefault(); const id=row.dataset.id; if(!multi.has(id)&&selected!==id){ multi.clear(); selected=id; render(); }
   document.querySelectorAll('.ctxm').forEach(x=>x.remove()); const others=lists.filter(l=>l.id!==activeId); const ids=selIds(); const m=document.createElement('div'); m.className='ctxm';
-  m.innerHTML=(ids.length===1?camSwitchItems(find(ids[0])):'')+`<div data-grp="1">グループ</div><div data-dup="1">複製</div>`+(selCues().some(x=>x.type==='group')?'<div data-ungrp="1">外す</div>':'')+(clip?'<div data-pst="1">ペースト</div>':'')+others.map(l=>`<div data-mv="${l.id}">→ ${esc(l.name)} に移動</div>`).join('')+(others.length?'<div class="hd">　</div>':'')+others.map(l=>`<div data-cp="${l.id}">→ ${esc(l.name)} にコピー</div>`).join('');
+  m.innerHTML=(ids.length===1?camSwitchItems(find(ids[0])):'')+`<div data-grp="1">グループ</div><div data-dup="1">複製</div>`+(selCues().some(x=>x.type==='group')?'<div data-ungrp="1">グループ解除</div>':'')+(clip?'<div data-pst="1">ペースト</div>':'')+others.map(l=>`<div data-mv="${l.id}">→ ${esc(l.name)} に移動</div>`).join('')+(others.length?'<div class="hd">　</div>':'')+others.map(l=>`<div data-cp="${l.id}">→ ${esc(l.name)} にコピー</div>`).join('');
   m.style.left=Math.min(e.clientX,innerWidth-230)+'px'; m.style.top=Math.min(e.clientY,innerHeight-40-others.length*60)+'px'; document.body.appendChild(m);
   if(ids.length===1) camMenuWire(m, find(ids[0]));
   m.addEventListener('click', ev=>{ if(ev.target.closest('[data-camsw]')) return; if(ev.target.closest('[data-dup]')){ m.remove(); insertCopy(JSON.stringify(selCues())); return; } if(ev.target.closest('[data-grp]')){ m.remove(); groupSelection(); return; } if(ev.target.closest('[data-ungrp]')){ m.remove(); ungroupSelection(); return; } if(ev.target.closest('[data-pst]')){ m.remove(); insertCopy(clip); return; } const a=ev.target.closest('[data-mv],[data-cp]'); if(!a) return; m.remove(); const L=lists.find(l=>l.id===(a.dataset.mv||a.dataset.cp)); sendToList(ids, L, !!a.dataset.cp); });
