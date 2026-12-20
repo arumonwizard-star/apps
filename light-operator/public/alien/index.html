@@ -773,8 +773,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.66';
-const BUILT_AT = 1797744670000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.67';
+const BUILT_AT = 1797745512000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1098,7 +1098,7 @@ function tgtLabel(t){ const p=parentOf(t), pos=cuePos(t); return `${t.number?t.n
 function targetText0(c){ if(c.type==='listsw'){ const L=lists.find(l=>l.id===c.targetList); return L?'→ '+L.name:''; } if(c.type==='timecode') return `MTC ${c.tcStart} @${c.tcRate}`; if(c.type==='group') return c.children && c.children.length ? `▣ ${c.children.length} · ${c.groupMode==='all'?'⇉':'⇣'}` : '▣';
   if(HAS_FILE.has(c.type)) return c.file || '';
   if(c.type==='camera'){ const cam=camOf(c), rt=camRate(c); if(!cam) return c.camDevice?'✕':''; const r=runsOf(c).find(r=>r.player&&r.player.onBackup), bk=r&&(settings.cameras||[]).find(x=>x.id===r.player.onBackup);
-    return (camCut(cam)?'⚠ 切断 ':'')+cam.name+(bk?` → ${bk.name}`:'')+(rt<1?`  ×${rt}`:''); } if(HAS_TARGET_CUE.has(c.type)){ const t=tgt(c); return t ? `→ ${tgtLabel(t)}` : (c.targetCue?'→ '+c.targetCue:''); } if(c.type==='text') return c.text.split('\n')[0];
+    return (camCut(cam)?(cam.online?'⚠ 映像なし ':'⚠ 切断 '):'')+cam.name+(bk?` → ${bk.name}`:'')+(rt<1?`  ×${rt}`:''); } if(HAS_TARGET_CUE.has(c.type)){ const t=tgt(c); return t ? `→ ${tgtLabel(t)}` : (c.targetCue?'→ '+c.targetCue:''); } if(c.type==='text') return c.text.split('\n')[0];
   if(c.type==='phone') return `${devName(c.phoneTarget)} · ${PHONE_ACT[c.phoneAction]||''}`; return ''; }
 const LOG = [];
 function log(msg){ const d=new Date(); const line = `${d.toTimeString().slice(0,8)}.${String(d.getMilliseconds()).padStart(3,'0')}  ${msg}`; LOG.push(line); if(LOG.length>500) LOG.shift(); console.log('[AlienLab] '+line); if(window.alienApp) try{ console.error('uilog error-log '+msg); }catch(e){} }
@@ -1802,6 +1802,10 @@ function camBackup(cam){ return cam && cam.backup ? (settings.cameras||[]).find(
 function camChoices(c){ return (settings.cameras||[]).filter(x=>x.id===(c&&c.camDevice) || (x.type==='phone' ? !!x.online : x.online!==false)); }
 function camAlive(cam){ if(!cam) return false; if(cam.type==='sim') return cam.online!==false; if(cam.type==='phone'){ const pc=phonePc.get(cam.phoneId); return !!(cam.online && pc && pc.connectionState==='connected' && Date.now()-(pc._rx||0)<2000); } const st=camStreams.get(cam.id); return !!(st && st.active) || cam.online!==false; }
 function camCut(cam){ return !!cam && cam.type==='phone' && !camAlive(cam); }
+// 接続の表示はどこでも同じ判定で：映っている＝接続中、つながっているのに映像が来ない＝映像なし、つながっていない＝切断
+function camStat(cam){ if(!cam) return ['','']; if(cam.type!=='phone') return cam.online!==false?['#3ec36b','● 接続中']:['var(--err)','✕ 切断']; if(camAlive(cam)) return ['#3ec36b','● 接続中']; return cam.online?['#e8a23a','● 映像なし']:['var(--err)','✕ 切断']; }
+function camStatH(cam,st){ const [col,t]=camStat(cam); return `<span class="small" data-camst="${cam.id}" style="${st||''}color:${col}">${t}</span>`; }
+setInterval(()=>{ try{ ibody.querySelectorAll('[data-camst]').forEach(el=>{ const cam=(settings.cameras||[]).find(x=>x.id===el.dataset.camst); const [col,t]=camStat(cam); if(el.textContent!==t){ el.textContent=t; el.style.color=col; } }); }catch(e){} }, 700);
 let camCutKey='';
 setInterval(()=>{ try{ const now=Date.now(); let key='';
   walkAll(c=>{ if(c.type!=='camera') return; const main=camOf(c); if(camCut(main)) key+=c.id+',';
@@ -3057,7 +3061,7 @@ function tabBody(c, tab){
       inH=field('音声入力', `<select class="sel2" data-k="micDevice" style="flex:1;min-width:0"><option value="">既定のマイク</option>${micDevs.map(x=>`<option value="${esc(x.id)}"${x.id===cd?' selected':''}>${esc(x.name)}</option>`).join('')}${cd&&!micDevs.some(x=>x.id===cd)?`<option value="${esc(cd)}" selected>✕ 未接続</option>`:''}</select>`);
       outH=au+field('', chk('micRelay', c.micRelay!==false, '中継')+'<span style="width:14px"></span>'+(APP?chk('micRec', !!c.micRec, '録音'):'')); }
     else if(c.type==='camera'){ const cams=camChoices(c), cam=camOf(c);
-      inH=field('映像入力', `<select class="sel2" data-k="camDevice" style="flex:1;min-width:0"><option value="">（選択）</option>${cams.map(x=>`<option value="${x.id}"${x.id===c.camDevice?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`+(cam?`<span class="small" style="margin-left:10px;color:${cam.online?'#3ec36b':'var(--err)'}">${cam.online?'● 接続中':'✕ 未接続'}</span>`:''))+(cam?ro('映像形式',`${CAM_TYPES[cam.type]||cam.type} ・ ${cam.res}`):'');
+      inH=field('映像入力', `<select class="sel2" data-k="camDevice" style="flex:1;min-width:0"><option value="">（選択）</option>${cams.map(x=>`<option value="${x.id}"${x.id===c.camDevice?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`+(cam?camStatH(cam,'margin-left:10px;'):''))+(cam?ro('映像形式',`${CAM_TYPES[cam.type]||cam.type} ・ ${cam.res}`):'');
       outH=voV; }
     else if(c.type==='text'){ inH=ro('テキスト',(c.text||'').split('\n')[0]); outH=voV; }
     else { const m=mediaOf(c), img=isImage(c);
@@ -3103,7 +3107,7 @@ function tabBody(c, tab){
     const cams=camChoices(c), cam=camOf(c);
     return `<div class="grid2"><div>
       ${field('カメラ', `<select class="sel2" data-k="camDevice"><option value="">（選択）</option>${cams.map(x=>`<option value="${x.id}"${x.id===c.camDevice?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`
-        + (cam ? `<span class="small" style="color:${cam.online?'#3ec36b':'var(--err)'}">${cam.online?'● 接続中':'✕ 未接続'}</span>` : ''))}
+        + (cam ? camStatH(cam) : ''))}
       ${cam ? field('', `<span class="small">${esc(CAM_TYPES[cam.type]||cam.type)} ・ ${esc(cam.res)}</span>`) : ''}
       ${field('', chk('camMirror', c.camMirror, '⇋') + '<span style="width:12px"></span>' + chk('camFlipV', c.camFlipV, '⇵'))}
       ${field('速度', `<select class="in" data-k="camRate">${[['1','×1'],['0.75','×0.75'],['0.5','×0.5'],['0.25','×0.25']].map(([v,l])=>`<option value="${v}"${String(camRate(c))===v?' selected':''}>${l}</option>`).join('')}</select>`)}
