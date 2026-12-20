@@ -57,7 +57,8 @@ let uiEtag = '', uiBusy = false, uiBusyT = 0;
 // GitHub API は raw と違って配信キャッシュが無く、ETag で変化なしなら 304（無料）。数秒で最新を拾える
 // いちばん先に Alien Lab の公開先（Cloudflare）から取る：直して 1 分以内に届き、GitHub のような回数制限や 5 分の配信キャッシュがない
 const WEB_UI = 'https://alien-lab.arumonwizard.workers.dev/';
-async function getUIFile(f, etag) {
+async function getUIFile(f, etag, gh) {
+  if (gh) { try { const r = await tfetch(REPO_RAW + encodeURIComponent(f) + '?t=' + Date.now(), { cache: 'no-store' }, 15000); return r.ok ? { r, etag: '' } : null; } catch { return null; } }  // クラウドの配信が止まっているときの予備：GitHub から直接
   try {
     const wp = f === 'index.html' ? '' : f.endsWith('.html') ? f.slice(0, -5) : f;
     const r = await tfetch(WEB_UI + wp + '?t=' + Date.now(), { headers: etag && etag.startsWith('w:') ? { 'If-None-Match': etag.slice(2) } : {}, cache: 'no-store' }, 15000);
@@ -70,17 +71,20 @@ async function getUIFile(f, etag) {
   try { const r = await tfetch(API_RAW + encodeURIComponent(f) + '?ref=main', { headers: h, cache: 'no-store' }); if (r.status === 304) return { same: true }; if (r.ok) return { r, etag: r.headers.get('etag') || '' }; } catch {}
   const r = await tfetch(REPO_RAW + encodeURIComponent(f) + '?t=' + Date.now(), { cache: 'no-store' }); return r.ok ? { r, etag: '' } : null;
 }
+let uiGhT = 0;
 async function updateUI() {
   if (uiBusy && Date.now() - uiBusyT < 90000) return; if (await anyShow()) return; uiBusy = true; uiBusyT = Date.now();
   try {
-    const g = await getUIFile('index.html', uiEtag); if (!g || g.same) return;
-    const html = await g.r.text(); const v = verOf(html);
-    const cur = verOf(fs.readFileSync(path.join(uiDir, 'index.html'), 'utf8'));
-    if (!html.includes('</html>')) return; uiEtag = g.etag;
-    if (!newer(v, cur)) return;
+    const cur = verOf(fs.readFileSync(path.join(uiDir, 'index.html'), 'utf8')); let gh = false;
+    let g = await getUIFile('index.html', uiEtag); let html = g && !g.same ? await g.r.text() : ''; let v = html ? verOf(html) : '';
+    if (html && html.includes('</html>')) uiEtag = g.etag;
+    if (!(html && html.includes('</html>') && newer(v, cur)) && Date.now() - uiGhT > 60000) {  // クラウドに新しい版がないときは、1分に1回 GitHub も見る（クラウドの配信に失敗していても届くように）
+      uiGhT = Date.now(); const g2 = await getUIFile('index.html', '', true); const h2 = g2 ? await g2.r.text() : ''; const v2 = h2 ? verOf(h2) : '';
+      if (h2.includes('</html>') && newer(v2, cur)) { html = h2; v = v2; gh = true; log('UI を GitHub から', v2); } }
+    if (!html || !html.includes('</html>') || !newer(v, cur)) return;
     const tmp = path.join(USER(), 'ui.tmp'); await fsp.rm(tmp, { recursive: true, force: true }); await fsp.mkdir(tmp, { recursive: true });
     await fsp.writeFile(path.join(tmp, 'index.html'), html);
-    for (const f of UI_FILES.slice(1)) { const x = await getUIFile(f, ''); if (!x || !x.r) return; await fsp.writeFile(path.join(tmp, f), Buffer.from(await x.r.arrayBuffer())); }
+    for (const f of UI_FILES.slice(1)) { const x = await getUIFile(f, '', gh); if (!x || !x.r) return; await fsp.writeFile(path.join(tmp, f), Buffer.from(await x.r.arrayBuffer())); }
     await fsp.rm(CACHE(), { recursive: true, force: true }); await fsp.rename(tmp, CACHE());
     uiDir = CACHE(); const bm = /const BUILT_AT = (\d+)/.exec(html), bt = bm ? +bm[1] : 0; uiLiveOK = bt > 0 && Math.abs(Date.now() - bt) < FRESH_MS; log('UI を更新', v, uiLiveOK ? '（すぐ反映）' : '（次に開いたときに反映）'); if (uiLiveOK) setTimeout(liveTick, 100);
   } catch (e) { log('UI 更新できず', e.message); } finally { uiBusy = false; }
