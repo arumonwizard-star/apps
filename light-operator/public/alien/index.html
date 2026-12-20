@@ -279,6 +279,7 @@ input[type=color]{width:24px;height:24px;border:1px solid #666;background:#1a1a1
 .fbtn:hover{background:#333}
 .fbtn.on{color:#6b9be0}
 .fbtn svg{width:15px;height:15px}
+.btn.fitb{width:30px;padding:0;display:inline-flex;align-items:center;justify-content:center}.btn.fitb svg{width:16px;height:16px}
 .warn{display:flex;align-items:center;gap:4px;cursor:pointer}
 .warn.bad{color:var(--warn)}
 .ver{color:#555;font-size:11.4px}
@@ -771,8 +772,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.52';
-const BUILT_AT = 1797582040000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.53';
+const BUILT_AT = 1797731365000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -3194,7 +3195,7 @@ function geoTab(c){
     ${edKind(c)==='master'?masterPanel(mi):`<div class="grid2"><div>
       <div class="gsec">縦横比</div>
       <div class="g2"><label>比率</label><select class="sel2" data-k="aspect">${ASPECTS.map(([v,l])=>`<option value="${v}"${(c.aspect||'')===v?' selected':''}>${l}</option>`).join('')}</select>${c.aspect==='custom'?`${inp('aspectW', c.aspectW||16, 'in num')}<span class="small">:</span>${inp('aspectH', c.aspectH||9, 'in num')}`:''}
-        <button class="btn" data-fit="fit" title="収める">▣</button><button class="btn" data-fit="fill" title="全面">▤</button></div>
+        <button class="btn fitb" data-fit="fit" title="収める（全体が入る）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="3.5" width="13" height="9" rx=".5"/><rect x="5" y="3.5" width="6" height="9" fill="currentColor" stroke="none" opacity=".55"/></svg></button><button class="btn fitb" data-fit="fill" title="全面（はみ出しても埋める）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x=".8" y="1" width="14.4" height="14" fill="currentColor" stroke="none" opacity=".3"/><rect x="1.5" y="3.5" width="13" height="9" rx=".5"/><rect x="1.5" y="3.5" width="13" height="9" fill="currentColor" stroke="none" opacity=".45"/></svg></button></div>
       <div class="gsec" style="margin-top:10px">変形</div>
       <div class="g2"><label>位置</label>X ${mi('x',M.x,'px')} Y ${mi('y',M.y,'px')}</div>
       <div class="g2"><label>回転</label>${dialH('mk:rot',M.rot,null,null,'cw')}${mi('rot',M.rot,'°')}</div>
@@ -4474,7 +4475,7 @@ function syncTestBtns(){ $('btnTestPat').classList.toggle('on', !!testPat[shownO
 $('btnTestMat').addEventListener('click', e=>{ e.stopPropagation(); e.currentTarget.blur(); testPatMat[shownOut]=!testPatMat[shownOut]; syncTestBtns(); });
 $('btnTestPat').addEventListener('click', e=>{ e.stopPropagation(); e.currentTarget.blur(); testPat[shownOut]=!testPat[shownOut]; syncTestBtns(); log(testPat[shownOut]?`テストパターン: ${outName(shownOut)}`:'テストパターンを消しました'); });
 $('btnMaster').addEventListener('click', e=>{ e.stopPropagation(); e.currentTarget.blur(); if(mode!=='edit') return; edTgt = edTgt==='master' ? 'cue' : 'master'; if(ose==='mesh') ose=null; ovlKey='x'; $('oseBar')._k=''; updOseBar(); renderInspector(); });
-$('btnFull').addEventListener('click', e=>{ e.currentTarget.blur(); try{ const v=OUTS[shownOut].view, p=v.requestFullscreen(); if(p&&p.then) p.then(()=>{ try{ navigator.keyboard.lock(['Escape']); }catch(_){} }); if(p&&p.catch) p.catch(()=>toast('✕')); }catch(_){ toast('✕'); } });
+$('btnFull').addEventListener('click', e=>{ e.currentTarget.blur(); try{ const o=OUTS[shownOut], v=(outOpen(shownOut)&&o.mir)?o.mir.view:o.view, p=v.requestFullscreen();  /* 別ウィンドウで出している出力は、プレビューに映っている側を全画面にする */ if(p&&p.then) p.then(()=>{ try{ navigator.keyboard.lock(['Escape']); }catch(_){} }); if(p&&p.catch) p.catch(()=>toast('✕')); }catch(_){ toast('✕'); } });
 [['stagehd','stagewin'],['phonehd','phonewin']].forEach(([h,ww])=>{ const hd=$(h), w=$(ww); hd.addEventListener('mousedown', e=>{ if(e.target.closest('button')) return; const r=w.getBoundingClientRect(), x0=e.clientX-r.left, y0=e.clientY-r.top;
   const mv=ev=>{ w.style.left=clamp(ev.clientX-x0,0,innerWidth-80)+'px'; w.style.top=clamp(ev.clientY-y0,(document.querySelector('.titlebar')?.getBoundingClientRect().bottom||0),innerHeight-40)+'px'; w.style.right='auto'; w.style.bottom='auto'; };
   const up=()=>{ removeEventListener('mousemove',mv); removeEventListener('mouseup',up); }; addEventListener('mousemove',mv); addEventListener('mouseup',up); }); });
