@@ -160,12 +160,13 @@ async function localTry(){
   if(!CLOUD || LOCAL || Date.now()-lastScan<8000) return false; lastScan=Date.now();
   let sv={}; try{ sv=JSON.parse(LS('algo.lan')||'{}'); }catch(e){}
   let last=[]; try{ last=JSON.parse(LS('algo.last')||'[]').map(x=>x.ip); }catch(e){}
-  const cp=sv.cp||8800, first=[...new Set([...(sv.ips||[]), ...last].filter(x=>/^\d+\.\d+\.\d+\.\d+$/.test(x)))];
+  const cp=sv.cp||8800, host=LS('algo.host')||'', first=[...new Set([...(host?[host]:[]), ...(sv.ips||[]), ...last].filter(x=>x===host || /^\d+\.\d+\.\d+\.\d+$/.test(x)))];  // まず Mac の名前（〇〇.local）、次に覚えている番号
   const pr=ip=>tfL(`https://${ip}:${cp}/alien/cam/ping?t=${Date.now()}`, 1500).then(r=>{ if(!r.ok) throw 0; return ip; });
   let ip=null; if(first.length){ try{ ip=await Promise.any(first.map(pr)); }catch(e){} }
-  if(!ip){ const nets=['192.168.2']; for(const x of first){ const m=/^(\d+\.\d+\.\d+)\./.exec(x); if(m && !nets.includes(m[1])) nets.push(m[1]); }
+  if(!ip){ const nets=['192.168.2']; for(const x of first){ if(x===host) continue; const m=/^(\d+\.\d+\.\d+)\./.exec(x); if(m && !nets.includes(m[1])) nets.push(m[1]); }
     const hs=[]; for(let h=100;h<=200;h++) hs.push(h); for(let h=2;h<=254;h++) if(h<100||h>200) hs.push(h);
-    scan: for(const n of nets.slice(0,3)) for(let i=0;i<hs.length;i+=64){ try{ ip=await Promise.any(hs.slice(i,i+64).map(h=>pr(n+'.'+h))); break scan; }catch(e){} } }
+    for(const n of ['192.168.0','192.168.1','192.168.10','192.168.11','192.168.3','10.0.0','10.0.1','172.20.10']) if(!nets.includes(n)) nets.push(n);  // よくあるルーターの番号
+    scan: for(const n of nets.slice(0,12)) for(let i=0;i<hs.length;i+=64){ try{ ip=await Promise.any(hs.slice(i,i+64).map(h=>pr(n+'.'+h))); break scan; }catch(e){} } }
   if(!ip) return false;
   LS('algo.lan', JSON.stringify({ips:[ip, ...(sv.ips||[]).filter(x=>x!==ip)].slice(0,6), cp}));
   LOCAL={}; clearTimeout(retryT); try{ pc&&pc.close(); }catch(e){} pc=null; try{ stream&&stream.getTracks().forEach(t=>t.stop()); }catch(e){} stream=null;
@@ -189,7 +190,7 @@ fcHold('fcN', 0.94); fcHold('fcF', 1.06);
 $('fcV').addEventListener('click', async ()=>{ $('fcV').textContent='AF'; try{ await stream.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:'continuous'}]}); }catch(e){} });
 function sendInfo(){ try{ if(dc && dc.readyState==='open') dc.send(JSON.stringify({nm:$('nm').value.trim().slice(0,30), dflt:!LS('alcam.nm'), caps:capInfo()})); }catch(e){} }
 // 同じ Wi-Fi（同じインターネットの出口）にいて、クラウドにつながっている Mac を探す
-async function findMac(){ try{ const j=await (await fetch('/api/find?id='+encodeURIComponent(MAC),{cache:'no-store'})).json(); const m=(j.macs||[]).find(x=>x.live && x.id===MAC)||(j.macs||[]).find(x=>x.live); if(m && m.id){ if(m.ips && m.ips.length) LS('algo.lan', JSON.stringify({ips:m.ips, cp:m.cp||8800})); const ch=m.id!==MAC; MAC=m.id; LS('algo.mac',MAC); return ch; } }catch(e){} return false; }
+async function findMac(){ try{ const j=await (await fetch('/api/find?id='+encodeURIComponent(MAC),{cache:'no-store'})).json(); const m=(j.macs||[]).find(x=>x.live && x.id===MAC)||(j.macs||[]).find(x=>x.live); if(m && m.id){ if(m.ips && m.ips.length) LS('algo.lan', JSON.stringify({ips:m.ips, cp:m.cp||8800})); if(m.name) LS('algo.host', m.name); const ch=m.id!==MAC; MAC=m.id; LS('algo.mac',MAC); return ch; } }catch(e){} return false; }
 function later(ms, onlyIfNot){ clearTimeout(retryT); retryT=setTimeout(()=>{ if(onlyIfNot && pc && pc.connectionState==='connected') return; connect(); }, ms); }
 // Mac が名前を受け取れるよう、変えたら繋ぎ直す
 $('nm').addEventListener('change', ()=>{ LS('alcam.nm', $('nm').value.trim()); $('nmv').textContent=$('nm').value.trim(); try{ if(parent!==window) parent.postMessage({alcam:{nm:$('nm').value.trim()}}, '*'); }catch(e){} $('nm').blur(); if(dc && dc.readyState==='open') sendInfo(); else connect(); });

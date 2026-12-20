@@ -165,7 +165,15 @@ function setStatus(){
 }
 // Wi-Fi やテザリングが変わって Mac の番号が変わっても、クラウドで今の番号を聞いてつなぎ直す（同じネットにいる Mac）
 let cfT=0;
-async function cloudFind(){ if(CLOUD) return; if(Date.now()-cfT<6000) return; cfT=Date.now();
+// ネットがない場所用：Mac の名前と番号を覚えておき、クラウドに届かないときは同じ Wi-Fi の Mac に直接つなぐ（Mac の認証をスマホに入れてあれば）
+let lanAdded=false, lanT=0;
+async function lanSave(){ if(!CLOUD || !MAC || Date.now()-lanT<60000) return; lanT=Date.now();
+  try{ const ac=new AbortController(), to=setTimeout(()=>ac.abort(),5000); const j=await (await fetch('/api/find?id='+encodeURIComponent(MAC),{cache:'no-store',signal:ac.signal})).json(); clearTimeout(to);
+    const m=(j.macs||[]).find(x=>x.id===MAC); if(m) localStorage.setItem('al.lan', JSON.stringify({ips:m.ips||[], cp:m.cp||8800, name:m.name||''})); }catch(e){} }
+function lanAdd(){ if(!CLOUD || lanAdded) return; let v={}; try{ v=JSON.parse(localStorage.getItem('al.lan')||'{}'); }catch(e){} const cp=v.cp||8800;
+  const hs=[...(v.name?[v.name]:[]), ...(v.ips||[])].filter(Boolean); if(!hs.length) return; lanAdded=true; hs.forEach(h=>{ const o=`https://${h}:${cp}`; if(!BASES.includes(o)) BASES.push(o); }); }
+setTimeout(lanSave, 3000); setInterval(lanSave, 60000);
+async function cloudFind(){ if(CLOUD){ lanAdd(); return; } if(Date.now()-cfT<6000) return; cfT=Date.now();
   try{ const ac=new AbortController(), to=setTimeout(()=>ac.abort(),4000); let mac=''; try{ mac=localStorage.getItem('al.mac')||''; }catch(e){}
     const j=await (await fetch('https://alien-lab.arumonwizard.workers.dev/api/find?id='+encodeURIComponent(mac),{cache:'no-store',signal:ac.signal})).json(); clearTimeout(to);
     const m=(j.macs||[]).find(x=>x.id===mac)||(j.macs||[])[0]; if(!m) return; let added=false;
@@ -304,7 +312,8 @@ setInterval(()=>{ if(S.live && S.live.run.length) renderLive(); }, 100);
 // 画面を消さない
 let wl=null; async function awake(){ try{ if('wakeLock' in navigator && !wl && document.visibilityState==='visible'){ wl=await navigator.wakeLock.request('screen'); wl.addEventListener('release',()=>{ wl=null; }); } }catch(e){} }
 document.addEventListener('visibilitychange',awake); addEventListener('pointerdown',awake,{capture:true}); awake();
-if('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
+// クラウドのページ（固定の QR）は、ネットのない劇場でも開けるように保存しておく。Mac から直接開いたページは保存しない
+if('serviceWorker' in navigator){ if(CLOUD){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); } else navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{}); }
 // ---- バイブ：Android は vibrate、iPhone は Safari のスイッチの触感を連打して代用 ----
 const HX=(()=>{ const i=document.createElement('input'); i.type='checkbox'; i.setAttribute('switch',''); i.id='hx'; const l=document.createElement('label'); l.htmlFor='hx'; l.id='hxl';
   const w=document.createElement('div'); w.style.cssText='position:fixed;left:0;bottom:0;width:2px;height:2px;overflow:hidden;opacity:0.01;z-index:-1'; w.append(i,l); document.documentElement.appendChild(w); return l; })();
