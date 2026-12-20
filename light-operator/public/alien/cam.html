@@ -290,7 +290,7 @@ async function caCheck(){ if(!CLOUD || !MAC || LOCAL || document.hidden) return;
     caInfo={host, hp:m.hp||8788};
     let ok=false; try{ const r=await tfL(`https://${host}:${m.cp||8800}/alien/cam/ping?t=${Date.now()}`, 2500); ok=r.ok; }catch(e){}
     $('ca').hidden=ok; }catch(e){} }
-$('ca').addEventListener('click', e=>{ e.currentTarget.blur(); if(!caInfo) return; location.href=`http://${caInfo.host}:${caInfo.hp}/alien/cam?back=${encodeURIComponent(location.origin+'/c?m='+MAC)}`; });
+$('ca').addEventListener('click', e=>{ e.currentTarget.blur(); if(!caInfo) return; const u=`http://${caInfo.host}:${caInfo.hp}/alien/cam/AlienLab.mobileconfig`; const w=window.open(u,'_blank'); if(!w) location.href=u;  /* Safari で直接、部品のダウンロードを開く */ });
 setTimeout(caCheck, 2500); setInterval(caCheck, 20000);
 if(CLOUD && 'serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); try{ caches.open('alienlab-web').then(c=>fetch(location.pathname,{cache:'no-store'}).then(r=>{ if(r.ok) c.put(location.pathname, r); })).catch(()=>{}); }catch(e){} }
 if(!CAMMODE) setupFirst(); else { keepAwake(); connect(); }

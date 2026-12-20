@@ -773,8 +773,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.63';
-const BUILT_AT = 1797742603000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.64';
+const BUILT_AT = 1797743693000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -4751,7 +4751,9 @@ addEventListener('online', ()=>{ try{ goKick(); macBeacon(true); }catch(e){} });
 const camGoURL=()=>GO_HOST+'/c?m='+MAC_ID, remoteGoURL=()=>GO_HOST+'/r/'+MAC_ID;
 // ネットにつながっていない（クラウドに届かない）ときは、QR を同じ Wi-Fi で直接つながる番号にする
 const netOff=()=>!!(SRV && (SRV.offline || !(goWs && goWs.readyState===1 && Date.now()-goPong<40000)));
-const camQR=()=>netOff() ? camURL() : camGoURL();  // ネットがないときは Mac の http の入口：部品（認証）が入っていなければ入れる画面、入っていればそのままカメラへ
+const camQR=()=>netOff() ? camURL() : camGoURL();
+// 部品（Mac の認証）を直接ダウンロードする QR：iPhone のカメラで読むと Safari で開いて、そのまま入れる画面になる
+const caURL=()=>{ const u=camURL(); return u&&/^http:/.test(u) ? u.replace(/\/alien\/cam.*$/,'/alien/cam/AlienLab.mobileconfig') : ''; };  // ネットがないときは Mac の http の入口：部品（認証）が入っていなければ入れる画面、入っていればそのままカメラへ
 let netOffWas=null; setInterval(()=>{ try{ const v=netOff(); if(v!==netOffWas){ netOffWas=v; if(!$('mRemote').classList.contains('hide')) renderRemote(); } }catch(e){} }, 3000);
 const camURL=()=>{ const c=SRV&&SRV.cam; if(!c) return ''; return (c.lan&&c.lan.find(u=>/\/\/(10|192\.168|172)\./.test(u)))||c.url; };
 // スマホが一番つながりやすい番号を先頭に：iPhone のテザリング（172.20.10.x）→ ふつうの Wi-Fi → Mac のインターネット共有（192.168.2.x）→ 自動の番号（169.254.x）
@@ -4854,7 +4856,8 @@ function renderRemote(){
     `<div class="rmdevs">${phoneNames().map(id=>{ const d=(RM.devs||[]).find(x=>x.id===id); return `<div class="rmdev${d?'':' off'}"><span class="rmdot ${d?'ok':'ng'}"></span><input class="in" data-devnm="${esc(id)}" value="${esc((settings.devNames||{})[id]||'')}" placeholder="${esc(d?(d.nm||d.md||'端末'):'')}" spellcheck="false"><span class="small">${esc(d?d.md:'')}</span>${d?`<button class="btn" data-ident="${esc(id)}">光らせる</button>`:`<button class="btn" data-devdel="${esc(id)}">✕</button>`}</div>`; }).join('')}</div>`+
     (main?`<div class="rmurl"><div class="rmqr">${qrSVG(main,170)}</div><div><div class="small">Mac · iPhone · iPad · Wi-Fi</div><div class="rmtxt rmbig">${esc(main)}</div><button class="btn" data-copy="0">コピー</button></div></div>`:'<div class="small">✕ Wi-Fi</div>')+
     (urls.length>1?`<div class="small" style="margin-top:10px;line-height:1.8">${urls.slice(1).map((u,i)=>`<br><span class="rmtxt" style="margin:0">${esc(u)}</span> <button class="btn" data-copy="${i+1}" style="height:18px;font-size:10px">コピー</button>`).join('')}</div>`:'')+
-    (SRV.cam&&SRV.cam.url?`<div class="rmurl" style="margin-top:14px"><div class="rmqr">${qrSVG(camQR(),170)}</div><div><div class="small">📷 カメラ</div><div class="rmtxt rmbig">${esc(camQR())}</div><button class="btn" data-copycam="1">コピー</button></div></div>`:'');
+    (SRV.cam&&SRV.cam.url?`<div class="rmurl" style="margin-top:14px"><div class="rmqr">${qrSVG(camQR(),170)}</div><div><div class="small">📷 カメラ</div><div class="rmtxt rmbig">${esc(camQR())}</div><button class="btn" data-copycam="1">コピー</button></div></div>`:'')
+    + (SRV.cam&&caURL()?`<div class="rmurl" style="margin-top:14px"><div class="rmqr">${qrSVG(caURL(),130)}</div><div><div class="small">🛡 部品（iPhone のカメラで読む）</div><div class="rmtxt">${esc(caURL())}</div></div></div>`:'');
   box.querySelectorAll('[data-devnm]').forEach(el=>{ el.addEventListener('keydown',e=>{ if(e.isComposing) return; if(e.key==='Enter'){ e.preventDefault(); el.blur(); } }); el.addEventListener('blur',()=>{ const id=el.dataset.devnm, v=el.value.trim().slice(0,40); settings.devNames=settings.devNames||{}; if(v) settings.devNames[id]=v; else delete settings.devNames[id]; save(); buildPhones(); render(); }); });
   box.querySelectorAll('[data-ident]').forEach(b=>b.onclick=()=>{ b.blur(); identDev(b.dataset.ident); });
   box.querySelectorAll('[data-devdel]').forEach(b=>b.onclick=()=>{ b.blur(); if(settings.devNames) delete settings.devNames[b.dataset.devdel]; save(); renderRemote(); });
