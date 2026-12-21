@@ -740,7 +740,51 @@ async function csEnsureStyle(env) {
   await setSetting(env, 'cosense', JSON.stringify({ ...c, styleVer: CS_STYLE_VER }));
 }
 // 用意してあるページを、Cosense に書き込む（一度だけ。終わったら用意を消す）
+// Cosense のページを削除する（画面と同じ WebSocket の方法）。成功したら true
+async function csDeletePages(env, cs, titles, log = []) {
+  if (!titles.length) return 0;
+  const pj = encodeURIComponent(cs.project), cookie = 'connect.sid=' + cs.sid, H = { cookie, 'user-agent': CS_UA, accept: 'application/json' };
+  const me = await fetch('https://scrapbox.io/api/users/me', { headers: H }).then((r) => r.json()).catch(() => ({}));
+  const pr = await fetch('https://scrapbox.io/api/projects/' + pj, { headers: H }).then((r) => r.json()).catch(() => ({}));
+  const tl = await fetch('https://scrapbox.io/api/pages/' + pj + '/search/titles', { headers: H }).then((r) => r.json()).catch(() => []);
+  const ids = new Map(tl.map((x) => [x.title, x.id]));
+  const resp = await fetch('https://scrapbox.io/socket.io/?EIO=4&transport=websocket', { headers: { Upgrade: 'websocket', cookie, 'user-agent': CS_UA, origin: 'https://scrapbox.io' } });
+  const ws = resp.webSocket; if (!ws) { log.push('ws none ' + resp.status); return 0; }
+  ws.accept();
+  let seq = 0; const acks = new Map(); let ready; const up = new Promise((r) => { ready = r; });
+  ws.addEventListener('message', (ev) => {
+    const m = String(ev.data);
+    if (m[0] === '0') ws.send('40');
+    else if (m === '2') ws.send('3');
+    else if (m.startsWith('40')) ready(true);
+    else if (m.startsWith('43')) { const mm = m.match(/^43(\d+)([\s\S]*)$/); if (mm && acks.has(mm[1])) acks.get(mm[1])(mm[2]); }
+    else if (m.startsWith('44')) { log.push('err ' + m.slice(0, 200)); ready(false); }
+  });
+  ws.addEventListener('close', () => ready(false));
+  const ok = await Promise.race([up, new Promise((r) => setTimeout(() => r(false), 8000))]);
+  if (!ok) { log.push('ws not ready'); try { ws.close(); } catch {} return 0; }
+  const req = (method, data) => new Promise((res) => { const id = String(++seq); acks.set(id, res); ws.send('42' + id + JSON.stringify(['socket.io-request', { method, data }])); setTimeout(() => res('timeout'), 8000); });
+  let n = 0;
+  for (const t of titles) {
+    const pageId = ids.get(t); if (!pageId) continue;
+    const cm = await fetch('https://scrapbox.io/api/commits/' + pj + '/' + pageId, { headers: H }).then((r) => r.json()).catch(() => ({}));
+    const parentId = cm.commits && cm.commits[0] && cm.commits[0].id;
+    const j = await req('room:join', { pageId, projectId: pr.id, projectUpdatesStream: false });
+    const r = await req('commit', { kind: 'page', projectId: pr.id, pageId, parentId: parentId || null, userId: me.id, changes: [{ deleted: true }], cursor: null, freeze: true });
+    log.push(t.slice(0, 30) + ' join=' + String(j).slice(0, 80) + ' commit=' + String(r).slice(0, 160)); if (/"?ok"?|commitId|"id"/.test(String(r)) && r !== 'timeout') n++;
+  }
+  try { ws.close(); } catch {}
+  return n;
+}
 async function csProbeOnce(env) {
+  { const cs = sj(await getSetting(env, 'cosense'), null);
+    if (cs?.sid && (cs.blanked || []).length && !(await getSetting(env, 'probe_cs13'))) {
+      await setSetting(env, 'probe_cs13', '1');
+      const log = []; let n = 0; try { n = await csDeletePages(env, cs, ['X-FILE アルバム Tシャツデザイン案'], log); } catch (e) { log.push('error ' + (e && e.message || e)); }
+      const tl = await fetch('https://scrapbox.io/api/pages/' + encodeURIComponent(cs.project) + '/search/titles', { headers: { cookie: 'connect.sid=' + cs.sid, 'user-agent': CS_UA, accept: 'application/json' } }).then((r) => r.json()).catch(() => []);
+      log.push('deleted=' + n + ' still listed=' + tl.some((x) => x.title === 'X-FILE アルバム Tシャツデザイン案'));
+      await writeLog(env, 'system', 'server', 'cosense-probe13', log.join('\n').slice(0, 3000));
+    } }
   { const cs = sj(await getSetting(env, 'cosense'), null);
     if (cs?.sid && (cs.blanked || []).length && !(await getSetting(env, 'probe_cs12'))) {
       await setSetting(env, 'probe_cs12', '1');
