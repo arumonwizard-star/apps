@@ -773,8 +773,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.81';
-const BUILT_AT = 1797843432000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.82';
+const BUILT_AT = 1797847514000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -2441,7 +2441,7 @@ function ovlHTML(p,om,sc){
     h += `<g fill="none" stroke="#e8c53a" stroke-width="${sw}" style="pointer-events:none">${lines}</g>` + P.map((pt,i)=>hd(pt[0],pt[1],'mesh-'+i)).join('');
   } else if(om==='mask'){ const M=getMap(find(selected)); if(!M.masks) M.masks=[];
     h += `<rect data-h="mkadd" x="-4000" y="-4000" width="10000" height="10000" fill="rgba(0,0,0,0.001)" style="cursor:crosshair"/>`;
-    M.masks.forEach((poly,i)=>{ if(poly.length>1) h += `<polygon data-h="mksel-${i}" points="${poly.map(v=>v.join(',')).join(' ')}" fill="rgba(255,122,89,${i===maskAct?.18:.08})" stroke="#ff7a59" stroke-width="${sw*(i===maskAct?1.6:1)}"/>`; poly.forEach((v,j)=>{ h+=hd(v[0],v[1],'mk-'+i+'-'+j); }); });
+    M.masks.forEach((poly,i)=>{ if(poly.length>1) h += `<polygon data-h="mksel-${i}" points="${poly.map(v=>v.join(',')).join(' ')}" fill="rgba(255,122,89,${i===maskAct?.18:.08})" stroke="#ff7a59" stroke-width="${sw*(i===maskAct?1.6:1)}"/>`; if(poly.length>1) poly.forEach((v,j)=>{ if(poly.length<3 && j===poly.length-1) return; const w2=poly[(j+1)%poly.length]; h+=`<line data-h="mke-${i}-${j}" x1="${v[0]}" y1="${v[1]}" x2="${w2[0]}" y2="${w2[1]}" stroke="rgba(0,0,0,0.001)" stroke-width="${sw*10}" style="cursor:copy"/>`; }); /* 辺を押すと、その間に点を足す */ poly.forEach((v,j)=>{ h+=hd(v[0],v[1],'mk-'+i+'-'+j); }); });
   } else if(om==='distort'){
     h += `<polygon points="${pts}" fill="none" stroke="#e8c53a" stroke-width="${sw}" style="pointer-events:none"/>`;
     h += q.map((pt,i)=>hd(pt[0],pt[1],'dist-'+i)).join('');
@@ -2469,10 +2469,11 @@ function toCanvas(e){ const r=(ovl.parentNode||stageView).getBoundingClientRect(
 ovl.addEventListener('pointerdown', e=>{
   const h=e.target.getAttribute && e.target.getAttribute('data-h'); if(!h) return; e.preventDefault(); e.stopPropagation();
   const c=find(selected), P=editPlayer(); if(!P||(!c&&edTgt!=='master')) return; snapshot();
-  if(h==='mkadd'||h.startsWith('mk-')||h.startsWith('mksel-')){ const M=getMap(c); if(!M.masks) M.masks=[]; const rr=v=>Math.round(v*10)/10;
+  if(h==='mkadd'||h.startsWith('mk-')||h.startsWith('mke-')||h.startsWith('mksel-')){ const M=getMap(c); if(!M.masks) M.masks=[]; const rr=v=>Math.round(v*10)/10;
     if(h==='mkadd'){ if(maskAct<0||!M.masks[maskAct]){ M.masks.push([]); maskAct=M.masks.length-1; } M.masks[maskAct].push(toCanvas(e).map(rr)); ovlKey='x'; save(); renderInspector(); return; }
     if(h.startsWith('mksel-')){ maskAct=+h.slice(6); ovlKey='x'; renderInspector(); return; }
-    const [,i,j]=h.split('-').map(Number); maskAct=i; if(e.altKey){ M.masks[i].splice(j,1); if(!M.masks[i].length){ M.masks.splice(i,1); maskAct=-1; } ovlKey='x'; save(); renderInspector(); return; }
+    let [,i,j]=h.split('-').map(Number); if(h.startsWith('mke-')){ j=j+1; M.masks[i].splice(j,0,toCanvas(e).map(rr)); ovlKey='x'; }  // 点と点の間に足して、そのまま動かせる
+ maskAct=i; if(e.altKey){ M.masks[i].splice(j,1); if(!M.masks[i].length){ M.masks.splice(i,1); maskAct=-1; } ovlKey='x'; save(); renderInspector(); return; }
     const OW0=ovl.ownerDocument.defaultView, mv0=ev=>{ M.masks[i][j]=toCanvas(ev).map(rr); ovlKey='x'; }, up0=()=>{ OW0.removeEventListener('pointermove',mv0); OW0.removeEventListener('pointerup',up0); save(); renderInspector(); };
     OW0.addEventListener('pointermove',mv0); OW0.addEventListener('pointerup',up0); return; }
   const M=getMap(c); if(h.startsWith('mesh-')) meshPts(M,P.w,P.h); const M0=cloneMap(M), p0=toCanvas(e), Hi=invH(P.H), center=[960+M0.x,SH/2-M0.y], W=P.w, HH=P.h;
