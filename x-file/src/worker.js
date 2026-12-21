@@ -753,7 +753,7 @@ async function csDeletePages(env, cs, titles, log = []) {
   ws.accept();
   let seq = 0; const acks = new Map(); let ready; const up = new Promise((r) => { ready = r; });
   ws.addEventListener('message', (ev) => {
-    const m = String(ev.data);
+    const m = String(ev.data); if (log.length < 14) log.push('<< ' + m.slice(0, 160));
     if (m[0] === '0') ws.send('40');
     else if (m === '2') ws.send('3');
     else if (m.startsWith('40')) ready(true);
@@ -763,7 +763,7 @@ async function csDeletePages(env, cs, titles, log = []) {
   ws.addEventListener('close', () => ready(false));
   const ok = await Promise.race([up, new Promise((r) => setTimeout(() => r(false), 8000))]);
   if (!ok) { log.push('ws not ready'); try { ws.close(); } catch {} return 0; }
-  const req = (method, data) => new Promise((res) => { const id = String(++seq); acks.set(id, res); ws.send('42' + id + JSON.stringify(['socket.io-request', { method, data }])); setTimeout(() => res('timeout'), 8000); });
+  const req = (method, data) => new Promise((res) => { const id = String(++seq); if (log.length < 14) log.push('>> ' + method); acks.set(id, res); ws.send('42' + id + JSON.stringify(['socket.io-request', { method, data }])); setTimeout(() => res('timeout'), 8000); });
   let n = 0;
   for (const t of titles) {
     const pageId = ids.get(t); if (!pageId) continue;
@@ -778,8 +778,8 @@ async function csDeletePages(env, cs, titles, log = []) {
 }
 async function csProbeOnce(env) {
   { const cs = sj(await getSetting(env, 'cosense'), null);
-    if (cs?.sid && (cs.blanked || []).length && !(await getSetting(env, 'probe_cs13'))) {
-      await setSetting(env, 'probe_cs13', '1');
+    if (cs?.sid && (cs.blanked || []).length && !(await getSetting(env, 'probe_cs14'))) {
+      await setSetting(env, 'probe_cs14', '1');
       const log = []; let n = 0; try { n = await csDeletePages(env, cs, ['X-FILE アルバム Tシャツデザイン案'], log); } catch (e) { log.push('error ' + (e && e.message || e)); }
       const tl = await fetch('https://scrapbox.io/api/pages/' + encodeURIComponent(cs.project) + '/search/titles', { headers: { cookie: 'connect.sid=' + cs.sid, 'user-agent': CS_UA, accept: 'application/json' } }).then((r) => r.json()).catch(() => []);
       log.push('deleted=' + n + ' still listed=' + tl.some((x) => x.title === 'X-FILE アルバム Tシャツデザイン案'));
