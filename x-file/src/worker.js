@@ -2157,7 +2157,7 @@ async function requestAccess(env, name, it, origin, bg) {
     const form = await req.formData();
     const file = form.get('file');
     if (!file || typeof file === 'string') return fail('画像が選ばれていません');
-    if (!/^image\//.test(file.type) && !/\.(jpe?g|png|gif|webp|heic|heif|bmp|tiff?)$/i.test(file.name || '')) return fail('画像ファイルを選んでください');
+    if (!/^image\//.test(file.type) && !/\.(jpe?g|jfif|png|gif|webp|heic|heif|avif|bmp|tiff?)$/i.test(file.name || '')) { await writeLog(env, who, 'server', 'image-rejected', JSON.stringify({ type: file.type, size: file.size, name: file.name })); return fail('画像ファイルを選んでください'); }
     if (file.size > 40 * 1024 * 1024) return fail('画像は 40MB までです');
     const ac = await access();
     const dest = await resolveDest(env, form.get('parent_id'), form.get('album_id'), ac);
@@ -2176,8 +2176,14 @@ async function requestAccess(env, name, it, origin, bg) {
       up.append('imagedata', file, file.name || 'image');
       up.append('app', 'X-FILE');
       up.append('desc', name);
-      const r = await fetch('https://upload.gyazo.com/api/upload', { method: 'POST', body: up });
-      const d = await r.json().catch(() => null);
+      // 一時的な不調（通信の失敗・5xx）は、1回だけ送り直す
+      let r = null, d = null;
+      for (let a = 0; a < 2; a++) {
+        try { const u2 = new FormData(); for (const [k, v] of up.entries()) u2.append(k, v); r = await fetch('https://upload.gyazo.com/api/upload', { method: 'POST', body: u2 }); d = await r.json().catch(() => null); if (r.status < 500) break; }
+        catch (e) { r = null; d = { message: String(e && e.message || e) }; }
+        if (a === 0) await new Promise((x) => setTimeout(x, 800));
+      }
+      if (!r) { await writeLog(env, who, 'server', 'gyazo-upload net', JSON.stringify({ type: file.type, size: file.size, name: file.name, body: JSON.stringify(d).slice(0, 300) })); return fail('Gyazo につながりませんでした。もう一度送ります', 502); }
       if (!r.ok) await writeLog(env, who, 'server', 'gyazo-upload ' + r.status, JSON.stringify({ type: file.type, size: file.size, name: file.name, body: JSON.stringify(d).slice(0, 500) }));
       if (r.status === 429) return fail('Gyazo のアップロード回数の上限に達しました。しばらくたってから送ります', 503);
       if (!r.ok || !d?.url) return fail('Gyazo へのアップロードに失敗しました（' + r.status + '）' + (d?.message ? '：' + d.message : ''), 502);

@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.41';
+const VERSION = '0.99.42';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -3111,7 +3111,7 @@ function checkUpload(res) {
   if (res.status === 0 || res.status === 503 || res.status === 504) throw offlineError();
   if (res.status < 200 || res.status >= 300) {
     const msg = typeof res.data.error === 'string' ? res.data.error : res.data.error?.message;
-    throw new Error(msg || `エラー（${res.status}）`);
+    const er = new Error(msg || `エラー（${res.status}）`); er.status = res.status; throw er;
   }
 }
 
@@ -3162,11 +3162,30 @@ async function sendQueued(q, onProgress) {
     return null;
   }
   if (q.kind === 'image') {
+    const mkFd = (file, fname) => {
     const fd = new FormData();
-    fd.append('file', q.file, q.fileName || 'image'); fd.append('parent_id', q.parent_id || ''); fd.append('name', q.name); fd.append('orig_name', q.origName || q.fileName || ''); if (q.album_id) fd.append('album_id', q.album_id);
-    { const mm = await mediaMeta(q.file); if (mm.width) { fd.append('width', mm.width); fd.append('height', mm.height); } fd.append('size', q.file.size); }
-    if (q.vis) { fd.append('vis', q.vis); if (q.vis_group) fd.append('vis_group', q.vis_group); if (q.vis_names) fd.append('vis_names', JSON.stringify(q.vis_names)); }
-    checkUpload(await uploadWithProgress('/api/images', fd, { headers: authHeaders(), onProgress }));
+    fd.append('file', file, fname || 'image'); fd.append('parent_id', q.parent_id || ''); fd.append('name', q.name); fd.append('orig_name', q.origName || q.fileName || ''); if (q.album_id) fd.append('album_id', q.album_id);
+    return fd; };
+    const sendFd = async (file, fname) => {
+      const fd = mkFd(file, fname);
+      { const mm = await mediaMeta(file); if (mm.width) { fd.append('width', mm.width); fd.append('height', mm.height); } fd.append('size', file.size); }
+      if (q.vis) { fd.append('vis', q.vis); if (q.vis_group) fd.append('vis_group', q.vis_group); if (q.vis_names) fd.append('vis_names', JSON.stringify(q.vis_names)); }
+      // 相手側の一時的な不調（502 など）は、間をあけて最大3回まで自動で送り直す
+      let res;
+      for (let a = 0; a < 3; a++) {
+        res = await uploadWithProgress('/api/images', fd, { headers: authHeaders(), onProgress });
+        if (res.status < 500 || res.status === 503) break;
+        await wait(1500 * (a + 1));
+      }
+      return res;
+    };
+    let res = await sendFd(q.file, q.fileName);
+    // 形式が合わなくて断られたときは、PNG（劣化しない形）にして、もう一度だけ送る
+    if ((res.status === 400 || res.status === 502) && !/^image\/png$/i.test(q.file.type)) {
+      const png = await toPngFile(q.file);
+      if (png) { logError('image-retry-png', JSON.stringify({ type: q.file.type, size: q.file.size, name: q.fileName, first: res.status })); res = await sendFd(png, png.name); }
+    }
+    checkUpload(res);
     return null;
   }
   let dest = q.dest || null;
@@ -3257,6 +3276,7 @@ async function keepAwake(on) {
 }
 
 let processing = false;
+const retryN = new Map();
 async function processQueue() {
   if (processing || !state.token) return;
   await refreshPending();
@@ -3289,6 +3309,8 @@ async function processQueue() {
       } catch (e) {
         logError('upload-failed', JSON.stringify({ kind: q.kind, type: q.file?.type, size: q.file?.size, name: q.fileName, offline: !!e.offline, onLine: navigator.onLine, err: e.message }));
         if (e.offline) { await ab.miss('電波が切れました。つながったら続きを送ります'); break; }
+        // 相手側の不調（5xx）は消さずに残して、あとで自動でもう一度送る（1枚につき3回まで）
+        if (q.kind === 'image' && e.status >= 500 && (retryN.get(q.id) || 0) < 3) { retryN.set(q.id, (retryN.get(q.id) || 0) + 1); await ab.miss('あとでもう一度送ります'); setTimeout(() => processQueue(), 60000); continue; }
         if (/ログイン/.test(e.message)) { ab.close(); ab = null; break; }
         await Q.del(q.id); qThumbs.delete(q.id);
         await ab.miss(e.message);
@@ -3585,6 +3607,18 @@ function pickImages() {
   inp.onchange = async () => uploadImages(await confirmDups([...inp.files]));
   inp.click();
 }
+// 画像を PNG にした File を返す（できなければ null）
+async function toPngFile(f) {
+  try {
+    const url = URL.createObjectURL(f);
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext('2d').drawImage(img, 0, 0); URL.revokeObjectURL(url);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+    if (!blob || blob.size > 39 * 1024 * 1024) return null;
+    return new File([blob], f.name.replace(/\.[^.]+$/, '') + '.png', { type: 'image/png' });
+  } catch (e) { logError('png-convert', String(e)); return null; }
+}
 // iPhone の写真（HEIC）は JPEG に変えてから送る
 async function toJpegIfHeic(f) {
   // Gyazo が受け付ける JPEG・PNG・GIF・WebP 以外（HEIC・AVIF・BMP・TIFF など）は、PNG に変えてから送る
@@ -3632,9 +3666,9 @@ async function uploadImages(files) {
   if (!files.length) return;
   if (!(await ensureGyazo())) return;
   const origs = new Map();
-  files = await Promise.all(files.map(async (f0) => { const f = await toJpegIfHeic(f0); origs.set(f, f0.name); return f; }));
+  { const out = []; for (const f0 of files) { const f = await toJpegIfHeic(f0); origs.set(f, f0.name); out.push(f); } files = out; }   // 1枚ずつ変える（まとめてだと、iPhone で足りなくなる）
   for (const f of files) {
-    if (f.size > 32 * 1024 * 1024) { toast(`${f.name} は 32MB を超えているので追加できません`, 3500); continue; }
+    if (f.size > 32 * 1024 * 1024) { logError('image-too-big', JSON.stringify({ size: f.size, name: f.name, type: f.type })); toast(`${f.name} は 32MB を超えているので追加できません`, 3500); continue; }
     await enqueue({ kind: 'image', type: 'image', file: f, fileName: f.name, origName: origs.get(f) || f.name, name: f.name.replace(/\.[^.]+$/, ''), ...destNow() });
   }
   if (!navigator.onLine) toast('オフラインです。つながったら自動でアップロードします', 3500);
