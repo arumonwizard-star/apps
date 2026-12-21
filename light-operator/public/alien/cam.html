@@ -129,10 +129,12 @@ let APPW=innerWidth, APPH=innerHeight;
 function applyRot(){ const o=ori(); let r=90-o; /* 中身を「スマホの下が右」の横持ちで正しく見える向きに回す */ if(r>180) r-=360; if(r<=-180) r+=360; const sw=(r%180)?innerHeight:innerWidth, sh=(r%180)?innerWidth:innerHeight; APPW=sw; APPH=sh;
   const a=$('app'); if(!a) return; a.style.width=sw+'px'; a.style.height=sh+'px'; a.style.transform=`translate(-50%,-50%) rotate(${r}deg)`; lay(); }
 window.addEventListener('orientationchange', ()=>{ applyRot(); setTimeout(applyRot, 250); }); window.addEventListener('resize', applyRot);
+// 開いた直後は iPhone の画面の大きさがまだ決まっていないことがあるので、1秒ごとに測り直して合わせる（開いて1回目に映像が片寄るのを防ぐ）
+try{ visualViewport.addEventListener('resize', applyRot); }catch(e){} setInterval(applyRot, 1000); [300,800,1500,3000].forEach(t=>setTimeout(applyRot,t)); document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ applyRot(); setTimeout(applyRot,400); } });
 function lay(){ const v=$('v'), fw=v.videoWidth||1920, fh=v.videoHeight||1080, [l,t,r,b]=CROP, cw=Math.max(0.05,1-l-r), ch=Math.max(0.05,1-t-b), A=(fw*cw)/(fh*ch);
   const W=APPW, H=APPH; let bw=Math.min(W, H*A), bh=bw/A; const B=$('box').style; B.width=bw+'px'; B.height=bh+'px'; B.left=(W-bw)/2+'px'; B.top=(H-bh)/2+'px';
   const vw=bw/cw, vh=bh/ch, S=v.style; S.width=vw+'px'; S.height=vh+'px'; S.left=(-l*vw)+'px'; S.top=(-t*vh)+'px'; }
-$('v').addEventListener('resize', lay); $('v').addEventListener('loadedmetadata', lay); window.addEventListener('resize', lay); setInterval(lay, 1000);
+$('v').addEventListener('resize', lay); $('v').addEventListener('loadedmetadata', lay); window.addEventListener('resize', lay);
 function waitIce(p, ms){ return new Promise(res=>{ if(p.iceGatheringState==='complete') return res(); const t=setTimeout(res, ms); p.addEventListener('icegatheringstatechange', ()=>{ if(p.iceGatheringState==='complete'){ clearTimeout(t); res(); } }); }); }
 const CAMMODE = location.protocol==='https:' || location.hostname==='localhost';
 async function connect(){
