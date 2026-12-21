@@ -543,27 +543,26 @@ async function buildCosense(env, origin) {
     groups.get(key).push(it);
   }
   const TYPE = { video: '動画', image: '画像', file: 'ファイル' };
-  const pages = [];
-  const indexLines = ['X-FILE 素材一覧', `X-FILE（${origin}）に入っている素材の URL と詳細です。アプリが動かなくなったときのための控えで、自動で更新されます。`, `最終更新 ${jstDay(Date.now())}`, hidden ? `鍵のかかった ${hidden} 件は載せていません。` : '', ''];
+  // X-FILE の素材は、Cosense では「X-FILE 素材一覧」の1ページにまとめる（フォルダごとに見出しで分ける）
+  const lines = ['X-FILE 素材一覧', `X-FILE（${origin}）に入っている素材の URL と詳細です。アプリが動かなくなったときのための控えで、自動で更新されます。`, `最終更新 ${jstDay(Date.now())}`];
+  if (hidden) lines.push(`鍵のかかった ${hidden} 件は載せていません。`);
+  const groupTitles = [];
   for (const [key, list] of [...groups.entries()].sort()) {
-    const title = `X-FILE ${key}`;
-    indexLines.push(` [${title}]（${list.length}件）`);
-    const lines = [title, `[X-FILE 素材一覧] に戻る`, ''];
+    groupTitles.push(`X-FILE ${key}`);
+    lines.push('', `[*** ${key}]（${list.length}件）`);
     for (const it of list) {
       const url = itemUrl(it);
       const kind = it.host === 'audiocom' ? '音源' : TYPE[it.type] || 'ファイル';
-      lines.push(`[** ${it.name.replace(/[\[\]]/g, '')}]`);
-      if (url) lines.push(` URL [${url}]`);
-      const meta = [humanSize(it.size) && `サイズ ${humanSize(it.size)}`, `種類 ${kind}`, it.added_by && `追加者 ${it.added_by}`, `追加日 ${jstDay(it.created_at)}`, `更新日 ${jstDay(it.updated_at || it.pdf_at || it.created_at)}`,
-        humanDur(it.duration) && `長さ ${humanDur(it.duration)}`, it.width && it.height && `解像度 ${it.width}×${it.height}`].filter(Boolean);
-      for (const m of meta) lines.push(` ${m}`);
-      if (it.type === 'image' && it.image_url) lines.push(` [${it.image_url}]`);
-      if (it.host === 'audiocom' && it.image_url) lines.push(` 音声ファイル [${it.image_url}]`);
-      lines.push('');
+      const meta = [kind, humanSize(it.size), it.added_by && `追加者 ${it.added_by}`, `追加 ${jstDay(it.created_at)}`, `更新 ${jstDay(it.updated_at || it.pdf_at || it.created_at)}`,
+        humanDur(it.duration), it.width && it.height && `${it.width}×${it.height}`].filter(Boolean).join('　');
+      lines.push(` [[${it.name.replace(/[\[\]]/g, '')}]]　${meta}`);
+      if (url) lines.push(`  [${url}]`);
+      if (it.type === 'image' && it.image_url && it.image_url !== url) lines.push(`  [${it.image_url}]`);
+      if (it.host === 'audiocom' && it.image_url) lines.push(`  音声ファイル [${it.image_url}]`);
     }
-    pages.push({ title, lines });
   }
-  pages.unshift({ title: 'X-FILE 素材一覧', lines: indexLines.filter((l, i) => l !== '' || i > 3) });
+  const pages = [{ title: 'X-FILE 素材一覧', lines }];
+  pages.groupTitles = groupTitles;
   return pages;
 }
 // その項目の「画像そのもの」の場所（画像の項目・画像を指すリンク）
@@ -742,6 +741,19 @@ async function csEnsureStyle(env) {
 }
 // 用意してあるページを、Cosense に書き込む（一度だけ。終わったら用意を消す）
 async function csProbeOnce(env) {
+  // 11: 素材の古いページが、空になって一覧から消えたかを確かめる（一度だけ。同期のあとに動く）
+  { const cs = sj(await getSetting(env, 'cosense'), null);
+    if (cs?.sid && (cs.blanked || []).length && !(await getSetting(env, 'probe_cs11'))) {
+      await setSetting(env, 'probe_cs11', '1');
+      const pj = encodeURIComponent(cs.project), H = { cookie: 'connect.sid=' + cs.sid, 'user-agent': CS_UA, accept: 'application/json' }, out = [];
+      const tr = await fetch('https://scrapbox.io/api/pages/' + pj + '/search/titles', { headers: H }); const tl = tr.ok ? await tr.json() : [];
+      out.push('titles ' + tr.status + ' total=' + tl.length + ' X-FILE=' + JSON.stringify(tl.filter((x) => /^X-FILE /.test(x.title)).map((x) => x.title)));
+      const t0 = cs.blanked[0], r0 = await fetch('https://scrapbox.io/api/pages/' + pj + '/' + encodeURIComponent(t0), { headers: H }); const j0 = await r0.json().catch(() => ({}));
+      out.push('blank page ' + t0 + ' ' + r0.status + ' lines=' + (j0.lines || []).length + ' persistent=' + j0.persistent);
+      const r1 = await fetch('https://scrapbox.io/api/pages/' + pj + '/' + encodeURIComponent('X-FILE 素材一覧'), { headers: H }); const j1 = await r1.json().catch(() => ({}));
+      out.push('index ' + r1.status + ' lines=' + (j1.lines || []).length);
+      await writeLog(env, 'system', 'server', 'cosense-probe11', out.join('\n').slice(0, 3000));
+    } }
   if (!(await getSetting(env, 'probe_cs10'))) {
     await setSetting(env, 'probe_cs10', '1');
     const c10 = sj(await getSetting(env, 'cosense'), null);
@@ -825,7 +837,11 @@ async function cosenseSync(env, origin, force = false) {
   if (!c?.project || !c?.sid) return { skipped: 'not-set' };
   if (c.backup === false) return { skipped: 'off' };
   const pages = await buildCosense(env, origin || c.origin || '');
-  const body = JSON.stringify({ pages });
+  // 以前は、フォルダごとに別のページを作っていた。その古いページは、中身を空にして一覧から消す（1回だけ）
+  const blanked = new Set(c.blanked || []);
+  const oldTitles = [...new Set([...(c.titles || []), ...(pages.groupTitles || [])])].filter((t) => !blanked.has(t));
+  const blankPages = oldTitles.map((t) => ({ title: t, lines: [t] }));
+  const body = JSON.stringify({ pages: [...pages, ...blankPages] });
   const hash = await hmac('cosense', body.replace(/最終更新 [\d/]+/, ''));
   if (!force && hash === c.hash) return { skipped: 'same' };
   const cookie = 'connect.sid=' + c.sid;
@@ -836,7 +852,7 @@ async function cosenseSync(env, origin, force = false) {
   fd.append('import-file', new Blob([body], { type: 'application/octet-stream' }), 'import.json');
   const r = await fetch(`https://scrapbox.io/api/page-data/import/${encodeURIComponent(c.project)}.json`, { method: 'POST', body: fd, headers: csWriteHeaders(cookie, me) });
   if (!r.ok) { const t = (await r.text()).slice(0, 300); await save({ error: `書き込めませんでした（${r.status}）`, tried_at: Date.now() }); await writeLog(env, 'system', 'server', 'cosense ' + r.status, t); return { error: r.status }; }
-  await save({ hash, error: null, synced_at: Date.now(), pages: pages.length, tried_at: Date.now() });
+  await save({ hash, error: null, synced_at: Date.now(), pages: pages.length, tried_at: Date.now(), blanked: [...blanked, ...oldTitles], titles: [] });
   return { ok: true, pages: pages.length };
 }
 
@@ -1466,6 +1482,7 @@ export default {
     // Cosense は1日1回（朝4時台）
     if (jstHour() === 4 && new Date().getUTCMinutes() < 10) ctx.waitUntil(csRefreshPreviews(env).catch(() => {}));
     ctx.waitUntil(csEnsureStyle(env).catch((e) => writeLog(env, 'system', 'server', 'cosense-style-error', String(e && e.message || e))));
+    if (!(await getSetting(env, 'cs_once_one_page'))) { await setSetting(env, 'cs_once_one_page', '1'); ctx.waitUntil(cosenseSync(env, 'https://x-file.xfile-drive.workers.dev', true).then((r) => writeLog(env, 'system', 'sync', 'cosense-one-page', JSON.stringify(r))).catch((e) => writeLog(env, 'system', 'sync', 'cosense-error', String(e && e.message || e)))); }
     if (jstHour() === 4) ctx.waitUntil(cosenseSync(env).catch((e) => writeLog(env, 'system', 'sync', 'cosense-error', String(e && e.message || e))));
     if (jstHour() === 4 && new Date().getUTCMinutes() >= 20) ctx.waitUntil(driveBackup(env).catch((e) => writeLog(env, 'system', 'sync', 'backup-error', String(e && e.message || e))));
   },
