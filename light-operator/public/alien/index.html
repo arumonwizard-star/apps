@@ -773,8 +773,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.74';
-const BUILT_AT = 1797838623000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.75';
+const BUILT_AT = 1797839178000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1889,7 +1889,11 @@ function drawCam(p, c){
   g.font=`${Math.round(fs*0.9)}px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif`; g.fillStyle='rgba(0,0,0,.45)'; g.fillRect(W-fs*8.6,H-fs*2,fs*8,fs*1.4); g.fillStyle='#fff'; g.fillText(tc, W-fs*8.2, H-fs*1.8);
   g.font=`${Math.round(fs*0.7)}px Hiragino Sans, Hiragino Kaku Gothic ProN, Yu Gothic UI, Meiryo, sans-serif`; g.fillStyle='rgba(255,255,255,.5)'; g.fillText('SIM', fs*0.7, H-fs*1.6);
 }
-const ASPECTS=[['','元のまま'],['16:9','16:9'],['16:10','16:10'],['4:3','4:3'],['3:2','3:2'],['1:1','1:1'],['9:16','9:16'],['21:9','21:9'],['2.39:1','2.39:1'],['custom','自由']];
+const ASPECTS=[['','元のまま'],['16:9','16:9'],['16:10','16:10'],['4:3','4:3'],['3:2','3:2'],['1:1','1:1'],['9:16','9:16'],['21:9','21:9'],['2.39:1','2.39:1'],['custom','カスタム']];
+// カスタム比率：120×400 のように打つと 3:10 に約分する（全角・小数・「x × : / 空白」区切りも可）
+function ratioTxt(w,h){ return `${+w}:${+h}`; }
+function ratioParse(t){ t=String(t||'').replace(/[０-９．]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0)).replace(/[×xX＊*:：／/,、　\s]+/g,' ').trim(); const m=/^(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)$/.exec(t); if(!m) return null;
+  const dec=Math.max((m[1].split('.')[1]||'').length,(m[2].split('.')[1]||'').length), k=10**dec; let a=Math.round(+m[1]*k), b=Math.round(+m[2]*k); if(!(a>0&&b>0)) return null; const g=(x,y)=>y?g(y,x%y):x, d=g(a,b); return [a/d, b/d]; }
 function aspectOf(c){ const a=c.aspect; if(!a) return 0; if(a==='custom'){ const r=(+c.aspectW||0)/(+c.aspectH||0); return isFinite(r)&&r>0?r:0; } const [x,y]=a.split(':').map(Number); const r=x/(y||1); return isFinite(r)&&r>0?r:0; }
 function renderVisual(p, c, op){
   const L=p.layer; op=clamp(op,0,1);
@@ -3220,7 +3224,7 @@ function geoTab(c){
     </div>
     ${edKind(c)==='master'?masterPanel(mi):`<div class="grid2"><div>
       <div class="gsec">縦横比</div>
-      <div class="g2"><label>比率</label><select class="sel2" data-k="aspect">${ASPECTS.map(([v,l])=>`<option value="${v}"${(c.aspect||'')===v?' selected':''}>${l}</option>`).join('')}</select>${c.aspect==='custom'?`${inp('aspectW', c.aspectW||16, 'in num')}<span class="small">:</span>${inp('aspectH', c.aspectH||9, 'in num')}`:''}
+      <div class="g2"><label>比率</label><select class="sel2" data-k="aspect">${ASPECTS.map(([v,l])=>`<option value="${v}"${(c.aspect||'')===v?' selected':''}>${l}</option>`).join('')}</select>${c.aspect==='custom'?`<input class="in" data-aspcus="1" value="${esc(ratioTxt(c.aspectW||16, c.aspectH||9))}" style="width:96px;text-align:center" spellcheck="false" title="例：120×400（センチなどそのままで。約分して出します）">`:''}
         <button class="btn fitb" data-fit="fit" title="収める（全体が入る）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="3.5" width="13" height="9" rx=".5"/><rect x="5" y="3.5" width="6" height="9" fill="currentColor" stroke="none" opacity=".55"/></svg></button><button class="btn fitb" data-fit="fill" title="全面（はみ出しても埋める）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x=".8" y="1" width="14.4" height="14" fill="currentColor" stroke="none" opacity=".3"/><rect x="1.5" y="3.5" width="13" height="9" rx=".5"/><rect x="1.5" y="3.5" width="13" height="9" fill="currentColor" stroke="none" opacity=".45"/></svg></button></div>
       <div class="gsec" style="margin-top:10px">変形</div>
       <div class="g2"><label>位置</label>X ${mi('x',M.x,'px')} Y ${mi('y',M.y,'px')}</div>
@@ -4423,6 +4427,7 @@ onIb('pointerdown', e=>{ const kb=e.target.closest&&e.target.closest('[data-kn]'
 onIb('input', e=>{ const el=e.target; if(!el.matches('input[data-fxp]')) return; const {f,DEF}=curFx(); if(!f) return; const pd=DEF[f.type].ps.find(p=>p.k===el.dataset.fxp);
   const v=fxSliderVal(pd, el.value); f.p[pd.k]=v; const n=el.parentNode.querySelector('[data-fxn]'); if(n) n.value=v; save(); });
 onIb('change', e=>{ const el=e.target;
+  if(el.dataset.aspcus){ const c=find(ibody.dataset.cue); if(!c) return; const r=ratioParse(el.value); if(!r){ el.value=ratioTxt(c.aspectW||16,c.aspectH||9); return; } snapshot(); c.aspectW=r[0]; c.aspectH=r[1]; el.value=ratioTxt(r[0],r[1]); el.blur(); save(); render(); return; }
   if(el.dataset.fxon){ const c0=find(ibody.dataset.cue); const rr=c0&&fxFind(c0,el.dataset.fxon); const f=rr&&rr.f; if(f){ snapshot(); f.on=el.checked; save(); renderInspector(); } return; }
   if(el.dataset.fxc||el.dataset.fxs||el.dataset.fxk){ const {f}=curFx(); if(!f) return; snapshot(); const k=el.dataset.fxc||el.dataset.fxs||el.dataset.fxk; f.p[k] = el.dataset.fxk ? el.checked : el.value; save(); return; }
   if(el.id==='meshOn'){ const c=find(ibody.dataset.cue); snapshot(); getMap(c).mesh.on=el.checked; if(el.checked){ ose='mesh'; showStage(0,true); } else if(ose==='mesh') ose=null; ovlKey='x'; save(); renderInspector(); return; }
