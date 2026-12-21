@@ -719,7 +719,7 @@ body.placing #rows{cursor:copy}
       <div class="f"><label>GO 連打防止</label><input class="in num" id="setGuard" spellcheck="false"><span class="small">秒</span></div>
       <div class="f"><label>キュー番号</label><label class="chk"><input type="checkbox" id="setAutoNum"> 自動で付ける</label></div>
       <div class="f"><label>RESET</label><span class="small">Esc　1s FO + BLACKOUT ／ Esc×2　■</span></div>
-      <div class="f" style="margin-top:16px"><label></label><button class="btn danger" id="btnReset">サンプルの状態に戻す</button></div></div><div class="spage hide" data-page="audio"><div class="sptitle">音声</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">音声出力</label><div style="flex:1"><select class="sel2" id="sinkSel" style="max-width:300px"><option value="">既定の出力</option></select> <span class="small" id="sinkInfo"></span>
+</div><div class="spage hide" data-page="audio"><div class="sptitle">音声</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">音声出力</label><div style="flex:1"><select class="sel2" id="sinkSel" style="max-width:300px"><option value="">既定の出力</option></select> <span class="small" id="sinkInfo"></span>
         <div class="small" style="margin-top:4px"><span id="outNames"></span></div></div></div></div><div class="spage hide" data-page="video"><div class="sptitle">映像</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">映像出力</label><div style="flex:1"><select class="sel2" id="outCnt"><option value="1">1系統</option><option value="2">2系統</option><option value="3">3系統</option><option value="4">4系統</option></select> <span id="outNamesV"></span>
         </div></div></div><div class="spage hide" data-page="media"><div class="sptitle">素材</div>      <div class="f"><label>素材フォルダ</label><button class="btn" id="btnDirReg">素材フォルダを登録</button><span class="small" id="dirInfo"></span></div>
       <div class="f"><label>素材</label><button class="btn" id="btnFolder">素材フォルダを選んでつなぎ直す</button></div></div><div class="spage hide" data-page="camera"><div class="sptitle">カメラ</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">カメラ入力</label><div style="flex:1"><div id="camList"></div><button class="btn" id="btnCamScan" style="margin-top:4px">つながっているカメラを探す</button> <button class="btn" id="btnCamAdd" style="margin-top:4px">＋ シミュレーションを追加</button></div></div></div><div class="spage hide" data-page="midi"><div class="sptitle">MIDI</div>      <div class="f" style="align-items:flex-start"><label style="padding-top:3px">MIDI</label><div id="midiBox" style="flex:1;line-height:2"></div></div></div><div class="spage hide" data-page="devices"><div class="sptitle">デバイス</div>      <div class="f hide"><label>スマホ台数</label><input class="in num" id="setPhones" spellcheck="false"></div></div></div></div>
@@ -773,8 +773,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.77';
-const BUILT_AT = 1797839563000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.78';
+const BUILT_AT = 1797839836000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -4551,7 +4551,8 @@ function commitDial(){ if(!$('setStartOn').checked) return; const h=Math.round($
 ['dH','dM'].forEach(id=>$(id).addEventListener('scroll', ()=>{ if(dialLock) return; clearTimeout(dialT); dialT=setTimeout(commitDial, 150); }));
 $('setStartOn').addEventListener('change', e=>{ e.currentTarget.blur(); if(e.currentTarget.checked){ settings.showStart=settings.lastStart||'19:00:00'; setDial(settings.showStart); } else { if(settings.showStart) settings.lastStart=settings.showStart; settings.showStart=''; $('dialStart').classList.add('off'); } lastSec=-1; save(); });
 let resetArmed=0;
-$('btnReset').addEventListener('click', e=>{ const b=e.currentTarget; b.blur();
+// 「サンプルの状態に戻す」は本番の仕込みを全部消してしまうのでボタンごと削除（12/21 に誤って押されて消えた）
+if($('btnReset')) $('btnReset').addEventListener('click', e=>{ const b=e.currentTarget; b.blur();
   if(Date.now()-resetArmed>2000){ resetArmed=Date.now(); b.classList.add('armed'); setTimeout(()=>b.classList.remove('armed'),2000); return; }
   resetArmed=0; hardStop(); snapshot(); lists=sampleLists(); activeId=lists[0].id; goListId=activeId; cues=lists[0].cues; selected=playhead=cues[0].id; closeModals(); render(); toast('↺'); });
 function openStatus(){
