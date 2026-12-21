@@ -773,8 +773,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.78';
-const BUILT_AT = 1797839836000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.79';
+const BUILT_AT = 1797840560000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -966,14 +966,14 @@ function masterMeshLayer(p,c,L,w,h,M){
   if(!(MM && MM.mesh.on) || !src){ if(L._mm){ L._mm=false; if(L._wg){ L._wg.cv.remove(); L._wg=null; } if(p.el) p.el.classList.remove('mmhide'); if(p.gl) p.gl.cv.classList.remove('mmhide'); p.mapKey=''; L.style.transform=L._st||''; L.style.clipPath=L._sc||'none'; } return; }
   L._mm=true; L._st=matrix3d(p.H); L._sc=clipOf(M); L._mstyle=L.style.webkitMaskImage;
   if(L.style.transform!=='none') L.style.transform='none';
-  const SH=surfH(c), G0=p.gl, rx=G0?(G0.ox||0):0, ry=G0?(G0.oy||0):0, rw=G0?(G0.bw||w):w, rh=G0?(G0.bh||h):h;
+  const SFH=surfH(c), G0=p.gl, rx=G0?(G0.ox||0):0, ry=G0?(G0.oy||0):0, rw=G0?(G0.bw||w):w, rh=G0?(G0.bh||h):h;
   // アニメ（In/Out）の動き・透明度は隠れた元要素に付いているので、ワープ後の絵にも反映する
   const fx=p.kind==='text' ? (p.layerFx || p.layer.querySelector('.tx') || src) : src, tfs=fx.style.transform||'none'; let TM=null, cx=rx+rw/2, cy=ry+rh/2;
   if(tfs!=='none'){ try{ TM=new DOMMatrix(tfs); }catch(e){ TM=null; } const to=(fx.style.transformOrigin||'').match(/([\d.]+)%\s+([\d.]+)%/); if(to){ cx=rx+rw*to[1]/100; cy=ry+rh*to[2]/100; } }
   const base=(u,v)=>[rx+u*rw, ry+v*rh], mv=q=>{ if(!TM) return q; const P=TM.transformPoint(new DOMPoint(q[0]-cx,q[1]-cy,0,1)), W=P.w||1; return [P.x/W+cx, P.y/W+cy]; };
-  const map0=(u,v)=>mWarp(MM, applyH(SH, applyH(p.H, base(u,v)))), map=(u,v)=>mWarp(MM, applyH(SH, applyH(p.H, mv(base(u,v)))));
+  const map0=(u,v)=>mWarp(MM, applyH(SFH, applyH(p.H, base(u,v)))), map=(u,v)=>mWarp(MM, applyH(SFH, applyH(p.H, mv(base(u,v)))));
   const ready = p.kind==='text' ? true : p.kind==='camera' ? (p.real ? p.el.readyState>=2 : true) : p.kind==='image' ? (p.el.complete && p.el.naturalWidth) : p.el.readyState>=2;
-  const key0=JSON.stringify(MM)+'|'+p.mapKey+'|'+SH.join(',')+'|'+(p.gl?1:0), key=key0+'|'+tfs+'|'+cx+','+cy;
+  const key0=JSON.stringify(MM)+'|'+p.mapKey+'|'+SFH.join(',')+'|'+SH+'|'+(p.gl?1:0), key=key0+'|'+tfs+'|'+cx+','+cy;
   const G=warpGL(L, src, ready, map, key, p.kind==='image'&&!p.gl); if(!G) return;
   G.cv.classList.add('wgl'); if(G.cv.parentNode!==L) L.appendChild(G.cv); src.classList.add('mmhide');
   const op=(p.kind==='text' && fx.style.opacity==='') ? '0' : fx.style.opacity, fl=(fx.style.filter||'').replace(/opacity\([^)]*\)/g,'').trim();
@@ -986,7 +986,7 @@ function updBoxes(){ for(const o of OUTS){ for(const base of [o.canvas, o.mir&&o
 // マスターのメッシュ：マスター内の座標 → プロジェクターの座標
 function mWarp(MM,[x,y]){ const m=MM.mesh, P=meshPts(MM,1920,SH); return applyH(mapH(MM), meshEval(P, m.cols, m.rows, x/1920*m.cols, y/SH*m.rows)); }
 // 任意の絵を、点の対応(uv→出力座標)でGL描画（出力全体 1920x1080 のキャンバス）
-function warpGL(holder, el, ready, mapUV, key, isStatic){ let G=holder._wg; if(!G){ G=makeGL({}); if(!G) return null; holder._wg=G; G.cv.width=1920; G.cv.height=SH; G.cv.style.cssText='position:absolute;left:0;top:0;width:1920px;height:1080px'; G.gl.viewport(0,0,1920,1080); }
+function warpGL(holder, el, ready, mapUV, key, isStatic){ let G=holder._wg; if(!G){ G=makeGL({}); if(!G) return null; holder._wg=G; G.cv.width=1920; G.cv.height=SH; G.cv.style.cssText='position:absolute;left:0;top:0;width:1920px;height:'+SH+'px'; G.gl.viewport(0,0,1920,SH); }
   const gl=G.gl; let fresh=false;
   // 動画・カメラは「新しいコマが来たときだけ」GPU に送って描く（毎回送るとカクつく）
   if(el instanceof HTMLVideoElement && el.requestVideoFrameCallback){ if(!el._vfcOn){ el._vfcOn=true; el._vfn=0; const cb=()=>{ el._vfn++; el.requestVideoFrameCallback(cb); }; el.requestVideoFrameCallback(cb); } if(ready && G._vfn!==el._vfn){ G._vfn=el._vfn; fresh=true; } }
@@ -994,7 +994,7 @@ function warpGL(holder, el, ready, mapUV, key, isStatic){ let G=holder._wg; if(!
   if(fresh){ try{ gl.bindTexture(gl.TEXTURE_2D, gl.getParameter(gl.TEXTURE_BINDING_2D)); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el); G.texOK=true; }catch(e){} }
   if(!fresh && G.key===key && G.drawn) return G;
   if(G.key!==key){ G.key=key; const N=MESH_RES, pos=[]; for(let j=0;j<=N;j++) for(let i=0;i<=N;i++){ const pt=mapUV(i/N,j/N); pos.push(pt[0],pt[1]); } gl.bindBuffer(gl.ARRAY_BUFFER,G.pb); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.DYNAMIC_DRAW); }
-  if(G.cv.height!==SH) G.cv.height=SH; gl.uniform2f(G.uS,1920,SH); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); if(G.texOK){ gl.drawElements(gl.TRIANGLES,G.n,gl.UNSIGNED_SHORT,0); G.drawn=true; } return G; }
+  if(G.cv.height!==SH){ G.cv.height=SH; G.cv.style.height=SH+'px'; gl.viewport(0,0,1920,SH); } gl.uniform2f(G.uS,1920,SH); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); if(G.texOK){ gl.drawElements(gl.TRIANGLES,G.n,gl.UNSIGNED_SHORT,0); G.drawn=true; } return G; }
 // テストパターン
 const testPat={}, testPatMat={}; let testPatImg=null, testPatLines=null;
 // 素材を見せるときは、黒い背景なしの線だけのパターンを素材の上に重ねる
@@ -1907,8 +1907,10 @@ function renderVisual(p, c, op){
   let [w,h]=contentSize(p); if(!w||!h){ L.style.visibility='hidden'; return; } L.style.visibility='';
   if(p.kind!=='text'){ const ar=aspectOf(c); if(ar) w=Math.max(1,Math.round(h*ar)); const sk=w+'x'+h; if(p.sizedK!==sk){ p.el.style.width=w+'px'; p.el.style.height=h+'px'; p.el.style.objectFit='fill'; p.sizedK=sk; } }
   if(L._base){ const bx=boxFor(L._base,c); if(L.parentNode!==bx) bx.appendChild(L); }
-  const M=p.mapOv||cueMap(c); const key=w+'x'+h+JSON.stringify(M);
-  if(p.mapKey!==key){ p.quad=quadOf(M,w,h); p.H=homography([[0,0],[w,0],[w,h],[0,h]], p.quad); L.style.transform=matrix3d(p.H);
+  // テキストも縦横比を効かせる（横に伸び縮みさせる）。出力の比率（16:9／16:10）が変わったときも置き直す
+  let wq=w; if(p.kind==='text'){ const ar=aspectOf(c); if(ar) wq=Math.max(1,Math.round(h*ar)); }
+  const M=p.mapOv||cueMap(c); const key=w+'x'+h+'/'+wq+'/'+SH+JSON.stringify(M);
+  if(p.mapKey!==key){ p.quad=quadOf(M,wq,h); p.H=homography([[0,0],[w,0],[w,h],[0,h]], p.quad); L.style.transform=matrix3d(p.H);
     const cr=M.crop; L.style.clipPath = (cr[0]||cr[1]||cr[2]||cr[3]) ? `inset(${cr[1]}px ${cr[2]}px ${cr[3]}px ${cr[0]}px)` : 'none';
     const mk=softMask(M.soft,w,h); L.style.webkitMaskImage=mk; L.style.maskImage=mk; L.style.webkitMaskComposite = mk==='none'?'':'source-in'; L.style.maskComposite = mk==='none'?'':'intersect';
     p.mapKey=key; p.w=w; p.h=h; }
