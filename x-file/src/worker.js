@@ -741,6 +741,16 @@ async function csEnsureStyle(env) {
 }
 // 用意してあるページを、Cosense に書き込む（一度だけ。終わったら用意を消す）
 async function csProbeOnce(env) {
+  { const cs = sj(await getSetting(env, 'cosense'), null);
+    if (cs?.sid && (cs.blanked || []).length && !(await getSetting(env, 'probe_cs12'))) {
+      await setSetting(env, 'probe_cs12', '1');
+      const pj = encodeURIComponent(cs.project), H = { cookie: 'connect.sid=' + cs.sid, 'user-agent': CS_UA, accept: 'application/json' }, out = [];
+      for (const t of [cs.blanked[0], 'X-FILE 素材一覧']) { const r = await fetch('https://scrapbox.io/api/pages/' + pj + '/' + encodeURIComponent(t) + '/text', { headers: H }); const tx = await r.text(); out.push(t + ' ' + r.status + ' len=' + tx.length + ' ' + JSON.stringify(tx.slice(0, 120))); }
+      const tr = await fetch('https://scrapbox.io/api/pages/' + pj + '?limit=1000&sort=updated', { headers: H }); const tj = tr.ok ? await tr.json() : {};
+      const ps = tj.pages || []; out.push('list ' + tr.status + ' count=' + tj.count + ' got=' + ps.length + ' keys=' + Object.keys(ps[0] || {}).join(','));
+      out.push('X-FILE: ' + JSON.stringify(ps.filter((x) => /^X-FILE /.test(x.title)).map((x) => [x.title.slice(0, 26), x.lines, x.charsCount, x.descriptions && x.descriptions.length])).slice(0, 1500));
+      await writeLog(env, 'system', 'server', 'cosense-probe12', out.join('\n').slice(0, 3000));
+    } }
   // 11: 素材の古いページが、空になって一覧から消えたかを確かめる（一度だけ。同期のあとに動く）
   { const cs = sj(await getSetting(env, 'cosense'), null);
     if (cs?.sid && (cs.blanked || []).length && !(await getSetting(env, 'probe_cs11'))) {
