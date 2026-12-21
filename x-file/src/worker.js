@@ -893,7 +893,8 @@ async function cosenseSync(env, origin, force = false) {
   const pages = await buildCosense(env, origin || c.origin || '');
   // 以前は、フォルダごとに別のページを作っていた。その古いページは、中身を空にして一覧から消す（1回だけ）
   const blanked = new Set(c.blanked || []);
-  const oldTitles = [...new Set([...(c.titles || []), ...(pages.groupTitles || [])])].filter((t) => !blanked.has(t));
+  const listed = await fetch('https://scrapbox.io/api/pages/' + encodeURIComponent(c.project) + '/search/titles', { headers: { cookie: 'connect.sid=' + c.sid, 'user-agent': CS_UA, accept: 'application/json' } }).then((r) => r.json()).catch(() => []);
+  const oldTitles = [...new Set([...(c.titles || []), ...(pages.groupTitles || []), ...(Array.isArray(listed) ? listed.map((x) => x.title).filter((t) => /^X-FILE (マイドライブ|アルバム)/.test(t)) : [])])].filter((t) => !blanked.has(t));
   const blankPages = oldTitles.map((t) => ({ title: t, lines: [t] }));
   const body = JSON.stringify({ pages: [...pages, ...blankPages] });
   const hash = await hmac('cosense', body.replace(/最終更新 [\d/]+/, ''));
@@ -1536,7 +1537,7 @@ export default {
     // Cosense は1日1回（朝4時台）
     if (jstHour() === 4 && new Date().getUTCMinutes() < 10) ctx.waitUntil(csRefreshPreviews(env).catch(() => {}));
     ctx.waitUntil(csEnsureStyle(env).catch((e) => writeLog(env, 'system', 'server', 'cosense-style-error', String(e && e.message || e))));
-    if (!(await getSetting(env, 'cs_once_one_page'))) { await setSetting(env, 'cs_once_one_page', '1'); ctx.waitUntil(cosenseSync(env, 'https://x-file.xfile-drive.workers.dev', true).then((r) => writeLog(env, 'system', 'sync', 'cosense-one-page', JSON.stringify(r))).catch((e) => writeLog(env, 'system', 'sync', 'cosense-error', String(e && e.message || e)))); }
+    if (!(await getSetting(env, 'cs_once_one_page2'))) { await setSetting(env, 'cs_once_one_page2', '1'); ctx.waitUntil(cosenseSync(env, 'https://x-file.xfile-drive.workers.dev', true).then((r) => writeLog(env, 'system', 'sync', 'cosense-one-page', JSON.stringify(r))).catch((e) => writeLog(env, 'system', 'sync', 'cosense-error', String(e && e.message || e)))); }
     if (jstHour() === 4) ctx.waitUntil(cosenseSync(env).catch((e) => writeLog(env, 'system', 'sync', 'cosense-error', String(e && e.message || e))));
     if (jstHour() === 4 && new Date().getUTCMinutes() >= 20) ctx.waitUntil(driveBackup(env).catch((e) => writeLog(env, 'system', 'sync', 'backup-error', String(e && e.message || e))));
   },
