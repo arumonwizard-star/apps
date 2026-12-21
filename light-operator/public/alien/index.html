@@ -773,8 +773,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.79';
-const BUILT_AT = 1797840560000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.80';
+const BUILT_AT = 1797842919000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1952,7 +1952,7 @@ const VSHIFT=new Set(Array.from('、。，．,.'));
 function textFontStr(T){ return `${T.italic?'italic ':''}${T.weight} ${T.size}px ${fontCSS(T.font)}`; }
 function layoutText(c, T){
   const g=_tmc; g.font=textFontStr(T); g.textBaseline='middle'; g.textAlign='left';
-  const fs=T.size; let txt=String(c.text||''); if(T.caps) txt=txt.toUpperCase();
+  const fs=T.size; let txt=liveText(c); if(T.caps) txt=txt.toUpperCase();
   const lines=txt.split('\n'), lh=fs*1.2+T.lineSpacing, KM=T.kernMap||{}, trk=T.tracking/100*fs+T.kerning;
   const charMode=Object.keys(KM).some(k=>+KM[k]); const L=[]; let off=0, W=0, H=0;
   if(!T.vertical){
@@ -1973,7 +1973,7 @@ function layoutText(c, T){
 }
 function renderTextCanvas(c, cv, limit){
   const T=tf(c), G=layoutText(c,T), fs=T.size, sx=T.hScale/100;
-  const _sk=c.text+'|'+JSON.stringify(T); if(cv._xk!==_sk){ cv._xk=_sk; cv._xp=0; cv._xn=0; } const XP=cv._xp||0;
+  const _sk=liveText(c)+'|'+JSON.stringify(T); if(cv._xk!==_sk){ cv._xk=_sk; cv._xp=0; cv._xn=0; } const XP=cv._xp||0;
   const ols=T.outlines.filter(o=>o.on&&o.width>0); { let acc=0; ols.forEach(o=>{ acc+=o.width; o.cw=acc; }); }
   const maxO=Math.max(0,...ols.map(o=>o.cw+o.blur*2)), maxW=Math.max(0,...ols.map(o=>o.cw));
   const glowR=T.glowOn?T.glowRadius+T.glowBlur*2+maxW:0, rad=T.shadowAngle*Math.PI/180;
@@ -2061,7 +2061,9 @@ function txtBusy(){ txtLow=true; clearTimeout(txtLowT); txtLowT=setTimeout(()=>{
 const TXMAP=new Map();
 function textImg(c){ const k=textStyleKey(c); let e=TXMAP.get(k); if(e){ TXMAP.delete(k); TXMAP.set(k,e); return e; } e=document.createElement('canvas'); renderTextCanvas(c,e); TXMAP.set(k,e); if(TXMAP.size>5){ TXMAP.delete(TXMAP.keys().next().value); } return e; }
 function fontCSS(k){ return FONTS[k] || `"${String(k).replace(/"/g,'')}", sans-serif`; }
-function textStyleKey(c){ return c.text+'|'+JSON.stringify(tf(c))+(txtLow?'|L':''); }
+// 文字の中の {時刻} を今の時刻（時:分:秒）に、{時分} を（時:分）に置きかえて出す。出している間ずっと進む
+function liveText(c){ const t=String(c.text||''); if(t.indexOf('{')<0) return t; const d=new Date(), p=n=>String(n).padStart(2,'0'); return t.replace(/\{時刻\}/g, `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`).replace(/\{時分\}/g, `${p(d.getHours())}:${p(d.getMinutes())}`); }
+function textStyleKey(c){ return liveText(c)+'|'+JSON.stringify(tf(c))+(txtLow?'|L':''); }
 function hexA(hex, a){ const n=parseInt(String(hex||'#000').slice(1),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; }
 function setKernText(x, text, KM){
   const has=Object.keys(KM||{}).some(q=>+KM[q]); if(!has){ x.textContent=text; return; }
@@ -2208,7 +2210,7 @@ function textAnim(p, c, a, r){
   const z=textAnimParts(c,a,r), A=z.A, B=z.B, op=z.op, tf=z.tf, fl=z.fl;
   const el=p.gl?p.gl.cv:tx; if(p.gl) tx.style.cssText=''; else if(p.layerFx){ p.layerFx.style.cssText=''; }
   p.layerFx=el; el.style.opacity=op; animFx(el,z,'');
-  const tk = A.type!=null ? A.type : (B.type!=null ? B.type : null); const total=Array.from(String(c.text||'')).length;
+  const tk = A.type!=null ? A.type : (B.type!=null ? B.type : null); const total=Array.from(liveText(c)).length;
   const want = (tk!=null && tk<1) ? Math.floor(total*tk) : null;
   if(want!==p.typeN && p.el){ renderTextCanvas(c, p.el, want); p.typeN=want; }
 }
@@ -3183,7 +3185,7 @@ function tabBody(c, tab){
     const bg = sec('背景','bgOn',T.bgOn, crow('カラー','bgColor',T.bgColor) + row('不透明度','bgOpacity',T.bgOpacity,0,100,1,'%') + row('余白','bgPad',T.bgPad,0,100,1,'%') + `<div class="trow"><label>形</label><span style="grid-column:span 3;display:flex;gap:8px">${seg('bgShape',T.bgShape,[['rect',AL('<rect x="2" y="3" width="10" height="8"/>'),'四角'],['round',AL('<rect x="2" y="3" width="10" height="8" rx="3"/>'),'角丸']])}</span></div>`,'bg');
     const anim = sec('アニメーション','',true, animRows(c,row,true),'');
     if(tab==='__TextPanel') return `<div class="tsec"><div class="th"><span>テキスト</span></div><div class="tbd"><textarea class="in" id="tpText" spellcheck="false" style="width:100%;box-sizing:border-box;min-height:64px;resize:vertical;${T.vertical?'writing-mode:vertical-rl;':''}font-family:${esc(fontCSS(T.font))}">${esc(c.text)}</textarea></div></div>${fmt1}${face}${outl}${glow}${shad}${d3}${bg}`;
-    return `<div class="txrow"><div class="tpvwrap"><div class="tpv"><canvas id="tpvCv"></canvas></div><button class="btn tpopen" data-tpanel="1" title="テキストスタイル"><svg viewBox="0 0 14 14" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="3.5" width="8" height="8" rx="1"/><path d="M6 8l6-6M8 2h4v4"/></svg><b style="margin-left:6px;font-size:12.5px">Aa</b></button></div><textarea class="in" data-k="text" id="liveText" spellcheck="false" placeholder="" style="${T.vertical?'writing-mode:vertical-rl;':''}font-family:${esc(fontCSS(T.font))}">${esc(c.text)}</textarea></div>`;
+    return `<div class="txrow"><div class="tpvwrap"><div class="tpv"><canvas id="tpvCv"></canvas></div><button class="btn tpopen" data-tpanel="1" title="テキストスタイル"><svg viewBox="0 0 14 14" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="3.5" width="8" height="8" rx="1"/><path d="M6 8l6-6M8 2h4v4"/></svg><b style="margin-left:6px;font-size:12.5px">Aa</b></button><button class="btn tpopen" data-instime="1" title="今の時刻を入れる（出している間ずっと進む）" style="top:38px"><svg viewBox="0 0 14 14" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="7" cy="7" r="5.6"/><path d="M7 3.8V7l2.3 1.5"/></svg></button></div><textarea class="in" data-k="text" id="liveText" spellcheck="false" placeholder="" style="${T.vertical?'writing-mode:vertical-rl;':''}font-family:${esc(fontCSS(T.font))}">${esc(c.text)}</textarea></div>`;
   }
   if(tab==='Settings' && c.type==='midi') return midiTab(c);
   if(tab==='Settings' && c.type==='network') return netTab(c);
@@ -4267,6 +4269,7 @@ let tpDrag=null;
 onIb('pointerdown', e=>{ const h=e.target.closest('[data-tpdrag]'); if(!h||e.target.closest('button')) return; const pn=h.parentNode, r=pn.getBoundingClientRect(); tpDrag={pn,dx:e.clientX-r.left,dy:e.clientY-r.top}; h.setPointerCapture(e.pointerId); e.preventDefault(); });
 onIb('pointermove', e=>{ if(!tpDrag) return; const w=e.target.ownerDocument.defaultView; const x=clamp(e.clientX-tpDrag.dx,0,w.innerWidth-120), y=clamp(e.clientY-tpDrag.dy,0,w.innerHeight-40); tpDrag.pn.style.left=x+'px'; tpDrag.pn.style.top=y+'px'; tpPos={x,y}; });
 onIb('pointerup', ()=>{ tpDrag=null; });
+onIb('click', e=>{ const b=e.target.closest('[data-instime]'); if(!b) return; b.blur(); const ta=$('liveText'); if(!ta) return; const v=ta.value, i=ta.selectionStart??v.length, j=ta.selectionEnd??v.length; ta.value=v.slice(0,i)+'{時刻}'+v.slice(j); ta.selectionStart=ta.selectionEnd=i+4; ta.dispatchEvent(new Event('input',{bubbles:true})); });
 onIb('input', e=>{ if(e.target.id!=='liveText' && e.target.id!=='tpText') return; { const o=e.target.id==='tpText'?$('liveText'):(tpWin&&!tpWin.closed&&tpWin.document.getElementById('tpText'))||document.getElementById('tpText'); if(o && o!==e.target) o.value=e.target.value; } fitLiveText(); const c=find(ibody.dataset.cue); if(c){ if(!c.locked){ const t=Date.now(); if(t-(window._typSnap||0)>1500) snapshot(); window._typSnap=t; c.text=e.target.value; save(); renderList(); try{ updTpv(); syncPreview(); }catch(_){} } } });
 function codeKey(e){ const c=e.code||''; if(/^Key[A-Z]$/.test(c)) return c.slice(3); if(/^Digit\d$/.test(c)) return c.slice(5); if(/^Numpad\d$/.test(c)) return c.slice(6); if(/^F\d{1,2}$/.test(c)) return c; return null; }
 let hkCapture=null;
