@@ -773,8 +773,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.76';
-const BUILT_AT = 1797839345000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.77';
+const BUILT_AT = 1797839563000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -950,13 +950,15 @@ function setBox(el,M){ const k=JSON.stringify(M)+SH; if(el._k===k) return; el._k
 function mroot(base){ if(!base._mr){ const mk=()=>{ const d=document.createElement('div'); d.className='mapbox'; return d; };
     const soft=mk(), poly=mk(), warp=mk(); soft.appendChild(poly); poly.appendChild(warp); base.appendChild(soft); base._ms=soft; base._mp=poly; base._mr=warp; base._sf={}; } return base._mr; }
 function boxFor(base,c){ const r=mroot(base); const s=surfOf(c); if(!s) return r; let d=base._sf[c.surface]; if(!d||!d.isConnected){ d=document.createElement('div'); d.className='mapbox'; d.dataset.surf=c.surface; r.appendChild(d); base._sf[c.surface]=d; } return d; }
-function maskSvg(masks){ const ps=(masks||[]).filter(m=>m&&m.length>=3); if(!ps.length) return 'none';
+function maskSvg(masks, inv){ const ps=(masks||[]).filter(m=>m&&m.length>=3); if(!ps.length) return 'none';
   const d=ps.map(m=>'M'+m.map(v=>v[0].toFixed(1)+' '+v[1].toFixed(1)).join('L')+'Z').join(' ');
-  return `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='1920' height='${SH}' viewBox='0 0 1920 ${SH}'><path fill='white' d='${d}'/></svg>`)}")`; }
+  // 反転：描いた形のところだけ消す（平台・スピーカーなどを抜く）
+  const body = inv ? `<defs><mask id='k' maskUnits='userSpaceOnUse' x='0' y='0' width='1920' height='${SH}'><rect width='1920' height='${SH}' fill='white'/><path fill='black' d='${d}'/></mask></defs><rect width='1920' height='${SH}' fill='white' mask='url(%23k)'/>` : `<path fill='white' d='${d}'/>`;
+  return `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='1920' height='${SH}' viewBox='0 0 1920 ${SH}'>${body}</svg>`).replace(/%2523k/g,'%23k')}")`; }
 function masterActive(base){ const o=OUTS[base._oi]; return edTgt==='master' || !!(o && base===o.canvas && outOpen(o.i)); }
 function setMaster(base,i){ const act=masterActive(base), M=act?masterMap(i):defMap(), k=JSON.stringify(M)+act+SH; if(base._mk===k) return; base._mk=k;
   base._ms.style.clipPath=clipOf(M); const sm=softMask(M.soft,1920,SH); base._ms.style.webkitMaskImage=sm; base._ms.style.maskImage=sm;
-  const pm=maskSvg(M.masks); base._mp.style.webkitMaskImage=pm; base._mp.style.maskImage=pm; base._mp.style.webkitMaskSize=base._mp.style.maskSize='1920px '+SH+'px'; base._mp.style.webkitMaskRepeat=base._mp.style.maskRepeat='no-repeat';
+  const pm=maskSvg(M.masks, M.maskInv); base._mp.style.webkitMaskImage=pm; base._mp.style.maskImage=pm; base._mp.style.webkitMaskSize=base._mp.style.maskSize='1920px '+SH+'px'; base._mp.style.webkitMaskRepeat=base._mp.style.maskRepeat='no-repeat';
   base._mr.style.transform = M.mesh.on ? 'none' : matrix3d(mapH(M)); }
 function masterMeshLayer(p,c,L,w,h,M){
   const B=L._base, MM=(B && B._oi!=null && masterActive(B)) ? masterMap(B._oi) : null;
@@ -3200,7 +3202,7 @@ function masterPanel(mi){ const M=masterMap(shownOut), n=(M.masks||[]).filter(m=
         <select class="sel2" id="meshGrid">${[2,3,4,5,6,8].map(n=>`<option value="${n}"${M.mesh.cols===n?' selected':''}>${n}×${n}</option>`).join('')}</select><button class="btn" id="meshReset">戻す</button></div>
     </div><div>
       <div class="gsec">マスク</div>
-      <div class="g2"><label>形</label><span class="small">${n}</span><button class="btn" data-ose="mask">描く</button><button class="btn" id="maskClear">全部消す</button></div>
+      <div class="g2"><label>形</label><span class="small">${n}</span><button class="btn" data-ose="mask">描く</button><button class="btn" id="maskClear">全部消す</button><label class="chk" style="margin-left:8px"><input type="checkbox" id="maskInv"${M.maskInv?' checked':''}> 反転</label></div>
       <div class="gsec" style="margin-top:10px">切り抜き</div>
       <div class="g2"><label>左 / 右</label>${mi('crop.0',M.crop[0])}${mi('crop.2',M.crop[2],'px')}</div>
       <div class="g2"><label>上 / 下</label>${mi('crop.1',M.crop[1])}${mi('crop.3',M.crop[3],'px')}</div>
@@ -4431,6 +4433,7 @@ onIb('change', e=>{ const el=e.target;
   if(el.dataset.fxon){ const c0=find(ibody.dataset.cue); const rr=c0&&fxFind(c0,el.dataset.fxon); const f=rr&&rr.f; if(f){ snapshot(); f.on=el.checked; save(); renderInspector(); } return; }
   if(el.dataset.fxc||el.dataset.fxs||el.dataset.fxk){ const {f}=curFx(); if(!f) return; snapshot(); const k=el.dataset.fxc||el.dataset.fxs||el.dataset.fxk; f.p[k] = el.dataset.fxk ? el.checked : el.value; save(); return; }
   if(el.id==='meshOn'){ const c=find(ibody.dataset.cue); snapshot(); getMap(c).mesh.on=el.checked; if(el.checked){ ose='mesh'; showStage(0,true); } else if(ose==='mesh') ose=null; ovlKey='x'; save(); renderInspector(); return; }
+  if(el.id==='maskInv'){ snapshot(); masterMap(shownOut).maskInv=el.checked; el.blur(); save(); renderInspector(); return; }
   if(el.id==='stageAspect'){ snapshot(); settings.stageAspect=el.value==='16:10'?'16:10':''; applySH(); ovlKey='x'; setDirty(true); save(); log(`出力の比率: ${el.value}（1920×${SH}）`); renderInspector(); render(); return; }
   if(el.id==='meshGrid'){ const c=find(ibody.dataset.cue); snapshot(); const m=getMap(c).mesh, n=+el.value; m.cols=n; m.rows=n; m.pts=[]; ovlKey='x'; save(); renderInspector(); return; }
   if(el.id==='surfSel'){ const c=find(ibody.dataset.cue); snapshot();
