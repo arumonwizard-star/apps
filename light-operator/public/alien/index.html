@@ -773,8 +773,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.80';
-const BUILT_AT = 1797842919000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.81';
+const BUILT_AT = 1797843432000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1907,8 +1907,8 @@ function renderVisual(p, c, op){
   let [w,h]=contentSize(p); if(!w||!h){ L.style.visibility='hidden'; return; } L.style.visibility='';
   if(p.kind!=='text'){ const ar=aspectOf(c); if(ar) w=Math.max(1,Math.round(h*ar)); const sk=w+'x'+h; if(p.sizedK!==sk){ p.el.style.width=w+'px'; p.el.style.height=h+'px'; p.el.style.objectFit='fill'; p.sizedK=sk; } }
   if(L._base){ const bx=boxFor(L._base,c); if(L.parentNode!==bx) bx.appendChild(L); }
-  // テキストも縦横比を効かせる（横に伸び縮みさせる）。出力の比率（16:9／16:10）が変わったときも置き直す
-  let wq=w; if(p.kind==='text'){ const ar=aspectOf(c); if(ar) wq=Math.max(1,Math.round(h*ar)); }
+  // 出力の比率（16:9／16:10）が変わったときも置き直す。テキストには縦横比を効かせない（文字がつぶれて見えるため）
+  const wq=w;
   const M=p.mapOv||cueMap(c); const key=w+'x'+h+'/'+wq+'/'+SH+JSON.stringify(M);
   if(p.mapKey!==key){ p.quad=quadOf(M,wq,h); p.H=homography([[0,0],[w,0],[w,h],[0,h]], p.quad); L.style.transform=matrix3d(p.H);
     const cr=M.crop; L.style.clipPath = (cr[0]||cr[1]||cr[2]||cr[3]) ? `inset(${cr[1]}px ${cr[2]}px ${cr[3]}px ${cr[0]}px)` : 'none';
@@ -3229,9 +3229,9 @@ function geoTab(c){
             <button class="btn" id="mapReset" style="margin-left:auto">リセット</button>
     </div>
     ${edKind(c)==='master'?masterPanel(mi):`<div class="grid2"><div>
-      <div class="gsec">縦横比</div>
+      ${c.type==='text'?'':`<div class="gsec">縦横比</div>
       <div class="g2"><label>比率</label><select class="sel2" data-k="aspect">${ASPECTS.map(([v,l])=>`<option value="${v}"${(c.aspect||'')===v?' selected':''}>${l}</option>`).join('')}</select>${c.aspect==='custom'?`<input class="in" data-aspcus="1" value="${esc(ratioTxt(c.aspectW||16, c.aspectH||9))}" style="width:96px;text-align:center" spellcheck="false" title="例：120×400（センチなどそのままで。約分して出します）">`:''}
-        <button class="btn fitb" data-fit="fit" title="収める（全体が入る）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="3.5" width="13" height="9" rx=".5"/><rect x="5" y="3.5" width="6" height="9" fill="currentColor" stroke="none" opacity=".55"/></svg></button><button class="btn fitb" data-fit="fill" title="全面（はみ出しても埋める）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x=".8" y="1" width="14.4" height="14" fill="currentColor" stroke="none" opacity=".3"/><rect x="1.5" y="3.5" width="13" height="9" rx=".5"/><rect x="1.5" y="3.5" width="13" height="9" fill="currentColor" stroke="none" opacity=".45"/></svg></button></div>
+        <button class="btn fitb" data-fit="fit" title="収める（全体が入る）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="3.5" width="13" height="9" rx=".5"/><rect x="5" y="3.5" width="6" height="9" fill="currentColor" stroke="none" opacity=".55"/></svg></button><button class="btn fitb" data-fit="fill" title="全面（はみ出しても埋める）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x=".8" y="1" width="14.4" height="14" fill="currentColor" stroke="none" opacity=".3"/><rect x="1.5" y="3.5" width="13" height="9" rx=".5"/><rect x="1.5" y="3.5" width="13" height="9" fill="currentColor" stroke="none" opacity=".45"/></svg></button></div>`}
       <div class="gsec" style="margin-top:10px">変形</div>
       <div class="g2"><label>位置</label>X ${mi('x',M.x,'px')} Y ${mi('y',M.y,'px')}</div>
       <div class="g2"><label>回転</label>${dialH('mk:rot',M.rot,null,null,'cw')}${mi('rot',M.rot,'°')}</div>
