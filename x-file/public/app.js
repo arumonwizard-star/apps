@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.42';
+const VERSION = '0.99.43';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -3664,7 +3664,7 @@ async function ensureGyazo() {
 }
 async function uploadImages(files) {
   if (!files.length) return;
-  if (!(await ensureGyazo())) return;
+  if (!(await ensureGyazo())) { logError('image-no-gyazo', JSON.stringify({ n: files.length, parent: state.parent || null })); toast('画像の保存先（Gyazo）がつながっていないため、追加できません', 4000); return; }
   const origs = new Map();
   { const out = []; for (const f0 of files) { const f = await toJpegIfHeic(f0); origs.set(f, f0.name); out.push(f); } files = out; }   // 1枚ずつ変える（まとめてだと、iPhone で足りなくなる）
   for (const f of files) {
@@ -6047,7 +6047,7 @@ async function paintFolderNotes() {
     box = document.createElement('div'); box.id = 'fNotes'; box.dataset.id = id;
     box.innerHTML = '<div class="fm-h"><span class="fm-by"></span><span class="fm-st"></span></div><textarea rows="1" maxlength="5000"></textarea><div class="fm-th"></div><form class="fm-f"><div class="fm-to" hidden></div><div class="fm-row"><input type="text" maxlength="1000" placeholder="コメント" enterkeyhint="send"><button type="submit">送信</button></div></form>';
     $('#list').before(box);
-    const ta = box.querySelector('textarea'), fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 360) + 'px'; };
+    const ta = box.querySelector('textarea'), fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 132) + 'px'; };
     box._fit = fit; box._to = null;
     ta.addEventListener('input', () => { fit(); fnDirty = id; box.querySelector('.fm-st').textContent = ''; clearTimeout(fnTimer); fnTimer = setTimeout(() => fnSave(id, ta.value, box), 900); });
     ta.addEventListener('blur', () => { if (fnDirty === id) { clearTimeout(fnTimer); fnSave(id, ta.value, box); } });
