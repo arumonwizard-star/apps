@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.53';
+const VERSION = '0.99.54';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5469,8 +5469,9 @@ function pinNoteEl(p) {
 }
 const pinPlace = (d, left, top, W) => { d.style.left = left + 'px'; d.style.top = top + 'px'; d.classList.toggle('lf', left > W * 0.58); };
 // 画像が実際に映っている範囲（枠の中に収めた後）。付箋の位置はこの範囲での割合で持つ（端末の画面比に左右されないように）
-function imgShown(img) {
-  const r = img.getBoundingClientRect(), bw = img.clientWidth || r.width, bh = img.clientHeight || r.height;
+function imgShown(img, mode) {
+  const r = img.getBoundingClientRect(); if (!mode) return r;   // 古い付箋は、枠全体に対する割合のまま
+  const bw = img.clientWidth || r.width, bh = img.clientHeight || r.height;
   const nw = img.naturalWidth || bw, nh = img.naturalHeight || bh, sc = bw ? r.width / bw : 1, k = Math.min(bw / nw, bh / nh);
   const w = nw * k * sc, h = nh * k * sc;
   return { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h };
@@ -5478,13 +5479,14 @@ function imgShown(img) {
 function imgPinPaint() {
   const cur = $('#vStage .slide.cur'), img = $('#vStage .slide.cur > img'); if (!cur || !img) return;
   let lay = cur.querySelector('.pin-lay'); if (!lay) { lay = document.createElement('div'); lay.className = 'pin-lay'; cur.appendChild(lay); }
-  const cr = cur.getBoundingClientRect(), r = imgShown(img); if (!r.width) return;
+  const cr = cur.getBoundingClientRect(), r = img.getBoundingClientRect(); if (!r.width) return;
+  const rs = imgShown(img, 1);
   const have = new Map([...lay.children].map((d) => [d.dataset.id, d]));
   PIN.list.forEach((p, i) => {
     let d = have.get(p.id); have.delete(p.id);
     if (d && d.querySelector('.pn-t').textContent !== p.body) { d.remove(); d = null; }
     if (!d) { d = pinNoteEl(p); lay.appendChild(d); }
-    pinPlace(d, r.left - cr.left + p.x * r.width, r.top - cr.top + p.y * r.height, cr.width);
+    { const q = p.mode ? rs : r; pinPlace(d, q.left - cr.left + p.x * q.width, q.top - cr.top + p.y * q.height, cr.width); }
   });
   for (const d of have.values()) d.remove();
 }
@@ -5492,7 +5494,7 @@ document.addEventListener('click', async (e) => {
   if (!PIN.mode || pinKind(viewerList[viewerIdx]) !== 'img') return;
   const img = $('#vStage .slide.cur > img'); if (!img || e.target !== img) return;
   e.preventDefault(); e.stopPropagation();
-  const r = imgShown(img), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  const r = imgShown(img, 1), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
   if (x < 0 || x > 1 || y < 0 || y > 1) return;
   await pinCreate({ page: 0, x, y, w: 0, h: 0, quote: '' });
 }, true);

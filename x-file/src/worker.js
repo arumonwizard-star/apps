@@ -3264,6 +3264,7 @@ async function requestAccess(env, name, it, origin, bg) {
     if (!globalThis.__pins) {
       await env.DB.prepare('CREATE TABLE IF NOT EXISTS pins (id TEXT PRIMARY KEY, item_id TEXT, page INTEGER, x REAL, y REAL, w REAL, h REAL, quote TEXT, body TEXT, who_id TEXT, who_name TEXT, at INTEGER, edited_at INTEGER, ver INTEGER)').run();
       await env.DB.prepare('CREATE INDEX IF NOT EXISTS pins_item ON pins (item_id)').run();
+      await env.DB.prepare('ALTER TABLE pins ADD COLUMN mode INTEGER').run().catch(() => {});
       globalThis.__pins = 1;
     }
     const b = m === 'POST' || m === 'PUT' ? await req.json().catch(() => ({})) : {};
@@ -3276,15 +3277,15 @@ async function requestAccess(env, name, it, origin, bg) {
     if (!ac.mine(it) || (!ac.canOpen(it) && role !== 'admin')) return fail('🔒 鍵がかかっています', 403);
     const num = (v) => Math.max(0, Math.min(1, Number(v) || 0));
     const clean = (s, n) => String(s || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, n);
-    if (m === 'GET') { const { results } = await env.DB.prepare('SELECT id, page, x, y, w, h, quote, body, who_id, who_name, at, edited_at, ver FROM pins WHERE item_id = ? ORDER BY at').bind(iid).all(); const rp = await repliesFor(env, 'pin', results.map((x) => x.id)); for (const x of results) x.replies = rp[x.id] || []; return json({ pins: results, ver: it.pdf_at || 0 }); }
+    if (m === 'GET') { const { results } = await env.DB.prepare('SELECT id, page, x, y, w, h, quote, body, who_id, who_name, at, edited_at, ver, mode FROM pins WHERE item_id = ? ORDER BY at').bind(iid).all(); const rp = await repliesFor(env, 'pin', results.map((x) => x.id)); for (const x of results) x.replies = rp[x.id] || []; return json({ pins: results, ver: it.pdf_at || 0 }); }
     if (role === 'reviewer' || !who) return fail('付箋は貼れません', 403);
     if (m === 'POST') {
       const body = clean(b.body, 1000); if (!body) return fail('内容を入力してください');
       const id = newId(), now = Date.now(), ver = Number(b.ver) || it.pdf_at || 0;
-      await env.DB.prepare('INSERT INTO pins (id, item_id, page, x, y, w, h, quote, body, who_id, who_name, at, ver) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      await env.DB.prepare('INSERT INTO pins (id, item_id, page, x, y, w, h, quote, body, who_id, who_name, at, ver, mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)')
         .bind(id, iid, Math.max(0, parseInt(b.page, 10) || 0), num(b.x), num(b.y), num(b.w), num(b.h), clean(b.quote, 600), body, actor.id, who, now, ver).run();
       await act(env, actor, 'comment', it, `付箋：${body.slice(0, 40)}`).catch(() => {});
-      return json({ pin: { id, page: Math.max(0, parseInt(b.page, 10) || 0), x: num(b.x), y: num(b.y), w: num(b.w), h: num(b.h), quote: clean(b.quote, 600), body, who_id: actor.id, who_name: who, at: now, edited_at: null, ver } });
+      return json({ pin: { id, page: Math.max(0, parseInt(b.page, 10) || 0), x: num(b.x), y: num(b.y), w: num(b.w), h: num(b.h), quote: clean(b.quote, 600), body, who_id: actor.id, who_name: who, at: now, edited_at: null, ver, mode: 1 } });
     }
     if (m === 'PUT') {
       if (pin.who_id !== actor.id) return fail('自分の付箋だけ直せます', 403);
