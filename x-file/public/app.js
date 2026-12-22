@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.58';
+const VERSION = '0.99.59';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5478,7 +5478,7 @@ function setPinMode(on) {
 // 付箋そのものを、貼った場所に出す（押さなくても読めるように）
 function pinNoteEl(p) {
   const d = document.createElement('button'); d.type = 'button'; d.className = 'pin-note c' + noteColor(p.who_name); d.dataset.id = p.id;
-  d.innerHTML = `<i class="pn-dot"></i><span class="pn-t">${esc(p.body)}</span>`;
+  d.innerHTML = `<i class="pn-dot"></i><span class="pn-t">${esc(p.body)}${(p.replies || []).length ? `<em class="pn-rc">返信 ${p.replies.length}</em>` : ''}</span>`;
   d.addEventListener('click', (e) => { e.stopPropagation(); openPinSheet(p.id); });
   return d;
 }
@@ -5510,7 +5510,7 @@ function imgPinPaint() {
   }
   PIN.list.forEach((p, i) => {
     let d = have.get(p.id); have.delete(p.id);
-    if (d && d.querySelector('.pn-t').textContent !== p.body) { d.remove(); d = null; }
+    if (d && (d.querySelector('.pn-t').firstChild?.textContent !== p.body || (d.querySelector('.pn-rc') ? +d.querySelector('.pn-rc').textContent.replace(/\D/g, '') : 0) !== (p.replies || []).length)) { d.remove(); d = null; }
     if (!d) { d = pinNoteEl(p); lay.appendChild(d); }
     {
       let fx = p.x, fy = p.y;
@@ -5548,7 +5548,8 @@ function repliesHtml(n) {
   const rs = (n.replies || []).map((r) => `<div class="ns-rp" data-rid="${esc(r.id)}"><div class="ns-rpm"><b>${esc(r.who_name || '名前なし')}</b><span>${noteDt(r.at)}</span>${editedMark(r)}${r.who_name === me ? '<button class="rp-ed" type="button">編集</button>' : ''}${(r.who_name === me || adm) ? '<button class="rp-del" type="button">削除</button>' : ''}</div><div class="ns-rpb">${esc(r.body)}</div></div>`).join('');
   return `<div class="ns-rps">${rs}</div>`;
 }
-const replyBtn = '<button class="ns-rep" type="button">返信</button>';
+const REP_IC = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
+const replyBtn = (n) => state.role === 'reviewer' ? '' : `<div class="ns-repw"><button class="ns-rep" type="button">${REP_IC}<span>返信${(n.replies || []).length ? '　' + n.replies.length : ''}</span></button></div>`;
 // 返信まわりの押下を処理。処理したら true
 async function replyClick(e, kind, n, reopen) {
   const t = e.target;
@@ -5577,7 +5578,7 @@ function openPinSheet(focusId) {
   $('#pinSheet')?.remove();
   const sh = document.createElement('div'); sh.id = 'pinSheet'; sh.className = 'note-sheet';
   const isAdmin = state.role === 'admin', k = pinKind(it);
-  const one = (p, i) => `<div class="ns-it c${noteColor(p.who_name)}${p.id === focusId ? ' on' : ''}" data-id="${esc(p.id)}"><div class="ns-q"><b>${i + 1}</b>　${p.quote ? esc(p.quote.length > 80 ? p.quote.slice(0, 80) + '…' : p.quote) : (k === 'pdf' ? `${p.page}ページ` : '画像')}${k === 'pdf' && PIN.loc.get(p.id) === null ? '<span class="ns-tab">位置不明</span>' : ''}</div><div class="ns-b">${esc(p.body)}</div>${repliesHtml(p)}<div class="ns-m"><b class="ns-who">${esc(p.who_name || '名前なし')}</b><span>${noteDt(p.at)}</span>${editedMark(p)}${state.role !== 'reviewer' ? replyBtn : ''}${p.who_name === state.name ? '<button class="ns-ed" type="button">編集</button>' + '' : ''}${(p.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`;
+  const one = (p, i) => `<div class="ns-it c${noteColor(p.who_name)}${p.id === focusId ? ' on' : ''}" data-id="${esc(p.id)}"><div class="ns-q"><b>${i + 1}</b>　${p.quote ? esc(p.quote.length > 80 ? p.quote.slice(0, 80) + '…' : p.quote) : (k === 'pdf' ? `${p.page}ページ` : '画像')}${k === 'pdf' && PIN.loc.get(p.id) === null ? '<span class="ns-tab">位置不明</span>' : ''}</div><div class="ns-b">${esc(p.body)}</div>${repliesHtml(p)}${replyBtn(p)}<div class="ns-m"><b class="ns-who">${esc(p.who_name || '名前なし')}</b><span>${noteDt(p.at)}</span>${editedMark(p)}${p.who_name === state.name ? '<button class="ns-ed" type="button">編集</button>' + '' : ''}${(p.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`;
   sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b></b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${PIN.list.length ? PIN.list.map(one).join('') : ''}</div></div>`;
   document.body.appendChild(sh);
   const close = () => sh.remove();
@@ -5585,7 +5586,7 @@ function openPinSheet(focusId) {
   sh.querySelectorAll('.ns-it').forEach((el) => {
     const p = PIN.list.find((x) => x.id === el.dataset.id);
     el.addEventListener('click', async (e) => {
-      if (await replyClick(e, 'pin', p, () => openPinSheet(p.id))) return;
+      if (await replyClick(e, 'pin', p, () => { pinPaint(); openPinSheet(p.id); })) return;
       if (e.target.closest('.ns-mv')) { sh.remove(); PIN.moving = p.id; toast('移す場所をタップ', 9000); return; }
       if (e.target.closest('.ns-ed')) {
         const nb = await dialog({ title: '', message: (p.quote || '').replace(/\s+/g, ' ').slice(0, 40), input: p.body, ok: '保存', max: 1000 }); if (!nb || nb === p.body) return;
@@ -6379,7 +6380,7 @@ function openNoteSheet(focusId) {
   const cur = vw.it ? vTitle() : '', pre = vw.it ? (vw.it.host_id || '') + '／' : '';
   const list = [...vw.notes].sort((a, b) => (a.title === cur ? 0 : 1) - (b.title === cur ? 0 : 1) || a.at - b.at);
   const isAdmin = state.role === 'admin';
-  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b></b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${list.length ? list.map((n) => `<div class="ns-it c${noteColor(n.who_name)}${n.id === focusId ? ' on' : ''}" data-id="${esc(n.id)}"><div class="ns-q">${esc(n.quote.length > 80 ? n.quote.slice(0, 80) + '…' : n.quote)}${n.title !== cur ? `<span class="ns-tab">${esc(n.title === vw.it.host_id ? '本文' : (vw.tabs.find((t) => t.title === n.title)?.name || n.title.slice(pre.length)))}</span>` : ''}</div><div class="ns-who">${avatarHtml(n.who_name || '', 'sm')}<b>${esc(n.who_name || '名前なし')}</b><span>${noteDt(n.at)}</span></div><div class="ns-b">${n.kind === 'q' ? '<span class="ns-qb">質問</span>' : ''}${esc(n.body)}</div>${n.kind === 'q' ? (n.answer ? `<div class="ns-a"><b>${esc(n.answered_by || '')}</b> ${esc(n.answer)}</div>` : (((n.to || []).includes(state.name) || isAdmin) ? '<button class="ns-ans" type="button">回答</button>' : `<div class="ns-wait">未回答　宛先 ${esc((n.to || []).join('、'))}</div>`)) : ''}${repliesHtml(n)}<div class="ns-m"><b class="ns-who">${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })} ${new Date(n.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</span>${editedMark(n)}${state.role !== 'reviewer' ? replyBtn : ''}${n.who_name === state.name ? '<button class="ns-ed" type="button">編集</button>' : ''}${(n.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`).join('') : '<div class="ns-empty">付箋なし</div>'}</div></div>`;
+  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b></b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${list.length ? list.map((n) => `<div class="ns-it c${noteColor(n.who_name)}${n.id === focusId ? ' on' : ''}" data-id="${esc(n.id)}"><div class="ns-q">${esc(n.quote.length > 80 ? n.quote.slice(0, 80) + '…' : n.quote)}${n.title !== cur ? `<span class="ns-tab">${esc(n.title === vw.it.host_id ? '本文' : (vw.tabs.find((t) => t.title === n.title)?.name || n.title.slice(pre.length)))}</span>` : ''}</div><div class="ns-who">${avatarHtml(n.who_name || '', 'sm')}<b>${esc(n.who_name || '名前なし')}</b><span>${noteDt(n.at)}</span></div><div class="ns-b">${n.kind === 'q' ? '<span class="ns-qb">質問</span>' : ''}${esc(n.body)}</div>${n.kind === 'q' ? (n.answer ? `<div class="ns-a"><b>${esc(n.answered_by || '')}</b> ${esc(n.answer)}</div>` : (((n.to || []).includes(state.name) || isAdmin) ? '<button class="ns-ans" type="button">回答</button>' : `<div class="ns-wait">未回答　宛先 ${esc((n.to || []).join('、'))}</div>`)) : ''}${repliesHtml(n)}${replyBtn(n)}<div class="ns-m"><b class="ns-who">${esc(n.who_name || '名前なし')}</b><span>${new Date(n.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })} ${new Date(n.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}</span>${editedMark(n)}${n.who_name === state.name ? '<button class="ns-ed" type="button">編集</button>' : ''}${(n.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`).join('') : '<div class="ns-empty">付箋なし</div>'}</div></div>`;
   document.body.appendChild(sh);
   const close = () => sh.remove();
   $('.ns-bg', sh).addEventListener('click', close); $('.ns-x', sh).addEventListener('click', close);

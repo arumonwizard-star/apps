@@ -2027,3 +2027,8 @@ h1, h2, h3, .dialog p, .dialog h2, .toast, .toast-mid { text-wrap: balance; }
 }
 .ns-it, .ns-b, .pn-t, .ns-rpb, .ns-q, .ns-m { font-family: -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif; font-synthesis: none; font-feature-settings: "palt" 0; }
 .ns-b, .pn-t, .ns-rpb { font-weight: 500; }
+
+.ns-repw{margin-top:8px}
+.ns-rep{display:inline-flex;align-items:center;gap:6px;border:1.5px solid rgba(0,0,0,.45)!important;border-radius:999px;padding:6px 16px!important;font-size:13px!important;font-weight:600;opacity:1!important;background:rgba(255,255,255,.55)!important;color:#2b2b2b!important}
+.ns-rep:active{background:rgba(255,255,255,.9)!important}
+.pn-rc{display:inline-block;margin-left:6px;font-style:normal;font-size:10px;font-weight:700;padding:0 6px;border-radius:8px;background:rgba(0,0,0,.55);color:#fff;vertical-align:1px}
