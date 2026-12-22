@@ -1,5 +1,6 @@
 /* ♂♀☆→■ などの記号は、日本語の字（ヒラギノ）で出す。英語用の字だと下にずれたり、すき間が空いたりするため */
-@font-face { font-family: "XSym"; font-weight: 100 500; src: local("HiraginoSans-W3"), local("Hiragino Sans W3"), local("HiraKakuProN-W3"), local("Hiragino Kaku Gothic ProN W3"), local("Yu Gothic"), local("Noto Sans JP"); unicode-range: U+2190-21FF, U+2460-24FF, U+25A0-25FF, U+2605-2606, U+2640-2642, U+266A-266F, U+3000-303F, U+FF01-FF5E; }
+@font-face { font-family: "XSym"; font-weight: 100 400; src: local("HiraginoSans-W3"), local("Hiragino Sans W3"), local("HiraKakuProN-W3"), local("Hiragino Kaku Gothic ProN W3"), local("Yu Gothic"), local("Noto Sans JP"); unicode-range: U+2190-21FF, U+2460-24FF, U+25A0-25FF, U+2605-2606, U+2640-2642, U+266A-266F, U+3000-303F, U+FF01-FF5E; }
+@font-face { font-family: "XSym"; font-weight: 500 500; src: local("HiraginoSans-W5"), local("Hiragino Sans W5"), local("HiraKakuProN-W5"), local("Hiragino Kaku Gothic ProN W5"), local("Yu Gothic Medium"), local("Noto Sans JP"); unicode-range: U+2190-21FF, U+2460-24FF, U+25A0-25FF, U+2605-2606, U+2640-2642, U+266A-266F, U+3000-303F, U+FF01-FF5E; }
 @font-face { font-family: "XSym"; font-weight: 600 900; src: local("HiraginoSans-W6"), local("Hiragino Sans W6"), local("HiraKakuProN-W6"), local("Hiragino Kaku Gothic ProN W6"), local("Yu Gothic Bold"), local("Noto Sans JP Bold"); unicode-range: U+2190-21FF, U+2460-24FF, U+25A0-25FF, U+2605-2606, U+2640-2642, U+266A-266F, U+3000-303F, U+FF01-FF5E; }
 html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* 横にして戻したときに、iPhone が字を勝手に大きくしないように */
 :root {
@@ -1847,9 +1848,9 @@ html, body { overscroll-behavior-y: none; }
 .ns-who { color: var(--text); font-size: 13px; }
 
 /* 付箋の見た目 */
-.ns-it { position: relative; border-radius: 3px 3px 3px 14px; background: #ffe680; color: #3b3300; padding: 16px 14px 10px; margin-bottom: 14px; box-shadow: 0 3px 8px rgba(0,0,0,.35); transform: rotate(-.8deg); }
-.ns-it:nth-child(even) { transform: rotate(.9deg); }
-.ns-it::before { content: ''; position: absolute; top: -7px; left: 50%; width: 54px; height: 14px; margin-left: -27px; background: rgba(255,255,255,.45); box-shadow: 0 1px 2px rgba(0,0,0,.2); transform: rotate(-2deg); }
+.ns-it { position: relative; border-radius: 3px 3px 3px 14px; background: #ffe680; color: #3b3300; padding: 16px 14px 10px; margin-bottom: 14px; box-shadow: 0 3px 8px rgba(0,0,0,.35); transform: rotate(-.3deg); }
+.ns-it:nth-child(even) { transform: rotate(.3deg); }
+.ns-it::before { content: ''; position: absolute; top: -7px; left: 50%; width: 54px; height: 14px; margin-left: -27px; background: rgba(255,255,255,.45); box-shadow: 0 1px 2px rgba(0,0,0,.2); transform: rotate(-1deg); }
 .ns-it.c1 { background: #ffc2d4; color: #4a1226; }
 .ns-it.c2 { background: #bfe3ff; color: #0f2e4a; }
 .ns-it.c3 { background: #c9f0c0; color: #17361a; }
@@ -2013,3 +2014,5 @@ h1, h2, h3, .dialog p, .dialog h2, .toast, .toast-mid { text-wrap: balance; }
 .pin-note.c10 .pn-t{background:#f3c4f5;color:#2b2b2b}
 .pin-note.c11 .pn-t{background:#e8d3a8;color:#2b2b2b}
 .ns-mv{font-size:12px;padding:4px 8px}.ns-ed + .ns-mv{margin-left:0}
+
+@media (min-width: 700px) { .ns-box { max-width: 520px; margin: 0 auto; max-height: 60vh; } .ns-it { font-size: 14px; padding: 14px 12px 8px; } .note-sheet { align-items: flex-end; } }
