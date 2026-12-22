@@ -1997,7 +1997,7 @@ h1, h2, h3, .dialog p, .dialog h2, .toast, .toast-mid { text-wrap: balance; }
 .ns-rp{margin-left:14px;padding:4px 8px;border-left:3px solid rgba(0,0,0,.25);background:rgba(255,255,255,.35);border-radius:0 6px 6px 0}
 .ns-rpm{display:flex;gap:8px;align-items:center;font-size:11px;flex-wrap:wrap}
 .ns-rpb{font-size:13px;white-space:pre-wrap;word-break:break-word}
-.ns-rep,.rp-ed,.rp-del{background:none;border:0;padding:2px 4px;font:inherit;font-size:11px;color:inherit;opacity:.8;cursor:pointer}
+.ns-mv,.ns-rep,.rp-ed,.rp-del{background:none;border:0;padding:2px 4px;font:inherit;font-size:11px;color:inherit;opacity:.8;cursor:pointer}
 .rp-del.arm{color:#e5484d;opacity:1}
 
 .pin-note.c0 .pn-t{background:#ffe680;color:#2b2b2b}
@@ -2012,3 +2012,4 @@ h1, h2, h3, .dialog p, .dialog h2, .toast, .toast-mid { text-wrap: balance; }
 .pin-note.c9 .pn-t{background:#d9d9d9;color:#2b2b2b}
 .pin-note.c10 .pn-t{background:#f3c4f5;color:#2b2b2b}
 .pin-note.c11 .pn-t{background:#e8d3a8;color:#2b2b2b}
+.ns-mv{font-size:12px;padding:4px 8px}.ns-ed + .ns-mv{margin-left:0}

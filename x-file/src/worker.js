@@ -3289,6 +3289,10 @@ async function requestAccess(env, name, it, origin, bg) {
     }
     if (m === 'PUT') {
       if (pin.who_id !== actor.id) return fail('自分の付箋だけ直せます', 403);
+      if (b.x != null && b.y != null && b.body == null) {   // 位置の付け直し（画像の映っている範囲に対する割合）
+        const x = num(b.x), y = num(b.y); await env.DB.prepare('UPDATE pins SET x = ?, y = ?, mode = 1 WHERE id = ?').bind(x, y, pin.id).run();
+        return json({ ok: true, x, y, mode: 1 });
+      }
       const body = clean(b.body, 1000); if (!body) return fail('内容を入力してください');
       const at = Date.now(); await env.DB.prepare('UPDATE pins SET body = ?, edited_at = ? WHERE id = ?').bind(body, at, pin.id).run();
       return json({ ok: true, body, edited_at: at });

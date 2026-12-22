@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.55';
+const VERSION = '0.99.56';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -4765,7 +4765,7 @@ function showViewerItem() {
   $('#vCmt').innerHTML = `${ICON.comment}<span>${(cached ? cached.comments.length : it.n_comments) || 'コメント'}</span>`;
   paintViewerWho(cached);
   loadSocial(it.id).then(() => paintSocial(it.id)).catch(() => {});
-  PIN.hook = null; $('#pinSheet')?.remove(); if (pinKind(it)) loadPins(it); else { PIN.id = null; PIN.list = []; setPinMode(false); paintPinBtn(); }
+  PIN.hook = null; PIN.moving = null; $('#pinSheet')?.remove(); if (pinKind(it)) loadPins(it); else { PIN.id = null; PIN.list = []; setPinMode(false); paintPinBtn(); }
   $('#vTitle').textContent = it.name;
   $('#vMeta').innerHTML = `${it.added_by ? avatarHtml(it.added_by, 'xs') + esc(it.added_by) + ' · ' : ''}${fmtDate(it.created_at)}`;
   const stage = $('#vStage');
@@ -5491,11 +5491,16 @@ function imgPinPaint() {
   for (const d of have.values()) d.remove();
 }
 document.addEventListener('click', async (e) => {
-  if (!PIN.mode || pinKind(viewerList[viewerIdx]) !== 'img') return;
+  if (!(PIN.mode || PIN.moving) || pinKind(viewerList[viewerIdx]) !== 'img') return;
   const img = $('#vStage .slide.cur > img'); if (!img || e.target !== img) return;
   e.preventDefault(); e.stopPropagation();
   const r = imgShown(img, 1), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
   if (x < 0 || x > 1 || y < 0 || y > 1) return;
+  if (PIN.moving) {
+    const pid = PIN.moving; PIN.moving = null;
+    try { const r = await api('/api/pins', { method: 'PUT', json: { id: pid, x, y } }); const p = PIN.list.find((q) => q.id === pid); if (p) { p.x = r.x; p.y = r.y; p.mode = 1; } pinPaint(); toastMid('移しました', 900); } catch (er) { toast(er.message, 4000); }
+    return;
+  }
   await pinCreate({ page: 0, x, y, w: 0, h: 0, quote: '' });
 }, true);
 async function pinCreate(pos) {
@@ -5539,7 +5544,7 @@ function openPinSheet(focusId) {
   $('#pinSheet')?.remove();
   const sh = document.createElement('div'); sh.id = 'pinSheet'; sh.className = 'note-sheet';
   const isAdmin = state.role === 'admin', k = pinKind(it);
-  const one = (p, i) => `<div class="ns-it c${noteColor(p.who_name)}${p.id === focusId ? ' on' : ''}" data-id="${esc(p.id)}"><div class="ns-q"><b>${i + 1}</b>　${p.quote ? esc(p.quote.length > 80 ? p.quote.slice(0, 80) + '…' : p.quote) : (k === 'pdf' ? `${p.page}ページ` : '画像')}${k === 'pdf' && PIN.loc.get(p.id) === null ? '<span class="ns-tab">位置不明</span>' : ''}</div><div class="ns-b">${esc(p.body)}</div>${repliesHtml(p)}<div class="ns-m"><b class="ns-who">${esc(p.who_name || '名前なし')}</b><span>${noteDt(p.at)}</span>${editedMark(p)}${state.role !== 'reviewer' ? replyBtn : ''}${p.who_name === state.name ? '<button class="ns-ed" type="button">編集</button>' : ''}${(p.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`;
+  const one = (p, i) => `<div class="ns-it c${noteColor(p.who_name)}${p.id === focusId ? ' on' : ''}" data-id="${esc(p.id)}"><div class="ns-q"><b>${i + 1}</b>　${p.quote ? esc(p.quote.length > 80 ? p.quote.slice(0, 80) + '…' : p.quote) : (k === 'pdf' ? `${p.page}ページ` : '画像')}${k === 'pdf' && PIN.loc.get(p.id) === null ? '<span class="ns-tab">位置不明</span>' : ''}</div><div class="ns-b">${esc(p.body)}</div>${repliesHtml(p)}<div class="ns-m"><b class="ns-who">${esc(p.who_name || '名前なし')}</b><span>${noteDt(p.at)}</span>${editedMark(p)}${state.role !== 'reviewer' ? replyBtn : ''}${p.who_name === state.name ? '<button class="ns-ed" type="button">編集</button>' + (k === 'img' ? '<button class="ns-mv" type="button">位置</button>' : '') : ''}${(p.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`;
   sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b></b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${PIN.list.length ? PIN.list.map(one).join('') : ''}</div></div>`;
   document.body.appendChild(sh);
   const close = () => sh.remove();
@@ -5548,6 +5553,7 @@ function openPinSheet(focusId) {
     const p = PIN.list.find((x) => x.id === el.dataset.id);
     el.addEventListener('click', async (e) => {
       if (await replyClick(e, 'pin', p, () => openPinSheet(p.id))) return;
+      if (e.target.closest('.ns-mv')) { sh.remove(); PIN.moving = p.id; toast('移す場所をタップ', 9000); return; }
       if (e.target.closest('.ns-ed')) {
         const nb = await dialog({ title: '', message: (p.quote || '').replace(/\s+/g, ' ').slice(0, 40), input: p.body, ok: '保存', max: 1000 }); if (!nb || nb === p.body) return;
         try { const r = await api('/api/pins', { method: 'PUT', json: { id: p.id, body: nb } }); p.body = r.body; p.edited_at = r.edited_at; openPinSheet(p.id); } catch (er) { toast(er.message, 4000); }
