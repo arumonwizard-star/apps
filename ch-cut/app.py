@@ -1548,6 +1548,34 @@ class Handler(BaseHTTPRequestHandler):
             if STATE["project"] and STATE["project"].get("video"):
                 ensure_proxy(STATE["project"])
             return self._json({"ok": True})
+        if path == "/api/script_check":                # 台本チェック: typing mistakes in the script
+            with LOCK:
+                p = STATE["project"] or {}
+                if body.get("ignore"):
+                    ig_ = list(p.get("script_ignore") or [])
+                    if body["ignore"] not in ig_:
+                        ig_.append(body["ignore"])
+                    p["script_ignore"] = ig_
+                    try:
+                        save_project(p)
+                    except Exception:   # noqa: BLE001
+                        pass
+                text_ = p.get("script") or ""
+                ign_ = list(p.get("script_ignore") or [])
+                tr_ = None
+                try:
+                    tj_ = project_dir(p) / "transcript.json"
+                    if tj_.exists():
+                        tr_ = json.loads(tj_.read_text(encoding="utf-8"))
+                except Exception:   # noqa: BLE001
+                    tr_ = None
+            try:
+                import script_check as _sc
+                items_ = _sc.check(text_, tr_, ign_)
+            except Exception as ex_:   # noqa: BLE001
+                log("台本チェックに失敗: %s" % ex_)
+                items_ = []
+            return self._json({"items": items_, "heard": tr_ is not None, "text": text_})
         if path == "/api/words":
             import words as _w
             _w.save_groups(body.get("groups"))
@@ -2064,11 +2092,12 @@ body.intake .sidein textarea{height:clamp(90px,16vh,220px)}
 .busy #busypill,.busyjob #busypill{display:flex}#busypill i{width:18px;height:18px;border-radius:50%;border:3px solid #fff4;border-top-color:var(--acc);animation:bs .7s linear infinite}@keyframes bs{to{transform:rotate(360deg)}}
 #tcur,#d2info{font-family:ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;display:inline-block;min-width:8ch;white-space:nowrap}#dock{overflow-x:hidden}#vov{display:none!important}#cap{height:118px;min-height:118px;overflow:hidden}#capin{display:flex;flex-direction:column;align-items:center;gap:2px;transform-origin:center center}#capin>.capi{flex-shrink:0}
 .subh{font-size:12px;font-weight:700;color:#9aa0ae;margin:8px 0 2px}.vwrap{width:min(100%,calc(var(--vwh,230px)*var(--ar,.5625)))}.hc.sel{outline:2px solid #ffd60a;border-radius:3px}#dock{padding:8px 10px}#dock .vctl{margin-top:6px;gap:8px}#dock .vctl button{padding:6px 12px}.hc:empty{display:inline-block;min-width:40px;height:16px;border:1px dashed #666;border-radius:3px;vertical-align:middle}
-header{padding:5px 16px!important}header .logo{transform:scale(.8);margin:-4px}header h1{font-size:15px!important}header .sub{display:none}</style></head><body>
+header{padding:5px 16px!important}header .logo{transform:scale(.8);margin:-4px}header h1{font-size:15px!important}header .sub{display:none}.sckh{margin-top:8px;font-size:12px;color:#ffcc66}.scki{border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:6px;font-size:12px}.scki mark{background:#ffcc6633;color:#ffcc66;border-radius:3px;padding:0 1px}.sckw{margin-top:2px}.sckb{margin-top:4px}.sckb button{padding:2px 10px;font-size:12px}
+</style></head><body>
 <div id="busybar"></div><div id="busypill"><i></i><span id="busytx">読み込み中</span></div><div id="ver" style="position:fixed;left:8px;bottom:3px;font-size:10px;opacity:.45;z-index:5;pointer-events:none">版 __VER__</div><div id="conn" style="display:none;position:fixed;left:0;right:0;top:0;z-index:9999;background:#c0392b;color:#fff;padding:10px 14px;font-weight:700;text-align:center">接続が切れています</div>
 <header><div class="logo">CH</div><div><h1>CH Cut</h1><div class="sub"></div></div>
 <input type="text" id="name" placeholder="プロジェクト名" onchange="setf('name',this.value)" style="width:240px;margin-left:14px"><span class="sp"></span>
-<button onclick="intake(true)">素材</button> <button onclick="run('analyze')">再解析</button> <select id="recent" style="width:220px"><option value="">最近のプロジェクト…</option></select>
+<button onclick="intake(true)">素材</button> <button id="sckbtn" onclick="intake(true)" style="display:none;color:#ffcc66"></button> <button onclick="run('analyze')">再解析</button> <select id="recent" style="width:220px"><option value="">最近のプロジェクト…</option></select>
 <button onclick="newProj()">＋ 新規</button>
 <button class="p" id="exp" onclick="doExport()" style="background:#2f9e6e">書き出し</button><span id="label" class="small" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span></header>
 <div class="wrap">
@@ -2088,6 +2117,7 @@ header{padding:5px 16px!important}header .logo{transform:scale(.8);margin:-4px}h
  <div class="f"><label class="t">別録り音声</label><div class="drop" id="dz_audio" data-k="audio"><div class="dn" id="audio">未選択</div></div></div></div>
  <div class="f"><label class="t">台本</label>
   <textarea id="script" onchange="setf('script',this.value)"></textarea>
+  <div id="sck"></div>
   <div style="margin-top:4px"><button onclick="ttOpen()" style="padding:4px 10px;font-size:12px">タイムツリーから選択</button></div></div>
  <h3 class="o">オプション</h3>
  <div class="opts">
@@ -2189,7 +2219,17 @@ function ttRender(r){const b=document.getElementById('ttb');if(!b)return;const e
  b.innerHTML=st+TTI.map((x,i)=>'<div class="card" style="padding:10px 14px;margin:0 0 8px;cursor:pointer" onclick="ttPick('+i+')"><div class="small">'+e(x.date)+'</div><div style="white-space:pre-wrap">'+e(x.memo.split('\n').filter(Boolean).slice(0,4).join('\n'))+'</div></div>').join('')}
 let TTI=[];
 async function ttPick(i){const x=TTI[i];if(!x)return;ttClose();await setf('script',x.memo)}
-async function setf(k,v){await api('/api/project',{[k]:v});refresh(true)}
+async function setf(k,v){await api('/api/project',{[k]:v});refresh(true);if(k==='script')sckRun()}
+/* 台本チェック: wrong conversions, typos, unknown words, doubled particles, open brackets, checked when the script comes in
+   (and again once the recording has been heard); 修正 puts the suggestion in, 無視 never shows that word again */
+let SCK=[],SCKT='',SCKSIG='';
+async function sckRun(ig){const r=await api('/api/script_check',ig?{ignore:ig}:{});if(!r||r.error)return;SCK=r.items||[];SCKT=r.text||'';sckDraw()}
+function sckDraw(){const bt=document.getElementById('sckbtn');if(bt){bt.style.display=SCK.length?'':'none';bt.textContent='台本チェック '+SCK.length}const el=document.getElementById('sck');if(!el)return;if(!SCK.length){el.innerHTML='';return}
+ el.innerHTML='<div class="sckh">台本チェック '+SCK.length+'件</div>'+SCK.map((x,k)=>{const ls=SCKT.lastIndexOf('\n',x.pos-1)+1,le=(SCKT.indexOf('\n',x.pos)+1||SCKT.length+1)-1;const a=SCKT.slice(Math.max(ls,x.pos-12),x.pos),b=SCKT.slice(x.pos+x.len,Math.min(le,x.pos+x.len+12));
+  return '<div class="scki"><div class="sckl">'+esc(a)+'<mark>'+esc(x.found)+'</mark>'+esc(b)+'</div><div class="sckw">'+esc(x.why)+(x.suggest?' → <b>'+esc(x.suggest)+'</b>':'')+'</div><div class="sckb">'+(x.suggest?'<button onclick="sckFix('+k+')">修正</button> ':'')+'<button onclick="sckIgn('+k+')">無視</button></div></div>'}).join('')}
+async function sckFix(k){const x=SCK[k];if(!x)return;const t=document.getElementById('script').value;if(t.substr(x.pos,x.len)!==x.found){sckRun();return}
+ const nt=t.slice(0,x.pos)+x.suggest+t.slice(x.pos+x.len);document.getElementById('script').value=nt;await setf('script',nt)}
+async function sckIgn(k){const x=SCK[k];if(!x)return;await sckRun(x.key)}
 async function pick(kind){const r=await api('/api/pick',{kind});if(r.error){alert(r.error);return}if(r.cancelled)return;
  if(kind==='script'){await setf('script',r.text)}
  else{const key={video:'video',audio:'audio',config:'speakers_config',folder:'out_dir'}[kind];await setf(key,r.path)}}
@@ -2238,7 +2278,7 @@ let LV=null;async function refresh(force){const S0=await api('/api/state');if(S0
  const act=document.activeElement&&document.activeElement.id;
  {const ks=document.getElementById('kerning');if(ks&&document.activeElement!==ks){const m={optical:'オプティカル',mono:'和文等幅'}[p.kerning]||(['オプティカル','和文等幅'].includes(p.kerning)?p.kerning:'メトリクス');if(ks.value!==m){ks.value=m;const c=document.getElementById('cap');if(c)c.dataset.h='';const o=document.getElementById('vov');if(o)o.dataset.h=''}}}
  const set=(id,v,c)=>{const el=document.getElementById(id);if(!el||act===id)return;if(c)el.checked=!!v;else el.value=v||''};
- set('name',p.name);dzset('video',p.video,'未選択',p.video_parts);dzset('audio',p.audio,'未選択',p.audio_parts);set('script',p.script);set('cfg',p.speakers_config);set('out_dir',p.out_dir);
+ set('name',p.name);dzset('video',p.video,'未選択',p.video_parts);dzset('audio',p.audio,'未選択',p.audio_parts);set('script',p.script);{const sg=(p.name||'')+'|'+(p.script||'')+'|'+(p.analyzed_ver||'')+'|'+(S.report?'r':'');if(sg!==SCKSIG){SCKSIG=sg;sckRun()}}set('cfg',p.speakers_config);set('out_dir',p.out_dir);
  const D=(v)=>v===undefined?true:v;set('subtitles',D(p.subtitles),1);set('diarize',D(p.diarize),1);set('swap',p.swap_speakers,1);set('dual_mono',D(p.dual_mono),1);set('voice_preset',D(p.voice_preset),1);document.getElementById('kerning').value=p.kerning||'メトリクス';
  const j=S.job;const run_=j.state==='running';
  document.getElementById('go').disabled=run_;document.getElementById('exp').disabled=run_||!S.report;
@@ -2448,7 +2488,7 @@ function capTarget(){if(!TE)return null;const ac=findAct(au.currentTime);if(ac)r
 function capEdit(){if(CAPED||!TE)return;const p=capTarget();if(!p||p.speaker<0)return;pauseNow();CAPED=true;const el=document.getElementById('cap');el.innerHTML='';const ta=document.createElement('textarea');ta.id='capte';ta.value=p.text||'';const fit_=()=>{ta.rows=Math.max(2,ta.value.split('\n').length)};fit_();let sn=false;
  ta.oninput=()=>{if(!sn){snap();sn=true}p.text=ta.value;p.m=1;fit_();dirty();tlDraw()};
  ta.onblur=()=>{CAPED=false;el.dataset.h='';renderTelops();caption(au.currentTime)};
- ta.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'||((e.metaKey||e.ctrlKey)&&e.key==='Enter')){e.preventDefault();ta.blur()}};
+ ta.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'||((e.metaKey||e.ctrlKey)&&e.key==='Enter')){e.preventDefault();ta.blur()}else if((e.key===' '||e.code==='Space')&&!e.isComposing&&e.keyCode!==229&&!e.metaKey&&!e.altKey){e.preventDefault();ta.blur();togglePlay()}};
  el.appendChild(ta);ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length)}
 function swapSrc(p,v){if(!p||p.alt===undefined||(p.src||'s')===v)return;snap();const t=p.text;p.text=p.alt;p.alt=t;p.src=v;p.m=1;dirty()}
 async function setKern(v){await setf('kerning',v);const el=document.getElementById('cap');if(el)el.dataset.h='';const o=document.getElementById('vov');if(o)o.dataset.h='';caption(au.currentTime);overlay(au.currentTime)}
@@ -2745,6 +2785,7 @@ function tplay(bid,i){playRange(TE[bid].pieces[i].start,pend(bid,i))}
 function tset(bid,i,v){snap();TE[bid].pieces[i].start=parseFloat(v)||0;dirty();renderTelops()}
 function tnudge(bid,i,d){snap();const p=TE[bid].pieces[i];p.start=Math.round((p.start+d)*100)/100;dirty();renderTelops();tplay(bid,i)}
 function doSplit(bid,i,k,tt){snap();const p=TE[bid].pieces[i],t=p.text;
+ while(k<t.length&&/[？！?!、。…ー」）\)]/.test(t[k]))k++;/* a telop never begins with ？ ！ 、 。 ("は？|無理", not "は|？無理") */
  if(!(k>0&&k<t.length)){return false}
  const e=pend(bid,i),mw=x=>[...x.replace(/\n/g,'')].reduce((a,c)=>a+(typeof moraW==='function'?moraW(c):1),0),frac=mw(t.slice(0,k))/Math.max(mw(t),1);
 let ts=(tt!=null&&tt>p.start&&tt<e)?tt:p.start+(e-p.start)*frac;const win=(tt!=null&&tt>p.start&&tt<e)?0.15:0.35;   /* where the second half starts: by the sounds said, then to the nearest place where the voice starts again */
@@ -2762,7 +2803,7 @@ function tkey(e,bid,i){const ta=e.target;
  else if(e.key==='ArrowDown'&&ta.selectionStart===ta.value.length&&!e.isComposing){const n=document.getElementById('ta_'+bid+'_'+(i+1));if(n){e.preventDefault();n.focus();n.setSelectionRange(0,0)}}
  else if(e.key==='Enter'&&e.altKey){e.preventDefault();tcur(bid,i)}
  else if((e.metaKey||e.ctrlKey)&&e.key==='Backspace'){e.preventDefault();tdel(bid,i)}
- else if(e.key===' '&&e.ctrlKey){e.preventDefault();togglePlay()}
+ else if((e.key===' '||e.code==='Space')&&!e.isComposing&&e.keyCode!==229&&!e.metaKey&&!e.altKey){e.preventDefault();e.stopPropagation();togglePlay()}/* space plays, as everywhere else (no spaces in telops) */
  else if((e.metaKey||e.ctrlKey)&&e.key==='z'){e.preventDefault();undo()}}
 function addHere(){const t=r3(fr30(curT()));if(!TE)return;let bid=null,bd=1e9;for(const k in TE){const b=TE[k],a0=(b.a0!==undefined?b.a0:(b.pieces[0]?b.pieces[0].start:0));const d=t<a0?a0-t:(t>b.a1?t-b.a1:0);if(d<bd){bd=d;bid=k}}
  if(bid===null)return;snap();const ps=TE[bid].pieces;let at=0;for(let i=0;i<ps.length;i++){if(ps[i].start<=t)at=i+1}
@@ -2806,6 +2847,12 @@ function tghost(bid,a,b){snap();const ps=TE[bid].pieces;let at=0;for(let i=0;i<p
 function tadd(bid,t){snap();TE[bid].pieces.push({start:Math.round(t*100)/100,end:t+1,text:'',speaker:0});dirty();renderTelops()}
 async function tsave(quiet){clearTimeout(saveT);if(!TE||!EDIT)return;const sr=await api('/api/telops',{data:TE,gen:TGEN});if(sr&&sr.stale){EDIT=false;await loadTelops();return}document.getElementById('tmsg').textContent=quiet?'保存済み':'保存しました'}
 let RARM=0;async function treset(){const bt=document.getElementById('rbtn');if(!RARM){RARM=1;if(bt)bt.textContent='もう一度タップでリセット';setTimeout(()=>{RARM=0;if(bt)bt.textContent='リセット'},3000);return}RARM=0;if(bt)bt.textContent='リセット';await api('/api/telops',{reset:true});run('analyze');setTimeout(loadTelops,500)}
+/* a line never begins with ？ ！ 、 。: after a line break the mark stays at the end of the line before */
+document.addEventListener('input',e=>{const t=e.target;if(!isTelopBox(t)||e.isComposing)return;const v=t.value,nv=v.replace(/\n([？！?!、。…」）)]+)/g,'$1\n');if(nv!==v){const c=t.selectionStart;t.value=nv;try{t.setSelectionRange(c,c)}catch(er){}t.dispatchEvent(new Event('input'))}},true);
+/* space in a telop box plays (telops have no spaces), also when Japanese input is on (then the key comes as text) */
+function isTelopBox(t){return t&&t.tagName==='TEXTAREA'&&(t.id==='capte'||(t.id||'').startsWith('ta_'))}
+document.addEventListener('beforeinput',e=>{if(isTelopBox(e.target)&&(e.inputType==='insertText'||e.inputType==='insertReplacementText')&&/^[ \u3000]+$/.test(e.data||'')){e.preventDefault();togglePlay()}},true);
+document.addEventListener('input',e=>{const t=e.target;if(!isTelopBox(t)||e.isComposing)return;if(/[ \u3000]/.test(t.value)){const c=t.selectionStart;const v=t.value;const nv=v.replace(/[ \u3000]/g,'');const removed=v.slice(0,c).length-v.slice(0,c).replace(/[ \u3000]/g,'').length;t.value=nv;try{t.setSelectionRange(c-removed,c-removed)}catch(er){}t.dispatchEvent(new Event('input'));togglePlay()}},true);
 document.addEventListener('keydown',e=>{const tg=e.target.tagName;if((e.key==='Delete'||e.key==='Backspace')&&tg!=='TEXTAREA'&&tg!=='INPUT'&&tg!=='SELECT'&&SEL.size&&!CHIPCUR&&!NOCHIP){e.preventDefault();delSel(e.shiftKey);return}if((e.metaKey||e.ctrlKey)&&e.key==='z'&&e.target.tagName!=='TEXTAREA'){e.preventDefault();undo();return}const t=e.target.tagName;if(e.code==='Space'&&t!=='TEXTAREA'&&t!=='INPUT'&&t!=='SELECT'&&TE){e.preventDefault();togglePlay()}});
 au.addEventListener('ended',pauseNow);
 refresh();setInterval(()=>refresh(),1200);

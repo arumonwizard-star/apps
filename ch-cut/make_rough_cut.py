@@ -454,13 +454,13 @@ def snap_end_frame(e, offset, fps, k1, margin):
     if frame_peak_db(e, offset, fps, k1 - 1) >= noise + 20:
         return k1                      # cut inside loud sound (laughter): keep the chosen point
     last = k1 - 1
-    if frame_peak_db(e, offset, fps, last) >= noise + 6:
+    if frame_peak_db(e, offset, fps, last) >= noise + 12:
         # the voice is still going at the cut: the words are not finished, the clip runs to where the sound ends
-        while last < k1 + 15 and frame_peak_db(e, offset, fps, last + 1) >= noise + 6:
+        while last < k1 + 15 and frame_peak_db(e, offset, fps, last + 1) >= noise + 12:
             last += 1
         return last + 1 + margin
-    while last > k1 - 30 and frame_peak_db(e, offset, fps, last) < noise + 6:
-        last -= 1                      # no sound in these frames: they are cut away entirely
+    while last > k1 - 30 and frame_peak_db(e, offset, fps, last) < noise + 12:
+        last -= 1                      # no sound in these frames (only the room's hiss): they are cut away entirely
     return last + 1 + margin
 
 

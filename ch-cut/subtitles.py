@@ -3020,6 +3020,15 @@ def final_heads(pieces, speakers):
                 print("FAINT", p["text"][:5], round(p["start"], 2), "->", pts[0], file=sys.stderr)
             p["start"] = round(pts[0] - 0.02, 3)
     _min_length(sp, speakers)
+    for w in pieces:                                     # laughter begins where its first wave rises
+        if w.get("text") != "www" or w.get("_fixed"):
+            continue
+        pts = _head_points(speakers, w["start"] - 0.3, w["start"] + 0.06)
+        prev_ = [q for q in sp if q["start"] < w["start"] - 0.2]
+        lo_ = prev_[-1]["start"] + 0.3 if prev_ else w["start"] - 0.3
+        pts = [h for h in pts if h >= lo_]
+        if pts:
+            w["start"] = round(pts[-1] - 0.02, 3)
     return pieces
 
 
