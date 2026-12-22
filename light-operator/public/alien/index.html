@@ -38,7 +38,7 @@ button{font:inherit;color:inherit}
   font-size:45.6px;font-weight:700;letter-spacing:1px;color:#f2f2f2;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .gobtn.ready{border-color:var(--go)}
 .gobtn:active,.gobtn.flash{background:var(--go);color:#0d2a17}
-.pgm{width:calc(var(--pgm-h) * 16 / 9);height:var(--pgm-h);flex:none;border-radius:8px;background:#000;border:2px solid #333;position:relative;overflow:hidden;cursor:pointer}
+.pgm{width:calc(var(--pgm-h) * 1920 / var(--shn,1080));height:var(--pgm-h);flex:none;border-radius:8px;background:#000;border:2px solid #333;position:relative;overflow:hidden;cursor:pointer}
 .pgm.live{border-color:#3ec36b}
 .pgm.bo{border-color:#ddd}
 .pgm canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -773,8 +773,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.82';
-const BUILT_AT = 1797847514000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.83';
+const BUILT_AT = 1797939290000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -933,7 +933,7 @@ function getMap(c){ const k=edKind(c); if(k==='master') return masterMap(shownOu
 // 出力の画面の大きさ：横は 1920 固定、縦はマスターの比率で 1080（16:9）か 1200（16:10）
 let SH=1080; let RECT=[[0,0],[1920,0],[1920,SH],[0,SH]];
 function applySH(){ const n=settings&&settings.stageAspect==='16:10'?1200:1080; const ch=n!==SH; SH=n; RECT=[[0,0],[1920,0],[1920,SH],[0,SH]];
-  document.documentElement.style.setProperty('--sh', SH+'px'); try{ OUTS.forEach(o=>{ try{ if(o.win&&!o.win.closed) o.win.document.documentElement.style.setProperty('--sh', SH+'px'); }catch(e){} }); }catch(e){}
+  document.documentElement.style.setProperty('--sh', SH+'px'); document.documentElement.style.setProperty('--shn', SH); try{ OUTS.forEach(o=>{ try{ if(o.win&&!o.win.closed) o.win.document.documentElement.style.setProperty('--sh', SH+'px'); }catch(e){} }); }catch(e){}
   try{ ovl.setAttribute('viewBox','0 0 1920 '+SH); ovlOut.setAttribute('viewBox','0 0 1920 '+SH); }catch(e){}
   if(ch){ testPatImg=null; testPatLines=null; try{ fitStage(); }catch(e){} } }
 const IDH=[1,0,0,0,1,0,0,0,1];
@@ -1960,6 +1960,7 @@ function layoutText(c, T){
     lines.forEach((ln,i)=>{ const ch=Array.from(ln); let w, items;
       if(charMode){ items=[]; let x=0; ch.forEach((q,j)=>{ x+=(+KM[off+j]||0); items.push({s:q,x,idx:off+j}); x+=g.measureText(q).width; }); w=x; }
       else { w=g.measureText(ln).width; items=[{s:ln,x:0,idx:off,whole:true}]; }
+      if(ch.length) w-=trk;  // 最後の文字のうしろの文字間隔は幅に入れない（中央揃えが左に寄らないように）
       L.push({w,items,y:(i+0.5)*lh}); off+=ch.length+1; W=Math.max(W,w); });
     H=lines.length*lh;
   } else {
@@ -3230,6 +3231,7 @@ function geoTab(c){
             <button class="btn" id="mapReset" style="margin-left:auto">リセット</button>
     </div>
     ${edKind(c)==='master'?masterPanel(mi):`<div class="grid2"><div>
+      <div class="g2" style="margin-bottom:8px"><label>ブレンド</label><select class="sel2" data-k="blend">${BLENDS.map(([v,l])=>`<option value="${v}"${(c.blend||'normal')===v?' selected':''}>${l}</option>`).join('')}</select></div>
       ${c.type==='text'?'':`<div class="gsec">縦横比</div>
       <div class="g2"><label>比率</label><select class="sel2" data-k="aspect">${ASPECTS.map(([v,l])=>`<option value="${v}"${(c.aspect||'')===v?' selected':''}>${l}</option>`).join('')}</select>${c.aspect==='custom'?`<input class="in" data-aspcus="1" value="${esc(ratioTxt(c.aspectW||16, c.aspectH||9))}" style="width:96px;text-align:center" spellcheck="false" title="例：120×400（センチなどそのままで。約分して出します）">`:''}
         <button class="btn fitb" data-fit="fit" title="収める（全体が入る）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="3.5" width="13" height="9" rx=".5"/><rect x="5" y="3.5" width="6" height="9" fill="currentColor" stroke="none" opacity=".55"/></svg></button><button class="btn fitb" data-fit="fill" title="全面（はみ出しても埋める）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x=".8" y="1" width="14.4" height="14" fill="currentColor" stroke="none" opacity=".3"/><rect x="1.5" y="3.5" width="13" height="9" rx=".5"/><rect x="1.5" y="3.5" width="13" height="9" fill="currentColor" stroke="none" opacity=".45"/></svg></button></div>`}
@@ -3242,7 +3244,6 @@ function geoTab(c){
       <div class="g2"><label>拡大</label>${mi('scale',M.scale,'%')}</div>
       <div class="g2"><label>拡大 X / Y</label>${mi('sx',M.sx)}${mi('sy',M.sy,'%')}</div>
       <div class="g2"><label>不透明度</label>${inp('opacity', c.opacity, 'in num')}<span class="small">%</span></div>
-      <div class="g2"><label>ブレンド</label><select class="sel2" data-k="blend">${BLENDS.map(([v,l])=>`<option value="${v}"${(c.blend||'normal')===v?' selected':''}>${l}</option>`).join('')}</select></div>
       <div class="gsec" style="margin-top:10px">切り抜き</div>
       <div class="g2"><label>左 / 右</label>${mi('crop.0',M.crop[0])}${mi('crop.2',M.crop[2],'px')}</div>
       <div class="g2"><label>上 / 下</label>${mi('crop.1',M.crop[1])}${mi('crop.3',M.crop[3],'px')}</div>
@@ -3767,13 +3768,14 @@ function drawPgm(){
 }
 function paintPgm(cv, W, H, dpr, ui){
   const box = ui ? $('pgmBox') : {}, g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.globalAlpha=1; g.fillStyle='#000'; g.fillRect(0,0,W,H);
-  const s=Math.min(W/1920, H/SH), lbl = ui ? $('pgmLbl') : {};
-  const vis=[...running.values()].filter(r=>r.player&&r.player.layer&&r.player.quad&&r.phase!=='pre'&&outIdx(r.cue)===shownOut).sort((a,b)=>a.id-b.id);
+  const s=Math.min(W/1920, H/SH), ox=(W-1920*s)/2, oy=(H-SH*s)/2, lbl = ui ? $('pgmLbl') : {};
+  // 重なり順は出力と同じ（レイヤーの数字が大きいほど上、同じなら後から出したものが上）
+  const vis=[...running.values()].filter(r=>r.player&&r.player.layer&&r.player.quad&&r.phase!=='pre'&&outIdx(r.cue)===shownOut).sort((a,b)=>((+a.cue.layer||0)-(+b.cue.layer||0))||(a.id-b.id));
   if(blackout){ box.className='pgm bo'; lbl.textContent='BLACKOUT'; return; }
   if(vis.length){ let drawn=0;
     for(const r of vis){ const p=r.player, c=r.cue, op=parseFloat(p.layer.style.opacity)||0; if(op<=0.01) continue; const [a,b,,d]=p.quad; if(!p.w||!p.h) continue;
       g.save(); g.globalAlpha=clamp(op,0,1);
-      g.setTransform(dpr*s*(b[0]-a[0])/p.w, dpr*s*(b[1]-a[1])/p.w, dpr*s*(d[0]-a[0])/p.h, dpr*s*(d[1]-a[1])/p.h, dpr*s*a[0], dpr*s*a[1]);
+      g.setTransform(dpr*s*(b[0]-a[0])/p.w, dpr*s*(b[1]-a[1])/p.w, dpr*s*(d[0]-a[0])/p.h, dpr*s*(d[1]-a[1])/p.h, dpr*(s*a[0]+ox), dpr*(s*a[1]+oy));
       { const src=p.gl?p.gl.cv:p.el; g.imageSmoothingQuality='high'; g.globalCompositeOperation=blendOp(c); try{ if(p.gl) g.drawImage(src,p.gl.ox||0,p.gl.oy||0,p.gl.bw||p.w,p.gl.bh||p.h); else g.drawImage(src,0,0,p.w,p.h); }catch(e){} }
       g.restore(); drawn++; }
     box.className = drawn ? 'pgm live' : 'pgm'; lbl.textContent = ''; return; }
