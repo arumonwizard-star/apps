@@ -2629,7 +2629,7 @@ let TGEN='',AUTOAN=false;async function loadTelops(){const r=await api('/api/tel
  for(const k in (r.edited||{}))if(TE[k]&&Math.abs(r.edited[k].a0-TE[k].a0)<0.3)TE[k]=r.edited[k];
  for(const k in TE){const A=r.auto[k],kp=TE[k].pm&&TE[k].parts;delete TE[k].v0;delete TE[k].v1;delete TE[k].parts;if(A&&A.v0!==undefined&&Math.abs((A.a0||0)-(TE[k].a0||0))<0.3){TE[k].v0=A.v0;TE[k].v1=A.v1;if(kp)TE[k].parts=kp;else if(A.parts)TE[k].parts=A.parts}else if(kp)TE[k].parts=kp}
  TLN_LOAD=true;for(const k in TE)tlNorm(k);TLN_LOAD=false;try{coverHeads()}catch(e){}document.getElementById('telopCard').style.display='block';renderTelops();loadPeaks();if(!TLCL)tlOpen();attachAlt()}
-async function attachAlt(only){const TE0=TE;if(!TE0)return;let ch=false;
+async function attachAlt(only){const TE0=TE;if(!TE0)return;let ch=false;const LB=[];/* heard words that need two lines: the same line-break rule as the analysis */
  for(const bid of (only?[only]:Object.keys(TE0))){const B=TE0[bid];if(!B||skipped(bid))continue;
   const src=B.pieces.map(p=>{const q=Object.assign({},p);delete q.m;return q});let r;try{r=await api('/api/alts',{bid:bid,pieces:src})}catch(e){continue}
   if(TE!==TE0||!r||r.error||!r.alts)continue;const n=x=>String(x).replace(/[\s、。，．,.！？!?…・「」『』（）()]/g,'');
@@ -2637,9 +2637,10 @@ async function attachAlt(only){const TE0=TE;if(!TE0)return;let ch=false;
    else if(al&&n(al)===n(p.text)){/* the telop already has the script's words: what was really heard is the other choice */
     const hs=((pieceChips(bid)[i])||[]).map(c=>c.c).join(''),fa=n(hs),fb=n(p.text);
     if(fa&&fb&&fa!==fb){const A=[...fa],Bc=[...fb],D=Array.from({length:A.length+1},()=>new Array(Bc.length+1).fill(0));for(let x=A.length-1;x>=0;x--)for(let y=Bc.length-1;y>=0;y--)D[x][y]=A[x]===Bc[y]?D[x+1][y+1]+1:Math.max(D[x+1][y],D[x][y+1]);
-     if(D[0][0]>=0.6*Math.max(A.length,Bc.length)&&Math.abs(A.length-Bc.length)<=4){let two=fa;if(p.text.includes('\n')){const bs=wsplit(fa).map(o=>o.e).filter(e=>e>0&&e<A.length);let kk=Math.ceil(A.length/2);if(bs.length)kk=bs.reduce((u,v)=>Math.abs(v-A.length/2)<Math.abs(u-A.length/2)?v:u);two=A.slice(0,kk).join('')+'\n'+A.slice(kk).join('')}if(p.alt!==two){p.alt=two;p.src='s';ch=true}}else if(p.alt!==undefined){delete p.alt;delete p.src;ch=true}}
+     if(D[0][0]>=0.6*Math.max(A.length,Bc.length)&&Math.abs(A.length-Bc.length)<=4){const two=fa;if(n(p.alt||'')!==two){p.alt=two;p.src='s';ch=true;if(p.text.includes('\n'))LB.push(p)}}else if(p.alt!==undefined){delete p.alt;delete p.src;ch=true}}
     else if(p.alt!==undefined){delete p.alt;delete p.src;ch=true}}
    else if(p.alt!==undefined){delete p.alt;delete p.src;ch=true}})}
+ if(LB.length&&TE===TE0){try{const r=await api('/api/linebreak',{texts:LB.map(p=>p.alt)});if(r&&r.texts)r.texts.forEach((t,k)=>{if(t&&TE===TE0)LB[k].alt=t})}catch(e){}}
  if(ch&&TE===TE0)renderTelops()}
 let ALTT={};function reAlt(bid){clearTimeout(ALTT[bid]);ALTT[bid]=setTimeout(()=>attachAlt(bid),600)}
 function snap(){UNDO.push(JSON.stringify(TE));if(UNDO.length>80)UNDO.shift()}
@@ -2673,12 +2674,14 @@ function voiceMap(s0,s1){const V=vmask();if(!V)return null;const{M,CS,n,r}=V;con
  return f=>{const T=Math.min(Math.max(f,0),1)*tot;let lo=a,hi=b;while(lo<hi){const m=(lo+hi)>>1;if(CS[m+1]-CS[a]>=T&&(f>0||M[m]))hi=m;else lo=m+1}if(f<=0){while(lo<b&&!M[lo])lo++;return lo/r}return (lo+1)/r}}
 function pieceChips(bid){if(HC[bid])return HC[bid];const b=TE[bid],ps=b.pieces;const skipc=c=>/[、。,.！？!?「」『』（）()\s・…～~"]/.test(c);
  const ok=ps.filter(p=>p.speaker>=0);const R=segs().filter(g=>g.bid===bid);const lo=R.length?Math.min(...R.map(g=>g.a0)):(ok.length?Math.min(...ok.map(p=>p.start)):0),hi=R.length?Math.max(...R.map(g=>g.a1)):b.a1;const inR=t=>!R.length||R.some(g=>t>=g.a0-0.3&&t<=g.a1+0.3);
- const H=[];for(const s of HEARD){const s0=s[0],s1=s[1];if(s1<=lo-0.8||s0>=hi||s1<=s0)continue;const tx=(s[2]||'').replace(/\s+/g,'');const L=tx.length;const W=[];let WT=0;for(let k=0;k<L;k++){const w=skipc(tx[k])?0:moraW(tx[k]);W.push(w);WT+=w}let wc=0;const vm=voiceMap(s0,s1);for(let k=0;k<L;k++){if(skipc(tx[k]))continue;let cs,ce;if(vm){cs=vm(wc/(WT||1));ce=vm((wc+W[k])/(WT||1))}else{cs=s0+k/L*(s1-s0);ce=s0+(k+1)/L*(s1-s0)}wc+=W[k];let early=false;if(cs>=hi)continue;if((cs+ce)/2<lo-0.3){early=ce<=lo-1.5;if(early&&s1<=lo)continue;const dd=Math.max(ce-cs,0.02);cs=lo;ce=lo+dd}else if(ce<=lo-0.8||!inR((cs+ce)/2))continue;H.push({c:tx[k],cs,ce,early})}}
+ const H=[];for(const s of HEARD){const s0=s[0],s1=s[1];if(s1<=lo-0.8||s0>=hi||s1<=s0)continue;const tx=(s[2]||'').replace(/\s+/g,'');const L=tx.length;const W=[];let WT=0;for(let k=0;k<L;k++){const w=skipc(tx[k])?0:moraW(tx[k]);W.push(w);WT+=w}let wc=0;const vm=voiceMap(s0,s1);for(let k=0;k<L;k++){if(skipc(tx[k]))continue;let cs,ce;if(vm){cs=vm(wc/(WT||1));ce=vm((wc+W[k])/(WT||1))}else{cs=s0+k/L*(s1-s0);ce=s0+(k+1)/L*(s1-s0)}wc+=W[k];let early=false;if(cs>=hi){if(s0<hi-0.3&&hi-s0>=0.5*(s1-s0)){ce=hi-0.01;cs=Math.min(cs,hi-0.02)}else continue}/* the end of a line Whisper put after the cut: it was said before it */if((cs+ce)/2<lo-0.3){early=ce<=lo-1.5;if(early&&s1<=lo)continue;const dd=Math.max(ce-cs,0.02);cs=lo;ce=lo+dd}else if(ce<=lo-0.8||!inR((cs+ce)/2))continue;H.push({c:tx[k],cs,ce,early,sg:s0})}}
  const D=[];ps.forEach((p,i)=>{if(p.speaker<0||(p.text||'').startsWith('※'))return;for(const c of (p.text||'').replace(/\n/g,''))if(!skipc(c))D.push({c,i})});
  const res=ps.map(()=>[]);if(!H.length||!D.length){return HC[bid]=res}
  const n=H.length,m=D.length,W=m+1,T=new Uint16Array((n+1)*W);
  for(let x=n-1;x>=0;x--)for(let y=m-1;y>=0;y--)T[x*W+y]=H[x].c===D[y].c?T[(x+1)*W+y+1]+1:Math.max(T[(x+1)*W+y],T[x*W+y+1]);
  const own=new Array(n).fill(-1);{let x=0,y=0;while(x<n&&y<m){if(H[x].c===D[y].c){own[x]=D[y].i;x++;y++}else if(T[(x+1)*W+y]>=T[x*W+y+1])x++;else y++}}
+ for(let x=0;x<n;x++){if(own[x]>=0||H[x].early)continue;/* the start of a heard phrase ("なじ|みがなさすぎて", "分|かりやすいですか") stays with the words after it */
+  let y=x;while(y<n&&own[y]<0&&H[y].sg===H[x].sg)y++;if(y>=n||own[y]<0||H[y].sg!==H[x].sg)continue;let z=x-1;while(z>=0&&own[z]<0)z--;if(z>=0&&H[z].sg===H[x].sg)continue;for(let q=x;q<y;q++)own[q]=own[y];x=y}
  let cur=-1;for(let x=0;x<n;x++){const tm=(H[x].cs+H[x].ce)/2;let tp=-1;for(let q=0;q<ps.length;q++)if(ps[q].speaker>=0&&!(ps[q].text||'').startsWith('※')&&ps[q].start<=tm+0.02)tp=q;
  if(own[x]>=0){cur=Math.max(cur,own[x]);own[x]=cur}else if(H[x].early){own[x]=-1}else{if(tp<0)tp=D[0].i;cur=Math.max(cur,tp);own[x]=cur}}
  H.forEach((h,x)=>{if(own[x]>=0)res[own[x]].push(h)});return HC[bid]=res}

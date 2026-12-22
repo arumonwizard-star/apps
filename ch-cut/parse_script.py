@@ -39,7 +39,7 @@ def normalize(text):
     return "".join(out)
 
 
-EDGE_LAUGH_RE = re.compile(r"^([wWｗＷ]{2,})|([wWｗＷ]{2,})$")
+EDGE_LAUGH_RE = re.compile(r"^([wWｗＷ]{2,}[。、\s　]*)|^([wWｗＷ][。、\s　]+)|([wWｗＷ]{2,})$")     # "ｗ。正解。": one w before a mark is laughter too
 
 
 NOTE_MARK = "※"
@@ -82,7 +82,7 @@ def classify(line):
     if directions and not spoken:
         return "direction", "", directions, False, False
     # "wwwいや暗いだろ" : laughter at the start/end of a speech line.
-    lead = bool(re.match(r"^[wWｗＷ]{2,}", spoken))
+    lead = bool(re.match(r"^[wWｗＷ]{2,}|^[wWｗＷ][。、\s　]", spoken))
     trail = bool(re.search(r"[wWｗＷ]{2,}$", spoken))
     spoken = EDGE_LAUGH_RE.sub("", spoken).strip()
     return "speech", spoken, directions, lead, trail
