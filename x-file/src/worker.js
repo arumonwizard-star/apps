@@ -3208,6 +3208,45 @@ async function requestAccess(env, name, it, origin, bg) {
     return new Response(JSON.stringify({ pages }, null, 1), { headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="x-file-backup.json"` } });
   }
 
+  // ---- 画像・PDF の「場所つき付箋」（タップした場所・なぞった範囲に貼る） ----
+  if (p === '/api/pins') {
+    if (!globalThis.__pins) {
+      await env.DB.prepare('CREATE TABLE IF NOT EXISTS pins (id TEXT PRIMARY KEY, item_id TEXT, page INTEGER, x REAL, y REAL, w REAL, h REAL, quote TEXT, body TEXT, who_id TEXT, who_name TEXT, at INTEGER, edited_at INTEGER, ver INTEGER)').run();
+      await env.DB.prepare('CREATE INDEX IF NOT EXISTS pins_item ON pins (item_id)').run();
+      globalThis.__pins = 1;
+    }
+    const b = m === 'POST' || m === 'PUT' ? await req.json().catch(() => ({})) : {};
+    const pin = m === 'PUT' || m === 'DELETE' ? await env.DB.prepare('SELECT * FROM pins WHERE id = ?').bind(String(m === 'PUT' ? b.id || '' : url.searchParams.get('id') || '')).first() : null;
+    if ((m === 'PUT' || m === 'DELETE') && !pin) return fail('見つかりません', 404);
+    const iid = pin ? pin.item_id : m === 'POST' ? String(b.item_id || '') : String(url.searchParams.get('item_id') || '');
+    const it = await env.DB.prepare('SELECT * FROM items WHERE id = ?').bind(iid).first();
+    if (!it) return fail('見つかりません', 404);
+    const ac = await access();
+    if (!ac.mine(it) || (!ac.canOpen(it) && role !== 'admin')) return fail('🔒 鍵がかかっています', 403);
+    const num = (v) => Math.max(0, Math.min(1, Number(v) || 0));
+    const clean = (s, n) => String(s || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, n);
+    if (m === 'GET') { const { results } = await env.DB.prepare('SELECT id, page, x, y, w, h, quote, body, who_id, who_name, at, edited_at, ver FROM pins WHERE item_id = ? ORDER BY at').bind(iid).all(); return json({ pins: results, ver: it.pdf_at || 0 }); }
+    if (role === 'reviewer' || !who) return fail('付箋は貼れません', 403);
+    if (m === 'POST') {
+      const body = clean(b.body, 1000); if (!body) return fail('内容を入力してください');
+      const id = newId(), now = Date.now(), ver = Number(b.ver) || it.pdf_at || 0;
+      await env.DB.prepare('INSERT INTO pins (id, item_id, page, x, y, w, h, quote, body, who_id, who_name, at, ver) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(id, iid, Math.max(0, parseInt(b.page, 10) || 0), num(b.x), num(b.y), num(b.w), num(b.h), clean(b.quote, 600), body, actor.id, who, now, ver).run();
+      await act(env, actor, 'comment', it, `付箋：${body.slice(0, 40)}`).catch(() => {});
+      return json({ pin: { id, page: Math.max(0, parseInt(b.page, 10) || 0), x: num(b.x), y: num(b.y), w: num(b.w), h: num(b.h), quote: clean(b.quote, 600), body, who_id: actor.id, who_name: who, at: now, edited_at: null, ver } });
+    }
+    if (m === 'PUT') {
+      if (pin.who_id !== actor.id) return fail('自分の付箋だけ直せます', 403);
+      const body = clean(b.body, 1000); if (!body) return fail('内容を入力してください');
+      const at = Date.now(); await env.DB.prepare('UPDATE pins SET body = ?, edited_at = ? WHERE id = ?').bind(body, at, pin.id).run();
+      return json({ ok: true, body, edited_at: at });
+    }
+    if (m === 'DELETE') {
+      if (pin.who_id !== actor.id && role !== 'admin') return fail('削除できません', 403);
+      await env.DB.prepare('DELETE FROM pins WHERE id = ?').bind(pin.id).run(); return json({ ok: true });
+    }
+  }
+
   // ---- 詳細・見た人 ----
   const sub = p.match(/^\/api\/items\/([\w-]+)\/(view|meta|details)$/);
   if (sub) {

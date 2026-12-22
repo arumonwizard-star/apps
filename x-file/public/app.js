@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.43';
+const VERSION = '0.99.44';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -4755,6 +4755,7 @@ function showViewerItem() {
   $('#vCmt').innerHTML = `${ICON.comment}<span>${(cached ? cached.comments.length : it.n_comments) || 'コメント'}</span>`;
   paintViewerWho(cached);
   loadSocial(it.id).then(() => paintSocial(it.id)).catch(() => {});
+  PIN.hook = null; $('#pinSheet')?.remove(); if (pinKind(it)) loadPins(it); else { PIN.id = null; PIN.list = []; setPinMode(false); paintPinBtn(); }
   $('#vTitle').textContent = it.name;
   $('#vMeta').innerHTML = `${it.added_by ? avatarHtml(it.added_by, 'xs') + esc(it.added_by) + ' · ' : ''}${fmtDate(it.created_at)}`;
   const stage = $('#vStage');
@@ -5040,6 +5041,7 @@ async function renderPdf(box, it) {
       c.classList.add('drawn');   // 描けてから見せる（白い四角が先に出ないように）
       box.querySelector('.pdf-thumb')?.remove();
     }
+    repaintPins();
   };
   // 指2本（トラックパッドのピンチも）で大きさを変える。動かしている間は見た目だけ拡大し、離したらくっきり描き直す
   let pz = null;
@@ -5078,6 +5080,91 @@ async function renderPdf(box, it) {
   pagesEl.addEventListener('dblclick', (e) => { if (scale !== 1) { e.stopPropagation(); scale = 1; draw(); } });
   const zr = () => { if (!box.isConnected) { document.removeEventListener('zoom-reset', zr); return; } if (scale !== 1) { scale = 1; draw(); } };
   document.addEventListener('zoom-reset', zr);
+  // ---- 場所つき付箋（PDF）：なぞった範囲に貼る。PDF が新しくなったら、貼った文を探して付け直す ----
+  const ptCache = new WeakMap();
+  const mulM = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+  const pageText = async (n) => {   // その頁の文字と、それぞれの位置（頁の中の割合）
+    let m = ptCache.get(doc); if (!m) { m = new Map(); ptCache.set(doc, m); }
+    if (m.has(n)) return m.get(n);
+    const page = await doc.getPage(n), vp = page.getViewport({ scale: 1 }), tc = await page.getTextContent(), out = [];
+    for (const t of tc.items) {
+      if (!t.str) continue;
+      const st = tc.styles[t.fontName], vert = !!st?.vertical, tx = mulM(vp.transform, t.transform), fh = Math.hypot(tx[2], tx[3]) || 10;
+      const ang = Math.atan2(tx[1], tx[0]) + (vert ? Math.PI / 2 : 0), len = (vert ? t.height : t.width) * vp.scale, dx = Math.cos(ang), dy = Math.sin(ang), ux = dy, uy = -dx;
+      const a = vert ? 0.55 : 1, b = vert ? -0.55 : -0.25, pts = [[tx[4] + ux * fh * a, tx[5] + uy * fh * a], [tx[4] + ux * fh * b, tx[5] + uy * fh * b], [tx[4] + dx * len + ux * fh * a, tx[5] + dy * len + uy * fh * a], [tx[4] + dx * len + ux * fh * b, tx[5] + dy * len + uy * fh * b]];
+      const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+      out.push({ str: t.str, x0: Math.min(...xs) / vp.width, x1: Math.max(...xs) / vp.width, y0: Math.min(...ys) / vp.height, y1: Math.max(...ys) / vp.height });
+    }
+    m.set(n, out); return out;
+  };
+  const normQ = (x) => x.replace(/\s+/g, '');
+  const quoteIn = async (n, r) => (await pageText(n)).filter((t) => t.x1 > r.x && t.x0 < r.x + r.w && t.y1 > r.y && t.y0 < r.y + r.h).map((t) => t.str).join('');
+  const findQuote = async (p) => {
+    const q0 = normQ(p.quote); if (!q0) return null;
+    const order = Array.from({ length: doc.numPages }, (_, i) => i + 1).sort((a, b) => Math.abs(a - p.page) - Math.abs(b - p.page));
+    for (const q of [q0.slice(0, 80), q0.slice(0, 24)]) {
+      if (q.length < 3) continue;
+      for (const n of order) {
+        const items = await pageText(n); let full = '', spans = [];
+        for (const t of items) { const s0 = full.length; full += normQ(t.str); spans.push([s0, full.length, t]); }
+        const i = full.indexOf(q); if (i < 0) continue;
+        const hit = spans.filter(([a, b]) => b > i && a < i + q.length).map((x) => x[2]); if (!hit.length) continue;
+        const x0 = Math.min(...hit.map((t) => t.x0)), x1 = Math.max(...hit.map((t) => t.x1)), y0 = Math.min(...hit.map((t) => t.y0)), y1 = Math.max(...hit.map((t) => t.y1));
+        return { page: n, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+      }
+    }
+    return null;
+  };
+  const locate = async (p) => {
+    const key = p.id + '@' + (it.pdf_at || 0); if (PIN.loc.has(key)) return PIN.loc.get(key);
+    let r; if ((p.ver || 0) === (it.pdf_at || 0) || !p.quote) r = { page: p.page, x: p.x, y: p.y, w: p.w, h: p.h }; else r = await findQuote(p);
+    PIN.loc.set(key, r); PIN.loc.set(p.id, r); return r;
+  };
+  let lay = null, drag = null;
+  const layer = () => { if (!lay || lay.parentNode !== inner) { lay = document.createElement('div'); lay.className = 'pin-lay'; inner.appendChild(lay); } return lay; };
+  const repaintPins = async () => {
+    if (!box.isConnected || !inner.isConnected || !PIN.loaded || PIN.id !== it.id) return;
+    const l = layer(); l.innerHTML = '';
+    const ir = inner.getBoundingClientRect(); let i = 0;
+    for (const p of PIN.list) {
+      i++;
+      const loc = await locate(p); if (!loc) continue;
+      const c = inner.querySelector(`canvas[data-n="${loc.page}"]`); if (!c) continue;
+      const cr = c.getBoundingClientRect(), L = cr.left - ir.left, T = cr.top - ir.top;
+      if (loc.w > 0) { const r = document.createElement('button'); r.type = 'button'; r.className = 'pin-rect'; r.style.cssText = `left:${L + loc.x * cr.width}px;top:${T + loc.y * cr.height}px;width:${loc.w * cr.width}px;height:${loc.h * cr.height}px`; r.addEventListener('click', (e) => { e.stopPropagation(); openPinSheet(p.id); }); l.appendChild(r); }
+      const d = document.createElement('button'); d.type = 'button'; d.className = 'pin-dot'; d.textContent = i; d.style.left = (L + loc.x * cr.width) + 'px'; d.style.top = (T + loc.y * cr.height) + 'px'; d.addEventListener('click', (e) => { e.stopPropagation(); openPinSheet(p.id); }); l.appendChild(d);
+    }
+    paintPinBtn();
+  };
+  PIN.hook = {
+    repaint: repaintPins,
+    mode: (on) => { pagesEl.classList.toggle('pinmode', on); },
+    goto: async (p) => {
+      $('#pinSheet')?.remove(); const loc = await locate(p); if (!loc) { toast('この版では位置が見つかりません', 3000); return; }
+      const c = inner.querySelector(`canvas[data-n="${loc.page}"]`); if (!c) return;
+      const top = c.getBoundingClientRect().top - pagesEl.getBoundingClientRect().top + pagesEl.scrollTop + loc.y * c.offsetHeight - pagesEl.clientHeight / 3;
+      pagesEl.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    },
+  };
+  pagesEl.addEventListener('pointerdown', (e) => {
+    if (!PIN.mode) return; const c = e.target.closest?.('canvas.pdf-page'); if (!c) return;
+    e.preventDefault(); const r = c.getBoundingClientRect(); drag = { c, n: +c.dataset.n, x0: (e.clientX - r.left) / r.width, y0: (e.clientY - r.top) / r.height, x1: 0, y1: 0, el: document.createElement('div') };
+    drag.x1 = drag.x0; drag.y1 = drag.y0; drag.el.className = 'pin-band'; layer().appendChild(drag.el); try { pagesEl.setPointerCapture(e.pointerId); } catch {}
+  });
+  const bandBox = () => ({ x: Math.max(0, Math.min(drag.x0, drag.x1)), y: Math.max(0, Math.min(drag.y0, drag.y1)), w: Math.min(1, Math.abs(drag.x1 - drag.x0)), h: Math.min(1, Math.abs(drag.y1 - drag.y0)) });
+  pagesEl.addEventListener('pointermove', (e) => {
+    if (!drag) return; e.preventDefault(); const r = drag.c.getBoundingClientRect();
+    drag.x1 = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); drag.y1 = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    const b = bandBox(), ir = inner.getBoundingClientRect(); drag.el.style.cssText = `left:${r.left - ir.left + b.x * r.width}px;top:${r.top - ir.top + b.y * r.height}px;width:${b.w * r.width}px;height:${b.h * r.height}px`;
+  });
+  const endDrag = async (e) => {
+    if (!drag) return; const d = drag; drag = null; d.el.remove();
+    let b = { x: Math.max(0, Math.min(d.x0, d.x1)), y: Math.max(0, Math.min(d.y0, d.y1)), w: Math.abs(d.x1 - d.x0), h: Math.abs(d.y1 - d.y0) };
+    if (b.w < 0.01 && b.h < 0.01) b = { x: Math.max(0, b.x - 0.02), y: Math.max(0, b.y - 0.012), w: 0.04, h: 0.024 };   // タップだけのときは、その場所のすぐそばの文字を拾う
+    const quote = await quoteIn(d.n, b).catch(() => '');
+    setPinMode(false); await pinCreate({ page: d.n, x: b.x, y: b.y, w: b.w, h: b.h, quote: quote.slice(0, 300) });
+  };
+  pagesEl.addEventListener('pointerup', endDrag); pagesEl.addEventListener('pointercancel', () => { if (drag) { drag.el.remove(); drag = null; } });
   paintSeg();
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (box.isConnected) draw(); }, 250); });
   await draw();
@@ -5092,7 +5179,7 @@ async function renderPdf(box, it) {
         if (r.item?.pdf_at && r.item.pdf_at !== it.pdf_at) {
           it.pdf_at = r.item.pdf_at;
           const nd = await open(); if (!box.isConnected) return;
-          doc = nd; sizes = []; rtl = await detectRtl();
+          doc = nd; sizes = []; PIN.loc.clear(); rtl = await detectRtl();
           const fx = pagesEl.scrollLeft, fy = pagesEl.scrollTop;
           await draw(() => { pagesEl.scrollLeft = fx; pagesEl.scrollTop = fy; });
           const lab = box.querySelector('.pdf-when'); if (lab) lab.textContent = '最新版：' + fmtWhen(it.pdf_at);
@@ -5110,7 +5197,7 @@ async function renderPdf(box, it) {
       if (r.item?.pdf_at && r.item.pdf_at !== it.pdf_at) {
         it.pdf_at = r.item.pdf_at; waitUntil = 0; paintUpd();
         const nd = await open(); if (!box.isConnected) return;
-        doc = nd; sizes = []; rtl = await detectRtl();
+        doc = nd; sizes = []; PIN.loc.clear(); rtl = await detectRtl();
         const fx = pagesEl.scrollLeft, fy = pagesEl.scrollTop;
         await draw(() => { pagesEl.scrollLeft = fx; pagesEl.scrollTop = fy; });
         const lab = box.querySelector('.pdf-when'); if (lab) lab.textContent = '最新版：' + fmtWhen(it.pdf_at);
@@ -5329,6 +5416,92 @@ function measureViewer() {
 window.addEventListener('resize', () => { if (!$('#viewer').hidden) measureViewer(); });
 
 // ---------- 写真の拡大・縮小（スマホは2本指・ダブルタップ、PC はホイール・トラックパッド・ダブルクリック） ----------
+
+// ---------- 場所つき付箋（画像はタップした場所、PDF はなぞった範囲に貼る。PDF が新しくなっても、貼った文を探して付け直す） ----------
+const PIN = { id: null, list: [], mode: false, loaded: false, ver: 0, hook: null, loc: new Map() };
+const pinIcon = '<svg viewBox="0 0 24 24"><path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5"/></svg>';
+const pinKind = (it) => !it ? null : (it.type === 'image' || linkImgSrc(it)) ? 'img' : (isDrivePdf(it) || (isLink(it) && it.pdf_at)) ? 'pdf' : null;
+function paintPinBtn() {
+  const b = $('#vPin'), it = viewerList[viewerIdx], k = pinKind(it);
+  b.hidden = !k; if (!k) return;
+  b.innerHTML = `${pinIcon}<span>${PIN.id === it.id && PIN.list.length ? PIN.list.length : '付箋'}</span>`;
+}
+async function loadPins(it) {
+  PIN.id = it.id; PIN.list = []; PIN.loaded = false; PIN.loc.clear(); setPinMode(false); paintPinBtn();
+  try {
+    const r = await api('/api/pins?item_id=' + encodeURIComponent(it.id)); if (PIN.id !== it.id) return;
+    PIN.list = r.pins || []; PIN.ver = r.ver || 0; PIN.loaded = true;
+  } catch { return; }
+  paintPinBtn(); pinPaint(); setTimeout(pinPaint, 400); setTimeout(pinPaint, 1400);
+}
+function pinPaint() { const k = pinKind(viewerList[viewerIdx]); if (k === 'img') imgPinPaint(); else if (k === 'pdf') PIN.hook?.repaint(); }
+function setPinMode(on) {
+  PIN.mode = on; $('#viewer').classList.toggle('pinning', on);
+  let chip = $('#pinChip');
+  if (!on) { chip?.remove(); PIN.hook?.mode(false); return; }
+  if (!chip) { chip = document.createElement('div'); chip.id = 'pinChip'; chip.className = 'pin-chip'; chip.innerHTML = `<span>${pinKind(viewerList[viewerIdx]) === 'pdf' ? '範囲をなぞる' : '場所をタップ'}</span><button type="button">キャンセル</button>`; $('#viewer').appendChild(chip); chip.querySelector('button').onclick = () => setPinMode(false); }
+  PIN.hook?.mode(true);
+}
+// 画像：タップした場所（画像の中の割合）に貼る
+function imgPinPaint() {
+  const cur = $('#vStage .slide.cur'), img = $('#vStage .slide.cur > img'); if (!cur || !img) return;
+  let lay = cur.querySelector('.pin-lay'); if (!lay) { lay = document.createElement('div'); lay.className = 'pin-lay'; cur.appendChild(lay); }
+  const cr = cur.getBoundingClientRect(), r = img.getBoundingClientRect(); if (!r.width) return;
+  const have = new Map([...lay.children].map((d) => [d.dataset.id, d]));
+  PIN.list.forEach((p, i) => {
+    let d = have.get(p.id); have.delete(p.id);
+    if (!d) { d = document.createElement('button'); d.type = 'button'; d.className = 'pin-dot'; d.dataset.id = p.id; d.addEventListener('click', (e) => { e.stopPropagation(); openPinSheet(p.id); }); lay.appendChild(d); }
+    d.textContent = i + 1; d.style.left = (r.left - cr.left + p.x * r.width) + 'px'; d.style.top = (r.top - cr.top + p.y * r.height) + 'px';
+  });
+  for (const d of have.values()) d.remove();
+}
+document.addEventListener('click', async (e) => {
+  if (!PIN.mode || pinKind(viewerList[viewerIdx]) !== 'img') return;
+  const img = $('#vStage .slide.cur > img'); if (!img || e.target !== img) return;
+  e.preventDefault(); e.stopPropagation();
+  const r = img.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  if (x < 0 || x > 1 || y < 0 || y > 1) return;
+  setPinMode(false); await pinCreate({ page: 0, x, y, w: 0, h: 0, quote: '' });
+}, true);
+async function pinCreate(pos) {
+  const it = viewerList[viewerIdx]; if (!it) return;
+  const body = await dialog({ title: '', input: '', ok: '貼る', max: 1000, message: pos.quote ? pos.quote.replace(/\s+/g, ' ').slice(0, 40) : '' }); if (!body) { pinPaint(); return; }
+  try { const r = await api('/api/pins', { method: 'POST', json: { item_id: it.id, body, ver: it.pdf_at || PIN.ver, ...pos } }); if (PIN.id === it.id) { PIN.list.push(r.pin); paintPinBtn(); pinPaint(); } toastMid('貼りました'); }
+  catch (er) { toast(er.message, 4000); }
+}
+function openPinSheet(focusId) {
+  const it = viewerList[viewerIdx]; if (!it) return;
+  $('#pinSheet')?.remove();
+  const sh = document.createElement('div'); sh.id = 'pinSheet'; sh.className = 'note-sheet';
+  const isAdmin = state.role === 'admin', k = pinKind(it);
+  const one = (p, i) => `<div class="ns-it c${noteColor(p.who_name)}${p.id === focusId ? ' on' : ''}" data-id="${esc(p.id)}"><div class="ns-q"><b>${i + 1}</b>　${p.quote ? esc(p.quote.length > 80 ? p.quote.slice(0, 80) + '…' : p.quote) : (k === 'pdf' ? `${p.page}ページ` : '画像')}${k === 'pdf' && PIN.loc.get(p.id) === null ? '<span class="ns-tab">位置不明</span>' : ''}</div><div class="ns-b">${esc(p.body)}</div><div class="ns-m"><b class="ns-who">${esc(p.who_name || '名前なし')}</b><span>${noteDt(p.at)}</span>${editedMark(p)}${p.who_name === state.name ? '<button class="ns-ed" type="button">編集</button>' : ''}${(p.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`;
+  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b></b><button class="ns-add" type="button">貼る</button><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${PIN.list.length ? PIN.list.map(one).join('') : ''}</div></div>`;
+  document.body.appendChild(sh);
+  const close = () => sh.remove();
+  $('.ns-bg', sh).addEventListener('click', close); $('.ns-x', sh).addEventListener('click', close);
+  $('.ns-add', sh).addEventListener('click', () => { close(); setPinMode(true); });
+  sh.querySelectorAll('.ns-it').forEach((el) => {
+    const p = PIN.list.find((x) => x.id === el.dataset.id);
+    el.addEventListener('click', async (e) => {
+      if (e.target.closest('.ns-ed')) {
+        const nb = await dialog({ title: '', message: (p.quote || '').replace(/\s+/g, ' ').slice(0, 40), input: p.body, ok: '保存', max: 1000 }); if (!nb || nb === p.body) return;
+        try { const r = await api('/api/pins', { method: 'PUT', json: { id: p.id, body: nb } }); p.body = r.body; p.edited_at = r.edited_at; openPinSheet(p.id); } catch (er) { toast(er.message, 4000); }
+        return;
+      }
+      const del = e.target.closest('.ns-del');
+      if (del) {
+        if (!del.classList.contains('arm')) { del.classList.add('arm'); del.textContent = '削除を確定'; return; }
+        try { await api('/api/pins?id=' + encodeURIComponent(p.id), { method: 'DELETE' }); PIN.list = PIN.list.filter((x) => x.id !== p.id); paintPinBtn(); pinPaint(); openPinSheet(); } catch (er) { toast(er.message, 4000); }
+        return;
+      }
+      if (PIN.hook) PIN.hook.goto(p); else { sh.remove(); const d = $(`.pin-dot[data-id="${p.id}"]`); d?.classList.add('flash'); setTimeout(() => d?.classList.remove('flash'), 1600); }
+    });
+  });
+  sh.querySelector('.ns-it.on')?.scrollIntoView({ block: 'center' });
+}
+window.addEventListener('resize', () => { if (PIN.list.length) setTimeout(pinPaint, 120); });
+$('#vStage').addEventListener('load', () => { if (PIN.list.length) pinPaint(); }, true);
+$('#vPin').addEventListener('click', (e) => { e.currentTarget.blur(); openPinSheet(); });
 const zm = { z: 1, x: 0, y: 0 };
 // 拡大する対象：画像はその画像、動画は動画の画面（操作ボタンはそのまま）
 const zImg = () => { const v = viewerList[viewerIdx], t = v?.type; return (t === 'image' || (v && linkImgSrc(v))) ? $('#vStage .slide.cur > img') : t === 'video' ? $('#vStage .slide.cur .vp-frame iframe') : null; };
@@ -5337,6 +5510,7 @@ function zoomApply() {
   const img = zImg();
   if (img) { img.style.transform = zm.z > 1.001 ? `translate(${zm.x}px, ${zm.y}px) scale(${zm.z})` : ''; img.style.transition = 'none'; if (img.tagName === 'IFRAME') img.style.transformOrigin = 'center center'; }
   $('#viewer').classList.toggle('zoomed', zm.z > 1.001);
+  if (PIN.list.length) imgPinPaint();
 }
 function zoomReset() { zm.z = 1; zm.x = 0; zm.y = 0; zoomApply(); }
 // 画像の中身が実際に表示されている大きさ（枠に収めた後）
