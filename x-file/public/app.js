@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.47';
+const VERSION = '0.99.48';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -4632,7 +4632,7 @@ async function mountPlayer(stage, it) {
   // 全画面ボタンは動画の読み込みを待たずに使えるように
   const full = $p('#vpFull');
   if ($('#viewer').classList.contains('fs')) full.innerHTML = PI.exitFull;
-  full.addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); toggleFullscreen(); });
+  onTap(full, () => { document.activeElement?.blur?.(); toggleFullscreen(); });
   // 操作部分は再生中しばらく触らないと隠れる（YouTube と同じ）
   let hideT = null, playing = false;
   const showUi = () => { vp.classList.remove('idle'); clearTimeout(hideT); if (playing) hideT = setTimeout(() => vp.classList.add('idle'), 3000); };
@@ -4713,7 +4713,16 @@ async function mountPlayer(stage, it) {
 }
 
 // 全画面：使える端末（Android・PC・iPad）はブラウザの全画面、iPhone は画面いっぱいに広げる
+// 押したらすぐ動くように、指を離した瞬間にも受ける（スマホで「クリック」が届かないことがあっても効くように）
+function onTap(el, fn) {
+  let t = 0;
+  el.addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') return; t = Date.now(); e.preventDefault(); e.stopPropagation(); fn(e); });
+  el.addEventListener('click', (e) => { e.stopPropagation(); if (Date.now() - t < 600) return; fn(e); });
+}
 function toggleFullscreen() {
+  try { toggleFullscreen0(); } catch (e) { logError('fs-toggle', String(e && e.message || e)); const v = $('#viewer'); v.classList.remove('fs', 'rotv'); try { applyRot(false); } catch {} }
+}
+function toggleFullscreen0() {
   const v = $('#viewer');
   const realFs = document.fullscreenElement || document.webkitFullscreenElement;
   if (realFs) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
@@ -5284,7 +5293,7 @@ $('#vPrev').addEventListener('click', (e) => { e.currentTarget.blur(); step(-1);
 $('#vNext').addEventListener('click', (e) => { e.currentTarget.blur(); step(1); });
 $('#vBm').addEventListener('click', (e) => { e.currentTarget.blur(); const it = viewerList[viewerIdx]; if (it) toggleBookmark(it); });
 $('#vFull').addEventListener('click', (e) => { e.currentTarget.blur(); toggleFullscreen(); });
-$('#vFsExit').addEventListener('click', (e) => { e.currentTarget.blur(); toggleFullscreen(); });
+onTap($('#vFsExit'), () => { document.activeElement?.blur?.(); toggleFullscreen(); });
 $('#vReacts').addEventListener('click', (e) => { const r = e.target.closest('[data-react]'); if (r) { r.blur(); if (Date.now() - (reactLast.get(r.dataset.id + r.dataset.react) || 0) < 800) return; if (!r.classList.contains('on')) reactBurst(r, r.dataset.react); if (!socialCache.has(r.dataset.id)) reactFlip(r); toggleReact(r.dataset.id, r.dataset.react); } });
 $('#vWho').addEventListener('click', (e) => { const it = viewerList[viewerIdx]; if (!it) return; if (e.target.closest('[data-seen]')) detailsSheet(it); else commentSheet(it); });
 $('#vCmt').addEventListener('click', (e) => { e.currentTarget.blur(); const it = viewerList[viewerIdx]; if (it) commentSheet(it); });
