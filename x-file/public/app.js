@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.45';
+const VERSION = '0.99.46';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5133,7 +5133,7 @@ async function renderPdf(box, it) {
       const c = inner.querySelector(`canvas[data-n="${loc.page}"]`); if (!c) continue;
       const cr = c.getBoundingClientRect(), L = cr.left - ir.left, T = cr.top - ir.top;
       if (loc.w > 0) { const r = document.createElement('button'); r.type = 'button'; r.className = 'pin-rect'; r.style.cssText = `left:${L + loc.x * cr.width}px;top:${T + loc.y * cr.height}px;width:${loc.w * cr.width}px;height:${loc.h * cr.height}px`; r.addEventListener('click', (e) => { e.stopPropagation(); openPinSheet(p.id); }); l.appendChild(r); }
-      const d = document.createElement('button'); d.type = 'button'; d.className = 'pin-dot'; d.textContent = i; d.style.left = (L + loc.x * cr.width) + 'px'; d.style.top = (T + loc.y * cr.height) + 'px'; d.addEventListener('click', (e) => { e.stopPropagation(); openPinSheet(p.id); }); l.appendChild(d);
+      const d = document.createElement('button'); d.type = 'button'; d.className = 'pin-dot'; pinDotFill(d, i, p, loc.x + loc.w); d.style.left = (L + loc.x * cr.width) + 'px'; d.style.top = (T + loc.y * cr.height) + 'px'; d.addEventListener('click', (e) => { e.stopPropagation(); openPinSheet(p.id); }); l.appendChild(d);
     }
     paintPinBtn();
   };
@@ -5444,6 +5444,8 @@ function setPinMode(on) {
   PIN.hook?.mode(true);
 }
 // 画像：タップした場所（画像の中の割合）に貼る
+// 丸（番号）の横に、コメントの頭を出しておく（一覧を開かなくても読める）
+function pinDotFill(d, n, p, x) { d.innerHTML = `<b>${n}</b><span class="pin-tx${x > 0.55 ? ' l' : ''}">${esc(p.body)}</span>`; }
 function imgPinPaint() {
   const cur = $('#vStage .slide.cur'), img = $('#vStage .slide.cur > img'); if (!cur || !img) return;
   let lay = cur.querySelector('.pin-lay'); if (!lay) { lay = document.createElement('div'); lay.className = 'pin-lay'; cur.appendChild(lay); }
@@ -5452,7 +5454,7 @@ function imgPinPaint() {
   PIN.list.forEach((p, i) => {
     let d = have.get(p.id); have.delete(p.id);
     if (!d) { d = document.createElement('button'); d.type = 'button'; d.className = 'pin-dot'; d.dataset.id = p.id; d.addEventListener('click', (e) => { e.stopPropagation(); openPinSheet(p.id); }); lay.appendChild(d); }
-    d.textContent = i + 1; d.style.left = (r.left - cr.left + p.x * r.width) + 'px'; d.style.top = (r.top - cr.top + p.y * r.height) + 'px';
+    pinDotFill(d, i + 1, p, p.x); d.style.left = (r.left - cr.left + p.x * r.width) + 'px'; d.style.top = (r.top - cr.top + p.y * r.height) + 'px';
   });
   for (const d of have.values()) d.remove();
 }
