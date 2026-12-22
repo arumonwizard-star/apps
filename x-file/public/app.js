@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.56';
+const VERSION = '0.99.57';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5482,11 +5482,29 @@ function imgPinPaint() {
   const cr = cur.getBoundingClientRect(), r = img.getBoundingClientRect(); if (!r.width) return;
   const rs = imgShown(img, 1);
   const have = new Map([...lay.children].map((d) => [d.dataset.id, d]));
+  // ゆいとさんが付けた古い付箋は全てスマホ。スマホの画面の割合から、画像基準の位置へ一度だけ換算して保存する
+  if (state.name === 'ゆいと' && img.naturalWidth) {
+    const a = img.naturalHeight / img.naturalWidth, W = 1125, H = 2268;
+    for (const p of PIN.list) {
+      if (p.mode || p.who_name !== 'ゆいと' || p._cv) continue; p._cv = 1;
+      let x = p.x, y = p.y; const ch = W * a;
+      if (ch <= H) y = (p.y * H - (H - ch) / 2) / ch; else { const cw = H / a; x = (p.x * W - (W - cw) / 2) / cw; }
+      x = Math.min(1, Math.max(0, x)); y = Math.min(1, Math.max(0, y));
+      api('/api/pins', { method: 'PUT', json: { id: p.id, x, y } }).then(() => { p.x = x; p.y = y; p.mode = 1; pinPaint(); }).catch(() => {});
+    }
+  }
   PIN.list.forEach((p, i) => {
     let d = have.get(p.id); have.delete(p.id);
     if (d && d.querySelector('.pn-t').textContent !== p.body) { d.remove(); d = null; }
     if (!d) { d = pinNoteEl(p); lay.appendChild(d); }
-    { const q = p.mode ? rs : r; pinPlace(d, q.left - cr.left + p.x * q.width, q.top - cr.top + p.y * q.height, cr.width); }
+    {
+      let fx = p.x, fy = p.y;
+      if (!p.mode) {   // 古い付箋はスマホで貼ったもの。スマホの画面枠（幅1125×高さ2268の比）での割合から、画像の映っている範囲での割合に直す
+        const nw = img.naturalWidth || 1, nh = img.naturalHeight || 1, a = nh / nw, W = 1125, H = 2268, wc = Math.min(W, H / a), hc = a * wc;
+        fx = (p.x * W - (W - wc) / 2) / wc; fy = (p.y * H - (H - hc) / 2) / hc;
+      }
+      pinPlace(d, rs.left - cr.left + fx * rs.width, rs.top - cr.top + fy * rs.height, cr.width);
+    }
   });
   for (const d of have.values()) d.remove();
 }
@@ -5544,7 +5562,7 @@ function openPinSheet(focusId) {
   $('#pinSheet')?.remove();
   const sh = document.createElement('div'); sh.id = 'pinSheet'; sh.className = 'note-sheet';
   const isAdmin = state.role === 'admin', k = pinKind(it);
-  const one = (p, i) => `<div class="ns-it c${noteColor(p.who_name)}${p.id === focusId ? ' on' : ''}" data-id="${esc(p.id)}"><div class="ns-q"><b>${i + 1}</b>　${p.quote ? esc(p.quote.length > 80 ? p.quote.slice(0, 80) + '…' : p.quote) : (k === 'pdf' ? `${p.page}ページ` : '画像')}${k === 'pdf' && PIN.loc.get(p.id) === null ? '<span class="ns-tab">位置不明</span>' : ''}</div><div class="ns-b">${esc(p.body)}</div>${repliesHtml(p)}<div class="ns-m"><b class="ns-who">${esc(p.who_name || '名前なし')}</b><span>${noteDt(p.at)}</span>${editedMark(p)}${state.role !== 'reviewer' ? replyBtn : ''}${p.who_name === state.name ? '<button class="ns-ed" type="button">編集</button>' + (k === 'img' ? '<button class="ns-mv" type="button">位置</button>' : '') : ''}${(p.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`;
+  const one = (p, i) => `<div class="ns-it c${noteColor(p.who_name)}${p.id === focusId ? ' on' : ''}" data-id="${esc(p.id)}"><div class="ns-q"><b>${i + 1}</b>　${p.quote ? esc(p.quote.length > 80 ? p.quote.slice(0, 80) + '…' : p.quote) : (k === 'pdf' ? `${p.page}ページ` : '画像')}${k === 'pdf' && PIN.loc.get(p.id) === null ? '<span class="ns-tab">位置不明</span>' : ''}</div><div class="ns-b">${esc(p.body)}</div>${repliesHtml(p)}<div class="ns-m"><b class="ns-who">${esc(p.who_name || '名前なし')}</b><span>${noteDt(p.at)}</span>${editedMark(p)}${state.role !== 'reviewer' ? replyBtn : ''}${p.who_name === state.name ? '<button class="ns-ed" type="button">編集</button>' + '' : ''}${(p.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`;
   sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b></b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${PIN.list.length ? PIN.list.map(one).join('') : ''}</div></div>`;
   document.body.appendChild(sh);
   const close = () => sh.remove();
