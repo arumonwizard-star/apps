@@ -911,6 +911,24 @@ async function cosenseSync(env, origin, force = false) {
   return { ok: true, pages: pages.length };
 }
 
+// ---- 付箋への返信（文書の付箋・場所つき付箋で共通） ----
+async function ensureReplies(env) {
+  if (globalThis.__nrep) return;
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS note_replies (id TEXT PRIMARY KEY, kind TEXT, note_id TEXT, at INTEGER, edited_at INTEGER, who_id TEXT, who_name TEXT, body TEXT)').run();
+  await env.DB.prepare('CREATE INDEX IF NOT EXISTS note_replies_n ON note_replies (note_id)').run();
+  globalThis.__nrep = 1;
+}
+async function repliesFor(env, kind, ids) {
+  const out = {}; if (!ids.length) return out;
+  await ensureReplies(env);
+  for (let i = 0; i < ids.length; i += 80) {
+    const ch = ids.slice(i, i + 80);
+    const { results } = await env.DB.prepare(`SELECT id, note_id, at, edited_at, who_id, who_name, body FROM note_replies WHERE kind = ? AND note_id IN (${ch.map(() => '?').join(',')}) ORDER BY at`).bind(kind, ...ch).all();
+    for (const r of results) (out[r.note_id] ||= []).push(r);
+  }
+  return out;
+}
+
 // ---- ゴミ箱（消したものは 30 日間ここに残り、元に戻せる。過ぎたら本当に消す） ----
 const TRASH_DAYS = 30;
 async function moveToTrash(env, item, who) {
@@ -2982,7 +3000,7 @@ async function requestAccess(env, name, it, origin, bg) {
         const it = await env.DB.prepare("SELECT * FROM items WHERE id = ? AND host = 'cosense'").bind(iid).first();
         if (!it) return fail('このページは開けません', 403);
         if (!(await access()).canOpen(it)) return fail('🔒 鍵がかかっています', 403);
-        if (m === 'GET') { const { results } = await env.DB.prepare('SELECT id, title, quote, occ, body, who_id, who_name, at, edited_at, kind, answer, answered_by, answered_at, to_names FROM doc_notes WHERE item_id = ? ORDER BY at').bind(it.id).all(); return json({ notes: (results || []).map((r) => ({ ...r, to: r.kind === 'q' ? qTargets(r, it) : null, to_names: undefined })), author: it.added_by || null }); }
+        if (m === 'GET') { const { results } = await env.DB.prepare('SELECT id, title, quote, occ, body, who_id, who_name, at, edited_at, kind, answer, answered_by, answered_at, to_names FROM doc_notes WHERE item_id = ? ORDER BY at').bind(it.id).all(); const rp = await repliesFor(env, 'doc', (results || []).map((x) => x.id)).catch(() => ({})); return json({ notes: (results || []).map((r) => ({ ...r, replies: rp[r.id] || [], to: r.kind === 'q' ? qTargets(r, it) : null, to_names: undefined })), author: it.added_by || null }); }
         if (m === 'POST') {
           const ttl = String(b.title || ''), quote = String(b.quote || '').slice(0, 600), body = String(b.body || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 1000);
           if (!(ttl === it.host_id || ttl.startsWith(it.host_id + '／')) || !quote || !body) return fail('コメントを追加できません');
@@ -3008,7 +3026,7 @@ async function requestAccess(env, name, it, origin, bg) {
         if (m === 'DELETE') {
           if (!nm) return fail('見つかりません', 404);
           if (nm.who_id !== actor.id && role !== 'admin') return fail('削除できません', 403);
-          await env.DB.prepare('DELETE FROM doc_notes WHERE id = ?').bind(nm.id).run(); return json({ ok: true });
+          await env.DB.prepare('DELETE FROM doc_notes WHERE id = ?').bind(nm.id).run(); await env.DB.prepare("DELETE FROM note_replies WHERE kind = 'doc' AND note_id = ?").bind(nm.id).run().catch(() => {}); return json({ ok: true });
         }
       }
       // 答える（その文書を追加した人、または管理者）
@@ -3208,6 +3226,39 @@ async function requestAccess(env, name, it, origin, bg) {
     return new Response(JSON.stringify({ pages }, null, 1), { headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="x-file-backup.json"` } });
   }
 
+  // ---- 付箋への返信 ----
+  if (p === '/api/note-replies') {
+    await ensureReplies(env);
+    const b = m === 'POST' || m === 'PUT' ? await req.json().catch(() => ({})) : {};
+    const clean = (s) => String(s || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, 1000);
+    let rep = null, kind = String(b.kind || ''), noteId = String(b.note_id || '');
+    if (m === 'PUT' || m === 'DELETE') { rep = await env.DB.prepare('SELECT * FROM note_replies WHERE id = ?').bind(String(m === 'PUT' ? b.id || '' : url.searchParams.get('id') || '')).first(); if (!rep) return fail('見つかりません', 404); kind = rep.kind; noteId = rep.note_id; }
+    const note = kind === 'doc' ? await env.DB.prepare('SELECT item_id FROM doc_notes WHERE id = ?').bind(noteId).first() : kind === 'pin' ? await env.DB.prepare('SELECT item_id FROM pins WHERE id = ?').bind(noteId).first() : null;
+    if (!note) return fail('見つかりません', 404);
+    const it = await env.DB.prepare('SELECT * FROM items WHERE id = ?').bind(note.item_id).first();
+    if (!it) return fail('見つかりません', 404);
+    const ac = await access();
+    if (!ac.mine(it) || (!ac.canOpen(it) && role !== 'admin')) return fail('🔒 鍵がかかっています', 403);
+    if (role === 'reviewer' || !who) return fail('返信できません', 403);
+    if (m === 'POST') {
+      const body = clean(b.body); if (!body) return fail('内容を入力してください');
+      const id = newId(), at = Date.now();
+      await env.DB.prepare('INSERT INTO note_replies (id, kind, note_id, at, who_id, who_name, body) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, kind, noteId, at, actor.id, who, body).run();
+      await act(env, actor, 'comment', it, `付箋への返信：${body.slice(0, 40)}`).catch(() => {});
+      return json({ reply: { id, note_id: noteId, at, edited_at: null, who_id: actor.id, who_name: who, body } });
+    }
+    if (m === 'PUT') {
+      if (rep.who_id !== actor.id) return fail('自分の返信だけ直せます', 403);
+      const body = clean(b.body); if (!body) return fail('内容を入力してください');
+      const at = Date.now(); await env.DB.prepare('UPDATE note_replies SET body = ?, edited_at = ? WHERE id = ?').bind(body, at, rep.id).run();
+      return json({ ok: true, body, edited_at: at });
+    }
+    if (m === 'DELETE') {
+      if (rep.who_id !== actor.id && role !== 'admin') return fail('削除できません', 403);
+      await env.DB.prepare('DELETE FROM note_replies WHERE id = ?').bind(rep.id).run(); return json({ ok: true });
+    }
+  }
+
   // ---- 画像・PDF の「場所つき付箋」（タップした場所・なぞった範囲に貼る） ----
   if (p === '/api/pins') {
     if (!globalThis.__pins) {
@@ -3225,7 +3276,7 @@ async function requestAccess(env, name, it, origin, bg) {
     if (!ac.mine(it) || (!ac.canOpen(it) && role !== 'admin')) return fail('🔒 鍵がかかっています', 403);
     const num = (v) => Math.max(0, Math.min(1, Number(v) || 0));
     const clean = (s, n) => String(s || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, n);
-    if (m === 'GET') { const { results } = await env.DB.prepare('SELECT id, page, x, y, w, h, quote, body, who_id, who_name, at, edited_at, ver FROM pins WHERE item_id = ? ORDER BY at').bind(iid).all(); return json({ pins: results, ver: it.pdf_at || 0 }); }
+    if (m === 'GET') { const { results } = await env.DB.prepare('SELECT id, page, x, y, w, h, quote, body, who_id, who_name, at, edited_at, ver FROM pins WHERE item_id = ? ORDER BY at').bind(iid).all(); const rp = await repliesFor(env, 'pin', results.map((x) => x.id)); for (const x of results) x.replies = rp[x.id] || []; return json({ pins: results, ver: it.pdf_at || 0 }); }
     if (role === 'reviewer' || !who) return fail('付箋は貼れません', 403);
     if (m === 'POST') {
       const body = clean(b.body, 1000); if (!body) return fail('内容を入力してください');
@@ -3243,7 +3294,7 @@ async function requestAccess(env, name, it, origin, bg) {
     }
     if (m === 'DELETE') {
       if (pin.who_id !== actor.id && role !== 'admin') return fail('削除できません', 403);
-      await env.DB.prepare('DELETE FROM pins WHERE id = ?').bind(pin.id).run(); return json({ ok: true });
+      await env.DB.prepare('DELETE FROM pins WHERE id = ?').bind(pin.id).run(); await env.DB.prepare("DELETE FROM note_replies WHERE kind = 'pin' AND note_id = ?").bind(pin.id).run().catch(() => {}); return json({ ok: true });
     }
   }
 

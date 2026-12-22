@@ -1992,3 +1992,11 @@ h1, h2, h3, .dialog p, .dialog h2, .toast, .toast-mid { text-wrap: balance; }
 .pn-t { margin: 2px 0 0 3px; padding: 2px 6px; background: #ffe680; color: #2b2300; font-size: 12px; line-height: 1.3; font-weight: 500; border-radius: 2px; box-shadow: 0 1px 4px rgba(0,0,0,.45); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; overflow-wrap: anywhere; text-wrap: pretty; }
 .pin-note.lf .pn-t { margin: 2px 3px 0 0; }
 .pin-note.flash .pn-t { outline: 2px solid #ff5a3c; }
+
+.ns-rps{margin:4px 0 0;display:grid;gap:4px}
+.ns-rp{margin-left:14px;padding:4px 8px;border-left:3px solid rgba(0,0,0,.25);background:rgba(255,255,255,.35);border-radius:0 6px 6px 0}
+.ns-rpm{display:flex;gap:8px;align-items:center;font-size:11px;flex-wrap:wrap}
+.ns-rpb{font-size:13px;white-space:pre-wrap;word-break:break-word}
+.ns-rep,.rp-ed,.rp-del{background:none;border:0;padding:2px 4px;font:inherit;font-size:11px;color:inherit;opacity:.8;cursor:pointer}
+.rp-del.arm{color:#e5484d;opacity:1}
+body:has(.note-sheet) .dialog-wrap{z-index:120}
