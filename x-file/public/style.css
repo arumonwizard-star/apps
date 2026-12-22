@@ -212,7 +212,7 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); ou
 @media (hover: none) { .nav { display: none; } }
 
 /* ---- dialog ---- */
-.dialog-wrap { position: fixed; inset: 0; z-index: 40; background: rgba(10,12,16,.5); display: grid; place-items: center; padding: 24px; animation: fade var(--mv); }
+.dialog-wrap { position: fixed; inset: 0; z-index: 120; background: rgba(10,12,16,.5); display: grid; place-items: center; padding: 24px; animation: fade var(--mv); }
 .dialog { width: 100%; max-width: 360px; background: var(--surface); border-radius: 20px; padding: 22px; display: grid; gap: 14px; }
 .dialog h2 { font-size: 18px; margin: 0; }
 .dialog p { margin: 0; color: var(--muted); font-size: 14px; }
@@ -1315,7 +1315,7 @@ body.dens-l .cs-paper { font-size: 9px; } body.dens-l .cs-paper b { font-size: 1
 .viewer.fs .pdf-bar { padding-right: 64px; }
 
 /* ---- v0.59 ---- */
-body.doc-open .dialog-wrap, body.doc-open .pop-wrap, body.cs-open .dialog-wrap, body.cs-open .pop-wrap { z-index: 90; }
+body.doc-open .pop-wrap, body.cs-open .pop-wrap { z-index: 90; }
 body.doc-open .toast, body.cs-open .toast { z-index: 95; }
 /* 文字の飾り（Cosense ドキュメント） */
 .dd[data-cat="color"][data-v="!"] { color: #d93025; } .dd[data-cat="color"][data-v="#"] { color: #1a73e8; } .dd[data-cat="color"][data-v="%"] { color: #188038; }
@@ -1999,4 +1999,3 @@ h1, h2, h3, .dialog p, .dialog h2, .toast, .toast-mid { text-wrap: balance; }
 .ns-rpb{font-size:13px;white-space:pre-wrap;word-break:break-word}
 .ns-rep,.rp-ed,.rp-del{background:none;border:0;padding:2px 4px;font:inherit;font-size:11px;color:inherit;opacity:.8;cursor:pointer}
 .rp-del.arm{color:#e5484d;opacity:1}
-body:has(.note-sheet) .dialog-wrap{z-index:120}
