@@ -3848,7 +3848,7 @@ def add_titles(parent, pieces, effect_ids, speakers_cfg, to_video, fps, counter,
                     else:
                         runs.append((ch_, k_))
         else:
-            runs = [(txt, cfg["style"].get("kerning") if cfg.get("style") else None)]
+            runs = [(txt, None)]           # one letter: it is the last letter, which never gets letter spacing
         spans = word_color_spans(txt)
         if spans:                                              # words with a colour: split the runs there
             cols = {}
@@ -3879,13 +3879,13 @@ def add_titles(parent, pieces, effect_ids, speakers_cfg, to_video, fps, counter,
             if cfg.get("style"):                                # copied from a finished project
                 sty = {k_: v_ for k_, v_ in cfg["style"].items() if k_ != "kerning"}
                 if kv is not None:
-                    sty["kerning"] = ("%g" % kv)
+                    sty["kerning"] = ("%g" % float(kv))
                 if co_:
                     sty.update(dict(co_))
                 e = ET.SubElement(d, "text-style", **sty)
                 if kv is not None:
                     pm = ET.SubElement(e, "param", name="MotionSimpleValues", key="MotionTextStyle:SimpleValues")
-                    ET.SubElement(pm, "param", name="motionTextTracking", key="tracking", value="%g" % kv)
+                    ET.SubElement(pm, "param", name="motionTextTracking", key="tracking", value="%g" % float(kv))
             elif cfg.get("plain"):                              # the template decides the look
                 ET.SubElement(d, "text-style", alignment="center", **(dict(co_) if co_ else {}))
             else:
