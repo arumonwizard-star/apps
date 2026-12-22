@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.44';
+const VERSION = '0.99.45';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -183,6 +183,7 @@ function dialog({ title, message = '', input = null, ok = 'OK', cancel = 'キャ
         ${cancel ? `<button type="button" class="btn ghost" data-v="cancel">${esc(cancel)}</button>` : ''}
         <button type="submit" class="btn ${danger ? 'danger' : 'primary'}">${esc(ok)}</button>
       </div>`;
+    wrap.classList.toggle('has-input', input !== null);   // 入力があるときは上に寄せる（キーボードで隠れないように）
     wrap.hidden = false;
     const inp = $('#dlgInput', form);
     if (inp) { inp.focus(); inp.select(); }
@@ -5162,7 +5163,7 @@ async function renderPdf(box, it) {
     let b = { x: Math.max(0, Math.min(d.x0, d.x1)), y: Math.max(0, Math.min(d.y0, d.y1)), w: Math.abs(d.x1 - d.x0), h: Math.abs(d.y1 - d.y0) };
     if (b.w < 0.01 && b.h < 0.01) b = { x: Math.max(0, b.x - 0.02), y: Math.max(0, b.y - 0.012), w: 0.04, h: 0.024 };   // タップだけのときは、その場所のすぐそばの文字を拾う
     const quote = await quoteIn(d.n, b).catch(() => '');
-    setPinMode(false); await pinCreate({ page: d.n, x: b.x, y: b.y, w: b.w, h: b.h, quote: quote.slice(0, 300) });
+    await pinCreate({ page: d.n, x: b.x, y: b.y, w: b.w, h: b.h, quote: quote.slice(0, 300) });
   };
   pagesEl.addEventListener('pointerup', endDrag); pagesEl.addEventListener('pointercancel', () => { if (drag) { drag.el.remove(); drag = null; } });
   paintSeg();
@@ -5439,7 +5440,7 @@ function setPinMode(on) {
   PIN.mode = on; $('#viewer').classList.toggle('pinning', on);
   let chip = $('#pinChip');
   if (!on) { chip?.remove(); PIN.hook?.mode(false); return; }
-  if (!chip) { chip = document.createElement('div'); chip.id = 'pinChip'; chip.className = 'pin-chip'; chip.innerHTML = `<span>${pinKind(viewerList[viewerIdx]) === 'pdf' ? '範囲をなぞる' : '場所をタップ'}</span><button type="button">キャンセル</button>`; $('#viewer').appendChild(chip); chip.querySelector('button').onclick = () => setPinMode(false); }
+  if (!chip) { chip = document.createElement('div'); chip.id = 'pinChip'; chip.className = 'pin-chip'; chip.innerHTML = `<span>${pinKind(viewerList[viewerIdx]) === 'pdf' ? '範囲をなぞる' : '場所をタップ'}</span><button type="button" data-a="list">一覧</button><button type="button" data-a="end">終了</button>`; $('#viewer').appendChild(chip); chip.querySelector('[data-a=end]').onclick = () => setPinMode(false); chip.querySelector('[data-a=list]').onclick = () => openPinSheet(); }
   PIN.hook?.mode(true);
 }
 // 画像：タップした場所（画像の中の割合）に貼る
@@ -5461,12 +5462,12 @@ document.addEventListener('click', async (e) => {
   e.preventDefault(); e.stopPropagation();
   const r = img.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
   if (x < 0 || x > 1 || y < 0 || y > 1) return;
-  setPinMode(false); await pinCreate({ page: 0, x, y, w: 0, h: 0, quote: '' });
+  await pinCreate({ page: 0, x, y, w: 0, h: 0, quote: '' });
 }, true);
 async function pinCreate(pos) {
   const it = viewerList[viewerIdx]; if (!it) return;
   const body = await dialog({ title: '', input: '', ok: '貼る', max: 1000, message: pos.quote ? pos.quote.replace(/\s+/g, ' ').slice(0, 40) : '' }); if (!body) { pinPaint(); return; }
-  try { const r = await api('/api/pins', { method: 'POST', json: { item_id: it.id, body, ver: it.pdf_at || PIN.ver, ...pos } }); if (PIN.id === it.id) { PIN.list.push(r.pin); paintPinBtn(); pinPaint(); } toastMid('貼りました'); }
+  try { const r = await api('/api/pins', { method: 'POST', json: { item_id: it.id, body, ver: it.pdf_at || PIN.ver, ...pos } }); if (PIN.id === it.id) { PIN.list.push(r.pin); paintPinBtn(); pinPaint(); } toastMid('貼りました', 900); }
   catch (er) { toast(er.message, 4000); }
 }
 function openPinSheet(focusId) {
@@ -5475,11 +5476,10 @@ function openPinSheet(focusId) {
   const sh = document.createElement('div'); sh.id = 'pinSheet'; sh.className = 'note-sheet';
   const isAdmin = state.role === 'admin', k = pinKind(it);
   const one = (p, i) => `<div class="ns-it c${noteColor(p.who_name)}${p.id === focusId ? ' on' : ''}" data-id="${esc(p.id)}"><div class="ns-q"><b>${i + 1}</b>　${p.quote ? esc(p.quote.length > 80 ? p.quote.slice(0, 80) + '…' : p.quote) : (k === 'pdf' ? `${p.page}ページ` : '画像')}${k === 'pdf' && PIN.loc.get(p.id) === null ? '<span class="ns-tab">位置不明</span>' : ''}</div><div class="ns-b">${esc(p.body)}</div><div class="ns-m"><b class="ns-who">${esc(p.who_name || '名前なし')}</b><span>${noteDt(p.at)}</span>${editedMark(p)}${p.who_name === state.name ? '<button class="ns-ed" type="button">編集</button>' : ''}${(p.who_name === state.name || isAdmin) ? '<button class="ns-del" type="button">削除</button>' : ''}</div></div>`;
-  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b></b><button class="ns-add" type="button">貼る</button><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${PIN.list.length ? PIN.list.map(one).join('') : ''}</div></div>`;
+  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b></b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list">${PIN.list.length ? PIN.list.map(one).join('') : ''}</div></div>`;
   document.body.appendChild(sh);
   const close = () => sh.remove();
   $('.ns-bg', sh).addEventListener('click', close); $('.ns-x', sh).addEventListener('click', close);
-  $('.ns-add', sh).addEventListener('click', () => { close(); setPinMode(true); });
   sh.querySelectorAll('.ns-it').forEach((el) => {
     const p = PIN.list.find((x) => x.id === el.dataset.id);
     el.addEventListener('click', async (e) => {
@@ -5501,7 +5501,7 @@ function openPinSheet(focusId) {
 }
 window.addEventListener('resize', () => { if (PIN.list.length) setTimeout(pinPaint, 120); });
 $('#vStage').addEventListener('load', () => { if (PIN.list.length) pinPaint(); }, true);
-$('#vPin').addEventListener('click', (e) => { e.currentTarget.blur(); openPinSheet(); });
+$('#vPin').addEventListener('click', (e) => { e.currentTarget.blur(); setPinMode(!PIN.mode); });
 const zm = { z: 1, x: 0, y: 0 };
 // 拡大する対象：画像はその画像、動画は動画の画面（操作ボタンはそのまま）
 const zImg = () => { const v = viewerList[viewerIdx], t = v?.type; return (t === 'image' || (v && linkImgSrc(v))) ? $('#vStage .slide.cur > img') : t === 'video' ? $('#vStage .slide.cur .vp-frame iframe') : null; };

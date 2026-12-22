@@ -1973,3 +1973,10 @@ html, body { overscroll-behavior-y: none; }
 .pin-chip { position: fixed; z-index: 60; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 64px); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; border-radius: 999px; background: #ffd54a; color: #2b2300; font-weight: 700; font-size: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
 .pin-chip button { border: 0; border-radius: 999px; padding: 5px 12px; background: rgba(0,0,0,.12); color: inherit; font-size: 13px; }
 .ns-add { margin-left: auto; margin-right: 8px; border: 0; border-radius: 999px; padding: 6px 16px; background: #ffd54a; color: #2b2300; font-weight: 700; font-size: 14px; }
+
+/* 文字は、ボタンの中でも見出しでも、途中で折り返さず、中央に揃える（全アプリ共通の決まり） */
+button, .btn, .pin-chip, .pin-chip span { white-space: nowrap; text-align: center; }
+h1, h2, h3, .dialog p, .dialog h2, .toast, .toast-mid { text-wrap: balance; }
+.dialog-wrap.has-input { place-items: start center; padding-top: max(10vh, calc(env(safe-area-inset-top, 0px) + 40px)); }
+.pin-chip { justify-content: center; }
+.viewer.pinning #vPin { background: #ffd54a !important; color: #2b2300; border-radius: 999px; opacity: 1 !important; }
