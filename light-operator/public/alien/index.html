@@ -773,8 +773,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.83';
-const BUILT_AT = 1797939290000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.84';
+const BUILT_AT = 1797939764000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -945,7 +945,7 @@ function surfH(c){ const s=surfOf(c); return s?mapH(fixMap(s.map)):IDH; }
 function parentH(c){ const k=edKind(c); if(k==='master'||!c) return IDH; const m=IDH; if(k==='surf') return m; return mulH(m, surfH(c)); }
 function compH(c){ return surfH(c); }
 function clipOf(M){ const cr=M.crop; return (cr[0]||cr[1]||cr[2]||cr[3]) ? `inset(${cr[1]}px ${cr[2]}px ${cr[3]}px ${cr[0]}px)` : 'none'; }
-function setBox(el,M){ const k=JSON.stringify(M)+SH; if(el._k===k) return; el._k=k; el.style.transform=matrix3d(mapH(M)); el.style.clipPath=clipOf(M); const mk=softMask(M.soft,1920,SH); el.style.webkitMaskImage=mk; el.style.maskImage=mk; }
+function setBox(el,M){ const k=JSON.stringify(M)+SH; if(el._k===k) return; el._k=k; el.style.transform=matrix3d(mapH(M)); el.style.clipPath=clipOf(M); const mk=softMask(M.soft,1920,SH); el.style.webkitMaskImage=mk; el.style.maskImage=mk; el.style.webkitMaskComposite=mk==='none'?'':'source-in'; el.style.maskComposite=mk==='none'?'':'intersect'; }
 // 出力の箱の重ね方: base > ソフト/切り抜き箱 > 形マスク箱 > 歪み箱(マスター) > 面の箱 > レイヤー
 function mroot(base){ if(!base._mr){ const mk=()=>{ const d=document.createElement('div'); d.className='mapbox'; return d; };
     const soft=mk(), poly=mk(), warp=mk(); soft.appendChild(poly); poly.appendChild(warp); base.appendChild(soft); base._ms=soft; base._mp=poly; base._mr=warp; base._sf={}; } return base._mr; }
@@ -957,7 +957,7 @@ function maskSvg(masks, inv){ const ps=(masks||[]).filter(m=>m&&m.length>=3); if
   return `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='1920' height='${SH}' viewBox='0 0 1920 ${SH}'>${body}</svg>`).replace(/%2523k/g,'%23k')}")`; }
 function masterActive(base){ const o=OUTS[base._oi]; return edTgt==='master' || !!(o && base===o.canvas && outOpen(o.i)); }
 function setMaster(base,i){ const act=masterActive(base), M=act?masterMap(i):defMap(), k=JSON.stringify(M)+act+SH; if(base._mk===k) return; base._mk=k;
-  base._ms.style.clipPath=clipOf(M); const sm=softMask(M.soft,1920,SH); base._ms.style.webkitMaskImage=sm; base._ms.style.maskImage=sm;
+  base._ms.style.clipPath=clipOf(M); const sm=softMask(M.soft,1920,SH); base._ms.style.webkitMaskImage=sm; base._ms.style.maskImage=sm; base._ms.style.webkitMaskComposite=sm==='none'?'':'source-in'; base._ms.style.maskComposite=sm==='none'?'':'intersect';  /* 横と縦のぼかしを重ねる（足し算だと効かなかった） */
   const pm=maskSvg(M.masks, M.maskInv); base._mp.style.webkitMaskImage=pm; base._mp.style.maskImage=pm; base._mp.style.webkitMaskSize=base._mp.style.maskSize='1920px '+SH+'px'; base._mp.style.webkitMaskRepeat=base._mp.style.maskRepeat='no-repeat';
   base._mr.style.transform = M.mesh.on ? 'none' : matrix3d(mapH(M)); }
 function masterMeshLayer(p,c,L,w,h,M){
