@@ -1902,6 +1902,11 @@ def auto_learn_size():
         learn_size.auto()
     except Exception:   # noqa: BLE001
         pass
+    try:                     # the dictionary of the script check, loaded once in advance (takes a few seconds)
+        import script_check
+        script_check.tok()
+    except Exception:   # noqa: BLE001
+        pass
 
 
 def main():
