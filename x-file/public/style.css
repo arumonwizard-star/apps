@@ -1999,3 +1999,16 @@ h1, h2, h3, .dialog p, .dialog h2, .toast, .toast-mid { text-wrap: balance; }
 .ns-rpb{font-size:13px;white-space:pre-wrap;word-break:break-word}
 .ns-rep,.rp-ed,.rp-del{background:none;border:0;padding:2px 4px;font:inherit;font-size:11px;color:inherit;opacity:.8;cursor:pointer}
 .rp-del.arm{color:#e5484d;opacity:1}
+
+.pin-note.c0 .pn-t{background:#ffe680;color:#2b2b2b}
+.pin-note.c1 .pn-t{background:#ffc2d4;color:#2b2b2b}
+.pin-note.c2 .pn-t{background:#bfe3ff;color:#2b2b2b}
+.pin-note.c3 .pn-t{background:#c9f0c0;color:#2b2b2b}
+.pin-note.c4 .pn-t{background:#ffd0a1;color:#2b2b2b}
+.pin-note.c5 .pn-t{background:#e2ccff;color:#2b2b2b}
+.pin-note.c6 .pn-t{background:#b6efe3;color:#2b2b2b}
+.pin-note.c7 .pn-t{background:#e6f09a;color:#2b2b2b}
+.pin-note.c8 .pn-t{background:#ffb3a7;color:#2b2b2b}
+.pin-note.c9 .pn-t{background:#d9d9d9;color:#2b2b2b}
+.pin-note.c10 .pn-t{background:#f3c4f5;color:#2b2b2b}
+.pin-note.c11 .pn-t{background:#e8d3a8;color:#2b2b2b}

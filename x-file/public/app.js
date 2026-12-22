@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.54';
+const VERSION = '0.99.55';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5462,7 +5462,7 @@ function setPinMode(on) {
 // 画像：タップした場所（画像の中の割合）に貼る
 // 付箋そのものを、貼った場所に出す（押さなくても読めるように）
 function pinNoteEl(p) {
-  const d = document.createElement('button'); d.type = 'button'; d.className = 'pin-note'; d.dataset.id = p.id;
+  const d = document.createElement('button'); d.type = 'button'; d.className = 'pin-note c' + noteColor(p.who_name); d.dataset.id = p.id;
   d.innerHTML = `<i class="pn-dot"></i><span class="pn-t">${esc(p.body)}</span>`;
   d.addEventListener('click', (e) => { e.stopPropagation(); openPinSheet(p.id); });
   return d;
@@ -6239,8 +6239,9 @@ function noteHit(e) {
 }
 // 書いた人ごとの色（この文書に書いた人の順に、重ならないように割り当てる。12色）
 function noteColor(name) {
-  const names = []; for (const n of vw.notes) { const w = n.who_name || ''; if (!names.includes(w)) names.push(w); }
-  return Math.max(0, names.indexOf(name || '')) % 12;
+  // 名前から決める（誰の付箋かで、どの画面でも同じ色になる）
+  let h = 0; for (const ch of String(name || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return h % 12;
 }
 // ---- 自分宛ての質問（答えるまで、画面の下に出続ける） ----
 let qList = [];
