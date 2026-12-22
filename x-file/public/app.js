@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.51';
+const VERSION = '0.99.52';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5038,11 +5038,15 @@ async function renderPdf(box, it) {
     const mid = pagesEl.scrollTop + pagesEl.clientHeight / 2;
     cs.sort((a, b) => Math.abs(a.offsetTop + a.offsetHeight / 2 - mid) - Math.abs(b.offsetTop + b.offsetHeight / 2 - mid));
     const dpr = window.devicePixelRatio || 1;
+    // メモリ節約：見えている付近のページだけ描く（拡大すると全ページ分で端末が落ちるため）。離れたページは絵を捨てる
+    const top0 = pagesEl.scrollTop, hh = pagesEl.clientHeight;
+    const near = (c) => { const t = c.offsetTop, b = t + c.offsetHeight; return b > top0 - hh && t < top0 + hh * 2; };
     for (const c of cs) {
       if (my !== token || !box.isConnected) return;
+      if (!near(c)) { if (c.classList.contains('drawn') && c.width > 1) { c.classList.remove('drawn'); c.width = 1; c.height = 1; } continue; }
       const n = +c.dataset.n, page = await doc.getPage(n);
       const cssW = parseFloat(c.style.width), cssH = parseFloat(c.style.height);
-      const q = Math.min(Math.min(4, dpr * 1.6), Math.sqrt(14e6 / (cssW * cssH)));
+      const q = Math.min(Math.min(4, dpr * 1.6), Math.sqrt((scale > 1.2 ? 7e6 : 12e6) / (cssW * cssH)));
       const vp = page.getViewport({ scale: (cssW / sizes[n - 1][0]) * q });
       const off = document.createElement('canvas'); off.width = Math.floor(vp.width); off.height = Math.floor(vp.height);
       await page.render({ canvasContext: off.getContext('2d'), viewport: vp }).promise;
@@ -5062,6 +5066,9 @@ async function renderPdf(box, it) {
     scale = scale * p.r;
     draw(() => { inner.style.transform = ''; pagesEl.scrollLeft = p.cx * p.r - p.fx; pagesEl.scrollTop = p.cy * p.r - p.fy; });
   };
+  // 拡大中にスクロールしたら、新しく見えるページを描く
+  let sct = null;
+  pagesEl.addEventListener('scroll', () => { if (scale <= 1.2) return; clearTimeout(sct); sct = setTimeout(() => { if (box.isConnected && !pz) draw(); }, 250); }, { passive: true });
   let td = 0;
   pagesEl.addEventListener('touchstart', (e) => { if (e.touches.length === 2) { const [a, b] = e.touches; td = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); pzStart((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); e.stopPropagation(); } }, { passive: true });
   pagesEl.addEventListener('touchmove', (e) => { if (pz && e.touches.length === 2) { e.preventDefault(); e.stopPropagation(); const [a, b] = e.touches; pzMove(Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / td); } }, { passive: false });
