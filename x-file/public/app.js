@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.59';
+const VERSION = '0.99.60';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5549,7 +5549,7 @@ function repliesHtml(n) {
   return `<div class="ns-rps">${rs}</div>`;
 }
 const REP_IC = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
-const replyBtn = (n) => state.role === 'reviewer' ? '' : `<div class="ns-repw"><button class="ns-rep" type="button">${REP_IC}<span>返信${(n.replies || []).length ? '　' + n.replies.length : ''}</span></button></div>`;
+const replyBtn = (n) => state.role === 'reviewer' ? '' : `<div class="ns-repw"><button class="ns-rep" type="button">${REP_IC}<span>返信</span></button></div>`;
 // 返信まわりの押下を処理。処理したら true
 async function replyClick(e, kind, n, reopen) {
   const t = e.target;

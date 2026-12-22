@@ -2032,3 +2032,10 @@ h1, h2, h3, .dialog p, .dialog h2, .toast, .toast-mid { text-wrap: balance; }
 .ns-rep{display:inline-flex;align-items:center;gap:6px;border:1.5px solid rgba(0,0,0,.45)!important;border-radius:999px;padding:6px 16px!important;font-size:13px!important;font-weight:600;opacity:1!important;background:rgba(255,255,255,.55)!important;color:#2b2b2b!important}
 .ns-rep:active{background:rgba(255,255,255,.9)!important}
 .pn-rc{display:inline-block;margin-left:6px;font-style:normal;font-size:10px;font-weight:700;padding:0 6px;border-radius:8px;background:rgba(0,0,0,.55);color:#fff;vertical-align:1px}
+
+/* PC：付箋の一覧は右端に出し、ほかの操作はそのまま使える（暗くもしない） */
+@media (min-width: 700px) {
+  #pinSheet.note-sheet, #noteSheet.note-sheet { pointer-events: none; justify-content: flex-end; align-items: stretch; }
+  #pinSheet .ns-bg, #noteSheet .ns-bg { display: none; }
+  #pinSheet .ns-box, #noteSheet .ns-box { pointer-events: auto; width: 340px !important; max-width: 340px !important; margin: 0 !important; height: 100%; max-height: 100% !important; border-radius: 0 !important; box-shadow: -6px 0 24px rgba(0,0,0,.45); }
+}
