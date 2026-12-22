@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.48';
+const VERSION = '0.99.49';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5434,7 +5434,7 @@ const pinKind = (it) => !it ? null : (it.type === 'image' || linkImgSrc(it)) ? '
 function paintPinBtn() {
   const b = $('#vPin'), it = viewerList[viewerIdx], k = pinKind(it);
   b.hidden = !k; if (!k) return;
-  b.innerHTML = `${pinIcon}<span>${PIN.id === it.id && PIN.list.length ? PIN.list.length : '付箋'}</span>`;
+  b.innerHTML = `${pinIcon}<span>付箋</span>`;
 }
 async function loadPins(it) {
   PIN.id = it.id; PIN.list = []; PIN.loaded = false; PIN.loc.clear(); setPinMode(false); paintPinBtn();
