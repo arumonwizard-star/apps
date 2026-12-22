@@ -2016,3 +2016,14 @@ h1, h2, h3, .dialog p, .dialog h2, .toast, .toast-mid { text-wrap: balance; }
 .ns-mv{font-size:12px;padding:4px 8px}.ns-ed + .ns-mv{margin-left:0}
 
 @media (min-width: 700px) { .ns-box { max-width: 520px; margin: 0 auto; max-height: 60vh; } .ns-it { font-size: 14px; padding: 14px 12px 8px; } .note-sheet { align-items: flex-end; } }
+/* 付箋の一覧：傾きを小さく、PC では幅と字の大きさを抑える。？！などの記号も日本語の字で出す */
+.ns-it { transform: rotate(-.12deg); }
+.ns-it:nth-child(even) { transform: rotate(.12deg); }
+@media (min-width: 700px) {
+  .ns-box { width: min(100%, 460px) !important; max-width: 460px !important; margin: 0 auto !important; }
+  .ns-it { font-size: 13px !important; padding: 12px 12px 8px !important; }
+  .ns-b { font-size: 14px !important; line-height: 1.45 !important; }
+  .ns-rpb { font-size: 12px !important; }
+}
+.ns-it, .ns-b, .pn-t, .ns-rpb, .ns-q, .ns-m { font-family: -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif; font-synthesis: none; font-feature-settings: "palt" 0; }
+.ns-b, .pn-t, .ns-rpb { font-weight: 500; }

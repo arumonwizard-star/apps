@@ -2496,9 +2496,24 @@ function paintBell() {
 // 「ここを観て」の呼び出し：キャラクターが知らせる。押すとその場所へ
 const CALL_CHARA = { src: 'https://i.gyazo.com/e9ea41d7d6e4964dba786dae53ed17b9.png', w: 1080, h: 1920, box: [71, 514, 936, 942] };
 function callChara(size) { const c = CALL_CHARA, [x, y, w, h] = c.box, k = size / Math.max(w, h); return `<span class="call-crop" style="width:${Math.round(w * k)}px;height:${Math.round(h * k)}px"><img alt="" src="${c.src}" style="width:${c.w * k}px;height:${c.h * k}px;left:${-x * k}px;top:${-y * k}px"></span>`; }
+// 通知を送る：送る前に宛先を選んで確認する
 async function sendNotify(it) {
-  toast('通知を送りました');
-  try { const r = await api('/api/notify', { method: 'POST', json: { id: it.id } }); if (!r.n) toast('通知を受け取れる人がいません'); } catch (ex) { toast(ex.offline ? 'オフラインのため送れません' : ex.message); }
+  const names = (await api('/api/people/names').then((r) => r.names || []).catch(() => [])).filter((x) => x && x !== state.name);
+  const to = await new Promise((resolve) => {
+    const sel = new Set(names);
+    const sh = document.createElement('div'); sh.className = 'note-sheet';
+    sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b>通知を送りますか？</b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list"><div class="tg-chips"><button type="button" class="tg-chip on tg-all">全員</button>${names.map((x) => `<button type="button" class="tg-chip on" data-n="${esc(x)}">${esc(x)}</button>`).join('') || '<div class="ns-empty">宛先なし</div>'}</div><button type="button" class="ns-ans tg-ok">送る</button></div></div>`;
+    document.body.appendChild(sh);
+    const done = (v) => { sh.remove(); resolve(v); };
+    const chips = [...sh.querySelectorAll('.tg-chip:not(.tg-all)')], all = sh.querySelector('.tg-all');
+    const sync = () => all.classList.toggle('on', sel.size === names.length);
+    sh.querySelector('.ns-bg').addEventListener('click', () => done(null)); sh.querySelector('.ns-x').addEventListener('click', () => done(null));
+    all.addEventListener('click', () => { const on = sel.size !== names.length; chips.forEach((c) => { c.classList.toggle('on', on); on ? sel.add(c.dataset.n) : sel.delete(c.dataset.n); }); sync(); });
+    chips.forEach((c) => c.addEventListener('click', () => { c.classList.toggle('on'); c.classList.contains('on') ? sel.add(c.dataset.n) : sel.delete(c.dataset.n); sync(); }));
+    sh.querySelector('.tg-ok').addEventListener('click', () => { if (!sel.size) { toast('宛先を選んでください'); return; } done([...sel]); });
+  });
+  if (!to) return;
+  try { const r = await api('/api/notify', { method: 'POST', json: { id: it.id, to } }); if (!r.n) toast('通知を受け取れる人がいません'); else toastMid('通知を送りました', 1200); } catch (ex) { toast(ex.offline ? 'オフラインのため送れません' : ex.message, 4000); }
 }
 const callPre = new Map();
 function showCalls(calls) {

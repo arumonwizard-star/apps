@@ -2742,7 +2742,8 @@ async function requestAccess(env, name, it, origin, bg) {
     await setSetting(env, 'notify:' + who, String(Date.now()));
     const data = await accessData(env), ok = new Map();
     const { results } = await env.DB.prepare('SELECT * FROM push_subs WHERE name != ?').bind(who).all();
-    const targets = results.filter((t) => { const k = t.name + '|' + (t.role || ''); if (!ok.has(k)) ok.set(k, makeAccess(data, t.name, t.role).canOpen(full)); return ok.get(k); });
+    const only = Array.isArray(b.to) ? new Set(b.to.map(String)) : null;
+    const targets = results.filter((t) => { if (only && !only.has(t.name)) return false; const k = t.name + '|' + (t.role || ''); if (!ok.has(k)) ok.set(k, makeAccess(data, t.name, t.role).canOpen(full)); return ok.get(k); });
     const msg = { manual: true, title: 'X-FILE', body: `${who} さんから：${TYPE_JA[full.type] || ''}「${String(full.name || '').slice(0, 40)}」`, tag: 'notify-' + Date.now(), url: '/#/go/' + full.id };
     const st = await Promise.all(targets.slice(0, 60).map((t) => sendPush(env, t, msg, url.origin, 'high').catch(() => 0)));
     return json({ ok: true, n: new Set(targets.map((t) => t.name)).size });
