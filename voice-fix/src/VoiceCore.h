@@ -319,10 +319,33 @@ public:
                     const float w = amount * std::min (1.0f, std::max (0.0f, (topHz * 1.5f - (float) f * 50.0f) / (topHz * 0.5f)));
                     y.row (t)[f] = s.row (t)[f] + (v - s.row (t)[f]) * w;
                 }
+        const Buf before = x;
         stft.synthesise (y, x, (int) x.size());
+        keepTones (before, x);
     }
 private:
-    Stft stft;
+    // 風は音程を持たない。まわりの周波数より飛び抜けて強い成分（歌声の倍音など）は元に戻す
+    void keepTones (const Buf& before, Buf& after) {
+        const int len = (int) before.size();
+        Buf cut (before); for (int i = 0; i < len; ++i) cut[(size_t) i] -= after[(size_t) i];
+        Spec a, d; tone.analyse (before, a); tone.analyse (cut, d);
+        const int T = a.frames, lo = 7, hi = 1024, side = 8;     // 82Hz 〜 12kHz
+        Buf p ((size_t) T * (size_t) hi), near; Spec back = d; std::fill (back.d.begin(), back.d.end(), cf());
+        for (int t = 0; t < T; ++t) for (int f = 0; f < hi; ++f) p[(size_t) (t * hi + f)] = std::norm (a.row (t)[f]);
+        for (int t = 0; t < T; ++t)
+            for (int f = lo; f < hi - side; ++f) {
+                auto at = [&] (int q) { return (p[(size_t) (std::max (0, t - 1) * hi + q)] + p[(size_t) (t * hi + q)] + p[(size_t) (std::min (T - 1, t + 1) * hi + q)]) / 3.0f; };
+                const float me = at (f); if (me < 1.0e-8f) continue;
+                // 左右それぞれの谷の高いほうを、まわりの高さとする（低い音ほど強い風の坂を山と間違えない）
+                float l = me, r = me;
+                for (int q = 1; q <= side; ++q) { l = std::min (l, at (std::max (0, f - q))); r = std::min (r, at (f + q)); }
+                const float k = std::min (1.0f, std::max (0.0f, std::log10 (me / (std::max (l, r) + 1.0e-12f)) - 1.2f));   // 12dB から 22dB
+                back.row (t)[f] = d.row (t)[f] * k;
+            }
+        Buf b; tone.synthesise (back, b, len);
+        for (int i = 0; i < len; ++i) after[(size_t) i] += b[(size_t) i];
+    }
+    Stft stft, tone { 4096, 1024 };
     int edge[nErb + 1] = {};
     std::unique_ptr<Net> enc, erbDec, dfDec;
 };
@@ -337,14 +360,15 @@ public:
         std::vector<Spec> s ((size_t) C);
         for (int c = 0; c < C; ++c) wide.analyse (ch[(size_t) c], s[(size_t) c]);
         const float wet = std::min (1.0f, amount * 2.0f);
-        predict (s, wet);
+        predict (s, wet, std::pow (10.0, -6.0 * wide.hop / sr / seconds));
         for (int c = 0; c < C; ++c) wide.synthesise (s[(size_t) c], ch[(size_t) c], len);
-        suppress (ch, amount * 0.6f, seconds);
+        suppress (ch, amount * 1.0f, seconds);
     }
 private:
     using cd = std::complex<double>;
     static constexpr int taps = 10, delay = 2;
-    void predict (std::vector<Spec>& s, float wet) {
+    void predict (std::vector<Spec>& s, float wet, double dec) {
+        constexpr double cap = 0.4;
         const int T = s[0].frames, C = (int) s.size();
         std::vector<double> pw ((size_t) T), lam ((size_t) T);
         std::vector<std::vector<cd>> d ((size_t) C, std::vector<cd> ((size_t) T)), z = d;
@@ -357,7 +381,14 @@ private:
                 for (int t = 0; t < T; ++t) lam[(size_t) t] = 1.0 / std::max ((pw[(size_t) std::max (0, t - 1)] + pw[(size_t) t] + pw[(size_t) std::min (T - 1, t + 1)]) / 3, mean * 1.0e-5);
                 for (int c = 0; c < C; ++c) solve (z[(size_t) c], d[(size_t) c], lam, T);
             }
-            for (int c = 0; c < C; ++c) for (int t = 0; t < T; ++t) { const cd v = z[(size_t) c][(size_t) t] + (d[(size_t) c][(size_t) t] - z[(size_t) c][(size_t) t]) * (double) wet; s[(size_t) c].row (t)[f] = { (float) v.real(), (float) v.imag() }; }
+            // 引く量は「部屋の響きとしてあり得る大きさ」まで（伸ばした歌声を消さないため）
+            std::vector<double>& e = pw; double run = 0;
+            for (int t = 0; t < T; ++t) { e[(size_t) t] = 0; for (int c = 0; c < C; ++c) e[(size_t) t] += std::norm (z[(size_t) c][(size_t) t]) / C; }
+            for (int t = 0; t < T; ++t) { run = std::max (run * dec, t >= delay ? e[(size_t) (t - delay)] * std::pow (dec, (double) delay) : 0.0); lam[(size_t) t] = std::sqrt (run) * cap; }
+            for (int c = 0; c < C; ++c) for (int t = 0; t < T; ++t) {
+                cd q = d[(size_t) c][(size_t) t] - z[(size_t) c][(size_t) t];
+                const double a = std::abs (q); if (a > lam[(size_t) t]) q *= lam[(size_t) t] / a;
+                const cd v = z[(size_t) c][(size_t) t] + q * (double) wet; s[(size_t) c].row (t)[f] = { (float) v.real(), (float) v.imag() }; }
         }
     }
     static void solve (const std::vector<cd>& z, std::vector<cd>& d, const std::vector<double>& lam, int T) {
@@ -389,6 +420,7 @@ private:
         for (int c = 0; c < C; ++c) fine.analyse (ch[(size_t) c], s[(size_t) c]);
         const int T = s[0].frames, B = s[0].bins, D = std::max (1, (int) (0.04 * sr / fine.hop));
         const float dec = (float) std::pow (10.0, -6.0 * fine.hop / sr / t60), far = std::pow (dec, (float) D);
+        const float steady = 0.95f * std::sqrt (far);     // 音が続いているときの比率。これを超えた分＝減衰中だけ抑える
         Buf late ((size_t) (T + 1) * (size_t) B, 0.0f), sm ((size_t) B, 0.0f), g ((size_t) B, 1.0f);
         for (int t = 0; t < T; ++t) {
             for (int f = 0; f < B; ++f) {
@@ -396,7 +428,7 @@ private:
                 late[(size_t) ((t + 1) * B + f)] = late[(size_t) (t * B + f)] * dec + (1 - dec) * p;
                 sm[(size_t) f] = 0.6f * p + 0.4f * sm[(size_t) f];
                 const float l = t >= D ? late[(size_t) ((t - D) * B + f)] * far : 0.0f;
-                g[(size_t) f] = std::max (0.1f, 1.0f - beta * std::sqrt (l / (sm[(size_t) f] + 1.0e-14f)));
+                g[(size_t) f] = std::max (0.1f, 1.0f - beta * std::max (0.0f, std::sqrt (l / (sm[(size_t) f] + 1.0e-14f)) - steady) / (1.0f - steady));
             }
             for (int f = 0; f < B; ++f) {
                 const float v = (g[(size_t) std::max (0, f - 1)] + g[(size_t) f] + g[(size_t) std::min (B - 1, f + 1)]) / 3.0f;

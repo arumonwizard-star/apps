@@ -74,6 +74,14 @@ int main (int, char** argv) {
         for (size_t i = 0; i < n; ++i) { const size_t m = std::min (ir.size(), i + 1); float w = 0, q = 0; for (size_t j = 0; j < m; ++j) { w += ir[j] * c[i - j]; if (j < pk + (size_t) (0.03 * sr)) q = w; } wet[i] = w; early[i] = q; }
         { Settings s; s.reverb = 1; const Buf y = stream (e, wet, sr, s); check ("残響（近さ）", sdr (early, wet, (size_t) sr / 2), sdr (early, y, (size_t) sr / 2), 0.8);
           check ("残響（響きの減り）", -tail (early, wet, sr), -tail (early, y, sr), 5); }
+        // 歌の伸ばした音（ビブラート付き）を残響と間違えて消さない
+        Buf song (n, 0.0f); double ph = 0; const double notes[] = { 220, 262, 330, 294 };
+        for (size_t i = 0; i < n; ++i) {
+            const double t = (double) i / sr, u = std::fmod (t, 1.6); const double f = notes[(int) (t / 1.6) % 4] * (1 + 0.012 * std::sin (2 * pi * 5.5 * t) * std::min (1.0, u));
+            ph += 2 * pi * f / sr; double v = 0; for (int h = 1; h < 20; ++h) v += std::sin (ph * h) / (h * (1 + std::pow ((h * f - 800) / 900, 2)));
+            song[i] = (float) (v * 0.3 * std::min (1.0, u * 20) * std::min (1.0, std::max (0.0, (1.4 - u) * 15)));
+        }
+        for (int k3 = 0; k3 < 2; ++k3) { Settings s; (k3 ? s.wind : s.reverb) = 1; const Buf y = stream (e, song, sr, s); double a = 0, b2 = 0; for (size_t i = (size_t) sr; i < n; ++i) { a += song[i] * song[i]; b2 += y[i] * y[i]; } check (k3 ? "伸ばした歌声の音量（風切音）" : "伸ばした歌声の音量（残響）", -3, 10 * std::log10 (b2 / a), 0); }
         // 伴奏：和音・低音・打楽器
         Buf mus (n, 0.0f); const double fr[] = { 220, 262, 330, 196, 247, 294 };
         for (size_t k2 = 0; k2 * (size_t) sr / 2 < n; ++k2) for (size_t i = k2 * (size_t) sr / 2, j = 0; i < n && j < (size_t) sr; ++i, ++j) {
