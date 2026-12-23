@@ -297,7 +297,7 @@ input[type=color]{width:24px;height:24px;border:1px solid #666;background:#1a1a1
 .stagewin.mastering{box-shadow:0 0 0 2px #ff7a59}
 .oseBar.master button.on{color:#ff7a59;box-shadow:inset 0 -2px 0 #ff7a59}
 .oseBar .mlbl{display:none;align-items:center;padding:0 8px;color:#ff7a59;font-size:12px;font-weight:700}.oseBar.master .mlbl{display:flex}.oseBar.master [data-edb]{display:none!important}
-.ovlOutBtn{position:absolute;right:8px;bottom:8px;z-index:8;display:none;height:24px;align-items:center;justify-content:center;padding:0 9px;font-size:11.5px;white-space:nowrap;border:1px solid #4a4a4a;border-radius:6px;background:rgba(24,24,24,.92);color:#c8c8c8;cursor:pointer}
+.ovlOutBtn{display:none;align-items:center;justify-content:center;white-space:nowrap;border:1px solid #4a4a4a;border-radius:6px;background:rgba(24,24,24,.92);color:#c8c8c8;cursor:pointer}
 .ovlOutBtn.show{display:flex}.ovlOutBtn:hover{background:#383838}.ovlOutBtn.on{color:#e8c53a;border-color:#e8c53a}
 .oseBar button{height:22px;padding:0 10px;border:0;border-radius:5px;background:transparent;color:#c8c8c8;font-size:12px;cursor:pointer}
 .oseBar button:hover{background:#383838}
@@ -419,6 +419,7 @@ input.hslr::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;
 .g2{display:flex;align-items:center;gap:6px;margin-bottom:5px}
 .g2>label{width:92px;text-align:right;color:#bdbdbd;flex:none}
 .g2 .in.num{width:64px}
+.gdl{position:absolute;left:0;top:0;width:1920px;height:var(--sh,1080px);overflow:visible;pointer-events:none;z-index:4;transform-origin:0 0}
 .ovl{position:absolute;left:0;top:0;width:1920px;height:var(--sh,1080px);overflow:visible;pointer-events:none;z-index:5;transform-origin:0 0}
 .ovl [data-h]{pointer-events:all}
 .ovl .hd{fill:rgba(232,197,58,.14);stroke:#e8c53a;cursor:pointer}
@@ -694,13 +695,13 @@ body.placing #rows{cursor:copy}
 
   <div class="stagewin hide" id="stagewin">
     <div class="stagehd" id="stagehd"><span>ディスプレイ</span><select class="sel2" id="outSel" style="height:19px;font-size:11px"></select><span class="small" id="outPopNote"></span><span class="pv" id="pvLabel">プレビュー</span><span class="spacer"></span>
-      <button class="fbtn" id="btnTestPat" title="テストパターン"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1"><rect x="1.5" y="2.5" width="13" height="11"/><path d="M5.8 2.5v11M10.2 2.5v11M1.5 6.2h13M1.5 9.8h13"/><circle cx="8" cy="8" r="2.6"/></svg></button><button class="fbtn" id="btnTestMat" title="素材" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="3" width="13" height="10" rx="1"/><circle cx="5.3" cy="6.3" r="1.2"/><path d="M2 12l4-4 3 3 2-2 3.5 3.5"/></svg></button><button class="fbtn mastb" id="btnMaster" title="マスターマッピング（出力全体）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 3.5l11-1v11l-11-1z"/><path d="M5 6.5h6M5 9.5h6" stroke-dasharray="1.5 1.2"/></svg></button><button class="fbtn" id="btnPopAll" title="全出力"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="5.5" width="7" height="6" rx="1"/><rect x="7.5" y="2.5" width="7" height="6" rx="1"/></svg></button>
+      <button class="fbtn" id="btnGuide" title="補助線"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1"><rect x="1.5" y="2.5" width="13" height="11"/><path id="gdIco" d="M6.2 2.5v11M10.8 2.5v11M1.5 6.2h13M1.5 9.8h13" stroke-dasharray="1.5 1"/></svg><b id="gdNum" style="font-size:9px;margin-left:1px"></b></button><button class="fbtn" id="btnTestPat" title="テストパターン"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1"><rect x="1.5" y="2.5" width="13" height="11"/><path d="M5.8 2.5v11M10.2 2.5v11M1.5 6.2h13M1.5 9.8h13"/><circle cx="8" cy="8" r="2.6"/></svg></button><button class="fbtn" id="btnTestMat" title="素材" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="3" width="13" height="10" rx="1"/><circle cx="5.3" cy="6.3" r="1.2"/><path d="M2 12l4-4 3 3 2-2 3.5 3.5"/></svg></button><button class="fbtn mastb" id="btnMaster" title="マスターマッピング（出力全体）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 3.5l11-1v11l-11-1z"/><path d="M5 6.5h6M5 9.5h6" stroke-dasharray="1.5 1.2"/></svg></button><button class="fbtn" id="btnPopAll" title="全出力"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="5.5" width="7" height="6" rx="1"/><rect x="7.5" y="2.5" width="7" height="6" rx="1"/></svg></button>
       <button class="fbtn" id="btnPop" title="出力ウィンドウ"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="4.5" width="10" height="9" rx="1"/><path d="M8 1.5h6.5V8M14.5 1.5L8 8"/></svg></button>
       <button class="fbtn" id="btnFull" title="全画面"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
       <button class="fbtn" id="btnStageClose" title="閉じる"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
     <div class="stageview" id="stageview"><div class="stagecanvas" id="stagecanvas"></div><div class="blackout" id="blackout"></div></div>
-    <div class="oseBar" id="oseBar"><span class="mlbl">マスター</span><button data-oseb="transform">変形</button><button data-oseb="crop">トリム</button><button data-oseb="distort">歪み</button><button data-oseb="mesh">メッシュ</button><button data-oseb="mask">マスク</button><button data-mkop="new" title="新しい形">＋形</button><button data-mkop="del" title="選んでいる形を消す">形を消す</button><button data-oseb="done" class="done" title="完了">✓</button><span style="width:1px;background:#4a4a4a;margin:2px 4px"></span><button data-edb="cue">キュー</button><button data-edb="surf">面</button></div><button class="ovlOutBtn" id="ovlOutBtn" title="編集中の枠をプロジェクターにも出す">枠を投影</button>
+    <div class="oseBar" id="oseBar"><span class="mlbl">マスター</span><button data-oseb="transform">変形</button><button data-oseb="crop">トリム</button><button data-oseb="distort">歪み</button><button data-oseb="soft">フェード</button><button data-oseb="mesh">メッシュ</button><button data-oseb="mask">マスク</button><button data-mkop="new" title="新しい形">＋形</button><button data-mkop="del" title="選んでいる形を消す">形を消す</button><button data-oseb="done" class="done">完了</button><span style="width:1px;background:#4a4a4a;margin:2px 4px"></span><button data-edb="cue">キュー</button><button data-edb="surf">面</button><span class="ovlSep" style="width:1px;background:#4a4a4a;margin:2px 4px"></span><button class="ovlOutBtn" id="ovlOutBtn" title="編集中の枠をプロジェクターにも出す">枠を投影</button></div>
   </div>
 
   <div class="stagewin hide" id="phonewin">
@@ -773,8 +774,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.85';
-const BUILT_AT = 1798007192000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.86';
+const BUILT_AT = 1798007561000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1905,7 +1906,7 @@ function renderVisual(p, c, op){
   // Mac は再生中の映像を別の層（オーバーレイ）で出すため、親の透明度が効かずフェードが飛ぶことがある → 映像そのものに透明度をかける
   if(p.kind==='video' && p.el && p.el.tagName==='VIDEO' && !p.gl){ const f=op<0.999?`opacity(${op.toFixed(4)})`:''; if(p.el.style.filter!==f) p.el.style.filter=f; if(p.el.style.opacity!==String(op)) p.el.style.opacity=String(op); L.style.opacity=op>0?1:0; }
   else L.style.opacity=op; const zl=String(c.layer||0); if(L.style.zIndex!==zl) L.style.zIndex=zl;
-  if(p.kind==='camera'){ if(p.real){ const tf=(c.camMirror?'scaleX(-1) ':'')+(c.camFlipV?'scaleY(-1)':''); p.baseTf=tf.trim(); if(!c.animOn && p.el.style.transform!==tf) p.el.style.transform=tf; } else drawCam(p, c); }
+  if(p.kind==='camera'){ if(p.real){ const tf=(c.camMirror?'scaleX(-1) ':'')+(c.camFlipV?'scaleY(-1)':''); p.baseTf=tf.trim(); if(!p._anim && p.el.style.transform!==tf) p.el.style.transform=tf; } else drawCam(p, c); }
   if(p.kind==='text'){ const k=textStyleKey(c); if(p.lastText!==k){ p.el=styleText(L,c); p.lastText=k; p.typeN=null; p.mapKey=''; } }
   let [w,h]=contentSize(p); if(!w||!h){ L.style.visibility='hidden'; return; } L.style.visibility='';
   if(p.kind!=='text'){ const ar=aspectOf(c); if(ar) w=Math.max(1,Math.round(h*ar)); const sk=w+'x'+h; if(p.sizedK!==sk){ p.el.style.width=w+'px'; p.el.style.height=h+'px'; p.el.style.objectFit='fill'; p.sizedK=sk; } }
@@ -2141,6 +2142,9 @@ const easeBounce = (k) => { const n=7.5625, d=2.75; if(k<1/d) return n*k*k; if(k
 const animDirOf = (c,k) => c[k] || 'l';
 const easeOut = (k) => 1-Math.pow(1-k,3);
 const animOf=(c,k)=> (c.type==='text'||c.animOn) ? c[k] : (/Dur$/.test(k)?c[k]:'none');
+// イン：キュー自身にイン（アニメーション）が無ければ、入っているグループのインを使う
+function grpAnim(c){ for(const g of ancGroups(c)) if(g.animOn && g.animIn && g.animIn!=='none' && +g.animInDur>0) return g; return null; }
+function inSrc(c){ const own=c.animOn && c.animIn && c.animIn!=='none' && +c.animInDur>0; return own ? c : (grpAnim(c) || c); }  // キューで自分で決めたインがあればそれ、無ければグループのイン
 const rrow=(label,k,v,min,max,step,u='')=>`<div class="trow"><label>${label}</label><input type="range" min="${min}" max="${max}" step="${step}" data-live="${k}" value="${v}"><input class="in num" data-k="${k}" value="${v}" spellcheck="false"><span class="u">${u}</span></div>`;
 function animRows(c,rr,forText,mode){ mode=mode||'in';
   const opts=(cur,skipType)=>Object.entries(ANIM).filter(([k])=>k!=='type'||(c.type==='text'&&!skipType)).map(([k,l])=>`<option value="${k}"${cur===k?' selected':''}>${l}</option>`).join('');
@@ -2173,8 +2177,8 @@ function fadeFxTab(c){
    + `</div></div></div>`;
 }
 function textAnimParts(c,a,r){
-  const OS=r&&r.outSpec, aIn=animOf(c,'animIn'), aOut=OS?OS.type:'none', ef=easeFn(c), efo=OS?easeFn({animEase:OS.ease}):ef;
-  let kin = aIn==='none'||!(c.animInDur>0) ? 1 : clamp(a/c.animInDur,0,1);
+  const IS=inSrc(c), OS=r&&r.outSpec, aIn=animOf(IS,'animIn'), aOut=OS?OS.type:'none', ef=easeFn(IS), efo=OS?easeFn({animEase:OS.ease}):ef;
+  let kin = aIn==='none'||!(IS.animInDur>0) ? 1 : clamp(a/IS.animInDur,0,1);
   let kout = 1; if(OS && r.outT0!=null && OS.dur>0) kout=clamp(1-(now()-r.outT0)/OS.dur,0,1);
   const part=(type,k,dir,E)=>{ const e=(E||ef)(k), d=(1-e), sz=c.type==='text'?(+c.size||120):200;
     const V={l:[-1,0],r:[1,0],t:[0,-1],b:[0,1]}[dir]||[-1,0], horiz=(dir==='l'||dir==='r'||!dir);
@@ -2200,7 +2204,7 @@ function textAnimParts(c,a,r){
     case 'skid': return {op:e, tf:`translate(${V[0]*d*1.5*sz}px,${V[1]*d*1.5*sz}px) skew${horiz?'X':'Y'}(${-(V[0]+V[1])*d*25}deg)`};
     case 'persp': return {op:e, tf:`perspective(900px) rotateX(${d*70}deg) scale(${0.8+0.2*e})`};
     default: return {op:1}; } };
-  const A=part(aIn,kin,animDirOf(c,'animInDir')), B= kout<1 ? part(aOut,kout,OS.dir||'l',efo) : {op:1};
+  const A=part(aIn,kin,animDirOf(IS,'animInDir')), B= kout<1 ? part(aOut,kout,OS.dir||'l',efo) : {op:1};
   return {A,B,op:(A.op??1)*(B.op??1), tf:[A.tf,B.tf].filter(Boolean).join(' '), fl:[A.fl,B.fl].filter(Boolean).join(' '), cp:B.cp||A.cp||'', mk:B.mk||A.mk||'', to:B.to||A.to||''};
 }
 function animFx(el,z,base){ const tf=((base||'')+' '+(z.tf||'')).trim()||'none', fl=z.fl||'none', cp=z.cp||'none', mk=z.mk||'none', to=z.to||'';
@@ -2267,7 +2271,7 @@ function applyPlayer(r, a){
   const ea = (c.env&&c.env.length) ? dbToGain(envAt(c.env, p.el&&p.el.currentTime!=null ? p.el.currentTime : a, c.envSmooth)) : 1;
   if(p.gain && actx) p.gain.gain.setTargetAtTime(dbToGain(p.level+(c.trim||0))*m*ea*(c.muM?0:1)*(c.type==='mic'&&c.micRelay===false?0:1), actx.currentTime, 0.015);
   if(p.ax) applyFx(p, c);
-  const aop = (p.layer && p.kind!=='text' && (c.animOn || r.outSpec)) ? visAnim(p,c,a,r) : 1;
+  p._anim = !!(c.animOn || r.outSpec || grpAnim(c)); const aop = (p.layer && p.kind!=='text' && p._anim) ? visAnim(p,c,a,r) : 1;
   if(p.kind==='text' && p.layer) textAnim(p, c, a, r); // 先に決めておく（遅れて1コマだけ全開で出るチカつき防止）
   if(p.layer) renderVisual(p, c, p.opacity*(c.opacity/100)*(r.outSpec?envelope(r,a,true):m)*aop);
   if(p.kind==='text') textAnim(p, c, a, r);
@@ -2387,7 +2391,7 @@ let preview=null, ose=null, ovlKey='', snapGuides=[];
 const ovl=document.createElementNS(svgNS,'svg'); ovl.setAttribute('class','ovl'); ovl.setAttribute('viewBox','0 0 1920 '+SH); stageView.appendChild(ovl); ovl.style.transform=stageCanvas.style.transform;
 const isVisual = (c) => c && ((c.type==='video' && !isBroken(c)) || c.type==='text' || (c.type==='camera' && !problem(c)) || (c.type==='group' && !!c.flat));
 function liveLayerOf(c){ let best=null; for(const r of running.values()) if(r.cue===c && r.player && r.player.layer) best=r.player; return best; }
-function boxPlayer(c){ const M=getMap(c), q=(edTgt==='master'&&(ose==='crop'||ose==='mask'))?RECT.map(v=>v.slice()):quadOf(M,1920,SH); return {quad:q, H:homography(RECT,q), w:1920, h:SH, mapKey:'b'+JSON.stringify(M)}; }
+function boxPlayer(c){ const M=getMap(c), q=(edTgt==='master'&&(ose==='crop'||ose==='mask'||ose==='soft'))?RECT.map(v=>v.slice()):quadOf(M,1920,SH); return {quad:q, H:homography(RECT,q), w:1920, h:SH, mapKey:'b'+JSON.stringify(M)}; }
 function editPlayer(){ const c=find(selected); if(edTgt==='master') return boxPlayer(c); if(!isVisual(c)) return null; if(edKind(c)!=='cue') return boxPlayer(c); return liveLayerOf(c) || (preview && preview.cue===c ? preview : null); }
 function pvLayer(L,c){ const o=OUTS[outIdx(c)]||OUTS[0]; if(outOpen(o.i)){ if(!o.mir||shownOut!==o.i) setShown(o.i); L._base=o.mir.pvc; boxFor(o.mir.pvc,c).appendChild(L); } else { L._base=o.canvas; boxFor(o.canvas,c).appendChild(L); } }
 function makePreview(c){
@@ -2438,6 +2442,15 @@ function ovlHTML(p,om,sc){
     h += `<polygon points="${cq.map(x=>x.join(',')).join(' ')}" fill="none" stroke="#e8c53a" stroke-width="${sw*1.4}" style="pointer-events:none"/>`;
     const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
     [['crop-l',mid(cq[0],cq[3])],['crop-r',mid(cq[1],cq[2])],['crop-t',mid(cq[0],cq[1])],['crop-b',mid(cq[3],cq[2])]].forEach(([k,pt])=>{ h+=hd(pt[0],pt[1],k,''); });
+  } else if(om==='soft'){ const M=getMap(find(selected)), S=M.soft||{l:0,r:0,t:0,b:0}, w=p.w, hh=p.h, H=p.H, A=pt=>applyH(H,pt), PG=a=>a.map(A).map(x=>x.join(',')).join(' ');
+    // 辺から内側へ、ぼける幅を帯で見せる。帯の内側の線（つまみ）を引っぱって幅を決める
+    const l=S.l||0, r=w-(S.r||0), t=S.t||0, b=hh-(S.b||0);
+    h += `<polygon points="${pts}" fill="none" stroke="#e8c53a" stroke-opacity=".5" stroke-width="${sw}" style="pointer-events:none"/>`;
+    const band=(a,on)=>on?`<polygon points="${PG(a)}" fill="rgba(232,197,58,.16)" style="pointer-events:none"/>`:'';
+    h += band([[0,0],[l,0],[l,hh],[0,hh]],l>0)+band([[r,0],[w,0],[w,hh],[r,hh]],r<w)+band([[0,0],[w,0],[w,t],[0,t]],t>0)+band([[0,b],[w,b],[w,hh],[0,hh]],b<hh);
+    const ln=(a,k)=>{ const [p1,p2]=a.map(A); return `<line x1="${p1[0]}" y1="${p1[1]}" x2="${p2[0]}" y2="${p2[1]}" stroke="#e8c53a" stroke-width="${sw*1.3}" stroke-dasharray="${6/sc} ${4/sc}" style="pointer-events:none"/><line data-h="${k}" x1="${p1[0]}" y1="${p1[1]}" x2="${p2[0]}" y2="${p2[1]}" stroke="rgba(0,0,0,0.001)" stroke-width="${sw*12}" style="cursor:${k==='soft-l'||k==='soft-r'?'ew-resize':'ns-resize'}"/>`; };
+    h += ln([[l,0],[l,hh]],'soft-l')+ln([[r,0],[r,hh]],'soft-r')+ln([[0,t],[w,t]],'soft-t')+ln([[0,b],[w,b]],'soft-b');
+    [['soft-l',[l,hh/2]],['soft-r',[r,hh/2]],['soft-t',[w/2,t]],['soft-b',[w/2,b]]].forEach(([k,pt])=>{ const q2=A(pt); h+=hd(q2[0],q2[1],k,''); });
   } else if(om==='mesh'){ const M=getMap(find(selected)), m=M.mesh, P=meshPts(M,p.w,p.h).map(pt=>applyH(p.H,pt));
     const PL=meshPts(M,p.w,p.h), SEG=12, pt=(u,v)=>applyH(p.H, meshEval(PL,m.cols,m.rows,u,v)).map(x=>x.toFixed(1)).join(',');
     let lines=''; for(let j=0;j<=m.rows;j++){ const a=[]; for(let k=0;k<=m.cols*SEG;k++) a.push(pt(k/SEG,j)); lines+=`<polyline points="${a.join(' ')}"/>`; }
@@ -2455,7 +2468,18 @@ function ovlHTML(p,om,sc){
 }
 let ovlOutOn=false; try{ ovlOutOn=localStorage.getItem('alien.ovlOut')==='1'; }catch(_){}
 const ovlOut=document.createElementNS(svgNS,'svg'); ovlOut.setAttribute('class','ovl'); ovlOut.setAttribute('viewBox','0 0 1920 '+SH); ovlOut.style.pointerEvents='none'; let ovlOutKey='', lastOvlCue=null;
+// 補助線（2・3・4分割の格子）。プレビューにだけ出す。マグネットもこの線に吸い付く
+let guideN=0; try{ guideN=+localStorage.getItem('al.guide')||0; }catch(_){}
+const gdl=document.createElementNS(svgNS,'svg'); gdl.setAttribute('class','gdl'); let gdlKey='';
+function drawGuides(){ const o=OUTS[shownOut]; const tv=o&&((outOpen(o.i)&&o.mir&&o.mir.view.isConnected)?o.mir:o); const on=guideN>1 && mode==='edit' && tv;
+  if(!on){ if(gdl.parentNode){ gdl.remove(); gdlKey=''; } return; }
+  if(gdl.parentNode!==tv.view){ tv.view.insertBefore(gdl, tv.view.querySelector('.ovl')||null); gdlKey=''; }
+  const tr=tv.canvas.style.transform, k=guideN+'|'+SH+'|'+tr+'|'+tv.scale; if(k===gdlKey) return; gdlKey=k; gdl.style.transform=tr; gdl.setAttribute('viewBox','0 0 1920 '+SH);
+  const sw=1/(tv.scale||1); let h=''; for(let i=1;i<guideN;i++){ const x=1920*i/guideN, y=SH*i/guideN; h+=`<line x1="${x}" y1="0" x2="${x}" y2="${SH}"/><line x1="0" y1="${y}" x2="1920" y2="${y}"/>`; }
+  gdl.innerHTML=`<g stroke="#4fc3ff" stroke-opacity=".75" stroke-width="${sw}" stroke-dasharray="${5*sw} ${4*sw}">${h}</g>`; }
+function setGuideBtn(){ const b=$('btnGuide'); if(!b) return; b.classList.toggle('on', guideN>1); const n=$('gdNum'); if(n) n.textContent=guideN>1?String(guideN):''; }
 function drawOverlay(){
+  drawGuides();
   const sc=find(selected), om=ovlMode(), o=edTgt==='master'?OUTS[shownOut]:OUTS[outIdx(sc)];
   if(o && sc && edTgt!=='master' && lastOvlCue!==sc.id){ lastOvlCue=sc.id; if(shownOut!==o.i) setShown(o.i); }
   if(o){ const tv=(outOpen(o.i)&&o.mir&&o.mir.view.isConnected)?o.mir:o; if(ovl.parentNode!==tv.view){ tv.view.appendChild(ovl); fitOut(tv); ovlKey=''; } }
@@ -2483,13 +2507,15 @@ ovl.addEventListener('pointerdown', e=>{
   const M=getMap(c); if(h.startsWith('mesh-')) meshPts(M,P.w,P.h); const M0=cloneMap(M), p0=toCanvas(e), Hi=invH(P.H), center=[960+M0.x,SH/2-M0.y], W=P.w, HH=P.h;
   const r1=v=>Math.round(v*10)/10;
   const mv=ev=>{ const p=toCanvas(ev), dx=p[0]-p0[0], dy=p[1]-p0[1];
-    snapGuides=[]; const snapOn=!ev.altKey, th=10/stageScale;
-    const snapPt=(pt)=>{ let [x,y]=pt, gx=null, gy=null; for(const t of [0,960,1920]) if(Math.abs(x-t)<th){ x=t; gx=t; break; } for(const t of [0,SH/2,SH]) if(Math.abs(y-t)<th){ y=t; gy=t; break; } if(gx!=null) snapGuides.push({x:gx}); if(gy!=null) snapGuides.push({y:gy}); return [x,y]; };
+    snapGuides=[]; const snapOn=!(ev.altKey||ev.metaKey), th=5/stageScale;   // マグネットは画面上 5px 以内だけ（⌥ か ⌘ を押している間は吸い付かない）
+    const GN=guideN>1?guideN:2, gx=[], gy=[]; for(let i=0;i<=GN;i++){ gx.push(1920*i/GN); gy.push(SH*i/GN); } const gcx=[], gcy=[]; for(let i=0;i<GN;i++){ gcx.push(1920*(i+.5)/GN); gcy.push(SH*(i+.5)/GN); }
+    const near=(pairs)=>{ let best=null; for(const [v,t] of pairs){ const d=Math.abs(v-t); if(d<th && (!best||d<best.d)) best={d,v,t}; } return best; };
+    const snapPt=(pt)=>{ let [x,y]=pt; const bx=near(gx.map(t=>[x,t])), by=near(gy.map(t=>[y,t])); if(bx){ x=bx.t; snapGuides.push({x:bx.t}); } if(by){ y=by.t; snapGuides.push({y:by.t}); } return [x,y]; };
     if(h==='move'){ M.x=r1(M0.x+dx); M.y=r1(M0.y-dy); if(ev.shiftKey){ if(Math.abs(dx)>=Math.abs(dy)) M.y=M0.y; else M.x=M0.x; }
       if(snapOn){ const q=quadOf(M,W,HH), xs=q.map(v=>v[0]), ys=q.map(v=>v[1]); const cx=960+M.x, cy=SH/2-M.y;
-        const tryX=[[cx,960],[Math.min(...xs),0],[Math.max(...xs),1920],[Math.min(...xs),960],[Math.max(...xs),960]], tryY=[[cy,SH/2],[Math.min(...ys),0],[Math.max(...ys),SH],[Math.min(...ys),SH/2],[Math.max(...ys),SH/2]];
-        for(const [v,t] of tryX) if(Math.abs(v-t)<th){ M.x=r1(M.x+(t-v)); snapGuides.push({x:t}); break; }
-        for(const [v,t] of tryY) if(Math.abs(v-t)<th){ M.y=r1(M.y-(t-v)); snapGuides.push({y:t}); break; } } }
+        const x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys);
+        const tryX=[[cx,960],...gcx.map(t=>[cx,t]),...gx.map(t=>[x0,t]),...gx.map(t=>[x1,t])], tryY=[[cy,SH/2],...gcy.map(t=>[cy,t]),...gy.map(t=>[y0,t]),...gy.map(t=>[y1,t])];
+        const bx=near(tryX), by=near(tryY); if(bx){ M.x=r1(M.x+(bx.t-bx.v)); snapGuides.push({x:bx.t}); } if(by){ M.y=r1(M.y-(by.t-by.v)); snapGuides.push({y:by.t}); } } }
     else if((h==='scale'||h==='sx'||h==='sy') && ev.shiftKey && ev.altKey){ // Shift＋Option：比率はそのまま、触っていない側の辺（角）を動かさずに大きさを変える
       const a=-M0.rot*Math.PI/180, ax=[Math.cos(a),Math.sin(a)], ay=[-Math.sin(a),Math.cos(a)], pj=(q,v)=>(q[0]-center[0])*v[0]+(q[1]-center[1])*v[1];
       const q=quadOf({...M0, dist:[[0,0],[0,0],[0,0],[0,0]]},W,HH), mid=(i,j)=>[(q[i][0]+q[j][0])/2,(q[i][1]+q[j][1])/2];
@@ -2502,7 +2528,7 @@ ovl.addEventListener('pointerdown', e=>{
     else if(h==='scale' && !ev.shiftKey){ const a=-M0.rot*Math.PI/180, ax=[Math.cos(a),Math.sin(a)], ay=[-Math.sin(a),Math.cos(a)], pj=(q,v)=>(q[0]-center[0])*v[0]+(q[1]-center[1])*v[1];
       const x0=pj(p0,ax), y0=pj(p0,ay), x1=pj(p,ax), y1=pj(p,ay); if(Math.abs(x0)>1) M.sx=r1(clamp((M0.sx??100)*x1/x0,1,2000)); if(Math.abs(y0)>1) M.sy=r1(clamp((M0.sy??100)*y1/y0,1,2000)); }
     else if(h==='scale'){ const d0=Math.hypot(p0[0]-center[0],p0[1]-center[1])||1, d=Math.hypot(p[0]-center[0],p[1]-center[1]); M.scale=r1(clamp(M0.scale*d/d0,1,2000));
-      if(snapOn){ const kx=(M.sx??100)/100, ky=(M.sy??100)/100; for(const t of [100, 1920/(W*kx)*100, SH/(HH*ky)*100]) if(Math.abs(M.scale-t)<M.scale*0.025){ M.scale=r1(t); snapGuides.push({x:960},{y:SH/2}); break; } } }
+      if(snapOn){ const kx=(M.sx??100)/100, ky=(M.sy??100)/100; for(const t of [100, 1920/(W*kx)*100, SH/(HH*ky)*100, ...(guideN>1?[1920/guideN/(W*kx)*100, SH/guideN/(HH*ky)*100]:[])]) if(Math.abs(M.scale-t)<M.scale*0.01){ M.scale=r1(t); snapGuides.push({x:960},{y:SH/2}); break; } } }
     else if(h==='sx'||h==='sy'){ const a=-M0.rot*Math.PI/180, ax = h==='sx' ? [Math.cos(a),Math.sin(a)] : [-Math.sin(a),Math.cos(a)];
       const d0=(p0[0]-center[0])*ax[0]+(p0[1]-center[1])*ax[1], d=(p[0]-center[0])*ax[0]+(p[1]-center[1])*ax[1]; if(Math.abs(d0)>1){ if(ev.shiftKey) M.scale=r1(clamp(M0.scale*d/d0,1,2000)); else M[h]=r1(clamp(M0[h]*d/d0,1,2000)); } }
     else if(h.startsWith('mesh-')){ const i=+h.slice(5), m=M.mesh, ii=i%(m.cols+1), jj=Math.floor(i/(m.cols+1)), lc=applyH(Hi,p); M.mesh.pts[i]=[r1(lc[0]-ii/m.cols*W), r1(lc[1]-jj/m.rows*HH)]; }
@@ -2512,6 +2538,9 @@ ovl.addEventListener('pointerdown', e=>{
       if(h==='crop-l') M.crop[0]=r1(clamp(lc[0],0,W-M.crop[2]-4)); if(h==='crop-r') M.crop[2]=r1(clamp(W-lc[0],0,W-M.crop[0]-4));
       if(h==='crop-t') M.crop[1]=r1(clamp(lc[1],0,HH-M.crop[3]-4)); if(h==='crop-b') M.crop[3]=r1(clamp(HH-lc[1],0,HH-M.crop[1]-4));
       if(ev.shiftKey){ if(h==='crop-l') M.crop[2]=M.crop[0]; if(h==='crop-r') M.crop[0]=M.crop[2]; if(h==='crop-t') M.crop[3]=M.crop[1]; if(h==='crop-b') M.crop[1]=M.crop[3]; } }
+    else if(h.startsWith('soft-')){ const lc=applyH(Hi,p), S=M.soft||(M.soft={l:0,r:0,t:0,b:0,gamma:2.2}), k=h.slice(5), mx=(k==='l'||k==='r')?W/2:HH/2;
+      let v = k==='l'?lc[0] : k==='r'?W-lc[0] : k==='t'?lc[1] : HH-lc[1]; v=Math.round(clamp(v,0,mx)); if(v<4/stageScale) v=0; S[k]=v;
+      if(ev.shiftKey){ if(k==='l'||k==='r') S.l=S.r=v; else S.t=S.b=v; } }
     else if(h.startsWith('dist-')){ const i=+h.slice(5); M.dist[i]=[r1(M0.dist[i][0]+dx), r1(M0.dist[i][1]-dy)]; if(ev.shiftKey){ if(Math.abs(dx)>=Math.abs(dy)) M.dist[i][1]=M0.dist[i][1]; else M.dist[i][0]=M0.dist[i][0]; }
       if(snapOn){ const base=quadOf({...M, dist:[[0,0],[0,0],[0,0],[0,0]]},W,HH)[i], cur=[base[0]+M.dist[i][0], base[1]-M.dist[i][1]], sp=snapPt(cur); M.dist[i]=[r1(sp[0]-base[0]), r1(base[1]-sp[1])]; } }
   };
@@ -2796,7 +2825,7 @@ function tabsFor(c){
     case 'light': return [...base,'Levels','Curves'];
     case 'fade': { const t=tgt(c), ty=t&&t.type; const au=(ty==='audio'||ty==='mic'), vi=(ty==='image'||ty==='text'||ty==='camera'||ty==='video'); return [...base, ...(au||ty==='video'||!ty||(!au&&!vi)?['Audio Levels']:[]), ...(vi||!ty||(!au&&!vi)?['Geometry','Effects']:[]), 'Fade Curve']; }
     case 'network': case 'midi': case 'midifile': case 'timecode': return ['Settings','Basics','Triggers'];
-    case 'group': return [...base,...(hasLive(c)?[]:['Timeline']),'Time & Loops','Audio Levels','Effects'];
+    case 'group': return [...base,...(hasLive(c)?[]:['Timeline']),'Time & Loops','Audio Levels','Effects','Animation'];
     case 'script': return [...base,'Script'];
     case 'stop': return [...base,'Animation'];
     default: return base;
@@ -4238,7 +4267,7 @@ try{ const _ihs=()=>{ const h=Math.round(ibody.clientHeight); if(h>0) ibody.styl
 function onIb(type,fn,opt){ ibody.addEventListener(type,fn,opt); IBH.push([type,fn,opt]); }
 const animAct=e=>{ const k=e.target.dataset&&(e.target.dataset.k||e.target.dataset.live); if(!k||!/^(anim(In|Out)(Dur|Dir)?|animEase)$/.test(k)) return; const c=find(ibody.dataset.cue);
   // 「なし」のときは 0 秒、何か選んだら 1 秒から
-  if(c && e.type==='change' && (k==='animIn'||k==='animOut')){ const prev=(c.type==='text'||c.type==='stop'||c.animOn)?c[k]:'none', dk=k+'Dur'; setTimeout(()=>{ const v=c[k]; if(v==='none') c[dk]=0; else if(prev==='none'||!(+c[dk]>0)) c[dk]=1; if(c.type==='stop') c.duration=(c.animOut&&c.animOut!=='none')?(+c.animOutDur||0):0; save(); renderInspector(); render(); },0); } if(c&&c.type==='stop'){ setTimeout(()=>{ c.duration = (c.animOut&&c.animOut!=='none') ? (+c.animOutDur||0) : 0; save(); render(); },0); return; } if(c&&c.type!=='text'&&!c.animOn){ c.animOn=true; c.animIn='none'; c.animOut='none'; } };
+  if(c && e.type==='change' && (k==='animIn'||k==='animOut')){ const prev=(c.type==='text'||c.type==='stop'||c.animOn)?c[k]:'none', dk=k+'Dur'; setTimeout(()=>{ const v=c[k]; if(v==='none') c[dk]=0; else if(prev==='none'||!(+c[dk]>0)) c[dk]=1; if(c.type==='stop') c.duration=(c.animOut&&c.animOut!=='none')?(+c.animOutDur||0):0; save(); renderInspector(); render(); },0); } if(c&&c.type==='stop'){ setTimeout(()=>{ c.duration = (c.animOut&&c.animOut!=='none') ? (+c.animOutDur||0) : 0; save(); render(); },0); return; } if(c&&c.type!=='text'&&!c.animOn){ c.animOn=true; c.animIn='none'; c.animOut='none'; } if(c&&c.type==='text') c.animOn=true; };
 onIb('input',animAct); onIb('change',animAct);
 onIb('change', e=>{ if(e.target.matches('select,input[type=checkbox],input[type=radio],input[type=color]')) commitField(e.target); });
 onIb('input', e=>{ if(e.target.matches&&e.target.matches('[data-k=name]')) e.target._typed=true; });
@@ -4538,6 +4567,8 @@ $('stagewin').addEventListener('pointerdown', e=>{
 }, true);
 function syncTestBtns(){ $('btnTestPat').classList.toggle('on', !!testPat[shownOut]); $('btnTestMat').hidden=!testPat[shownOut]; $('btnTestMat').classList.toggle('on', !!testPatMat[shownOut]); }
 $('btnTestMat').addEventListener('click', e=>{ e.stopPropagation(); e.currentTarget.blur(); testPatMat[shownOut]=!testPatMat[shownOut]; syncTestBtns(); });
+$('btnGuide').addEventListener('click', e=>{ e.stopPropagation(); e.currentTarget.blur(); guideN = guideN>=4 ? 0 : guideN<2 ? 2 : guideN+1; try{ localStorage.setItem('al.guide', String(guideN)); }catch(_){} setGuideBtn(); gdlKey=''; drawGuides(); });
+setGuideBtn();
 $('btnTestPat').addEventListener('click', e=>{ e.stopPropagation(); e.currentTarget.blur(); testPat[shownOut]=!testPat[shownOut]; syncTestBtns(); log(testPat[shownOut]?`テストパターン: ${outName(shownOut)}`:'テストパターンを消しました'); });
 $('btnMaster').addEventListener('click', e=>{ e.stopPropagation(); e.currentTarget.blur(); if(mode!=='edit') return; edTgt = edTgt==='master' ? 'cue' : 'master'; if(ose==='mesh') ose=null; ovlKey='x'; $('oseBar')._k=''; updOseBar(); renderInspector(); });
 $('btnFull').addEventListener('click', e=>{ e.currentTarget.blur(); try{ const o=OUTS[shownOut], v=(outOpen(shownOut)&&o.mir)?o.mir.view:o.view, p=v.requestFullscreen();  /* 別ウィンドウで出している出力は、プレビューに映っている側を全画面にする */ if(p&&p.then) p.then(()=>{ try{ navigator.keyboard.lock(['Escape']); }catch(_){} }); if(p&&p.catch) p.catch(()=>toast('✕')); }catch(_){ toast('✕'); } });
