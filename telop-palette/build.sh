@@ -23,4 +23,4 @@ cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 echo "1.$BUILD" > "$APP/Contents/Resources/version"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 rm -rf build
-echo "作成: $APP（版 1.${BUILD}）"
+echo "作成: ${APP}（版 1.${BUILD}）"
