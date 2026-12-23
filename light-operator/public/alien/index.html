@@ -775,8 +775,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.88';
-const BUILT_AT = 1798010327000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.89';
+const BUILT_AT = 1798011326000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1669,7 +1669,7 @@ function fishFx(c, p){ const f=(c?effVfx(c):[]).find(f=>f.on&&f.type==='fisheye'
 function fishNow(c, p){ if(p && p.fishOv!=null) return p.fishOv; const f=(c?effVfx(c):[]).find(f=>f.on&&f.type==='fisheye'); return f?(+f.p.strength||0)/100:0; }
 // 陽炎：ゆらゆら上へ流れる歪み（GPU で描く）
 // アウトライン：枠（映像のふち）か、形に沿う（透明な部分のある素材の輪郭）
-function olFx(c){ const f=(c?effVfx(c):[]).find(f=>f.on&&f.type==='outline'); return f && (+f.p.width>0) ? f.p : null; }
+function olFx(c){ const f=(c&&c.type!=='group'?(c.vfx||[]):[]).find(f=>f.on&&f.type==='outline'); return f && (+f.p.width>0) ? f.p : null; }
 function heatFx(c){ const f=(c?effVfx(c):[]).find(f=>f.on&&f.type==='heat'); return f && (+f.p.amount>0) ? f.p : null; }
 function hslFx(c){ return (c?effVfx(c):[]).find(f=>f.on&&f.type==='hsl'&&HSL_BANDS.some(([k])=>(+f.p[k+'H']||0)||(+f.p[k+'S']||0)||(+f.p[k+'L']||0))) || null; }
 function makeGL(p){
@@ -2164,15 +2164,17 @@ function grpAnim(c){ for(const g of ancGroups(c)) if(g.animOn && g.animIn && g.a
 function inSrc(c){ return c; }
 // グループのアニメーションは、中身をまとめた1枚（gwrap）にかける。中身それぞれには効かせない
 const GW=new Map();
-function grpAnimRun(g){ if(!g||g.type!=='group') return null; let r=null; for(const x of running.values()) if(x.cue===g){ r=x; break; } if(!r) return null; const inA=g.animOn&&g.animIn&&g.animIn!=='none'&&+g.animInDur>0; return (inA||r.outSpec)?r:null; }
+function grpOl(g){ const f=(g.vfx||[]).find(f=>f.on&&f.type==='outline'&&+f.p.width>0); if(!f) return ''; const w=+f.p.width, c=f.p.color||'#ffffff', d=[[1,0],[-1,0],[0,1],[0,-1]]; return d.map(([x,y])=>`drop-shadow(${x*w}px ${y*w}px 0 ${c})`).join(' '); }  // グループのアウトラインは、まとめた1枚の外側に1本
+function grpAnimRun(g){ if(!g||g.type!=='group') return null; let r=null; for(const x of running.values()) if(x.cue===g){ r=x; break; } if(!r) return null; const inA=g.animOn&&g.animIn&&g.animIn!=='none'&&+g.animInDur>0; return (inA||r.outSpec||grpOl(g))?r:null; }
 function grpWrapFor(bx, c){ const gs=ancGroups(c).filter(g=>grpAnimRun(g)).reverse(); let parent=bx;
   for(const g of gs){ let w=null; for(const e of parent.children) if(e._gid===g.id){ w=e; break; } if(!w){ w=document.createElement('div'); w.className='gwrap'; w._gid=g.id; parent.appendChild(w); let S=GW.get(g.id); if(!S) GW.set(g.id,S=new Set()); S.add(w); grpWrapAnim(grpAnimRun(g), now()); } parent=w; } return parent; }
 function grpWrapAnim(r, t){ const g=r.cue, S=GW.get(g.id); if(!S||!S.size) return;
   // 中のカメラの最初のコマがそろうまで、アニメーションを始めない
   for(const x of running.values()) if(x.player && x.player.kind==='camera' && x.player.layer && !x.camSync && isDesc(g,x.cue)){ r.animT0=now(); break; }
   const ag=t-(r.animT0??r.actStart), inA=g.animOn&&g.animIn&&g.animIn!=='none'&&+g.animInDur>0, act=!!r.outSpec || (inA && ag<+g.animInDur), z=act?textAnimParts(g, ag, r):{op:1};
-  for(const w of S){ if(!w.isConnected){ S.delete(w); continue; } animFx(w,z,''); const o=act?String(clamp(z.op??1,0,1)):''; if(w.style.opacity!==o) w.style.opacity=o;
-    let mx=0; for(const ch of w.children){ const v=+ch.style.zIndex||0; if(v>mx) mx=v; } const zi=act?String(mx):''; if(w.style.zIndex!==zi) w.style.zIndex=zi; } }
+  const ol=grpOl(g), z2=ol?{...z, fl:[z.fl,ol].filter(Boolean).join(' ')}:z;
+  for(const w of S){ if(!w.isConnected){ S.delete(w); continue; } animFx(w,z2,''); const o=act?String(clamp(z.op??1,0,1)):''; if(w.style.opacity!==o) w.style.opacity=o;
+    let mx=0; for(const ch of w.children){ const v=+ch.style.zIndex||0; if(v>mx) mx=v; } const zi=(act||ol)?String(mx):''; if(w.style.zIndex!==zi) w.style.zIndex=zi; } }
 const rrow=(label,k,v,min,max,step,u='')=>`<div class="trow"><label>${label}</label><input type="range" min="${min}" max="${max}" step="${step}" data-live="${k}" value="${v}"><input class="in num" data-k="${k}" value="${v}" spellcheck="false"><span class="u">${u}</span></div>`;
 function animRows(c,rr,forText,mode){ mode=mode||'in';
   const opts=(cur,skipType)=>Object.entries(ANIM).filter(([k])=>k!=='type'||(c.type==='text'&&!skipType)).map(([k,l])=>`<option value="${k}"${cur===k?' selected':''}>${l}</option>`).join('');
@@ -3535,7 +3537,7 @@ $('rows').addEventListener('contextmenu', e=>{ const row0=e.target.closest('.row
   m.innerHTML=(ids.length===1?camSwitchItems(find(ids[0])):'')+`<div data-grp="1">グループ</div><div data-dup="1">複製</div>`+(selCues().some(x=>x.type==='group')?'<div data-ungrp="1">グループ解除</div>':'')+(clip?'<div data-pst="1">ペースト</div>':'')+(ids.length===1?'<div data-acp="1">属性をコピー</div>':'')+(attrClip?'<div data-aps="pos">位置を揃える</div><div data-aps="fx">エフェクトを揃える</div><div data-aps="anim">アニメを揃える</div><div data-aps="all">全部揃える</div>':'')+others.map(l=>`<div data-mv="${l.id}">→ ${esc(l.name)} に移動</div>`).join('')+(others.length?'<div class="hd">　</div>':'')+others.map(l=>`<div data-cp="${l.id}">→ ${esc(l.name)} にコピー</div>`).join('');
   m.style.left=Math.min(e.clientX,innerWidth-230)+'px'; m.style.top=Math.min(e.clientY,innerHeight-40-others.length*60)+'px'; document.body.appendChild(m);
   if(ids.length===1) camMenuWire(m, find(ids[0]));
-  m.addEventListener('click', ev=>{ if(ev.target.closest('[data-camsw]')) return; if(ev.target.closest('[data-dup]')){ m.remove(); insertCopy(JSON.stringify(selCues()), true); return; } if(ev.target.closest('[data-grp]')){ m.remove(); groupSelection(); return; } if(ev.target.closest('[data-ungrp]')){ m.remove(); ungroupSelection(); return; } if(ev.target.closest('[data-pst]')){ m.remove(); insertCopy(clip); return; } if(ev.target.closest('[data-acp]')){ m.remove(); copyAttrs(find(ids[0])); return; } { const ap=ev.target.closest('[data-aps]'); if(ap){ m.remove(); pasteAttrs(ap.dataset.aps); return; } } const a=ev.target.closest('[data-mv],[data-cp]'); if(!a) return; m.remove(); const L=lists.find(l=>l.id===(a.dataset.mv||a.dataset.cp)); sendToList(ids, L, !!a.dataset.cp); });
+  m.addEventListener('click', ev=>{ if(ev.target.closest('[data-camsw]')) return; if(ev.target.closest('[data-dup]')){ m.remove(); insertCopy(JSON.stringify(selCues()), true); return; } if(ev.target.closest('[data-grp]')){ m.remove(); groupSelection(); return; } if(ev.target.closest('[data-ungrp]')){ m.remove(); ungroupSelection(); return; } if(ev.target.closest('[data-pst]')){ m.remove(); insertCopy(clip, true); return; } if(ev.target.closest('[data-acp]')){ m.remove(); copyAttrs(find(ids[0])); return; } { const ap=ev.target.closest('[data-aps]'); if(ap){ m.remove(); pasteAttrs(ap.dataset.aps); return; } } const a=ev.target.closest('[data-mv],[data-cp]'); if(!a) return; m.remove(); const L=lists.find(l=>l.id===(a.dataset.mv||a.dataset.cp)); sendToList(ids, L, !!a.dataset.cp); });
   setTimeout(()=>addEventListener('mousedown', function off(ev){ if(!m.contains(ev.target)){ m.remove(); removeEventListener('mousedown', off); } }),0); });
 $('tabAdd').addEventListener('click', e=>{ e.currentTarget.blur(); const old=document.querySelector('.addmenu'); if(old){ old.remove(); return; }
   const r=e.currentTarget.getBoundingClientRect(), m=document.createElement('div'); m.className='addmenu'; m.style.left=r.left+'px'; m.style.top=(r.bottom+4)+'px';
@@ -4728,7 +4730,7 @@ document.addEventListener('keydown', e=>{
   if(mod && e.altKey && e.code==='KeyC' && selected){ e.preventDefault(); copyAttrs(find(selected)); return; }
   if(mod && e.shiftKey && e.code==='KeyV' && attrClip && mode==='edit'){ e.preventDefault(); pasteAttrs('all'); return; }
   if(mod && e.code==='KeyC' && selected){ e.preventDefault(); clip=JSON.stringify(selCues()); toast(`⧉${selCues().length>1?' '+selCues().length:''}`); return; }
-  if(mod && e.code==='KeyV' && clip && mode==='edit'){ e.preventDefault(); insertCopy(clip); return; }
+  if(mod && e.code==='KeyV' && clip && mode==='edit'){ e.preventDefault(); insertCopy(clip, true); return; }
   if(mod && e.code==='KeyG' && mode==='edit' && !isCart()){ e.preventDefault(); groupSelection(); return; }
   if(mod && e.code==='KeyA' && mode==='edit' && !isCart()){ e.preventDefault(); multi=new Set(visible().map(x=>x.c.id)); renderList(); renderInspector(); return; }
   if(mod && e.code==='KeyD' && selected && mode==='edit'){ e.preventDefault(); insertCopy(JSON.stringify(selCues()), true); return; }
@@ -4878,14 +4880,13 @@ const camQR=()=>netOff() ? camURL() : camGoURL();
 // 部品（Mac の認証）を直接ダウンロードする QR：iPhone のカメラで読むと Safari で開いて、そのまま入れる画面になる
 const caURL=()=>{ const u=camURL(); return u&&/^http:/.test(u) ? u.replace(/\/alien\/cam.*$/,'/alien/cam/AlienLab.mobileconfig') : ''; };  // ネットがないときは Mac の http の入口：部品（認証）が入っていなければ入れる画面、入っていればそのままカメラへ
 let netOffWas=null; setInterval(()=>{ try{ const v=netOff(); if(v!==netOffWas){ netOffWas=v; if(!$('mRemote').classList.contains('hide')) renderRemote(); } }catch(e){} }, 3000);
-// カメラの入口は Mac の名前（〇〇.local）で出す：Mac の番号が変わっても（Wi-Fi のつなぎ直し・別のルーター）、ホーム画面のアイコンがそのまま使える
-const camURL=()=>{ const c=SRV&&SRV.cam; if(!c) return ''; if(c.url && /\.local:/i.test(c.url)) return c.url; return (c.lan&&c.lan.find(u=>/\/\/(10|192\.168|172)\./.test(u)))||c.url; };
+const camURL=()=>{ const c=SRV&&SRV.cam; if(!c) return ''; return (c.lan&&c.lan.find(u=>/\/\/(10|192\.168|172)\./.test(u)))||c.url; };
 // スマホが一番つながりやすい番号を先頭に：iPhone のテザリング（172.20.10.x）→ ふつうの Wi-Fi → Mac のインターネット共有（192.168.2.x）→ 自動の番号（169.254.x）
 function ipRank(u){ if(/\/\/\[/.test(u)) return 6; /* IPv6 */ const ip=(u.match(/\/\/([\d.]+)/)||[])[1]||''; if(/^169\.254\./.test(ip)||/^192\.0\.0\./.test(ip)) return 9; /* 192.0.0.x はテザリングが IPv6 だけのときの見かけの番号で、スマホから届かない */ if(/^192\.168\.2\./.test(ip)) return SRV&&SRV.offline?0:7; if(/^172\.20\.10\./.test(ip)) return 1; if(/^192\.168\./.test(ip)) return 2; if(/^10\./.test(ip)) return 3; return 5; }
 function remoteURLs(){ if(!SRV) return []; const u=[]; const lan=(SRV.lan||[]).filter(b=>ipRank(b)<9).sort((a,b)=>ipRank(a)-ipRank(b));
   // ふつうに届く IPv4 が無いとき（IPv6 だけのテザリングなど）は、Mac の名前（〇〇.local）を一番に
   // ふつうに届く IPv4 が無いとき（IPv6 だけのテザリング）は IPv6 の番号を一番に（テザリングを出している iPhone 自身は Mac の名前を引けないため）、次に Mac の名前
-  const good4=lan.some(b=>ipRank(b)<6); lan.forEach(b=>u.push(b+'/alien')); if(SRV.url) u.splice(good4?(/\.local[:/]/i.test(SRV.url)?0:u.length):lan.filter(b=>ipRank(b)<9).length, 0, SRV.url);  /* ふつうの Wi-Fi では Mac の名前を一番に（番号が変わってもホーム画面のアイコンがそのまま使える） */ if(SRV.tunnel) u.push(SRV.tunnel.replace(/\/$/,'')+'/alien'+(SRV.key?'?key='+encodeURIComponent(SRV.key):'')); return u; }
+  const good4=lan.some(b=>ipRank(b)<6); lan.forEach(b=>u.push(b+'/alien')); if(SRV.url) u.splice(good4?u.length:lan.filter(b=>ipRank(b)<9).length, 0, SRV.url); if(SRV.tunnel) u.push(SRV.tunnel.replace(/\/$/,'')+'/alien'+(SRV.key?'?key='+encodeURIComponent(SRV.key):'')); return u; }
 function rmList(){
   const out={v:VERSION, mac:MAC_ID, urls:remoteURLs(), lists:lists.map(l=>({id:l.id, name:l.name, type:l.type, cols:l.cols||0, rows:l.rows||0})), go:goListId, icons:{}, rows:[], cells:{}, vid:false};
   const used=new Set();
