@@ -775,8 +775,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.91';
-const BUILT_AT = 1798020425000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.92';
+const BUILT_AT = 1798021239000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -957,14 +957,14 @@ function mroot(base){ if(!base._mr){ const mk=()=>{ const d=document.createEleme
 function freeRoot(base){ mroot(base); if(!base._fr||!base._fr.isConnected){ const d=document.createElement('div'); d.className='mapbox'; d.dataset.surf='-free'; base.appendChild(d); base._fr=d; } return base._fr; }
 function boxFor(base,c){ const free=!!(c&&c.noMaster), r=free?freeRoot(base):mroot(base); const s=surfOf(c); if(!s) return r; const key=(free?'free:':'')+c.surface; let d=base._sf[key]; if(!d||!d.isConnected){ d=document.createElement('div'); d.className='mapbox'; d.dataset.surf=c.surface; r.appendChild(d); base._sf[key]=d; } return d; }
 function maskSvg(masks, inv, W=1920, H0){ const HH=H0||SH; const ps=(masks||[]).filter(m=>m&&m.length>=3); if(!ps.length) return 'none';
-  const d=ps.map(m=>'M'+m.map(v=>v[0].toFixed(1)+' '+v[1].toFixed(1)).join('L')+'Z').join(' ');
-  // 反転：描いた形のところだけ消す（平台・スピーカーなどを抜く）
-  const body = inv ? `<defs><mask id='k' maskUnits='userSpaceOnUse' x='0' y='0' width='${W}' height='${HH}'><rect width='${W}' height='${HH}' fill='white'/><path fill='black' d='${d}'/></mask></defs><rect width='${W}' height='${HH}' fill='white' mask='url(%23k)'/>` : `<path fill='white' d='${d}'/>`;
-  return `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${HH}' viewBox='0 0 ${W} ${HH}'>${body}</svg>`).replace(/%2523k/g,'%23k')}")`; }
+  const P=m=>'M'+m.map(v=>v[0].toFixed(1)+' '+v[1].toFixed(1)).join('L')+'Z', U=body=>`url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${HH}' viewBox='0 0 ${W} ${HH}'>${body}</svg>`)}")`;
+  if(!inv) return U(`<path fill='white' d='${ps.map(P).join(' ')}'/>`);
+  // 反転：描いた形のところだけ消す（平台・スピーカーなどを抜く）。形ごとに「全面から形をくり抜いた1枚」を作って重ねる（Mac の GPU でも確実に効くよう、SVG の mask は使わない）
+  return ps.map(m=>U(`<path fill='white' fill-rule='evenodd' d='M0 0H${W}V${HH}H0Z ${P(m)}'/>`)).join(', '); }
 function masterActive(base){ const o=OUTS[base._oi]; return edTgt==='master' || !!(o && base===o.canvas && outOpen(o.i)); }
 function setMaster(base,i){ const act=masterActive(base), M=act?masterMap(i):defMap(), k=JSON.stringify(M)+act+SH; if(base._mk===k) return; base._mk=k;
   base._ms.style.clipPath=clipOf(M); const sm=maskOf(M,1920,SH); base._ms.style.webkitMaskImage=sm; base._ms.style.maskImage=sm; base._ms.style.webkitMaskComposite=sm==='none'?'':'source-in'; base._ms.style.maskComposite=sm==='none'?'':'intersect';  /* 横と縦のぼかしを重ねる（足し算だと効かなかった） */
-  const pm=maskSvg(M.masks, M.maskInv); base._mp.style.webkitMaskImage=pm; base._mp.style.maskImage=pm; base._mp.style.webkitMaskSize=base._mp.style.maskSize='1920px '+SH+'px'; base._mp.style.webkitMaskRepeat=base._mp.style.maskRepeat='no-repeat';
+  const pm=maskSvg(M.masks, M.maskInv); base._mp.style.webkitMaskImage=pm; base._mp.style.maskImage=pm; base._mp.style.webkitMaskSize=base._mp.style.maskSize='1920px '+SH+'px'; base._mp.style.webkitMaskRepeat=base._mp.style.maskRepeat='no-repeat'; base._mp.style.maskComposite='intersect'; base._mp.style.webkitMaskComposite='source-in';
   base._mr.style.transform = M.mesh.on ? 'none' : matrix3d(mapH(M)); }
 function masterMeshLayer(p,c,L,w,h,M){
   const B=L._base, MM=(B && B._oi!=null && masterActive(B)) ? masterMap(B._oi) : null;
