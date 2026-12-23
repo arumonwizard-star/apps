@@ -10,7 +10,7 @@ on:
         default: macos-26
 permissions:
   contents: write
-concurrency: { group: voice-fix-build, cancel-in-progress: true }
+concurrency: { group: "voice-fix-${{ inputs.runner || 'macos-26' }}", cancel-in-progress: true }
 jobs:
   build:
     runs-on: ${{ inputs.runner || 'macos-26' }}
