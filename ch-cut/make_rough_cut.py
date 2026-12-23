@@ -900,6 +900,21 @@ def mono_gain_db(path):
         return 0.0
 
 
+def same_take(t_, a0, a1=None):
+    """The block fixed by hand (t_) is the same take as the analysis' block at a0..a1: their ranges overlap.  A head moved by hand,
+    even by a second ("どこだと思いますか" taken in), does not make it another take; another take lies elsewhere in the recording."""
+    if not t_ or t_.get("a0") is None:
+        return False
+    e0 = float(t_["a0"])
+    if abs(e0 - a0) < 0.3:
+        return True
+    e1 = t_.get("a1")
+    if a1 is None or e1 is None:
+        return False
+    e1 = float(e1)
+    return min(e1, a1) - max(e0, a0) >= 0.5 * min(e1 - e0, a1 - a0)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("video")
@@ -1105,11 +1120,11 @@ def main():
             continue
         _parts = (t_ or {}).get("parts") or []
         _inpart = lambda x_: any(r_[0] - 0.3 <= x_["start"] < r_[1] + 0.1 for r_ in _parts)
-        a0_o = p["a0"]
-        p = dict(p, a0_orig=a0_o)
-        if t_ and abs(t_.get("a0", -9) - a0_o) < 0.3 and ("c0" in t_ or "c1" in t_):      # the length of the block was changed in the timeline
+        a0_o, a1_o = p["a0"], p["a1"]
+        p = dict(p, a0_orig=a0_o, a1_orig=a1_o)
+        if t_ and same_take(t_, a0_o, a1_o) and ("c0" in t_ or "c1" in t_):      # the length of the block was changed in the timeline
             p = dict(p, a0=t_.get("c0", p["a0"]), a1=t_.get("c1", p["a1"]), _man0="c0" in t_, _man1="c1" in t_)
-        if t_ and abs(t_.get("a0", -9) - a0_o) < 0.3:       # telops pulled out beyond the block: the clip follows them
+        if t_ and same_take(t_, a0_o, a1_o):       # telops pulled out beyond the block: the clip follows them
             live_ = [x for x in t_["pieces"] if not x.get("deleted") and not x.get("cut") and x.get("speaker", 0) >= 0 and not _inpart(x)]
             if live_:
                 hi_ = max(x.get("end", 0) for x in live_)
@@ -1118,7 +1133,7 @@ def main():
                     p = dict(p, a1=hi_)
                 if lo_ < p["a0"] - 0.05 and "c0" not in t_:
                     p = dict(p, a0=lo_)
-        if t_ and abs(t_.get("a0", -9) - a0_o) < 0.3 and any(x.get("deleted") for x in t_["pieces"]):
+        if t_ and same_take(t_, a0_o, a1_o) and any(x.get("deleted") for x in t_["pieces"]):
             pcs = sorted((x for x in t_["pieces"] if not _inpart(x)), key=lambda x: x["start"])
             cuts = []
             for i_, x in enumerate(pcs):
@@ -1387,7 +1402,7 @@ def main():
                 head_pcs[bid] = pieces
             elif pp.get("_pieces") is not None:
                 pieces = pp["_pieces"]
-            elif is_main and bid in telops_in and abs(telops_in[bid].get("a0", -9) - pp.get("a0_orig", pp["a0"])) < 0.3 and not _has_u(telops_in[bid]):   # edited in the app
+            elif is_main and bid in telops_in and same_take(telops_in[bid], pp.get("a0_orig", pp["a0"]), pp.get("a1_orig", pp["a1"])) and not _has_u(telops_in[bid]):   # edited in the app
                 pieces = [dict(x) for x in telops_in[bid]["pieces"] if not x.get("deleted") and not x.get("cut") and (x.get("text") or "").strip()
                           and not any(r_[0] - 0.3 <= x["start"] < r_[1] + 0.1 for r_ in telops_in[bid].get("parts") or [])]
             else:
@@ -1456,7 +1471,7 @@ def main():
                         pass
                 if is_main and ref_titles is not None:
                     pieces = _from_reference(ref_titles, c, at, offset, sub_ctx["spk"], pieces)
-            if is_main and pp.get("_pieces") is None and bid in telops_in and abs(telops_in[bid].get("a0", -9) - pp.get("a0_orig", pp["a0"])) < 0.3 and _has_u(telops_in[bid]):
+            if is_main and pp.get("_pieces") is None and bid in telops_in and same_take(telops_in[bid], pp.get("a0_orig", pp["a0"]), pp.get("a1_orig", pp["a1"])) and _has_u(telops_in[bid]):
                 auto_keep[bid] = [dict(x) for x in pieces]
                 if pp.get("_has_head") and not telops_in[bid].get("parts"):     # a head shot apart was just found: lay the edits over the new telops
                     pieces = merge_user_edits(pieces, telops_in[bid]["pieces"])
@@ -1522,7 +1537,7 @@ def main():
                                      lambda t: Fraction(t).limit_denominator(1000) + offset, fps,
                                      sub_ctx["n"], lo=c["start"], hi=c["start"] + c["dur"], block=pp["block"],
                                      notes_in=(telops_in[bid].get("notes") if (is_main and bid in telops_in and "notes" in telops_in[bid]
-                                               and abs(telops_in[bid].get("a0", -9) - pp.get("a0_orig", pp["a0"])) < 0.3) else None))
+                                               and same_take(telops_in[bid], pp.get("a0_orig", pp["a0"]), pp.get("a1_orig", pp["a1"]))) else None))
         ET.SubElement(vc, "marker", start=mf.t(c["start"]), duration=mf.t(fdur), value=note)
         if is_main:
             import subtitles as _sb
@@ -1682,7 +1697,7 @@ def main():
     if args.edited_out and telops_in:
         import json as _json5
         keep_ = {k_: v_ for k_, v_ in telops_in.items() if k_ not in merged_blocks}
-        keep_ = {k_: v_ for k_, v_ in keep_.items() if k_ not in telops_out or abs(telops_out[k_].get("a0", -9) - v_.get("a0", -99)) < 0.3}
+        keep_ = {k_: v_ for k_, v_ in keep_.items() if k_ not in telops_out or same_take(v_, telops_out[k_].get("a0", -9), telops_out[k_].get("a1"))}
         keep_.update(edited_out)
         Path(args.edited_out).write_text(_json5.dumps(keep_, ensure_ascii=False, indent=1), encoding="utf-8")
     if args.telops_out:

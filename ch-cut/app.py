@@ -2624,10 +2624,13 @@ setInterval(()=>{drawWave();drawDetail()},50);
   if(b){snap();drag=b}else{pauseNow();seek(t);WC=t}};
  c.onpointermove=e=>{if(!drag)return;const t=Math.round(tAt(e)*100)/100;TE[drag.bid].pieces[drag.i].start=t;drag.t=t;au.paused&&(au.currentTime=t)};
  c.onpointerup=()=>{if(drag){dirty();renderTelops();seek(drag.t);WC=drag.t;drag=null}}})();
+/* a block fixed by hand is the same take as the analysis' one when their ranges overlap: a head moved by hand, even by a second,
+   does not make it another take (another take lies elsewhere in the recording) */
+function sameTake(e,a){if(!e||!a)return false;const e0=+e.a0,a0=+a.a0;if(!isFinite(e0)||!isFinite(a0))return false;if(Math.abs(e0-a0)<0.3)return true;const e1=+e.a1,a1=+a.a1;if(!isFinite(e1)||!isFinite(a1))return false;return Math.min(e1,a1)-Math.max(e0,a0)>=0.5*Math.min(e1-e0,a1-a0)}
 let TGEN='',AUTOAN=false;async function loadTelops(){const r=await api('/api/telops');TGEN=r.gen||'';if(!r.auto){TE=null;document.getElementById('telopCard').style.display='none';return}
  EDIT=false;TN=r.names;STY=r.styles;FR=r.frame||[1920,1080];OFF=r.offset||0;HEARD=r.heard||[];UNDO=[];TE=JSON.parse(JSON.stringify(r.auto));fetch('/api/wordcolors').then(x=>x.json()).then(x=>{WCOL=Array.isArray(x)?x:[];CAPH='';const c=document.getElementById('cap');if(c)c.dataset.h=''}).catch(()=>{});
- for(const k in (r.edited||{}))if(TE[k]&&Math.abs(r.edited[k].a0-TE[k].a0)<0.3)TE[k]=r.edited[k];
- for(const k in TE){const A=r.auto[k],kp=TE[k].pm&&TE[k].parts;delete TE[k].v0;delete TE[k].v1;delete TE[k].parts;if(A&&A.v0!==undefined&&Math.abs((A.a0||0)-(TE[k].a0||0))<0.3){TE[k].v0=A.v0;TE[k].v1=A.v1;if(kp)TE[k].parts=kp;else if(A.parts)TE[k].parts=A.parts}else if(kp)TE[k].parts=kp}
+ for(const k in (r.edited||{}))if(TE[k]&&sameTake(r.edited[k],TE[k]))TE[k]=r.edited[k];
+ for(const k in TE){const A=r.auto[k],kp=TE[k].pm&&TE[k].parts;delete TE[k].v0;delete TE[k].v1;delete TE[k].parts;if(A&&A.v0!==undefined&&sameTake(TE[k],A)){TE[k].v0=A.v0;TE[k].v1=A.v1;if(kp)TE[k].parts=kp;else if(A.parts)TE[k].parts=A.parts}else if(kp)TE[k].parts=kp}
  TLN_LOAD=true;for(const k in TE)tlNorm(k);TLN_LOAD=false;try{coverHeads()}catch(e){}document.getElementById('telopCard').style.display='block';renderTelops();loadPeaks();if(!TLCL)tlOpen();attachAlt()}
 async function attachAlt(only){const TE0=TE;if(!TE0)return;let ch=false;const LB=[];/* heard words that need two lines: the same line-break rule as the analysis */
  for(const bid of (only?[only]:Object.keys(TE0))){const B=TE0[bid];if(!B||skipped(bid))continue;
