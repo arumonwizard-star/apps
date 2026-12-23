@@ -1,0 +1,36 @@
+name: Voice FIX（Mac のプラグイン）を作成
+on:
+  push:
+    branches: [main]
+    paths: ['voice-fix/src/**', 'voice-fix/test/**', 'voice-fix/tools/**', 'voice-fix/CMakeLists.txt', 'voice-fix/build.sh', '.github/workflows/voice-fix.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: voice-fix-build
+jobs:
+  build:
+    runs-on: macos-15
+    defaults: { run: { working-directory: voice-fix } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: 作成
+        run: bash build.sh 1.0.${{ github.run_number }}
+      - name: 処理エンジンの確認
+        run: |
+          clang++ -std=c++17 -O3 test/core_test.cpp -o /tmp/ct && /tmp/ct
+          clang++ -std=c++17 -O3 test/voice_test.cpp -Ithird_party/ort/include -Lthird_party/ort/lib -lonnxruntime -Wl,-rpath,$PWD/third_party/ort/lib -o /tmp/vt
+          /tmp/vt third_party
+      - name: auval で確認
+        run: |
+          mkdir -p "$HOME/Library/Audio/Plug-Ins/Components"
+          ditto -x -k Voice-FIX.zip "$HOME/Library/Audio/Plug-Ins/Components"
+          mv third_party third_party.off     # 中に入れた部品だけで動くことを確かめる
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          sleep 10
+          auval -v aufx Vfix Ynmr
+      - name: 配布用に置く
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          echo "{\"version\":\"1.0.${{ github.run_number }}\",\"file\":\"Voice-FIX.zip\"}" > latest.json
+          gh release view voice-fix >/dev/null 2>&1 || gh release create voice-fix --title "Voice FIX" --notes "Mac 用 Voice FIX（Audio Units）"
+          gh release upload voice-fix Voice-FIX.zip latest.json --clobber

@@ -74,22 +74,22 @@ if [ "$MDNEED" = 1 ]; then
   fi
 fi
 
-# Declipper（Logic / Final Cut 用のプラグイン）。使用中のソフトは次の起動から新しい版になる
-DC="$HOME/Library/Audio/Plug-Ins/Components/Declipper.component"
+# Voice FIX（Logic / Final Cut 用のプラグイン）。使用中のソフトは次の起動から新しい版になる
+DC="$HOME/Library/Audio/Plug-Ins/Components/Voice FIX.component"
 DCV=$(defaults read "$DC/Contents/Info" CFBundleShortVersionString 2>/dev/null)
-DCL=$(curl -fsSL -m 15 https://github.com/arumonwizard-star/apps/releases/download/declipper/latest.json 2>/dev/null | sed -n 's/.*"version":"\([0-9.]*\)".*/\1/p')
+DCL=$(curl -fsSL -m 15 https://github.com/arumonwizard-star/apps/releases/download/voice-fix/latest.json 2>/dev/null | sed -n 's/.*"version":"\([0-9.]*\)".*/\1/p')
 if [ -n "$DCL" ] && [ "$DCL" != "$DCV" ]; then
-  if curl -fsSL -m 600 -o "$D/declipper.zip" https://github.com/arumonwizard-star/apps/releases/download/declipper/Declipper.zip; then
-    rm -rf "$D/declipper-new" && mkdir -p "$D/declipper-new" "$D/prev" "$(dirname "$DC")" && ditto -x -k "$D/declipper.zip" "$D/declipper-new"
-    if [ -d "$D/declipper-new/Declipper.component" ]; then
-      xattr -dr com.apple.quarantine "$D/declipper-new/Declipper.component" 2>/dev/null
+  if curl -fsSL -m 900 -o "$D/voicefix.zip" https://github.com/arumonwizard-star/apps/releases/download/voice-fix/Voice-FIX.zip; then
+    rm -rf "$D/voicefix-new" && mkdir -p "$D/voicefix-new" "$D/prev" "$(dirname "$DC")" && ditto -x -k "$D/voicefix.zip" "$D/voicefix-new"
+    if [ -d "$D/voicefix-new/Voice FIX.component" ]; then
+      xattr -dr com.apple.quarantine "$D/voicefix-new/Voice FIX.component" 2>/dev/null
       # ひとつ前の版は、ソフトに読まれない隠しフォルダに残す
-      [ -d "$DC" ] && rm -rf "$D/prev/Declipper.component.prev" && mv "$DC" "$D/prev/Declipper.component.prev"
-      mv "$D/declipper-new/Declipper.component" "$DC" && log "Declipper を入れました（$DCL）"
-      [ -d "$DC" ] || mv "$D/prev/Declipper.component.prev" "$DC"
+      [ -d "$DC" ] && rm -rf "$D/prev/Voice FIX.component.prev" && mv "$DC" "$D/prev/Voice FIX.component.prev"
+      mv "$D/voicefix-new/Voice FIX.component" "$DC" && log "Voice FIX を入れました（$DCL）"
+      [ -d "$DC" ] || mv "$D/prev/Voice FIX.component.prev" "$DC"
       killall -9 AudioComponentRegistrar 2>/dev/null
     fi
-    rm -rf "$D/declipper-new" "$D/declipper.zip"
+    rm -rf "$D/voicefix-new" "$D/voicefix.zip"
   fi
 fi
 

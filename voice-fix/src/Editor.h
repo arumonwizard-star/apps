@@ -28,6 +28,8 @@ struct Look : juce::LookAndFeel_V4 {
         setColour (juce::Slider::textBoxTextColourId, text);
         setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
         setColour (juce::Label::textColourId, text);
+        setColour (juce::Slider::textBoxHighlightColourId, juce::Colour (0xff2c3039));
+        setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
         setColour (juce::ComboBox::backgroundColourId, panel);
         setColour (juce::ComboBox::textColourId, text);
         setColour (juce::ComboBox::arrowColourId, dim);
@@ -72,7 +74,7 @@ struct Knob : juce::Slider {
 // 波形。灰色＝入力、色付き＝修復後、赤＝割れた所。点線は検出レベル（手で動かせる）
 class Scope : public juce::Component {
 public:
-    explicit Scope (Declipper& d) : proc (d), vblank (this, [this] { tick(); }) {}
+    explicit Scope (VoiceFix& d) : proc (d), vblank (this, [this] { tick(); }) {}
 
     void paint (juce::Graphics& g) override {
         const auto r = getLocalBounds().toFloat();
@@ -103,8 +105,9 @@ public:
             p.closeSubPath();
             return p;
         };
-        g.setColour (accent.withAlpha (0.85f)); g.fillPath (area (true));
+
         g.setColour (wave); g.fillPath (area (false));
+        g.setColour (accent.withAlpha (0.62f)); g.fillPath (area (true));
         g.setColour (clip);
         for (int i = size - shown; i < size; ++i) {
             const auto& c = history[(size_t) ((head + i) % size)];
@@ -155,7 +158,7 @@ private:
     float value (const char* id) const { return proc.state.getRawParameterValue (id)->load(); }
     bool manual() const { return value ("mode") > 0.5f; }
     static constexpr int size = 600, shown = 560;
-    Declipper& proc;
+    VoiceFix& proc;
     std::array<Column, size> history {};
     int head = 0;
     float phase = 0;
@@ -166,58 +169,100 @@ private:
 
 class Editor : public juce::AudioProcessorEditor {
 public:
-    explicit Editor (Declipper& d) : AudioProcessorEditor (d), proc (d), scope (d) {
+    explicit Editor (VoiceFix& d) : AudioProcessorEditor (d), proc (d), scope (d), vblank (this, [this] { tick(); }) {
         setLookAndFeel (&look);
         addAndMakeVisible (scope);
-        const char* ids[]   = { "level", "tol", "amount", "gain" };
-        const char* names[] = { "検出レベル", "許容幅", "強度", "出力" };
-        const char* units[] = { " dB", " dB", " %", " dB" };
-        for (int i = 0; i < 4; ++i) {
-            auto& k = knobs[(size_t) i];
-            addAndMakeVisible (k);
-            attach[(size_t) i] = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (d.state, ids[i], k);
-            const juce::String unit (units[i]);
-            const int digits = i == 2 ? 0 : i == 1 ? 2 : 1;
-            k.valueFromTextFunction = [] (const juce::String& s) { return ui::parseNumber (s); };
-            k.textFromValueFunction = [unit, digits] (double v) { return juce::String (v, digits).trimCharactersAtStart (" ") + unit; };
-            k.updateText();
-            k.setDoubleClickReturnValue (true, (double) d.state.getParameter (ids[i])->convertFrom0to1 (d.state.getParameter (ids[i])->getDefaultValue()));
-            label (labels[(size_t) i], names[i]);
-        }
-        knobs[0].snaps = { 0, -6, -12 };  knobs[0].snapRange = 0.4;
-        knobs[1].snaps = { 0.1, 1.0 };    knobs[1].snapRange = 0.04;
-        knobs[2].snaps = { 50, 100 };     knobs[2].snapRange = 3;
-        knobs[3].snaps = { 0, -3, -6 };   knobs[3].snapRange = 0.4;
+        //   id            名前          単位     桁  吸い付く値          幅
+        knob (declip,      "amount",     "強度",       " %",  0, { 0, 50, 100 },     3);
+        knob (level,       "level",      "検出レベル", " dB", 1, { 0, -6, -12 },     0.4);
+        knob (tol,         "tol",        "許容幅",     " dB", 2, { 0.1, 1.0 },       0.04);
+        knob (wind,        "wind",       "強度",       " %",  0, { 0, 50, 100 },     3);
+        knob (windTop,     "windTop",    "上限周波数", " Hz", 0, { 500, 1000, 2000, 4000 }, 40);
+        knob (reverb,      "reverb",     "強度",       " %",  0, { 0, 50, 100 },     3);
+        knob (reverbTime,  "reverbTime", "残響時間",   " s",  2, { 0.4, 1.0 },       0.03);
+        knob (vocal,       "vocal",      "強度",       " %",  0, { 0, 50, 100 },     3);
+        knob (gain,        "gain",       "音量",       " dB", 1, { 0, -3, -6 },      0.4);
         // 検出レベルを触ったら手動にする
-        knobs[0].onDragStart = [this] { auto* m = proc.state.getParameter ("mode"); m->setValueNotifyingHost (1.0f); };
+        level.k.onDragStart = [this] { proc.state.getParameter ("mode")->setValueNotifyingHost (1.0f); };
 
         choice (mode, modeAttach, "mode");
         choice (quality, qualityAttach, "quality");
         label (modeLabel, "検出");
         label (qualityLabel, "品質");
+        const char* titles[] = { "音割れ", "風切音", "Dereverb", "ボーカル抽出", "出力" };
+        for (int i = 0; i < 5; ++i) {
+            label (title[(size_t) i], titles[i]);
+            title[(size_t) i].setFont (juce::FontOptions (15.0f, juce::Font::bold));
+            title[(size_t) i].setColour (juce::Label::textColourId, ui::text);
+        }
+        label (loading, "読み込み中");
+        loading.setColour (juce::Label::backgroundColourId, ui::back.withAlpha (0.85f));
+        loading.setColour (juce::Label::textColourId, ui::text);
+        loading.setVisible (false);
         label (version, "");
         version.setText ("v" JucePlugin_VersionString, juce::dontSendNotification);
         version.setColour (juce::Label::textColourId, ui::dim.withAlpha (0.6f));
         version.setFont (juce::FontOptions (11.0f));
         version.setJustificationType (juce::Justification::centredRight);
-        setSize (720, 470);
+        setSize (900, 560);
     }
     ~Editor() override { setLookAndFeel (nullptr); }
 
-    void paint (juce::Graphics& g) override { g.fillAll (ui::back); }
-    void resized() override {
-        scope.setBounds (16, 16, 688, 250);
-        modeLabel.setBounds (24, 294, 110, 20);   mode.setBounds (24, 318, 110, 30);
-        qualityLabel.setBounds (24, 364, 110, 20); quality.setBounds (24, 388, 110, 30);
-        for (int i = 0; i < 4; ++i) {
-            const int x = 176 + i * 132;
-            labels[(size_t) i].setBounds (x, 290, 120, 20);
-            knobs[(size_t) i].setBounds (x, 314, 120, 122);
+    void paint (juce::Graphics& g) override {
+        g.fillAll (ui::back);
+        g.setColour (ui::panel.withAlpha (0.55f));
+        for (auto& c : cards) g.fillRoundedRectangle (c.toFloat(), 8.0f);
+        if (loading.isVisible()) {      // 画面上端の動くバー
+            const float w = (float) getWidth() * 0.3f, x = (float) std::fmod (juce::Time::getMillisecondCounterHiRes() * 0.0008, 1.0) * ((float) getWidth() + w) - w;
+            g.setColour (ui::accent); g.fillRoundedRectangle (x, 0, w, 3, 1.5f);
         }
-        version.setBounds (getWidth() - 110, getHeight() - 22, 100, 16);
+    }
+    void resized() override {
+        scope.setBounds (16, 16, 868, 210);
+        const int widths[] = { 330, 126, 126, 126, 112 };
+        int x = 16;
+        for (int i = 0; i < 5; ++i) {
+            cards[(size_t) i] = { x, 240, widths[i], 296 };
+            title[(size_t) i].setBounds (x, 250, widths[i], 22);
+            x += widths[i] + 12;
+        }
+        auto left = [&] (int i) { return cards[(size_t) i].getX() + (cards[(size_t) i].getWidth() - 104) / 2; };
+        const int a = 280, b = 408;
+        declip.place (28, a);  level.place (132, a);  tol.place (236, a);
+        modeLabel.setBounds (40, 430, 130, 18);     mode.setBounds (40, 452, 130, 30);
+        qualityLabel.setBounds (192, 430, 130, 18); quality.setBounds (192, 452, 130, 30);
+        wind.place (left (1), a);   windTop.place (left (1), b);
+        reverb.place (left (2), a); reverbTime.place (left (2), b);
+        vocal.place (left (3), a);  gain.place (left (4), a);
+        loading.setBounds (getWidth() / 2 - 55, 24, 110, 24);
+        version.setBounds (getWidth() - 116, getHeight() - 20, 100, 16);
+    }
+    void tick() {      // 0.15 秒以上かかったときだけ表示
+        const double now = juce::Time::getMillisecondCounterHiRes();
+        if (! proc.engine.loading()) since = now;
+        const bool show = now - since > 150;
+        if (show != loading.isVisible()) { loading.setVisible (show); repaint (0, 0, getWidth(), 4); }
+        if (show) repaint (0, 0, getWidth(), 4);
     }
 
 private:
+    struct Dial {
+        ui::Knob k; juce::Label l;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> a;
+        void place (int x, int y) { l.setBounds (x, y, 104, 18); k.setBounds (x, y + 20, 104, 100); }
+    };
+    void knob (Dial& d, const char* id, const char* name, const char* unitText, int digits, std::vector<double> snaps, double range) {
+        addAndMakeVisible (d.k);
+        d.a = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.state, id, d.k);
+        const juce::String unit (unitText);
+        d.k.valueFromTextFunction = [] (const juce::String& s) { return ui::parseNumber (s); };
+        d.k.textFromValueFunction = [unit, digits] (double v) { return (digits == 0 ? juce::String (juce::roundToInt (v)) : juce::String (v, digits)) + unit; };
+        d.k.updateText();
+        auto* p = proc.state.getParameter (id);
+        d.k.setDoubleClickReturnValue (true, (double) p->convertFrom0to1 (p->getDefaultValue()));
+        d.k.snaps = std::move (snaps); d.k.snapRange = range;
+        label (d.l, name);
+    }
     void label (juce::Label& l, const char* t) {
         l.setText (ui::ja (t), juce::dontSendNotification);
         l.setJustificationType (juce::Justification::centred);
@@ -233,13 +278,15 @@ private:
         a = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (proc.state, id, box);
     }
 
-    Declipper& proc;
+    VoiceFix& proc;
     ui::Look look;
     ui::Scope scope;
-    std::array<ui::Knob, 4> knobs;
-    std::array<juce::Label, 4> labels;
-    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>, 4> attach;
+    Dial declip, level, tol, wind, windTop, reverb, reverbTime, vocal, gain;
     juce::ComboBox mode, quality;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> modeAttach, qualityAttach;
-    juce::Label modeLabel, qualityLabel, version;
+    std::array<juce::Label, 5> title;
+    std::array<juce::Rectangle<int>, 5> cards;
+    juce::Label modeLabel, qualityLabel, version, loading;
+    double since = 0;
+    juce::VBlankAttachment vblank;
 };
