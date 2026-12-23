@@ -775,8 +775,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.90';
-const BUILT_AT = 1798014747000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.91';
+const BUILT_AT = 1798020425000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -953,7 +953,9 @@ function setBox(el,M){ const k=JSON.stringify(M)+SH; if(el._k===k) return; el._k
 // 出力の箱の重ね方: base > ソフト/切り抜き箱 > 形マスク箱 > 歪み箱(マスター) > 面の箱 > レイヤー
 function mroot(base){ if(!base._mr){ const mk=()=>{ const d=document.createElement('div'); d.className='mapbox'; return d; };
     const soft=mk(), poly=mk(), warp=mk(); soft.appendChild(poly); poly.appendChild(warp); base.appendChild(soft); base._ms=soft; base._mp=poly; base._mr=warp; base._sf={}; } return base._mr; }
-function boxFor(base,c){ const r=mroot(base); const s=surfOf(c); if(!s) return r; let d=base._sf[c.surface]; if(!d||!d.isConnected){ d=document.createElement('div'); d.className='mapbox'; d.dataset.surf=c.surface; r.appendChild(d); base._sf[c.surface]=d; } return d; }
+// 「マスターを無視」のキューは、マスターの外の箱（base._fr）に置く：マスターの位置・歪み・マスク・フェードがかからない
+function freeRoot(base){ mroot(base); if(!base._fr||!base._fr.isConnected){ const d=document.createElement('div'); d.className='mapbox'; d.dataset.surf='-free'; base.appendChild(d); base._fr=d; } return base._fr; }
+function boxFor(base,c){ const free=!!(c&&c.noMaster), r=free?freeRoot(base):mroot(base); const s=surfOf(c); if(!s) return r; const key=(free?'free:':'')+c.surface; let d=base._sf[key]; if(!d||!d.isConnected){ d=document.createElement('div'); d.className='mapbox'; d.dataset.surf=c.surface; r.appendChild(d); base._sf[key]=d; } return d; }
 function maskSvg(masks, inv, W=1920, H0){ const HH=H0||SH; const ps=(masks||[]).filter(m=>m&&m.length>=3); if(!ps.length) return 'none';
   const d=ps.map(m=>'M'+m.map(v=>v[0].toFixed(1)+' '+v[1].toFixed(1)).join('L')+'Z').join(' ');
   // 反転：描いた形のところだけ消す（平台・スピーカーなどを抜く）
@@ -2527,7 +2529,7 @@ function drawOverlay(){
   const p = om ? editPlayer() : null;
   // プロジェクター側にも枠を出す（ボタンで切り替え）
   if(ovlOutOn && p && p.quad && o && outOpen(o.i)){ if(ovlOut.parentNode!==o.view){ o.view.appendChild(ovlOut); ovlOut.style.transform=o.canvas.style.transform; ovlOutKey=''; }
-    const k2=om+p.mapKey+o.scale+JSON.stringify(snapGuides); if(k2!==ovlOutKey){ ovlOutKey=k2; ovlOut.style.transform=o.canvas.style.transform+' '+matrix3d(mulH(masterH(o.i),parentH(sc))); ovlOut.innerHTML=ovlHTML(p,om,o.scale).replace(/data-h="[^"]*"/g,''); } }
+    const k2=om+p.mapKey+o.scale+JSON.stringify(snapGuides); if(k2!==ovlOutKey){ ovlOutKey=k2; ovlOut.style.transform=o.canvas.style.transform+' '+matrix3d(mulH((sc&&sc.noMaster&&edTgt!=='master')?IDH:masterH(o.i),parentH(sc))); ovlOut.innerHTML=ovlHTML(p,om,o.scale).replace(/data-h="[^"]*"/g,''); } }
   else if(ovlOut.parentNode){ ovlOut.remove(); ovlOutKey=''; }
   if(!p || !p.quad){ if(ovlKey!==''){ ovl.innerHTML=''; ovlKey=''; } return; }
   const PH=parentH(sc), key=om+p.mapKey+stageScale+JSON.stringify(snapGuides)+PH.join(','); if(key===ovlKey) return; ovlKey=key;
@@ -3321,7 +3323,7 @@ function geoTab(c){
       <div class="g2"><label>位置</label>X ${mi('x',M.x,'px')} Y ${mi('y',M.y,'px')}</div>
       <div class="g2"><label>回転</label>${dialH('mk:rot',M.rot,null,null,'cw')}${mi('rot',M.rot,'°')}</div>
       <div class="g2"><label>回転 X / Y</label>${dialH('mk:rotX',M.rotX||0,null,null,'cw')}${mi('rotX',M.rotX||0)}${dialH('mk:rotY',M.rotY||0,null,null,'cw')}${mi('rotY',M.rotY||0,'°')}</div>
-      <div class="g2"><label>レイヤー</label>${inp('layer', c.layer||0, 'in num')}</div>
+      <div class="g2"><label>レイヤー</label>${inp('layer', c.layer||0, 'in num')}<span style="margin-left:10px">${chk('noMaster', !!c.noMaster, 'マスターを無視')}</span></div>
       <div class="g2"><label>位置 Z</label>${mi('z',M.z||0,'px')}</div>
       <div class="g2"><label>拡大</label>${mi('scale',M.scale,'%')}</div>
       <div class="g2"><label>拡大 X / Y</label>${mi('sx',M.sx)}${mi('sy',M.sy,'%')}</div>
@@ -4141,7 +4143,7 @@ $('toolbar').addEventListener('click', e=>{
   const outerOf=(id)=>{ if(!HAS_TARGET_CUE.has(type)) return id; for(;;){ let g=null; walkAll(x=>{ if(x.children && x.children.some(k=>k.id===id)) g=x; }); if(g && g.groupMode==='all') id=g.id; else return id; } };
   const anc=outerOf(selected); let list = findParentList(anc) || cues; const i = list.findIndex(x=>x.id===anc);
   let at = i<0?list.length:i+1, made=[c];
-  if(HAS_TARGET_CUE.has(type) && multi.size>1){ const ids=visible().map(x=>x.c).filter(x=>multi.has(x.id) && !HAS_TARGET_CUE.has(x.type)); if(ids.length>1){ let nb=+nextNumber(); ids.forEach(t=>{ if(!t.number) t.number=String(nb++); }); made=ids.map(t=>{ const k=mk({type, number:String(nb++), duration:DEFAULT_DUR[type]||0}); k.targetId=t.id; k.targetCue=t.number; k.name=`${TYPE_NAME[type]}: ${t.name||t.file||TYPE_NAME[t.type]}`;
+  if(HAS_TARGET_CUE.has(type) && multi.size>1){ const ids=visible().map(x=>x.c).filter(x=>multi.has(x.id) && !HAS_TARGET_CUE.has(x.type)); if(ids.length>1){ let nb=+nextNumber()||0; const nx=()=>nb?String(nb++):''; ids.forEach(t=>{ if(!t.number) t.number=nx(); }); made=ids.map(t=>{ const k=mk({type, number:nx(), duration:DEFAULT_DUR[type]||0}); k.targetId=t.id; k.targetCue=t.number; k.name=`${TYPE_NAME[type]}: ${t.name||t.file||TYPE_NAME[t.type]}`;
       if(type==='fade'){ const kd=t.type==='video'?(mediaOf(t)?.kind||'video'):t.type; k.fadeVolOn = kd==='audio'||kd==='video'||kd==='mic'; k.fadeOpOn = kd!=='audio'&&kd!=='mic'; } return k; }); const la=outerOf(ids[ids.length-1].id), li=findParentList(la)||list; li.splice(li.findIndex(x=>x.id===la)+1,0,...made); selected=made[0].id; playhead=made[0].id; inspTab='Basics'; render(); scrollToSel(); return; } }
   if(POS && POS.k==='list'){ list=POS.list; at=clamp(POS.at,0,list.length); }
   else if(POS){ if(POS.k==='end'){ list=cues; at=cues.length; } else if(POS.k==='into'){ const g=find(POS.id); if(g&&g.children){ g.collapsed=false; list=g.children; at=g.children.length; } } else if(POS.k==='after'){ const r=find(POS.id); if(r){ list=findParentList(r.id)||cues; at=list.indexOf(r)+1; } } }
@@ -4599,7 +4601,7 @@ function fillDefCurve(){ const cur=defCurve(); $('defCurve').innerHTML=FADE_CURV
 $('defCurve').addEventListener('click', e=>{ const b=e.target.closest('[data-dc]'); if(!b) return; b.blur(); try{ localStorage.setItem('alienlab.defCurve', b.dataset.dc); }catch(_){} fillDefCurve(); });
 setTimeout(fillDefCurve,0);
 $('uiFontReset').addEventListener('click', e=>{ e.currentTarget.blur(); try{ localStorage.removeItem('alienlab.uifont'); }catch(err){} applyUIFont(); fillUIFont(); });
-$('oseBar').addEventListener('click', e=>{ const mo=e.target.closest('[data-mkop]'); if(mo){ mo.blur(); const M=edTgt==='master'?masterMap(shownOut):getMap(find(selected)); if(!M) return; if(!M.masks) M.masks=[]; if(ose==='soft'){ const GM=getMap(find(selected)); if(mo.dataset.mkop==='del' && GM && Array.isArray(GM.grads) && grAct>=0 && GM.grads[grAct]){ snapshot(); GM.grads.splice(grAct,1); grAct=-1; save(); } ovlKey='x'; renderInspector(); return; } if(mo.dataset.mkop==='new') maskAct=-1; else if(maskAct>=0&&M.masks[maskAct]){ snapshot(); M.masks.splice(maskAct,1); maskAct=-1; save(); } ovlKey='x'; renderInspector(); return; } const eb=e.target.closest('[data-edb]'); if(eb){ eb.blur(); edTgt=eb.dataset.edb; if(edTgt!=='cue'&&ose==='mesh') ose=null; ovlKey='x'; $('oseBar')._k=''; renderInspector(); return; } const b=e.target.closest('[data-oseb]'); if(!b) return; b.blur(); setOse(b.dataset.oseb); });
+$('oseBar').addEventListener('click', e=>{ const mo=e.target.closest('[data-mkop]'); if(mo){ mo.blur(); const M=edTgt==='master'?masterMap(shownOut):getMap(find(selected)); if(!M) return; if(!M.masks) M.masks=[]; if(ose==='soft'){ const GM=getMap(find(selected)); if(mo.dataset.mkop==='del' && GM && Array.isArray(GM.grads) && grAct>=0 && GM.grads[grAct]){ snapshot(); GM.grads.splice(grAct,1); grAct=-1; save(); } ovlKey='x'; renderInspector(); return; } if(mo.dataset.mkop==='new') maskAct=-1; else if(M.masks.length){ snapshot(); M.masks.splice(maskAct>=0&&M.masks[maskAct]?maskAct:M.masks.length-1,1); maskAct=-1; save(); }  /* 選んでいなければ最後に描いた形を消す */ ovlKey='x'; renderInspector(); return; } const eb=e.target.closest('[data-edb]'); if(eb){ eb.blur(); edTgt=eb.dataset.edb; if(edTgt!=='cue'&&ose==='mesh') ose=null; ovlKey='x'; $('oseBar')._k=''; renderInspector(); return; } const b=e.target.closest('[data-oseb]'); if(!b) return; b.blur(); setOse(b.dataset.oseb); });
 $('stagewin').addEventListener('click', e=>{ if(!e.target.closest('#btnStageClose')) return; e.stopPropagation(); stageUserHidden=true; $('stagewin').classList.add('hide'); $('btnStage').classList.remove('on'); ose=null; if(document.activeElement) document.activeElement.blur(); });
 $('btnPhones').addEventListener('click', e=>{ e.currentTarget.blur(); const w=$('phonewin'); w.classList.toggle('hide'); e.currentTarget.classList.toggle('on', !w.classList.contains('hide')); });
 $('btnPhoneClose').addEventListener('click', e=>{ e.currentTarget.blur(); $('phonewin').classList.add('hide'); $('btnPhones').classList.remove('on'); });
@@ -4707,7 +4709,7 @@ function ungroupSelection(){ const gs=selCues().filter(c=>c.type==='group'); if(
   multi.clear(); if(first){ selected=first.id; if(!isCart()) playhead=first.id; } render(); }
 function selCues(){ let items = (multi.size>1) ? visible().map(x=>x.c).filter(x=>multi.has(x.id)) : [find(selected)].filter(Boolean); return items.filter(x=>!items.some(y=>y!==x && isDesc(y,x))); }
 // 属性（位置・エフェクト・アニメーション）をほかのキューにそろえる（Final Cut の「属性をペースト」）
-const ATTR_KEYS={pos:['map','layer','blend','opacity','aspect','aspectW','aspectH'], fx:['vfx','afx'], anim:['animOn','animIn','animInDur','animInDir','animOut','animOutDur','animOutDir','animEase']};
+const ATTR_KEYS={pos:['map','layer','noMaster','blend','opacity','aspect','aspectW','aspectH'], fx:['vfx','afx'], anim:['animOn','animIn','animInDur','animInDir','animOut','animOutDur','animOutDir','animEase']};
 let attrClip=null;
 function copyAttrs(c){ if(!c) return; attrClip={}; for(const k of [].concat(...Object.values(ATTR_KEYS))) if(c[k]!==undefined) attrClip[k]=JSON.parse(JSON.stringify(c[k])); toast('⧉'); }
 function pasteAttrs(kind){ if(!attrClip) return; const cs=selCues().filter(x=>x.type!=='group'||kind!=='pos'); if(!cs.length) return; snapshot(); const keys=kind==='all'?[].concat(...Object.values(ATTR_KEYS)):ATTR_KEYS[kind];
@@ -4718,7 +4720,7 @@ function insertCopy(json, blank){
     remapCopies(arr, made); const anchor=multi.size>1 ? selCues().slice(-1)[0] : find(selected); const list=(anchor&&findParentList(anchor.id))||cues; const i=anchor?list.indexOf(anchor):-1; snapshot(); list.splice(i<0?list.length:i+1,0,...made);
     multi.clear(); made.forEach(x=>multi.add(x.id)); selected=playhead=made[0].id; log(`複製: ${made.length}個`); render(); scrollToSel(); return; }
   json=JSON.stringify(arr[0]);
-  const c=reid(mk(JSON.parse(json))); if(c.number){ c.number=nextNumber(); if(c.children) c.children.forEach((ch,i)=>{ if(ch.number) ch.number=c.number+'.'+(i+1); }); }
+  const c=reid(mk(JSON.parse(json))); if(c.number){ c.number=nextNumber(); if(c.children) c.children.forEach((ch,i)=>{ if(ch.number) ch.number=c.number?c.number+'.'+(i+1):''; }); }
   if(isCart()){ const sl=firstEmptySlot(curList()); if(sl==null){ toast('✕ カート', true); return; } snapshot(); c.slot=sl; cues.push(c); selected=c.id; render(); return; }
   delete c.slot; const list=findParentList(selected)||cues; const i=list.findIndex(x=>x.id===selected); snapshot(); list.splice(i<0?list.length:i+1,0,c);
   selected=playhead=c.id; log(`複製: ${cueLabel(c)}`); render(); scrollToSel(); }
@@ -4753,6 +4755,7 @@ document.addEventListener('keydown', e=>{
   if(hk){ let tc=null; walkAll(c=>{ if(!tc && c.hotkey && normHK(c.hotkey)===hk) tc=c; });
     if(tc){ e.preventDefault(); if(e.repeat) return; ac(); log(`Hotkey ${hk}: ${cueLabel(tc)}`); fire(tc,false); toast(`ホットキー ${hk} → ${cueLabel(tc)}`); return; }
     if(hk!=='B' && hk!=='P'){ log(`キー入力 ${hk}（割り当てなし）`); toast(`${hk} —`); } }
+  if(!mod && (ose==='mask'||ose==='soft') && mode==='edit' && (e.key==='Delete'||e.key==='Backspace') && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'')){ const M=edTgt==='master'?masterMap(shownOut):getMap(find(selected)); if(M){ e.preventDefault(); snapshot(); if(ose==='mask'&&M.masks&&M.masks.length){ M.masks.splice(maskAct>=0&&M.masks[maskAct]?maskAct:M.masks.length-1,1); maskAct=-1; } else if(ose==='soft'&&M.grads&&M.grads.length){ M.grads.splice(grAct>=0&&M.grads[grAct]?grAct:M.grads.length-1,1); grAct=-1; } ovlKey='x'; save(); renderInspector(); } return; }
   if(!mod && ENV_EDIT && (e.key==='Delete'||e.key==='Backspace') && wSel && wSel.id===selected && inspTab==='Time & Loops'){ const cc=find(wSel.id), ii=cc&&cc.env?cc.env.indexOf(wSel.q):-1; if(ii>=0&&!cc.locked){ e.preventDefault(); snapshot(); cc.env.splice(ii,1); wSel=null; if(cc.env.length===2&&cc.env.every(q=>q.db===0)) cc.env=[]; save(); drawWave(cc); return; } }
   if(!mod && e.code==='KeyB'){ e.preventDefault(); setBlackout(!blackout); return; }
   if(!mod && e.code==='KeyP'){ e.preventDefault(); pauseAll(); return; }
