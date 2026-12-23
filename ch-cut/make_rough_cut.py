@@ -757,6 +757,85 @@ def clipped_spans(audio_path, a0, a1, env=None, thr=0.97):
     return out
 
 
+_DIST_CACHE = {}
+
+
+def distorted_spans(audio_path):
+    """Where one mic sounds cracked (broken-up, "バリッ") while the other mic hears the same voice cleanly.
+    The cracked mic fills 10-20 kHz over a voiced (harmonic) sound; the clean mic does not.
+    Returns [(t0, t1, channel)] in audio time for the whole file (cached)."""
+    key = str(audio_path)
+    if key in _DIST_CACHE:
+        return _DIST_CACHE[key]
+    sr, N, hop = 48000, 1024, 480
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(audio_path), "-vn", "-ac", "2", "-ar", str(sr), "-f", "f32le", "-"],
+                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    x = np.frombuffer(r.stdout, dtype=np.float32)
+    x = x[: len(x) // 2 * 2].reshape(-1, 2)
+    out = []
+    nfr = (len(x) - N) // hop
+    if nfr < 200:
+        _DIST_CACHE[key] = out
+        return out
+    win = np.hanning(N).astype(np.float32)
+    f = np.fft.rfftfreq(N, 1.0 / sr)
+    lo, hi = (f >= 200) & (f < 2500), (f >= 10000) & (f < 20000)
+    L = np.empty((2, nfr)); H = np.empty((2, nfr)); FL = np.empty((2, nfr))
+    for ch in (0, 1):
+        for s0 in range(0, nfr, 4000):
+            s1 = min(nfr, s0 + 4000)
+            idx = np.arange(N)[None, :] + hop * np.arange(s0, s1)[:, None]
+            P = np.abs(np.fft.rfft(x[idx, ch] * win, axis=1)) ** 2 + 1e-14
+            pl = P[:, lo]
+            L[ch, s0:s1] = 10 * np.log10(pl.sum(1))
+            H[ch, s0:s1] = 10 * np.log10(P[:, hi].sum(1))
+            FL[ch, s0:s1] = np.exp(np.log(pl).mean(1)) / pl.mean(1)      # low = harmonic (a voiced sound)
+    rr = H - L
+    top = L.max(0)
+    act = top > np.percentile(top, 60)
+    dd = L[1] - L[0]
+    mid = float(np.median(dd[act]))
+    for c, o, sg in ((1, 0, 1), (0, 1, -1)):
+        dom = act & (sg * (dd - mid) > 3)          # this mic's own speaker is talking
+        if dom.sum() < 100:
+            continue
+        ex = rr[c] - rr[o]
+        base = float(np.median(ex[dom]))
+        bad = dom & (L[c] >= np.percentile(L[c][dom], 70)) & (ex > base + 10) & (FL[c] < 0.2)
+        gs = []
+        for i in np.where(bad)[0]:
+            if gs and i - gs[-1][1] <= 3:
+                gs[-1][1] = i; gs[-1][2] += 1
+            else:
+                gs.append([i, i, 1])
+        for g0, g1, n in gs:
+            if n >= 4:
+                out.append((g0 * hop / sr, (g1 + 1) * hop / sr + N / sr, c))
+    # the waveform squared off at the top: the mic reached its ceiling (the other mic, hearing the same voice, did not)
+    w = sr // 100
+    n = len(x) // w
+    FR, PK = np.empty((2, n)), np.empty((2, n))
+    for ch in (0, 1):
+        A = np.abs(x[: n * w, ch]).reshape(n, w)
+        PK[ch] = np.percentile(A, 99.5, axis=1)
+        FR[ch] = (A >= 0.75 * PK[ch][:, None]).mean(1)
+    for c, o in ((1, 0), (0, 1)):
+        ceil = float(np.percentile(np.abs(x[:, c]), 99.999))
+        if ceil <= 0:
+            continue
+        bad = (PK[c] >= 0.6 * ceil) & (FR[c] >= 0.3) & (FR[c] - FR[o] > 0.15)
+        gs = []
+        for i in np.where(bad)[0]:
+            if gs and i - gs[-1][1] <= 10:
+                gs[-1][1] = i
+            else:
+                gs.append([i, i])
+        out += [(g0 / 100.0, (g1 + 1) / 100.0, c) for g0, g1 in gs]
+    out.sort()
+    _DIST_CACHE[key] = out
+    return out
+
+
 def load_common_edits(res, args):
     """Edits that all the hand-made examples (お手本) have in common: the closing アイキャッチ, the 1-second zoom layer at the
     start and the BGM bed.  presets/お手本共通.xml holds their resources, taken from a finished project.  Returns a dict."""
@@ -1548,6 +1627,20 @@ def main():
                 if c["start"] <= vt < c["start"] + c["dur"]:
                     ET.SubElement(vc, "marker", start=mf.t(vt), duration=mf.t(fdur),
                                   value="聞き取れず？ 台本にない声があるかも（%s〜）" % ("%d:%04.1f" % (int(a_ // 60), a_ % 60)))
+            try:
+                _last = None
+                for d0_, d1_, _ch in distorted_spans(apath):
+                    if d1_ <= pp["a0"] or d0_ >= pp["a1"]:
+                        continue
+                    if _last is not None and d0_ - _last < 1.0:     # one marker per cracked word
+                        continue
+                    _last = d1_
+                    vt = Fraction(max(d0_, pp["a0"])).limit_denominator(1000) + offset
+                    if c["start"] <= vt < c["start"] + c["dur"]:
+                        ET.SubElement(vc, "marker", start=mf.t(vt), duration=mf.t(fdur),
+                                      value="音割れ？（%s）" % ("%d:%04.1f" % (int(d0_ // 60), d0_ % 60)))
+            except Exception as ex_:   # noqa: BLE001
+                print("音割れの印をスキップ:", ex_)
         # audio rules: dual mono, channel B only (A while laughing); then the voice preset
         laugh_iv = []
         if sub_ctx and is_main:
