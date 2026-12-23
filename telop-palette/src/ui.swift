@@ -2,7 +2,7 @@ import Cocoa
 import Carbon.HIToolbox
 
 let appName = "テロップパレット"
-let version: String = {
+let appVersion: String = {
     let u = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/version")
     return ((try? String(contentsOf: u, encoding: .utf8)) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
 }()
@@ -121,7 +121,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTab
         spinner.style = .spinning; spinner.controlSize = .small; spinner.isDisplayedWhenStopped = false
         status.textColor = .secondaryLabelColor; status.lineBreakMode = .byTruncatingTail
         status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let ver = NSTextField(labelWithString: version); ver.textColor = .tertiaryLabelColor; ver.font = .systemFont(ofSize: 10)
+        let ver = NSTextField(labelWithString: appVersion); ver.textColor = .tertiaryLabelColor; ver.font = .systemFont(ofSize: 10)
         let foot = NSStackView(views: [spinner, status, NSView(), permissionButton, ver])
         foot.orientation = .horizontal
 
@@ -163,7 +163,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTab
         presets = Store.presets()
         reload()
         panel.makeKeyAndOrderFront(nil)
-        log("起動 版\(version) プリセット\(presets.count) 保存\(store.clips.count) 許可\(AXIsProcessTrusted())")
+        log("起動 版\(appVersion) プリセット\(presets.count) 保存\(store.clips.count) 許可\(AXIsProcessTrusted())")
         if !AXIsProcessTrusted() {
             _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
         }
