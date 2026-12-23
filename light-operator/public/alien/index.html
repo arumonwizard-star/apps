@@ -775,8 +775,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.93';
-const BUILT_AT = 1798024708000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.94';
+const BUILT_AT = 1798025672000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -2309,7 +2309,7 @@ const chOn=(c,s)=> c['mu'+s] ? 0 : ((c.soL||c.soR) && !c['so'+s]) ? 0 : 1;
 let lvShowIn=true;
 function applyPlayer(r, a){
   const p=r.player, c=r.cue, m=envelope(r,a);
-  // 同時に出したカメラ（グループなど）は、全部に最初のコマが来てから同じ瞬間に出す（来るまで最大 0.7 秒待つ）。アニメーションも同じ瞬間から始める
+  // 同時に出したカメラ（グループなど）は、全部に最初のコマが来てから同じ瞬間に出す（来るまで最大 0.15 秒待つ）。アニメーションも同じ瞬間から始める
   // 映像・画像・テキストも同じ：オートコンティニューでつながった分は、全部そろってから同じ瞬間に出す（映像は頭から同時に再生）
   if(p.layer && !r.camSync && (r.phase==='act'||r.phase==='hold') && p.kind!=='flat'){ const tn=now(), SK=new Set(['camera','video','image','text']);
     const rd=x=>{ const q=x.player, e=q&&q.el; if(!q) return true; if(q.kind==='camera') return !!(e && e.readyState>=2 && e.videoWidth>0); if(q.kind==='video') return !!(e && e.readyState>=2 && !e.seeking && e.videoWidth>0); if(q.kind==='image') return !!(e && e.complete); return true; };
@@ -2317,7 +2317,7 @@ function applyPlayer(r, a){
     else { const mates=[...running.values()].filter(x=>x.player && SK.has(x.player.kind) && x.player.layer && !x.camSync && (x.phase==='act'||x.phase==='hold') && Math.abs((x.actStart||0)-(r.actStart||0))<0.12);
       if(r.camT0==null) r.camT0=tn; const t0=Math.min(...mates.map(x=>x.camT0??tn));
       const more = pending.some(q=>q.at-tn<0.12), hasCam = mates.some(x=>x.player.kind==='camera');
-      const wait = (more || mates.length>1 || hasCam) && (!mates.every(rd) || more) && tn-t0<0.7;
+      const wait = (more || mates.length>1 || hasCam) && (!mates.every(rd) || more) && tn-t0<0.15;  // 待つのは最大 0.15 秒（それ以上は待たずに出す）
       if(wait){ mates.forEach(x=>{ x.actStart=tn; if(x.camT0==null) x.camT0=tn; const q=x.player, e=q.el; if(q.kind==='video' && e && !x._vsHold){ x._vsHold=true; try{ e.pause(); if(Math.abs(e.currentTime-(x.cue.startOff||0))>0.02) e.currentTime=x.cue.startOff||0; }catch(_){} } }); renderVisual(p, c, 0); return; }
       const vb=mates.filter(x=>x.player.kind==='video').length>1 ? tn : 0; mates.forEach(x=>{ x.camSync=true; x.actStart=tn; if(vb && x.player.kind==='video') x._vb=vb; const e=x.player.el; if(x._vsHold && e){ x._vsHold=false; e.play().catch(()=>{}); } }); } }
   // いっしょに出した映像どうしは、再生中も少しずつ速さを合わせて、ずれないようにする（コマずれでブレンドが二重に見えないように）
