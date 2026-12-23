@@ -185,6 +185,17 @@ if [ -x "$G/Contents/MacOS/Gmail" ]; then
   fi
 fi
 
+# テロップパレット（無ければ入れる。あれば中身だけ入れ替える。開き直しはアプリが自分で行う）
+T="$S/telop-palette/テロップパレット.app"; TA="$A/テロップパレット.app"
+if [ -f "$T/Contents/MacOS/TelopPalette" ]; then
+  if [ ! -d "$TA" ]; then
+    ditto "$T" "$TA" && chmod +x "$TA/Contents/MacOS/TelopPalette" && xattr -dr com.apple.quarantine "$TA" 2>/dev/null
+    [ -d "$TA" ] && log "テロップパレット を入れました" && /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$TA" 2>/dev/null || FAIL=1
+  else
+    sync "$T" "$TA" TelopPalette
+  fi
+fi
+
 # この仕組み自体
 SELF=0
 if [ -f "$S/mac-updater/update.sh" ] && ! cmp -s "$S/mac-updater/update.sh" "$D/update.sh"; then

@@ -13,6 +13,7 @@ Claude が作ったアプリの本体をここにまとめる。どのチャッ�
 | gmail | Gmail（閉じても受信・Dockに未読数・バナー通知） | Mac：~/Applications/Gmail.app |
 | max-downloader | MAX Downloader（動画の音声・映像を劣化なしで保存） | Mac：~/Applications/MAX Downloader.app ／ 配布：https://github.com/arumonwizard-star/apps/releases/tag/max-downloader |
 | wasurenai | ワスレナイ（ランダムに通知するリマインダー。習慣を学習） | Cloudflare Workers（Git 連携で自動反映） |
+| telop-palette | テロップパレット（Final Cut のテロップのペーストと単語ごとのプリセット適用） | Mac：~/Applications/テロップパレット.app |
 | x-file | X-FILE | Cloudflare Workers（未移行） |
 | declipper | Declipper（音割れを直すプラグイン。Logic Pro / Final Cut Pro） | Mac：~/Library/Audio/Plug-Ins/Components/Declipper.component |
 | alien-lab/app | Alien Lab（Mac アプリ。.alienlab をダブルクリックで開く） | Mac：~/Applications/Alien Lab.app ／ 配布：https://github.com/arumonwizard-star/apps/releases/tag/alien-lab |
