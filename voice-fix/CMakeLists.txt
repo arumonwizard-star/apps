@@ -33,8 +33,8 @@ target_compile_definitions(Snapshot PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WE
 target_link_libraries(Snapshot PRIVATE juce::juce_audio_utils)
 
 # 部品（tools/fetch.sh で取得）
+file(GLOB ORT_LIB "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ort/lib/libonnxruntime.dylib" "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ort/lib/libonnxruntime.so")
 foreach(t VoiceFIX Snapshot)
-  target_include_directories(${t} PRIVATE third_party/ort/include)
-  target_link_directories(${t} PRIVATE third_party/ort/lib)
-  target_link_libraries(${t} PRIVATE onnxruntime)
+  target_include_directories(${t} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ort/include")
+  target_link_libraries(${t} PRIVATE "${ORT_LIB}")
 endforeach()
