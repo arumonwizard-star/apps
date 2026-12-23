@@ -2,9 +2,11 @@ import Cocoa
 import ApplicationServices
 
 /// Final Cut の画面を操作する。すべて裏の順番待ち（work）で呼ぶ。
-struct FCP {
+final class FCP {
     let app: NSRunningApplication
     let ax: AXUIElement
+    private var cachedPopup: AXUIElement?
+    private var cachedText: AXUIElement?
 
     init() throws {
         guard AXIsProcessTrusted() else { throw Failure("アクセシビリティ未許可") }
@@ -21,7 +23,11 @@ struct FCP {
     }
 
     func activate() throws {
-        DispatchQueue.main.sync { _ = app.activate() }
+        DispatchQueue.main.sync {
+            NSApp.yieldActivation(to: app)
+            _ = app.activate()
+        }
+        ax.set("AXFrontmost", kCFBooleanTrue)
         if waitFor(3, { NSWorkspace.shared.frontmostApplication?.bundleIdentifier == fcpID ? true : nil }) == nil {
             throw Failure("Final Cut を前面にできません")
         }
@@ -57,8 +63,11 @@ struct FCP {
             guard e.role == "AXTable" || e.role == "AXOutline" else { return false }
             let header: AXUIElement? = e.attr("AXHeader")
             let cols: [AXUIElement] = e.attr("AXColumns") ?? []
-            let names = (header?.children.map { $0.title } ?? []) + cols.map { $0.title }
-                + cols.compactMap { c -> String? in let h: AXUIElement? = c.attr("AXHeader"); return h?.title }
+            var names: [String] = header?.children.map { $0.title } ?? []
+            for c in cols {
+                names.append(c.title)
+                if let h: AXUIElement = c.attr("AXHeader") { names.append(h.title) }
+            }
             return names.contains("位置") || names.contains("Position")
         }
     }
@@ -117,15 +126,33 @@ struct FCP {
 
     // MARK: インスペクタ
     var presetPopup: AXUIElement? {
-        window?.find { $0.role == "AXPopUpButton" && ($0.desc.contains("プリセット") || $0.title.contains("プリセット") || $0.desc.contains("Preset")) }
+        if let c = cachedPopup, c.role == "AXPopUpButton", c.frame.width > 0 { return c }
+        let isPreset = { (e: AXUIElement) -> Bool in
+            e.role == "AXPopUpButton" && (e.desc.contains("シェイププリセット") || e.desc.contains("Shape Preset"))
+        }
+        cachedPopup = window?.find(isPreset)
+        return cachedPopup
     }
     var textArea: AXUIElement? {
         guard let w = window, let pop = presetPopup else { return nil }
         let pf = pop.frame
+        let fits = { (e: AXUIElement) -> Bool in e.frame.minY >= pf.minY && abs(e.frame.minX - pf.minX) < 80 }
+        if let c = cachedText, c.role == "AXTextArea", fits(c) { return c }
         // プリセットのすぐ下にある文字欄
-        return w.all { $0.role == "AXTextArea" }
-            .filter { $0.frame.minY >= pf.minY && abs($0.frame.minX - pf.minX) < 80 }
-            .min { $0.frame.minY < $1.frame.minY }
+        cachedText = w.all { $0.role == "AXTextArea" }.filter(fits).min { $0.frame.minY < $1.frame.minY }
+        return cachedText
+    }
+
+    /// 文字の設定が出ていなければ、インスペクタをテキストに切り替える
+    func showTextInspector() {
+        if presetPopup != nil { return }
+        guard let w = window else { return }
+        let names = ["テキストインスペクタ", "テキスト", "Text Inspector", "Text"]
+        if let tab = w.find({ ($0.role == "AXRadioButton" || $0.role == "AXCheckBox") && (names.contains($0.title) || names.contains($0.desc)) }) {
+            tab.perform(kAXPressAction); pause(0.4)
+        } else {
+            for e in w.all({ $0.role == "AXRadioButton" || $0.role == "AXCheckBox" }).prefix(60) { log("  切替 [\(e.title)] [\(e.desc)]") }
+        }
     }
 
     func select(_ range: NSRange, in area: AXUIElement) throws {

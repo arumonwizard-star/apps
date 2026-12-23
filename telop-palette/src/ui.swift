@@ -34,6 +34,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTab
     let spinner = NSProgressIndicator()
     var deleteButton: NSButton!
     var deleteArmed = false
+    var importButton: NSButton!
+    var importArmed = false
     var permissionButton: NSButton!
     var coreDate = Controller.coreModified()
 
@@ -98,10 +100,11 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTab
         tabs.selectedSegment = 0
 
         deleteButton = button("削除", #selector(deleteClip))
+        importButton = button("取込", #selector(importTimeline))
         clipTable.action = #selector(pasteClicked)
         clipTable.registerForDraggedTypes([.string])
         clipSearch.delegate = self; clipSearch.placeholderString = "検索"
-        stack(pasteView, [row([button("取込", #selector(importTimeline)), button("追加", #selector(addSelection)), deleteButton]),
+        stack(pasteView, [row([importButton, button("追加", #selector(addSelection)), deleteButton]),
                           clipSearch, scroll(clipTable, height: 28)])
 
         wordSearch.delegate = self; wordSearch.placeholderString = "単語"
@@ -338,6 +341,12 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTab
     }
     /// 開いているタイムライン（コピー元）の中身をまとめて取り込む
     @objc func importTimeline() {
+        if !store.clips.isEmpty && !importArmed {
+            disarm()
+            importArmed = true
+            importButton.title = "上書きを確定"; importButton.bezelColor = .systemRed
+            return
+        }
         disarm()
         run("取込") {
             let f = try FCP()
@@ -345,16 +354,15 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTab
             let (table, wasClosed) = try f.openIndex(filter: ["すべて", "All"])
             defer { if wasClosed { f.closeIndex() } }
             let rows = f.rows(table)
-            var out: [Clip] = [], seen = Set<String>()
+            var out: [Clip] = []
             for (n, row) in rows.enumerated() {
                 if escPressed { throw Failure("中止") }
                 let name = f.rowName(row)
                 self.progress("取込 \(n + 1)/\(rows.count)")
-                if name.isEmpty || name == "ギャップ" || name == "Gap" || seen.contains(name) { continue }
+                if name.isEmpty || name == "ギャップ" || name == "Gap" { continue }
                 try f.click(row, in: table)
                 pause(0.15)
                 out.append(Clip(name: name, data: try self.grab(f)))
-                seen.insert(name)
             }
             if out.isEmpty { throw Failure("取り込むものがありません") }
             DispatchQueue.main.sync { self.store.clips = out; self.store.saveClips() }
@@ -372,7 +380,10 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTab
         }
         store.clips.remove(at: shownClips[r]); store.saveClips(); disarm(); reload()
     }
-    func disarm() { deleteArmed = false; deleteButton.title = "削除"; deleteButton.bezelColor = nil }
+    func disarm() {
+        deleteArmed = false; deleteButton.title = "削除"; deleteButton.bezelColor = nil
+        importArmed = false; importButton.title = "取込"; importButton.bezelColor = nil
+    }
 
     // MARK: 単語
     /// インデックスのタイトルを順に開いて、文章を読む
@@ -389,6 +400,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTab
                 self.progress("読込 \(n + 1)/\(rows.count)")
                 try f.click(row, in: table)
                 pause(0.2)
+                f.showTextInspector()
                 if let a = f.textArea { out.append(Telop(row: n, text: a.text)) }
                 else if n < 3 { log("文字欄なし 行\(n)") }
             }
@@ -436,6 +448,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTab
                 self.progress("適用 \(n + 1)/\(targets.count)")
                 guard t.row < rows.count else { throw Failure("再読込が必要") }
                 try f.click(rows[t.row], in: table)
+                pause(0.15)
+                f.showTextInspector()
                 guard waitFor(2, { f.textArea.flatMap { $0.text == t.text ? $0 : nil } }) != nil else { throw Failure("再読込が必要") }
                 // 長い単語を後にして、重なった所は長い方を残す
                 for (word, preset) in rules.sorted(by: { $0.key.count < $1.key.count }) {
