@@ -4,12 +4,16 @@ on:
     branches: [main]
     paths: ['voice-fix/src/**', 'voice-fix/test/**', 'voice-fix/tools/**', 'voice-fix/CMakeLists.txt', 'voice-fix/build.sh', '.github/workflows/voice-fix.yml']
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 実行する Mac の種類（混んでいるときに変える）
+        default: macos-26
 permissions:
   contents: write
-concurrency: voice-fix-build
+concurrency: { group: voice-fix-build, cancel-in-progress: true }
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     defaults: { run: { working-directory: voice-fix } }
     steps:
       - uses: actions/checkout@v4
