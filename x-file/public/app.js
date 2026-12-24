@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.62';
+const VERSION = '0.99.63';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

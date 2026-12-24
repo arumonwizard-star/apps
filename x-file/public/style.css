@@ -2043,3 +2043,10 @@ h1, h2, h3, .dialog p, .dialog h2, .toast, .toast-mid { text-wrap: balance; }
 #vPinEye { flex: none; }
 #vPinEye.off { opacity: .55; }
 .viewer.pins-off .pin-lay, .viewer.pins-off .pin-band, .viewer.pins-off .pin-rect { display: none !important; }
+
+/* 付箋の操作は上（ベルなどの下）に出す */
+.v-pinbar { position: absolute; z-index: 4; right: 10px; top: calc(var(--safe-t, env(safe-area-inset-top, 0px)) + 64px); display: flex; gap: 8px; }
+.v-pinbar .v-cmt { background: rgba(20,20,24,.5) !important; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); padding: 0 12px !important; opacity: 1 !important; color: #fff; }
+.v-pinbar .v-cmt[hidden] { display: none; }
+.viewer.fs .v-pinbar, .viewer.zoomed .v-pinbar { display: none; }
+.pin-chip { top: calc(env(safe-area-inset-top, 0px) + 112px) !important; }
