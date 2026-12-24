@@ -53,7 +53,7 @@ bool VoiceFix::isBusesLayoutSupported (const BusesLayout& l) const {
 voice::Settings VoiceFix::settings() const {
     voice::Settings s;
     s.vocal = value ("vocal") / 100.0f; s.wind = value ("wind") / 100.0f; s.reverb = value ("reverb") / 100.0f;
-    s.windTop = value ("windTop"); s.reverbSec = value ("reverbTime");
+    s.windTop = value ("windTop"); s.reverbSec = value ("reverbTime"); s.exact = isNonRealtime();
     return s;
 }
 
@@ -87,6 +87,11 @@ void VoiceFix::prepareToPlay (double sampleRate, int) {
     past.clear();
     arrange();
     engine.reset();
+}
+
+void VoiceFix::setNonRealtime (bool offline) noexcept {
+    AudioProcessor::setNonRealtime (offline);
+    engine.settings (settings());
 }
 
 void VoiceFix::reset() {

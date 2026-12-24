@@ -17,7 +17,7 @@
 #include <vector>
 #include <onnxruntime_cxx_api.h>
 #if __APPLE__
- #include <coreml_provider_factory.h>
+ #include <sys/sysctl.h>
 #endif
 
 namespace voice {
@@ -173,9 +173,18 @@ inline Ort::Value tensor (Buf& d, std::vector<int64_t> shape) {
     static const auto mem = Ort::MemoryInfo::CreateCpu (OrtArenaAllocator, OrtMemTypeDefault);
     return Ort::Value::CreateTensor<float> (mem, d.data(), d.size(), shape.data(), shape.size());
 }
-inline Ort::SessionOptions cpuOptions() {
+// 速いほうのコアの数
+inline int fastCores() {
+    int n = (int) std::thread::hardware_concurrency();
+   #if __APPLE__
+    int p = 0; size_t size = sizeof (p);
+    if (sysctlbyname ("hw.perflevel0.physicalcpu", &p, &size, nullptr, 0) == 0 && p > 0) n = p;
+   #endif
+    return std::max (1, std::min (8, n));
+}
+inline Ort::SessionOptions cpuOptions (int threads = fastCores()) {
     Ort::SessionOptions o;
-    o.SetIntraOpNumThreads ((int) std::max (1u, std::min (6u, std::thread::hardware_concurrency() / 2 + 1)));
+    o.SetIntraOpNumThreads (threads);
     o.AddConfigEntry ("session.intra_op.allow_spinning", "0");
     return o;
 }
@@ -193,7 +202,8 @@ public:
     }
     ~VocalModel() { if (accel.joinable()) accel.join(); }
 
-    void run (Buf& l, Buf& r) {
+    // exact：書き出し用。必ず正確なほうで計算する
+    void run (Buf& l, Buf& r, bool exact = false) {
         Spec a, b; stft.analyse (l, a, frames); stft.analyse (r, b, frames);
         Buf x ((size_t) 4 * bins * frames, 0.0f);
         for (int t = 0; t < frames; ++t)
@@ -202,7 +212,7 @@ public:
                 x[k] = a.row (t)[f].real(); x[k + p] = a.row (t)[f].imag(); x[k + 2 * p] = b.row (t)[f].real(); x[k + 3 * p] = b.row (t)[f].imag();
             }
         auto in = tensor (x, { 1, 4, bins, frames });
-        std::shared_ptr<Net> n; { std::lock_guard<std::mutex> g (m); n = net; }
+        std::shared_ptr<Net> n; { std::lock_guard<std::mutex> g (m); n = quick != nullptr && ! exact ? quick : net; }
         auto res = n->run ({ { n->in[0], &in } });
         const float* y = res.at (n->out[0]).GetTensorData<float>();
         std::fill (a.d.begin(), a.d.end(), cf()); std::fill (b.d.begin(), b.d.end(), cf());
@@ -214,11 +224,12 @@ public:
         const int len = (int) l.size();
         stft.synthesise (a, l, len); stft.synthesise (b, r, len);
     }
-    bool accelerated() { std::lock_guard<std::mutex> g (m); return usingAccel; }
+    bool accelerated() { std::lock_guard<std::mutex> g (m); return quick != nullptr; }
 
 private:
    #if __APPLE__
-    // GPU などで動く版を裏で用意し、結果が同じで速いときだけ切り替える
+    // Core ML で動く版を裏で用意する。結果が同じで速ければ常に、わずかな差があるときは
+    // CPU では再生に間に合わない場合の再生中だけ使う
     void tryAccelerator (const std::string& path) {
         try {
             auto o = cpuOptions();
@@ -248,18 +259,20 @@ private:
             Buf ya, yb; const double tc = time (*net, ya), tf = time (*fast, yb);
             double e = 0, p = 0; for (size_t i = 0; i < ya.size(); ++i) { e += (ya[i] - yb[i]) * (ya[i] - yb[i]); p += x[i] * x[i]; }
             cpuSec = tc; fastSec = tf; errorDb = 10 * std::log10 (e / p + 1.0e-20);
-            if (tf < tc && errorDb < -40) { std::lock_guard<std::mutex> g (m); net = fast; usingAccel = true; }
+            const bool same = errorDb < -40, close = errorDb < -20 && (tc > playbackLimit || alwaysQuick);
+            if (tf < tc && (same || close)) { std::lock_guard<std::mutex> g (m); quick = fast; if (same) net = fast; }
         } catch (const std::exception& e) { note = e.what(); }
     }
    #endif
 public:
+    static constexpr double playbackLimit = 0.9;      // 1 窓にかけてよい秒数（区切りは 1.7 秒）
+    static inline bool alwaysQuick = false;           // 確認用
     double cpuSec = 0, fastSec = 0, errorDb = 0; std::string note;
     void waitAccelerator() { if (accel.joinable()) accel.join(); }
 private:
     Stft stft;
     std::mutex m;
-    std::shared_ptr<Net> net;
-    bool usingAccel = false;
+    std::shared_ptr<Net> net, quick;
     std::thread accel;
 };
 
@@ -268,7 +281,7 @@ class WindModel {
 public:
     static constexpr int rate = 48000, nErb = 32, nDf = 96;
     explicit WindModel (const std::string& dir) : stft (960, 480, true) {
-        auto o = cpuOptions();
+        auto o = cpuOptions (std::min (2, fastCores()));
         enc = std::make_unique<Net> (dir + "/enc.onnx", o);
         erbDec = std::make_unique<Net> (dir + "/erb_dec.onnx", o);
         dfDec = std::make_unique<Net> (dir + "/df_dec.onnx", o);
@@ -453,6 +466,7 @@ private:
 struct Settings {
     float vocal = 0, wind = 0, reverb = 0;      // 0..1
     float windTop = 2000.0f, reverbSec = 0.4f;
+    bool exact = false;                         // 書き出し中
     bool any() const { return vocal > 0 || wind > 0 || reverb > 0; }
 };
 
@@ -470,7 +484,7 @@ public:
         sr = sampleRate; chans = channels; heavy = heavyNew; on = onNew; settings (st);
         if (! on) return;
         window = (int) (heavy ? std::ceil ((double) VocalModel::length * sr / VocalModel::rate) : 2.6 * sr);
-        hop    = (int) ((heavy ? 1.45 : 0.30) * sr);
+        hop    = (int) ((heavy ? 1.70 : 0.30) * sr);
         fade   = (int) (0.02 * sr);
         right  = (int) ((heavy ? 0.45 : 0.08) * sr);
         ring.assign ((size_t) chans, Buf ((size_t) window, 0.0f));
@@ -567,7 +581,7 @@ private:
         if (st.vocal > 0 && vocal) {
             Resampler dn ((int) sr, VocalModel::rate), up (VocalModel::rate, (int) sr);
             Buf l, r; dn.run (x[0], l, VocalModel::length); if (x.size() > 1) dn.run (x[1], r, VocalModel::length); else r = l;
-            vocal->run (l, r);
+            vocal->run (l, r, st.exact);
             Buf y;
             for (size_t c = 0; c < x.size(); ++c) { up.run (c == 0 ? l : r, y, len); for (int i = 0; i < len; ++i) x[c][(size_t) i] += (y[(size_t) i] - x[c][(size_t) i]) * st.vocal; }
         }

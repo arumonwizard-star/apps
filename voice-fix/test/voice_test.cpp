@@ -57,6 +57,7 @@ int main (int, char** argv) {
         std::printf ("%s %s : %.1f -> %.1f dB  計算 %.2f 倍\n", ok ? "OK" : "NG", name, before, after, rtf); std::fflush (stdout);
     };
     const Buf clean48 = readWav (dir + "/audio/clean.wav"), rir48 = readWav (dir + "/audio/rir.wav");
+    VocalModel::alwaysQuick = true;
     Engine e (dir + "/models");
     for (int sr : { 48000, 44100, 96000 }) {
         Resampler rs (48000, sr); Buf c, ir; const double k = sr / 48000.0;
@@ -90,12 +91,14 @@ int main (int, char** argv) {
             mus[i] += (float) v;
         }
         if (sr != 96000) {
-            const Buf x = mix (mus, 0); Settings s; s.vocal = 1; const Buf y = stream (e, x, sr, s); check ("ボーカル抽出", sdr (c, x, (size_t) sr / 2), sdr (c, y, (size_t) sr / 2), 12);
+            const Buf x = mix (mus, 0); Settings s; s.vocal = 1; Settings s0 = s; s0.exact = true; const Buf y = stream (e, x, sr, s0); check ("ボーカル抽出", sdr (c, x, (size_t) sr / 2), sdr (c, y, (size_t) sr / 2), 12);
            #if __APPLE__
             if (sr == 48000) {
                 e.vocal->waitAccelerator();
                 std::printf ("GPU 使用 %d  1窓 CPU %.2f 秒 / GPU %.2f 秒  差 %.1f dB %s\n", e.vocal->accelerated(), e.vocal->cpuSec, e.vocal->fastSec, e.vocal->errorDb, e.vocal->note.c_str());
-                const Buf g2 = stream (e, x, sr, s); check ("ボーカル抽出（GPU）", sdr (c, x, (size_t) sr / 2), sdr (c, g2, (size_t) sr / 2), 12);
+                const Buf g2 = stream (e, x, sr, s); check ("ボーカル抽出（再生用）", sdr (c, x, (size_t) sr / 2), sdr (c, g2, (size_t) sr / 2), 12);
+                std::printf ("コア %d  再生用と書き出し用の近さ %.1f dB\n", fastCores(), sdr (y, g2, (size_t) sr / 2));
+                Settings ex = s; ex.exact = true; const Buf g3 = stream (e, x, sr, ex); check ("ボーカル抽出（書き出し用）", sdr (c, x, (size_t) sr / 2), sdr (c, g3, (size_t) sr / 2), 12);
             }
            #endif
             s.wind = s.reverb = 1; const Buf z = stream (e, x, sr, s); check ("全部", sdr (c, x, (size_t) sr / 2), sdr (c, z, (size_t) sr / 2), 8);

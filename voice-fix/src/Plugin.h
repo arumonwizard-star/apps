@@ -13,6 +13,7 @@ public:
     void prepareToPlay (double sampleRate, int) override;
     void releaseResources() override {}
     void reset() override;
+    void setNonRealtime (bool offline) noexcept override;
     bool isBusesLayoutSupported (const BusesLayout& l) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
