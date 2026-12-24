@@ -2039,3 +2039,7 @@ h1, h2, h3, .dialog p, .dialog h2, .toast, .toast-mid { text-wrap: balance; }
   #pinSheet .ns-bg, #noteSheet .ns-bg { display: none; }
   #pinSheet .ns-box, #noteSheet .ns-box { pointer-events: auto; width: 340px !important; max-width: 340px !important; margin: 0 !important; height: 100%; max-height: 100% !important; border-radius: 0 !important; box-shadow: -6px 0 24px rgba(0,0,0,.45); }
 }
+
+#vPinEye { flex: none; }
+#vPinEye.off { opacity: .55; }
+.viewer.pins-off .pin-lay, .viewer.pins-off .pin-band, .viewer.pins-off .pin-rect { display: none !important; }

@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.60';
+const VERSION = '0.99.61';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5455,8 +5455,14 @@ const pinIcon = '<svg viewBox="0 0 24 24"><path d="M5 4h14v11l-5 5H5z"/><path d=
 const pinKind = (it) => !it ? null : (it.type === 'image' || linkImgSrc(it)) ? 'img' : (isDrivePdf(it) || (isLink(it) && it.pdf_at)) ? 'pdf' : null;
 function paintPinBtn() {
   const b = $('#vPin'), it = viewerList[viewerIdx], k = pinKind(it);
-  b.hidden = !k; if (!k) return;
+  b.hidden = !k;
+  const e = $('#vPinEye'); e.hidden = !k;
+  if (!k) return;
   b.innerHTML = `${pinIcon}<span>付箋</span>`;
+  const off = !!store.get('pinsOff');
+  e.innerHTML = `<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${off ? '<path d="M3 3l18 18"/>' : ''}</svg><span>表示</span>`;
+  e.classList.toggle('off', off); e.setAttribute('aria-pressed', off ? 'false' : 'true');
+  $('#viewer').classList.toggle('pins-off', off);
 }
 async function loadPins(it) {
   PIN.id = it.id; PIN.list = []; PIN.loaded = false; PIN.loc.clear(); setPinMode(false); paintPinBtn();
@@ -5606,7 +5612,8 @@ function openPinSheet(focusId) {
 }
 window.addEventListener('resize', () => { if (PIN.list.length) setTimeout(pinPaint, 120); });
 $('#vStage').addEventListener('load', () => { if (PIN.list.length) pinPaint(); }, true);
-$('#vPin').addEventListener('click', (e) => { e.currentTarget.blur(); setPinMode(!PIN.mode); });
+$('#vPin').addEventListener('click', (e) => { e.currentTarget.blur(); if (!PIN.mode && store.get('pinsOff')) { store.set('pinsOff', false); paintPinBtn(); } setPinMode(!PIN.mode); });
+$('#vPinEye').addEventListener('click', (e) => { e.currentTarget.blur(); const off = !store.get('pinsOff'); store.set('pinsOff', off); if (off && PIN.mode) setPinMode(false); paintPinBtn(); });
 const zm = { z: 1, x: 0, y: 0 };
 // 拡大する対象：画像はその画像、動画は動画の画面（操作ボタンはそのまま）
 const zImg = () => { const v = viewerList[viewerIdx], t = v?.type; return (t === 'image' || (v && linkImgSrc(v))) ? $('#vStage .slide.cur > img') : t === 'video' ? $('#vStage .slide.cur .vp-frame iframe') : null; };
