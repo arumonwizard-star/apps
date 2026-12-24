@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.63';
+const VERSION = '0.99.64';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -1093,7 +1093,7 @@ const recHue = (it) => [...String(it.id)].reduce((a, c) => (a * 31 + c.charCodeA
 const recHtml = (it, cls = '') => `<div class="rec ${cls}" style="--lbl: hsl(${recHue(it)} 70% 55%)"><div class="rec-lbl"><span>${esc(String(it.name).replace(/\.[A-Za-z0-9]{1,6}$/, ''))}</span></div></div>`;
 const DISC_IC = '<svg viewBox="0 0 24 24" class="type-ic file fk-audio disc-ic"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.6"/><path d="M12 6.2a5.8 5.8 0 0 1 5.8 5.8"/></svg>';
 // 音源の再生ボタンと再生位置（iPhone でも必ず出るよう、自分で描く）
-const AP_HTML = `<div class="ap"><button type="button" class="ap-play" aria-label="再生">${'<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>'}</button><span class="ap-t">0:00</span><input type="range" class="ap-seek" min="0" max="1000" value="0" aria-label="再生位置"><span class="ap-d">--:--</span></div><audio preload="metadata" playsinline></audio>`;
+const AP_HTML = `<div class="ap"><button type="button" class="ap-play" aria-label="再生">${'<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>'}</button><span class="ap-t">0:00</span><input type="range" class="ap-seek" min="0" max="1000" value="0" aria-label="再生位置"><span class="ap-d">--:--</span><button type="button" class="ap-loop" aria-label="ループ再生" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>ループ</span></button></div><audio preload="metadata" playsinline></audio>`;
 const apFmt = (t) => (isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : '--:--');
 // レコード：本当に音が出ているときだけ回す（再生を押しても、読み込み中や再生できないときは回さない）
 // 再生中の音は1つだけ。画面を閉じたり隣へ行ったりしたら、必ず止める（消した後も裏で鳴り続けないように）
@@ -1127,6 +1127,11 @@ function mountRecord(cur) {
   };
   pb?.addEventListener('click', toggle);
   recW?.addEventListener('click', toggle);
+  // ループ再生（端末ごとに覚える）
+  const lp = cur.querySelector('.ap-loop');
+  const paintLoop = () => { const on = !!store.get('apLoop'); au.loop = on; lp?.classList.toggle('on', on); lp?.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+  paintLoop();
+  lp?.addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); store.set('apLoop', !store.get('apLoop')); paintLoop(); });
   au.addEventListener('loadedmetadata', () => { if (dd) dd.textContent = apFmt(au.duration); });
   au.addEventListener('timeupdate', () => {
     if (!au.paused && au.currentTime > prevT && !seeking) moving = true;

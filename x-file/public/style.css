@@ -2050,3 +2050,7 @@ h1, h2, h3, .dialog p, .dialog h2, .toast, .toast-mid { text-wrap: balance; }
 .v-pinbar .v-cmt[hidden] { display: none; }
 .viewer.fs .v-pinbar, .viewer.zoomed .v-pinbar { display: none; }
 .pin-chip { top: calc(env(safe-area-inset-top, 0px) + 112px) !important; }
+
+.ap-loop { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px; border-radius: 999px; background: rgba(255,255,255,.08); color: #fff; font-size: 12px; white-space: nowrap; opacity: .75; }
+.ap-loop svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ap-loop.on { background: #ffd54a; color: #2b2300; opacity: 1; }
