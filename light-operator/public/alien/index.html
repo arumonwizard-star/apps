@@ -781,8 +781,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.95';
-const BUILT_AT = 1798111425000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.96';
+const BUILT_AT = 1798122145000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -2826,6 +2826,8 @@ function cellHTML(slot){
     ${bad?`<span class="bad" title="${esc(bad)}">${ST_BAD}</span>`:''}<span class="cprog" data-cprog></span></div>`;
 }
 function renderList(){
+  // 一覧の中で名前などを打っている最中は、一覧を描き直さない（描き直すと入力欄が消えて、打ちかけの文字で確定してしまう）。終わったら描き直す
+  { const ae=document.activeElement; if(ae && ae.classList && ae.classList.contains('inl') && !ae._done && rowsEl.contains(ae)){ if(!ae._defer){ ae._defer=true; ae.addEventListener('blur', ()=>setTimeout(()=>renderList(),0), {once:true}); } return; } }
   $('colsHead').style.display = isCart() ? 'none' : '';
   if(isCart()){ const L=curList();
     $('rows').innerHTML = `<div class="cartbar">${esc(L.name)}<select class="sel2" id="cartSize">${[[3,2],[4,3],[4,4],[5,4],[6,4],[8,4],[8,6]].map(([c,r])=>`<option value="${c}x${r}"${L.cols===c&&L.rows===r?' selected':''}>${c} × ${r}</option>`).join('')}</select>
@@ -4256,7 +4258,7 @@ rowsEl.addEventListener('dblclick', e=>{
   const row=cell.closest('.row'); row.draggable=false; const c=find(row.dataset.id); const k=cell.dataset.edit;
   const TK=(k==='preWait'||k==='postWait'||k==='action'); cell.innerHTML = `<input class="inl${TK?' r':''}" value="${esc(k==='action'?fmt(actDur(c)):TK?fmt(c[k]):k==='name'?dispName(c):k==='snd'?sndLabel(c):k==='pg'?c.page:c[k])}" spellcheck="false">`;
   const i=cell.querySelector('input'); i.focus(); i.select(); let done=false;
-  const commit=(ok)=>{ if(done) return; done=true; if(ok && k==='snd'){ const m=toHalf(i.value).trim().toUpperCase().match(/^([A-Z]*)\s*(\d*)$/); if(m){ const cat=m[1], no=m[2]||(cat?String(nextSnd(cat)):''); if(cat!==c.sndCat||no!==c.sndNo){ snapshot(); c.sndCat=cat; c.sndNo=no; } } save(); render(); return; } if(ok && k==='pg'){ const v=toHalf(i.value).trim().replace(/^[pPｐＰ]\s*/,''); if(v!==c.page){ snapshot(); c.page=v; } save(); render(); return; } if(ok){ const v = k==='number'? toHalf(i.value).trim() : TK ? parseTime(i.value) : i.value; if(k==='name'){ const vv=v.trim(); if(vv!==dispName(c)){ snapshot(); c.name=vv; c.noName=!vv; } } else if(k==='action'){ setActTime(c, v); } else if(v!==c[k]){ snapshot(); c[k]=v; } } save(); render(); };
+  const commit=(ok)=>{ if(done) return; done=true; i._done=true; if(ok && k==='snd'){ const m=toHalf(i.value).trim().toUpperCase().match(/^([A-Z]*)\s*(\d*)$/); if(m){ const cat=m[1], no=m[2]||(cat?String(nextSnd(cat)):''); if(cat!==c.sndCat||no!==c.sndNo){ snapshot(); c.sndCat=cat; c.sndNo=no; } } save(); render(); return; } if(ok && k==='pg'){ const v=toHalf(i.value).trim().replace(/^[pPｐＰ]\s*/,''); if(v!==c.page){ snapshot(); c.page=v; } save(); render(); return; } if(ok){ const v = k==='number'? toHalf(i.value).trim() : TK ? parseTime(i.value) : i.value; if(k==='name'){ const vv=v.trim(); if(vv!==dispName(c)){ snapshot(); c.name=vv; c.noName=!vv; } } else if(k==='action'){ setActTime(c, v); } else if(v!==c[k]){ snapshot(); c[k]=v; } } save(); render(); };
   i.addEventListener('keydown', ev=>{ if(ev.isComposing) return; if(ev.key==='Enter'){ev.preventDefault();commit(true);} if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();commit(false);} });
   i.addEventListener('blur', ()=>commit(true));
 });
