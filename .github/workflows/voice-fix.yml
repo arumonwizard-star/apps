@@ -2,7 +2,7 @@ name: Voice FIX（Mac のプラグイン）を作成
 on:
   push:
     branches: [main]
-    paths: ['voice-fix/src/**', 'voice-fix/test/**', 'voice-fix/tools/**', 'voice-fix/CMakeLists.txt', 'voice-fix/build.sh', '.github/workflows/voice-fix.yml']
+    paths: ['voice-fix/src/**', 'voice-fix/test/voice_test.cpp', 'voice-fix/test/core_test.cpp', 'voice-fix/tools/**', 'voice-fix/CMakeLists.txt', 'voice-fix/build.sh', '.github/workflows/voice-fix.yml']
   workflow_dispatch:
     inputs:
       runner:
