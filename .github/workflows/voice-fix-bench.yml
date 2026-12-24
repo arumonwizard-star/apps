@@ -12,6 +12,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          bash tools/fetch.sh
+          for v in 1.22.0 1.32.0; do
+          rm -rf third_party/ort; ORT_VERSION=$v bash tools/fetch.sh
           clang++ -std=c++17 -O3 test/accel_bench.cpp -Ithird_party/ort/include -Lthird_party/ort/lib -lonnxruntime -Wl,-rpath,$PWD/third_party/ort/lib -o /tmp/ab
           /tmp/ab third_party/models/vocal.onnx
+          done

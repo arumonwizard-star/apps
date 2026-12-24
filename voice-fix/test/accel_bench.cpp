@@ -17,7 +17,9 @@ int main (int, char** argv) {
     auto wave = [&] (const float* y) { std::fill (sp.d.begin(), sp.d.end(), cf()); for (int t = 0; t < F; ++t) for (int f = 0; f < B; ++f) sp.row (t)[f] = { y[(size_t) f * F + (size_t) t], y[((size_t) B + (size_t) f) * F + (size_t) t] }; Buf o; st.synthesise (sp, o, L); return o; };
     auto test = [&] (const char* name, std::unordered_map<std::string, std::string> o) {
         try {
-            auto so = cpuOptions(); if (! o.empty()) so.AppendExecutionProvider ("CoreML", o);
+            auto so = cpuOptions();
+            if (o.count ("threads")) { so.SetIntraOpNumThreads (std::stoi (o["threads"])); so.AddConfigEntry ("session.intra_op.allow_spinning", o["spin"].c_str()); o.clear(); }
+            if (! o.empty()) so.AppendExecutionProvider ("CoreML", o);
             const auto a = std::chrono::steady_clock::now(); Net n (argv[1], so); const auto b = std::chrono::steady_clock::now();
             auto in = tensor (x, { 1, 4, B, F }); n.run ({ { n.in[0], &in } });
             const auto c = std::chrono::steady_clock::now(); auto r = n.run ({ { n.in[0], &in } }); const auto d = std::chrono::steady_clock::now();
@@ -28,7 +30,9 @@ int main (int, char** argv) {
         } catch (const std::exception& e) { std::printf ("BENCH %s 不可 %s\n", name, e.what()); }
         std::fflush (stdout);
     };
+    std::printf ("BENCH 版 %s  コア %u\n", Ort::GetVersionString().c_str(), std::thread::hardware_concurrency());
     test ("CPU", {});
+    for (const char* n : { "1", "3" }) for (const char* sp : { "0", "1" }) test ((std::string ("CPU 並列") + n + " 待機" + sp).c_str(), { { "threads", n }, { "spin", sp } });
     for (const char* f : { "MLProgram", "NeuralNetwork" }) for (const char* u : { "CPUAndGPU", "ALL", "CPUOnly" })
         test ((std::string (f) + " " + u).c_str(), { { "ModelFormat", f }, { "MLComputeUnits", u }, { "RequireStaticInputShapes", "1" } });
 }

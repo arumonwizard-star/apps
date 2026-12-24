@@ -2,8 +2,8 @@
 # 部品（AI モデル・実行環境・テスト用の音）を third_party に取得する
 set -euo pipefail
 cd "$(dirname "$0")/.."; mkdir -p third_party/models third_party/audio; cd third_party
-ORT=1.22.0
-case "$(uname)" in Darwin) P=osx-universal2;; *) P=linux-x64;; esac
+ORT="${ORT_VERSION:-1.22.0}"
+case "$(uname) $ORT" in "Darwin 1.22.0") P=osx-universal2;; Darwin*) P=osx-arm64;; *) P=linux-x64;; esac
 get() { curl -fsSL --retry 4 -o "$2" "$1"; }
 sum() { [ "$( (sha256sum "$1" 2>/dev/null || shasum -a 256 "$1") | cut -d' ' -f1)" = "$2" ] || { echo "中身が違います: $1"; exit 1; }; }
 [ -d ort ] || { get "https://github.com/microsoft/onnxruntime/releases/download/v$ORT/onnxruntime-$P-$ORT.tgz" ort.tgz; mkdir ort; tar xzf ort.tgz -C ort --strip-components 1; rm ort.tgz; }
