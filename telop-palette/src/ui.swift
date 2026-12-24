@@ -111,6 +111,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTab
         wordTable.action = #selector(wordClicked)
         presetTable.action = #selector(presetClicked)
         let left = scroll(wordTable, height: 28), right = scroll(presetTable, height: 40)
+        // 黒いプリセットの見本も見えるように、一覧の地を明るくする
+        presetTable.backgroundColor = NSColor(white: 0.5, alpha: 1)
         let both = NSStackView(views: [left, right])
         both.orientation = .horizontal; both.distribution = .fillEqually; both.spacing = 8
         stack(wordView, [row([button("読込", #selector(readTelops)), button("一括適用", #selector(applyAll)), button("解除", #selector(removeRule))]),
@@ -241,6 +243,11 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTab
         func image(_ i: NSImage?, _ h: CGFloat) -> NSImageView? {
             guard let i = i, i.size.height > 0 else { return nil }
             let v = NSImageView(image: i); v.imageScaling = .scaleProportionallyUpOrDown
+            if t !== presetTable {
+                v.wantsLayer = true
+                v.layer?.backgroundColor = NSColor(white: 0.5, alpha: 1).cgColor
+                v.layer?.cornerRadius = 4
+            }
             v.heightAnchor.constraint(equalToConstant: h).isActive = true
             v.widthAnchor.constraint(equalToConstant: min(h * i.size.width / i.size.height, 150)).isActive = true
             return v
