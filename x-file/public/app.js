@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.61';
+const VERSION = '0.99.62';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5460,7 +5460,7 @@ function paintPinBtn() {
   if (!k) return;
   b.innerHTML = `${pinIcon}<span>付箋</span>`;
   const off = !!store.get('pinsOff');
-  e.innerHTML = `<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${off ? '<path d="M3 3l18 18"/>' : ''}</svg><span>表示</span>`;
+  e.innerHTML = `<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${off ? '<path d="M3 3l18 18"/>' : ''}</svg><span>付箋表示</span>`;
   e.classList.toggle('off', off); e.setAttribute('aria-pressed', off ? 'false' : 'true');
   $('#viewer').classList.toggle('pins-off', off);
 }
