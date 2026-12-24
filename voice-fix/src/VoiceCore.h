@@ -225,7 +225,17 @@ private:
             o.AppendExecutionProvider ("CoreML", { { "ModelFormat", "MLProgram" }, { "MLComputeUnits", "CPUAndGPU" }, { "RequireStaticInputShapes", "1" } });
             auto fast = std::make_shared<Net> (path, o);
             Buf x ((size_t) 4 * bins * frames);
-            unsigned s = 1; for (auto& v : x) { s = s * 1664525u + 1013904223u; v = ((float) (s >> 8) / 8388608.0f - 1.0f); }
+            // 声に近い音（揺れる倍音＋少しの雑音）で比べる
+            Buf w ((size_t) length); double ph = 0; unsigned s = 1;
+            for (int i = 0; i < length; ++i) {
+                const double t = (double) i / rate; double q = 0; ph += 2 * pi * (190 + 25 * std::sin (2 * pi * 1.7 * t)) / rate;
+                for (int h = 1; h < 25; ++h) q += std::sin (ph * h) / h;
+                s = s * 1664525u + 1013904223u;
+                w[(size_t) i] = (float) (q * 0.15 * (0.6 + 0.4 * std::sin (2 * pi * 2.3 * t)) + ((double) (s >> 8) / 8388608.0 - 1.0) * 0.01);
+            }
+            Stft f0 (7680, 1024); Spec sp; f0.analyse (w, sp, frames);
+            for (int t = 0; t < frames; ++t) for (int f = 3; f < bins; ++f) for (int c = 0; c < 4; ++c)
+                x[((size_t) c * bins + (size_t) f) * frames + (size_t) t] = c % 2 == 0 ? sp.row (t)[f].real() : sp.row (t)[f].imag();
             auto in = tensor (x, { 1, 4, bins, frames });
             auto time = [&] (Net& n, Buf& out) {
                 n.run ({ { n.in[0], &in } });
@@ -236,14 +246,14 @@ private:
                 return sec;
             };
             Buf ya, yb; const double tc = time (*net, ya), tf = time (*fast, yb);
-            double e = 0, p = 0; for (size_t i = 0; i < ya.size(); ++i) { e += (ya[i] - yb[i]) * (ya[i] - yb[i]); p += ya[i] * ya[i]; }
-            cpuSec = tc; fastSec = tf;
-            if (tf < tc && e < p * 1.0e-4) { std::lock_guard<std::mutex> g (m); net = fast; usingAccel = true; }
-        } catch (...) {}
+            double e = 0, p = 0; for (size_t i = 0; i < ya.size(); ++i) { e += (ya[i] - yb[i]) * (ya[i] - yb[i]); p += x[i] * x[i]; }
+            cpuSec = tc; fastSec = tf; errorDb = 10 * std::log10 (e / p + 1.0e-20);
+            if (tf < tc && errorDb < -40) { std::lock_guard<std::mutex> g (m); net = fast; usingAccel = true; }
+        } catch (const std::exception& e) { note = e.what(); }
     }
    #endif
 public:
-    double cpuSec = 0, fastSec = 0;
+    double cpuSec = 0, fastSec = 0, errorDb = 0; std::string note;
     void waitAccelerator() { if (accel.joinable()) accel.join(); }
 private:
     Stft stft;

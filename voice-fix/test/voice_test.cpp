@@ -92,7 +92,11 @@ int main (int, char** argv) {
         if (sr != 96000) {
             const Buf x = mix (mus, 0); Settings s; s.vocal = 1; const Buf y = stream (e, x, sr, s); check ("ボーカル抽出", sdr (c, x, (size_t) sr / 2), sdr (c, y, (size_t) sr / 2), 12);
            #if __APPLE__
-            if (sr == 48000) { e.vocal->waitAccelerator(); stream (e, x, sr, s); std::printf ("GPU 使用 %d  1窓 CPU %.2f 秒 / GPU %.2f 秒  全体 %.2f 倍\n", e.vocal->accelerated(), e.vocal->cpuSec, e.vocal->fastSec, rtf); }
+            if (sr == 48000) {
+                e.vocal->waitAccelerator();
+                std::printf ("GPU 使用 %d  1窓 CPU %.2f 秒 / GPU %.2f 秒  差 %.1f dB %s\n", e.vocal->accelerated(), e.vocal->cpuSec, e.vocal->fastSec, e.vocal->errorDb, e.vocal->note.c_str());
+                const Buf g2 = stream (e, x, sr, s); check ("ボーカル抽出（GPU）", sdr (c, x, (size_t) sr / 2), sdr (c, g2, (size_t) sr / 2), 12);
+            }
            #endif
             s.wind = s.reverb = 1; const Buf z = stream (e, x, sr, s); check ("全部", sdr (c, x, (size_t) sr / 2), sdr (c, z, (size_t) sr / 2), 8);
         }
