@@ -163,6 +163,8 @@ button{font:inherit;color:inherit}
 @keyframes badblink{0%,100%{opacity:1}50%{opacity:.15}}
 .hkcap{min-width:70px;text-align:center;cursor:pointer}
 .hkcap.wait{border-color:#e8c53a;color:#e8c53a}
+.row.flagged{box-shadow:inset 4px 0 0 #f08c2e}
+.row.flagged .nm{color:#ffc58a}
 .row .tgt.cut{color:#ff8a8a!important;font-weight:700;box-shadow:inset 3px 0 0 #e5484d}
 .row .hk{margin-left:8px;font-size:11.4px;color:#cde;border:1px solid #556;border-radius:3px;padding:0 4px;flex:none;line-height:14px}
 .hk.only{background:#ffb020;color:#1a1000!important;border-color:#ffb020!important;font-weight:800}
@@ -333,6 +335,9 @@ input[type=color]{width:24px;height:24px;border:1px solid #666;background:#1a1a1
 .tip{position:fixed;z-index:80;background:#3d3d3d;border:1px solid #5a5a5a;color:#fff;border-radius:6px;padding:5px 9px;font-size:13.1px;pointer-events:none;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.5);opacity:0;transition:opacity .08s}
 .tip.on{opacity:1}
 .tip small{color:#aaa;margin-left:6px;font-size:12px}
+.pconn{padding:10px 12px 4px;background:#141414;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.pconn .pr{display:flex;align-items:center;gap:10px}.pconn .pr b{font-weight:600;color:#ddd;min-width:7em}.pconn .pr i{font-style:normal;color:var(--dim);font-size:12px}
+.pconn .ph{color:var(--dim);font-size:11.5px;margin-top:4px}
 .phones{flex:1;display:flex;flex-wrap:wrap;gap:12px 10px;padding:12px;overflow:auto;align-content:flex-start;background:#141414}
 .phone{width:62px;display:flex;flex-direction:column;align-items:center;gap:4px}
 .phone .body{width:56px;height:104px;border-radius:12px;background:#000;border:2px solid #4a4a4a;position:relative;overflow:hidden}
@@ -687,7 +692,7 @@ body.placing #rows{cursor:copy}
     <span class="spacer"></span>
     <span class="ver" id="verLbl"></span>
     <button class="fbtn rmbtn" id="btnRemote" title="スマホから操作"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="2.5" width="6" height="11" rx="1.4"/><path d="M2.6 5.5a6 6 0 0 0 0 5M13.4 5.5a6 6 0 0 1 0 5"/></svg><span id="rmCount"></span><span class="rmlbl">スマホ操作</span></button>
-    <button class="fbtn" id="btnPhones" title="スマホに出す映像"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="4.5" y="1.5" width="7" height="13" rx="1.6"/><path d="M7 12.5h2"/></svg></button>
+    <button class="fbtn" id="btnPhones" title="スマホの接続"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="4.5" y="1.5" width="7" height="13" rx="1.6"/><path d="M7 12.5h2"/></svg></button>
     <button class="fbtn" id="btnStage" title="映像出力ウィンドウ"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="9" rx="1.2"/><path d="M5.5 14h5M8 11.5V14"/></svg></button>
     <button class="fbtn" id="btnSide" title="リスト・カート・実行中"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
     <button class="fbtn" id="btnStatus" title="状態"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><polyline points="1.5,9 4.5,9 6.5,4 9.5,12 11.5,7 14.5,7"/></svg></button>
@@ -706,9 +711,10 @@ body.placing #rows{cursor:copy}
   </div>
 
   <div class="stagewin hide" id="phonewin">
-    <div class="stagehd" id="phonehd"><span>スマホ</span><span class="spacer"></span>
+    <div class="stagehd" id="phonehd"><span>スマホの接続</span><span class="spacer"></span>
       <button class="fbtn" id="btnPhoneClose" title="閉じる"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     </div>
+    <div id="phoneConn" class="pconn"></div>
     <div class="phones" id="phones"></div>
   </div>
 
@@ -775,8 +781,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.94';
-const BUILT_AT = 1798025672000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.95';
+const BUILT_AT = 1798111425000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -841,6 +847,7 @@ const VFX = {
   wave:    {name:'Underwater', ja:'ゆらぎ・歪み', cat:'Distortion', pv:'blur(1px) hue-rotate(20deg)', ps:[{k:'amount',l:'Amount',min:0,max:200,step:1,def:30},{k:'scale',l:'Scale',min:1,max:100,step:1,def:20}]},
   keyer:   {name:'Keyer', ja:'クロマキー', cat:'Keying', pv:'', icon:'◩', ps:[{k:'key',l:'Key Color',t:'select',o:{green:'グリーン',blue:'ブルー'},def:'green'},{k:'strength',l:'Strength',min:0,max:100,step:1,def:60,u:'%'}]},
   splash:  {name:'Color Splash', ja:'一色だけ残す（他は白黒）', cat:'Color', pv:'grayscale(.8) contrast(1.1)', ps:[{k:'color',l:'Color',t:'color',def:'#e02020'},{k:'range',l:'Range',min:0,max:100,step:1,def:20,u:'%'},{k:'amount',l:'Amount',min:0,max:200,step:1,def:100,u:'%'}]},
+  rot3d:   {name:'3D Rotate', ja:'3D回転', cat:'Distortion', pv:'contrast(1.05)', icon:'⟲', ps:[{k:'rx',l:'X',min:-180,max:180,step:1,def:0,u:'°'},{k:'ry',l:'Y',min:-180,max:180,step:1,def:30,u:'°'},{k:'rz',l:'Z',min:-180,max:180,step:1,def:0,u:'°'},{k:'persp',l:'Perspective',min:300,max:6000,step:10,def:1800,u:'px'}]},
   outline: {name:'Outline', ja:'アウトライン', cat:'Stylize', pv:'drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)', icon:'▢', ps:[{k:'mode',l:'Type',t:'select',o:{frame:'枠',shape:'形に沿う'},def:'frame'},{k:'width',l:'Width',min:0,max:80,step:1,def:8,u:'px'},{k:'color',l:'Color',t:'color',def:'#ffffff'}]},
   heat:    {name:'Heat Wave', ja:'陽炎（ヒートエフェクト）', cat:'Distortion', pv:'blur(.6px)', icon:'≈', ps:[{k:'amount',l:'Amount',min:0,max:100,step:1,def:35,u:'%'},{k:'scale',l:'Detail',min:0,max:100,step:1,def:35,u:'%'},{k:'speed',l:'Speed',min:0,max:100,step:1,def:40,u:'%'},{k:'rise',l:'Bottom',min:0,max:100,step:1,def:30,u:'%'}]},
   fisheye: {name:'Fisheye', ja:'魚眼', cat:'Distortion', pv:'', icon:'◉', ps:[{k:'strength',l:'Strength',min:-100,max:100,step:1,def:50,u:'%'},{k:'cx',l:'Center X',min:0,max:100,step:1,def:50,u:'%'},{k:'cy',l:'Center Y',min:0,max:100,step:1,def:50,u:'%'}]},
@@ -1415,7 +1422,8 @@ function beginAction(r, t){
       r.fade = trs.map(tr=>({tr, v0:tr.player.level, o0:tr.player.opacity, g0:cloneMap(tr.player.mapOv||cueMap(tr.cue)), rt0:tr.player.slow?tr.player.slow.rate:1, fi0:fishNow(tr.cue, tr.player)}));
       break; }
     case 'start': { const tc=tgt(c); if(tc) fire(tc,false); break; }
-    case 'stop': { const tc=tgt(c); { const rs=tc?runsUnder(tc,true):[]; log(`Stop → ${tc?cueLabel(tc)+'（'+(listOf(tc.id)?.name||'')+'）':'対象なし'}：再生中 ${rs.length}`); } if(tc){ const rsU=runsUnder(tc,true), OSg=stopOut(c), gOut=new Set(OSg?rsU.filter(x=>x.cue.type==='group').map(x=>x.cue):[]); rsU.forEach(x=>{ if(gOut.size && ancGroups(x.cue).some(g=>gOut.has(g))) return; stopSoft(x,c); });  /* グループはまとめて1枚でアウト。中身はグループと一緒に止まる */ pending=pending.filter(q=>{ const x=find(q.id); return !(x && (x===tc || isDesc(tc,x))); }); } break; }
+    case 'stop': { const tc=tgt(c); { const rs=tc?runsUnder(tc,true):[]; log(`Stop → ${tc?cueLabel(tc)+'（'+(listOf(tc.id)?.name||'')+'）':'対象なし'}：再生中 ${rs.length}`); } if(tc){ const rsU=runsUnder(tc,true), OSg=stopOut(c), gOut=new Set(OSg?rsU.filter(x=>x.cue.type==='group').map(x=>x.cue):[]); rsU.forEach(x=>{ if(gOut.size && ancGroups(x.cue).some(g=>gOut.has(g))) return; stopSoft(x,c); });  /* グループはまとめて1枚でアウト。中身はグループと一緒に止まる */
+      { const D=((OSg?OSg.dur:0)+0.6)*1000, ids=rsU.map(x=>x.id); setTimeout(()=>{ ids.forEach(id=>{ const x=running.get(id); if(x){ log(`Stop のあとも残っていたので止めました: ${cueLabel(x.cue)}`); stopRun(x); } }); }, D); }  /* Stop は必ず効かせる：アウトの秒数＋0.6秒たっても残っていたら、強制的に止める */ pending=pending.filter(q=>{ const x=find(q.id); return !(x && (x===tc || isDesc(tc,x))); }); } break; }
     case 'pause': { const tc=tgt(c); if(tc) runsUnder(tc).filter(x=>x.cue.type!=='group').forEach(togglePause); break; }
     case 'goto': { const tc=tgt(c); if(tc){ playhead=tc.id; selected=tc.id; render(); } break; }
     case 'arm': case 'disarm': { const tc=tgt(c); if(tc){ tc.armed = c.type==='arm'; render(); } break; }
@@ -1643,7 +1651,7 @@ function invH(m){ const [a,b,c,d,e,f,g,h,i]=m; const A=e*i-f*h, B=-(d*i-f*g), C=
   return [A/det,-(b*i-c*h)/det,(b*f-c*e)/det,B/det,(a*i-c*g)/det,-(a*f-c*d)/det,C/det,-(a*h-b*g)/det,(a*e-b*d)/det]; }
 function quadOf(M,w,h){ const s=M.scale/100, kx=(M.sx??100)/100, ky=(M.sy??100)/100, a=-M.rot*Math.PI/180, cx=960+M.x, cy=SH/2-M.y, co=Math.cos(a), si=Math.sin(a);
   return [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([x,y],i)=>{ x*=kx; y*=ky; let X=(x*co-y*si)*s, Y=(x*si+y*co)*s;
-    if(M.rotX||M.rotY||M.z){ const rx=(M.rotX||0)*Math.PI/180, ry=(M.rotY||0)*Math.PI/180, y1=Y*Math.cos(rx), z1=Y*Math.sin(rx), x2=X*Math.cos(ry)+z1*Math.sin(ry), z2=-X*Math.sin(ry)+z1*Math.cos(ry), k=1800/Math.max(80,1800-(M.z||0)-z2); X=x2*k; Y=y1*k; }
+    if(M.rotX||M.rotY||M.z){ const rx=(M.rotX||0)*Math.PI/180, ry=(M.rotY||0)*Math.PI/180, y1=Y*Math.cos(rx), z1=Y*Math.sin(rx), x2=X*Math.cos(ry)+z1*Math.sin(ry), z2=-X*Math.sin(ry)+z1*Math.cos(ry), F=Math.max(200,+M.persp||1800), k=F/Math.max(80,F-(M.z||0)-z2); X=x2*k; Y=y1*k; }
     return [cx+X+M.dist[i][0], cy+Y-M.dist[i][1]]; }); }
 function meshPts(M,w,h){ const m=M.mesh, n=(m.cols+1)*(m.rows+1); if(!m.pts || m.pts.length!==n) m.pts=Array.from({length:n},()=>[0,0]);
   const out=[]; for(let j=0;j<=m.rows;j++) for(let i=0;i<=m.cols;i++){ const o=m.pts[j*(m.cols+1)+i]; out.push([i/m.cols*w+o[0], j/m.rows*h+o[1]]); } return out; }
@@ -1738,7 +1746,7 @@ function makeCameraLayer(c, isPreview){
     return p;
   }
   const [w,h]=(cam&&cam.res||'1920x1080').split('x').map(Number);
-  const cv=document.createElement('canvas'); cv.width=w; cv.height=h; L.appendChild(cv); addLayer(L, c);
+  const cv=document.createElement('canvas'); cv.width=w; cv.height=h; L.appendChild(cv); if(isPreview) pvLayer(L, c); else addLayer(L, c);
   return {kind:'camera', el:cv, layer:L, level:0, opacity:1, done:false, gain:null};
 }
 /* ---- real camera devices ---- */
@@ -1935,7 +1943,7 @@ function renderVisual(p, c, op){
   if(L._base){ const bx=grpWrapFor(boxFor(L._base,c), c); if(L.parentNode!==bx) bx.appendChild(L); const pb=L.parentNode; if(pb && pb.dataset && pb.dataset.surf){ let mx=0; for(const ch of pb.children){ const v=+ch.style.zIndex||0; if(v>mx) mx=v; } const zi=String(mx); if(pb.style.zIndex!==zi) pb.style.zIndex=zi; } }  // 面（サーフェス）ごとの箱にも、中のいちばん上のレイヤー番号を付けて、ほかのキューと重なり順をそろえる
   // 出力の比率（16:9／16:10）が変わったときも置き直す。テキストには縦横比を効かせない（文字がつぶれて見えるため）
   const wq=w;
-  const M=p.mapOv||cueMap(c); const key=w+'x'+h+'/'+wq+'/'+SH+JSON.stringify(M);
+  const M0=p.mapOv||cueMap(c), R3=c.type==='group'?null:rot3dOf(c), M=R3?{...M0, rotX:(+M0.rotX||0)+(+R3.rx||0), rotY:(+M0.rotY||0)+(+R3.ry||0), rot:(+M0.rot||0)+(+R3.rz||0), persp:+R3.persp||1800}:M0; const key=w+'x'+h+'/'+wq+'/'+SH+JSON.stringify(M);  // 3D回転のエフェクトは、置き方（四隅の位置）に足して描く
   if(p.mapKey!==key){ p.quad=quadOf(M,wq,h); p.H=homography([[0,0],[w,0],[w,h],[0,h]], p.quad); p._mtx=matrix3d(p.H); p._tfS='';
     const cr=M.crop; L.style.clipPath = (cr[0]||cr[1]||cr[2]||cr[3]) ? `inset(${cr[1]}px ${cr[2]}px ${cr[3]}px ${cr[0]}px)` : 'none';
     const mk=maskOf(M,w,h,true); L.style.webkitMaskImage=mk; L.style.webkitMaskRepeat=L.style.maskRepeat='no-repeat'; L.style.maskImage=mk; L.style.webkitMaskComposite = mk==='none'?'':'source-in'; L.style.maskComposite = mk==='none'?'':'intersect';
@@ -1946,7 +1954,7 @@ function renderVisual(p, c, op){
   masterMeshLayer(p, c, L, w, h, M);
   applyVfx(p, c);
   if(p.fadeFx){ const ff=((p.vfxCss||'')+' '+p.fadeFx).trim(); if(p.layer.style.filter!==ff) p.layer.style.filter=ff; }
-  { const T=(gz&&gz.tf)?`translate(960px,${SH/2}px) ${gz.tf} translate(-960px,${-SH/2}px) ${p._mtx}`:p._mtx; if(T && !L._mm && p._tfS!==T){ L.style.transform=T; p._tfS=T; }  // グループの動きを中身に同じだけかける（舞台の中心まわり）
+  { const T=(gz&&gz.tf)?`${gz.tf} ${p._mtx}`:p._mtx; if(T && !L._mm && p._tfS!==T){ L.style.transform=T; p._tfS=T; }  // グループの動きを中身に同じだけかける（舞台の中心まわり）
     const gf=(gz&&gz.fl)||''; if(gf||p._gfl){ const ff=[p.vfxCss||'', p.fadeFx||'', gf].filter(Boolean).join(' ')||'none'; if(L.style.filter!==ff) L.style.filter=ff; p._gfl=gf; } }
   const bm=c.blend&&c.blend!=='normal'?c.blend:''; if(L.style.mixBlendMode!==bm) L.style.mixBlendMode=bm;
   ovMask(p);
@@ -1954,7 +1962,15 @@ function renderVisual(p, c, op){
 function ovMask(p){ if(p.kind!=='text'||!p.el) return; const els=[p.vgEl,p.grainEl].filter(Boolean); if(!els.length){ p.ovKey=''; return; } const k=p.lastText+'|'+p.typeN+'|'+els.length; if(p.ovKey===k) return; p.ovKey=k;
   const t=document.createElement('canvas'); t.width=p.el._lw||p.el.width; t.height=p.el._lh||p.el.height; t.getContext('2d').drawImage(p.el,0,0,t.width,t.height); const u=`url(${t.toDataURL()})`; els.forEach(e=>{ e.style.webkitMaskImage=u; e.style.maskImage=u; e.style.webkitMaskSize='100% 100%'; e.style.maskSize='100% 100%'; }); }
 function flatHost(c){ for(let x=parentOf(c); x; x=parentOf(x)){ if(x.flat){ const r=[...running.values()].find(r=>r.cue===x && r.player && r.player.kind==='flat'); if(r) return r.player.el; } } return null; }
-function addLayer(L, c){ const h=flatHost(c); if(h){ L._base=null; h.appendChild(L); return; } const b=(OUTS[outIdx(c)]||OUTS[0]).canvas; L._base=b; boxFor(b,c).appendChild(L); }
+// 出していた表示を確実に消す：まず見えなくして、映像の中身も外し、次のコマで取り除く（Mac の映像の重ね表示が画面に残らないように）
+const LIVE_L=new Set();
+function killLayer(p){ const L=p&&p.layer; if(!L) return; try{ L.style.opacity='0'; L.style.visibility='hidden'; }catch(_){} const v=p.el;
+  if(v && v.tagName==='VIDEO'){ try{ v.pause(); }catch(_){} try{ if(v.srcObject) v.srcObject=null; }catch(_){} }
+  LIVE_L.delete(L); const rm=()=>{ try{ L.remove(); }catch(_){} }; const W=L.ownerDocument&&L.ownerDocument.defaultView; try{ (W||window).requestAnimationFrame(()=>(W||window).requestAnimationFrame(rm)); }catch(_){} setTimeout(rm, 150); }
+// どのキューにも使われていない表示が残っていたら消す（念のための見回り。1秒ごと）
+setInterval(()=>{ try{ if(!LIVE_L.size) return; const live=new Set(); for(const r of running.values()) if(r.player&&r.player.layer) live.add(r.player.layer);
+  for(const L of [...LIVE_L]){ if(live.has(L)){ L._orph=0; continue; } if(!L.isConnected){ LIVE_L.delete(L); continue; } L._orph=(L._orph||0)+1; if(L._orph>=2){ log('取り残されていた表示を消しました'); LIVE_L.delete(L); try{ L.style.visibility='hidden'; L.remove(); }catch(_){} } } }catch(e){} }, 1000);
+function addLayer(L, c){ LIVE_L.add(L); const h=flatHost(c); if(h){ L._base=null; h.appendChild(L); return; } const b=(OUTS[outIdx(c)]||OUTS[0]).canvas; L._base=b; boxFor(b,c).appendChild(L); }
 
 /* ---------- テキスト（Final Cut / Motion のテキストインスペクタ風） ---------- */
 function tf(c){ // 古い項目からの引き継ぎも含めた実際の値
@@ -2118,6 +2134,13 @@ function phoneNames(){ const ids=(RM.devs||[]).map(d=>d.id); Object.keys(setting
 function buildPhones(){ const box=$('phones'); box.innerHTML=''; phones.length=0;
   for(const n of (RM.devs||[]).map(d=>d.id)){ const d=document.createElement('div'); d.className='phone'; d.innerHTML=`<div class="led"></div><div class="body"><div class="scr"></div></div><div class="pn">${esc(devName(n))}</div>`;
     box.appendChild(d); phones.push({name:n, scr:d.querySelector('.scr'), led:d.querySelector('.led')}); } }
+// スマホの接続：カメラにしているスマホと、操作・表示に使っているスマホが、いまつながっているか
+function renderPhoneConn(){ const box=$('phoneConn'); if(!box || $('phonewin').classList.contains('hide')) return; const cams=(settings.cameras||[]).filter(x=>x.type==='phone'), devs=RM.devs||[];
+  let h=''; if(cams.length){ h+='<div class="ph">カメラ</div>'+cams.map(cm=>{ const [col,t]=camStat(cm); return `<div class="pr"><b>${esc(cm.name)}</b><span style="color:${col}">${t}</span>${cm.ip?`<i>${esc(cm.ip)}</i>`:''}</div>`; }).join(''); }
+  if(devs.length){ h+='<div class="ph">操作・表示</div>'+devs.map(d=>`<div class="pr"><b>${esc(devName(d.id))}</b><span style="color:#3ec36b">● 接続中</span></div>`).join(''); }
+  if(!h) h='<div class="pr"><i>つながっているスマホはありません</i></div>'; if(box._h!==h){ box._h=h; box.innerHTML=h; }
+  $('phones').style.display=devs.length?'':'none'; }
+setInterval(()=>{ try{ renderPhoneConn(); }catch(_){} }, 1000);
 function showPhones(){ const w=$('phonewin'); if(w.classList.contains('hide')){ w.classList.remove('hide'); $('btnPhones').classList.add('on'); } }
 // 実機のスマホ（スマホ操作の画面を開いている端末）へ送る「いまの表示」
 const phoneScene={seq:SCN, scr:null, light:'off', hz:4, bright:100, fade:0, vseq:SCN, vms:0, vpat:'buzz', vn:2};
@@ -2179,9 +2202,14 @@ function grpRun(g){ if(!g||g.type!=='group') return null; for(const x of running
 function grpNeedWrap(g,r){ if(grpOl(g)) return true; const inA=g.animOn&&g.animIn&&g.animIn!=='none'&&+g.animInDur>0; return (inA&&GWRAP_TYPES.has(g.animIn)) || !!(r&&r.outSpec&&GWRAP_TYPES.has(r.outSpec.type)); }
 function grpAnimRun(g){ const r=grpRun(g); return (r && grpNeedWrap(g,r)) ? r : null; }
 let tickT=0;
+// グループは「中でいちばん大きい素材」1枚として動かす：動きの中心・向きの基準は、その素材の枠
+function grpRef(g){ let best=null, ba=-1; for(const x of running.values()){ const q=x.player&&x.player.quad; if(!q || !isDesc(g,x.cue)) continue; const xs=q.map(v=>v[0]), ys=q.map(v=>v[1]), b=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)], a=(b[2]-b[0])*(b[3]-b[1]); if(a>ba){ ba=a; best=b; } } return best||[0,0,1920,SH]; }
+function rot3dOf(c){ const f=(c&&c.vfx||[]).find(f=>f.on!==false&&f.type==='rot3d'); return f?f.p:null; }
 function grpZ(c){ let tf='', op=1, fl=''; const t=tickT||now();  // 同じコマの中では同じ時刻で計算（中身どうしがずれない）
-  for(const g of ancGroups(c).slice().reverse()){ const r=grpRun(g); if(!r || grpNeedWrap(g,r)) continue; const ag=t-(r.animT0??r.actStart), inA=g.animOn&&g.animIn&&g.animIn!=='none'&&+g.animInDur>0, act=!!r.outSpec || (inA && ag<+g.animInDur); if(!act) continue;
-    const z=textAnimParts(g, Math.max(0,ag), r); if(z.tf) tf+=' '+z.tf; op*=clamp(z.op??1,0,1); if(z.fl) fl+=' '+z.fl; }
+  for(const g of ancGroups(c).slice().reverse()){ const r=grpRun(g); if(!r || grpNeedWrap(g,r)) continue; const ag=t-(r.animT0??r.actStart), inA=g.animOn&&g.animIn&&g.animIn!=='none'&&+g.animInDur>0, act=!!r.outSpec || (inA && ag<+g.animInDur), R3=rot3dOf(g); if(!act && !R3) continue;
+    const z=act?textAnimParts(g, Math.max(0,ag), r):{op:1}, b=grpRef(g), [px,py]=String(z.to||'50% 50%').split(/\s+/).map(v=>parseFloat(v)/100), ox=b[0]+(b[2]-b[0])*(isNaN(px)?0.5:px), oy=b[1]+(b[3]-b[1])*(isNaN(py)?0.5:py);
+    const r3=R3?` perspective(${Math.max(200,+R3.persp||1800)}px) rotateX(${-(+R3.rx||0)}deg) rotateY(${+R3.ry||0}deg) rotateZ(${-(+R3.rz||0)}deg)`:'';
+    if(z.tf||r3) tf+=` translate(${ox.toFixed(1)}px,${oy.toFixed(1)}px)${r3} ${z.tf||''} translate(${(-ox).toFixed(1)}px,${(-oy).toFixed(1)}px)`; op*=clamp(z.op??1,0,1); if(z.fl) fl+=' '+z.fl; }
   return (tf||fl||op<1)?{tf:tf.trim(), op, fl:fl.trim()}:null; }
 function grpWrapFor(bx, c){ const gs=ancGroups(c).filter(g=>grpAnimRun(g)).reverse(); let parent=bx;
   for(const g of gs){ let w=null; for(const e of parent.children) if(e._gid===g.id){ w=e; break; } if(!w){ w=document.createElement('div'); w.className='gwrap'; w._gid=g.id; parent.appendChild(w); let S=GW.get(g.id); if(!S) GW.set(g.id,S=new Set()); S.add(w); grpWrapAnim(grpAnimRun(g), now()); } parent=w; } return parent; }
@@ -2228,7 +2256,8 @@ function textAnimParts(c,a,r){
   const IS=inSrc(c), OS=r&&r.outSpec, aIn=animOf(IS,'animIn'), aOut=OS?OS.type:'none', ef=easeFn(IS), efo=OS?easeFn({animEase:OS.ease}):ef;
   let kin = aIn==='none'||!(IS.animInDur>0) ? 1 : clamp(a/IS.animInDur,0,1);
   let kout = 1; if(OS && r.outT0!=null && OS.dur>0) kout=clamp(1-(now()-r.outT0)/OS.dur,0,1);
-  const part=(type,k,dir,E)=>{ const e=(E||ef)(k), d=(1-e), sz=c.type==='text'?(+c.size||120):c.type==='group'?1280:200;
+  const efoM = (!OS||!OS.ease||OS.ease==='out') ? (k=>k) : (k=>1-efo(1-k));  // アウトは押した瞬間から消え始める（標準は一定の速さ。ほかの加速はインの逆向き）
+  const part=(type,k,dir,E)=>{ const e=(E||ef)(k), d=(1-e), sz=c.type==='text'?(+c.size||120):200;
     const V={l:[-1,0],r:[1,0],t:[0,-1],b:[0,1]}[dir]||[-1,0], horiz=(dir==='l'||dir==='r'||!dir);
     switch(type){
     case 'fade': return {op:e}; case 'up': return {op:e, tf:`translateY(${d*0.6*sz}px)`}; case 'down': return {op:e, tf:`translateY(${-d*0.6*sz}px)`};
@@ -2252,7 +2281,7 @@ function textAnimParts(c,a,r){
     case 'skid': return {op:e, tf:`translate(${V[0]*d*1.5*sz}px,${V[1]*d*1.5*sz}px) skew${horiz?'X':'Y'}(${-(V[0]+V[1])*d*25}deg)`};
     case 'persp': return {op:e, tf:`perspective(900px) rotateX(${d*70}deg) scale(${0.8+0.2*e})`};
     default: return {op:1}; } };
-  const A=part(aIn,kin,animDirOf(IS,'animInDir')), B= kout<1 ? part(aOut,kout,OS.dir||'l',efo) : {op:1};
+  const A=part(aIn,kin,animDirOf(IS,'animInDir')), B= kout<1 ? part(aOut,kout,OS.dir||'l',efoM) : {op:1};
   return {A,B,op:(A.op??1)*(B.op??1), tf:[A.tf,B.tf].filter(Boolean).join(' '), fl:[A.fl,B.fl].filter(Boolean).join(' '), cp:B.cp||A.cp||'', mk:B.mk||A.mk||'', to:B.to||A.to||''};
 }
 function animFx(el,z,base){ const tf=((base||'')+' '+(z.tf||'')).trim()||'none', fl=z.fl||'none', cp=z.cp||'none', mk=z.mk||'none', to=z.to||'';
@@ -2381,7 +2410,7 @@ function stopRun(r){
     const tail = (!stopHard && panicT0==null && p.ax && p.gain && actx) ? fxTail(r.cue) : 0;
     const kill=()=>{ TAILS.delete(kill); if(p.gain){ try{ p.gain.disconnect(); }catch(e){} } if(p.ax) p.ax.blocks.forEach(b=>{ try{ b.dispose(); }catch(e){} }); };
     if(tail>0){ TAILS.add(kill); setTimeout(kill, tail*1000+200); } else kill();
-    disposeSvgf(p); if(p.layer) p.layer.remove(); }
+    disposeSvgf(p); killLayer(p); }
   if(r.cue.type==='group'){ for(const x of [...running.values()]) if(isDesc(r.cue,x.cue)) stopRun(x); const S=GW.get(r.cue.id); if(S){ S.forEach(w=>{ [...w.querySelectorAll('.layer')].forEach(L=>{ if(L._base) boxFor(L._base,{surface:w.parentNode&&w.parentNode.dataset&&w.parentNode.dataset.surf||''}).appendChild(L); }); w.remove(); }); GW.delete(r.cue.id); } }
 }
 function togglePause(r){
@@ -2754,7 +2783,7 @@ function renderStandby(){
   const c = find(playhead); preloadCam(c); preloadAhead();
   const gl=lists.find(l=>l.id===goListId);
   $('standby').innerHTML = (c ? `<span class="num">${esc(c.number)}</span><span class="nm">${esc(c.type==='group' ? (c.name||'') : (c.name || TYPE_NAME[c.type]))}</span>${c.notes?`<span class="sn" title="${esc(c.notes)}">${esc(c.notes.split('\n')[0])}</span>`:''}` : `<span class="empty">—</span>`) + (gl && gl.id!==activeId ? `<span class="small" style="margin-left:auto">GO → ${esc(gl.name)}</span>` : '');
-  const n = $('notes'); if(document.activeElement !== n) n.value = c ? c.notes : ''; n.disabled = !c;
+  const n = $('notes'); if(document.activeElement !== n){ n.value = c ? c.notes : ''; n.dataset.cid = c ? c.id : ''; } n.disabled = !c;
   $('go').classList.toggle('ready', !!c);
 }
 let multi=new Set();
@@ -2765,8 +2794,10 @@ function rowHTML({c,d}){
   const disc = c.children ? `<span class="disc" data-disc="${c.id}" title="${c.collapsed?'開く':'たたむ'}"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6">${c.collapsed?'<path d="M3.5 2l3 3-3 3"/>':'<path d="M2 3.5l3 3 3-3"/>'}</svg>${c.collapsed?c.children.length:''}</span>` : '';
   const ind = d ? `<span style="width:${d*16}px;flex:none"></span>` : '';
   const tgtTxt = targetText(c);
+  // グループの中に切れたカメラがあれば、グループの行にも出す
+  const grpCut = c.type==='group' ? (()=>{ const o=[]; const w=a=>(a||[]).forEach(x=>{ if(x.type==='camera'){ const cm=camOf(x); if(camCut(cm) && !o.includes(cm)) o.push(cm); } if(x.children) w(x.children); }); w(c.children); return o.map(cm=>(cm.online?'⚠ 映像なし ':'⚠ 切断 ')+cm.name).join('  '); })() : '';
   const selC=selected&&selected!==c.id?find(selected):null, isTg=selC&&HAS_TARGET_CUE.has(selC.type)&&tgt(selC)===c, isCt=selC&&HAS_TARGET_CUE.has(c.type)&&tgt(c)===selC;
-  return `<div class="row${pickTgt&&pickOK(c)?' cand':''}${c.children?' grp':''}${c.children&&c.collapsed?' stk':''}${isSel?' sel':''}${isPh?' ph':''}${isTg?' istgt':''}${isCt?' isctl':''}${c.armed?'':' disarmed'}${c.hkOnly&&c.hotkey?' hko':''}${c.color?' colored':''}${multi.has(c.id)&&!isSel?' multi':''}" data-id="${c.id}" draggable="${mode==='edit'&&!c.locked}"${c.color?` style="background:${hexA(c.color,.38)};--rc:${hexA(c.color,.62)}"`:''}>
+  return `<div class="row${pickTgt&&pickOK(c)?' cand':''}${c.children?' grp':''}${c.children&&c.collapsed?' stk':''}${isSel?' sel':''}${isPh?' ph':''}${isTg?' istgt':''}${isCt?' isctl':''}${c.armed?'':' disarmed'}${c.flagged?' flagged':''}${c.hkOnly&&c.hotkey?' hko':''}${c.color?' colored':''}${multi.has(c.id)&&!isSel?' multi':''}" data-id="${c.id}" draggable="${mode==='edit'&&!c.locked}"${c.color?` style="background:${hexA(c.color,.38)};--rc:${hexA(c.color,.62)}"`:''}>
     <div class="phm">${isPh?ARROW:''}${c.color?`<span class="colorbar" style="background:${c.color}"></span>`:''}</div>
     <div class="st" data-st>${baseStatus(c)}</div>
     <div class="ty">${ICON[c.type]||''}</div>
@@ -2774,7 +2805,7 @@ function rowHTML({c,d}){
     <div class="num sn${c.sndCat?' has':''}" data-edit="snd">${esc(sndLabel(c))}</div>
     <div class="num pg" data-edit="pg">${c.page?'P'+esc(c.page):''}</div>
     <div class="nm" data-edit="name">${ind}<span style="overflow:hidden;text-overflow:ellipsis">${esc(dispName(c))}</span>${c.hotkey?`<span class="hk${c.hkOnly?' only':''}" title="Hotkey">${c.hkOnly?'⌨ ':''}${esc(c.hotkey)}</span>`:''}${c.wallOn?`<span class="hk" title="Wall Clock">⏰ ${esc(c.wallTime)}</span>`:''}${(()=>{ const n=(c.vfx||[]).filter(f=>f.on!==false).length+(c.afx||[]).filter(f=>f.on!==false).length; return n?`<span class="hk" title="Effects">fx ${n}</span>`:''; })()}${c.midiTrig?`<span class="hk" title="MIDI Trigger">MIDI</span>`:''}${c.tcOn?`<span class="hk" title="Timecode Trigger">TC ${esc(c.tcTime)}</span>`:''}${c.locked?'<span class="lk" title="ロック中">🔒</span>':''}${disc?`<span style="flex:1"></span>${disc.replace('class="disc"','class="disc dr"')}`:''}</div>
-    <div class="tgt${bad?' bad':''}${c.type==='camera'&&camCut(camOf(c))?' cut':''}" title="${esc(problem(c)||'')}">${esc(tgtTxt) || (bad?"✕":"")}</div>
+    <div class="tgt${bad?' bad':''}${(c.type==='camera'&&camCut(camOf(c)))||grpCut?' cut':''}" title="${esc(problem(c)||'')}">${esc(grpCut?grpCut+'  '+tgtTxt:tgtTxt) || (bad?"✕":"")}</div>
     <div class="r t${c.preWait?'':' zero'}" data-pre data-edit="preWait">${fmt(c.preWait)}</div>
     <div class="r t${dur?'':' zero'}" data-act${actEditable(c)?' data-edit="action"':''}>${fmt(dur)}</div>
     <div class="r t${c.postWait?'':' zero'}" data-post data-edit="postWait">${fmt(c.postWait)}</div>
@@ -2883,7 +2914,7 @@ function renderSide(t){
 }
 
 /* ================= inspector ================= */
-const JPL={Width:'太さ',Detail:'細かさ',Speed:'速さ',Bottom:'下ほど強く','Max Reduction':'最大リダクション',Flicker:'ちらつき',Jitter:'揺れ',Scratches:'傷',Dust:'ホコリ',Hairs:'毛',Focus:'ピンぼけ',Vignette:'周辺の暗さ',Range:'範囲','Center X':'中心 X','Center Y':'中心 Y',Frequency:'周波数',Amount:'量',Attack:'アタック',Blur:'ぼかし',Color:'色',Contrast:'コントラスト',Cutoff:'カットオフ',Decay:'減衰',Depth:'深さ',Distance:'距離',Drive:'ドライブ',Exposure:'露出',Falloff:'ぼかし幅',Feedback:'フィードバック',Gain:'ゲイン',Hue:'色相',Invert:'反転','Key Color':'抜く色','Make Up':'補正',Mix:'ミックス',Opacity:'不透明度','Output Ceiling':'上限','Pre-Delay':'プリディレイ',Radius:'半径',Rate:'速さ',Ratio:'比率',Release:'リリース',Resonance:'レゾナンス',Saturation:'彩度',Scale:'拡大',Size:'大きさ',Softness:'柔らかさ',Strength:'強さ',Threshold:'しきい値',Time:'時間',Tone:'音色',Type:'種類','Low Pass':'ローパス','High Pass':'ハイパス','Band Pass':'バンドパス'};
+const JPL={Perspective:'遠近',Width:'太さ',Detail:'細かさ',Speed:'速さ',Bottom:'下ほど強く','Max Reduction':'最大リダクション',Flicker:'ちらつき',Jitter:'揺れ',Scratches:'傷',Dust:'ホコリ',Hairs:'毛',Focus:'ピンぼけ',Vignette:'周辺の暗さ',Range:'範囲','Center X':'中心 X','Center Y':'中心 Y',Frequency:'周波数',Amount:'量',Attack:'アタック',Blur:'ぼかし',Color:'色',Contrast:'コントラスト',Cutoff:'カットオフ',Decay:'減衰',Depth:'深さ',Distance:'距離',Drive:'ドライブ',Exposure:'露出',Falloff:'ぼかし幅',Feedback:'フィードバック',Gain:'ゲイン',Hue:'色相',Invert:'反転','Key Color':'抜く色','Make Up':'補正',Mix:'ミックス',Opacity:'不透明度','Output Ceiling':'上限','Pre-Delay':'プリディレイ',Radius:'半径',Rate:'速さ',Ratio:'比率',Release:'リリース',Resonance:'レゾナンス',Saturation:'彩度',Scale:'拡大',Size:'大きさ',Softness:'柔らかさ',Strength:'強さ',Threshold:'しきい値',Time:'時間',Tone:'音色',Type:'種類','Low Pass':'ローパス','High Pass':'ハイパス','Band Pass':'バンドパス'};
 const TAB_LBL={Timeline:'タイムライン','Fade Curve':'カーブ',Animation:'アニメーション',Basics:'基本',Triggers:'トリガー','I/O':'I/O','Time & Loops':'タイム','Audio Levels':'レベル',Objects:'オブジェクト',Trim:'トリム','Effects':'エフェクト',Geometry:'配置',Text:'テキスト',Camera:'カメラ',Smartphone:'スマホ',Levels:'レベル',Curves:'カーブ',Settings:'設定',Mode:'モード',Script:'スクリプト'};
 function tabsFor(c){
   const base=['Basics','Triggers'];
@@ -3123,7 +3154,7 @@ function tabBody(c, tab){
       ${(c.type==='audio'||c.type==='video')&&!isImage(c) ? field('速度', inp('rate', c.rate||1, 'in num')+'<span class="small">倍</span>'+chk('keepPitch', c.keepPitch!==false, '音程を保つ')) : ''}
       ${field('Action', `<input class="in time" data-act-in value="${esc(fmt(actDur(c)))}" spellcheck="false">`)}
       ${c.type==='fade' ? field('', chk('stopWhenDone', c.stopWhenDone, '終わったら対象を停止')) : ''}
-      ${field('', chk('armed', c.armed, 'Armed') + '<span style="width:14px"></span>' + chk('flagged', c.flagged, 'Flagged') + '<span style="width:14px"></span>' + chk('locked', c.locked, '🔒 Locked'))}
+      ${field('', chk('armed', c.armed, 'Armed') + '<span style="width:14px"></span>' + chk('flagged', c.flagged, '要調整') + '<span style="width:14px"></span>' + chk('locked', c.locked, '🔒 Locked'))}
     </div><div>
       <div class="sect">メモ</div>
       <textarea class="in" data-k="notes" rows="7" spellcheck="false">${esc(c.notes)}</textarea>
@@ -3571,10 +3602,10 @@ $('rows').addEventListener('contextmenu', e=>{ const row0=e.target.closest('.row
     setTimeout(()=>addEventListener('mousedown', function off(ev){ if(!m.contains(ev.target)){ m.remove(); removeEventListener('mousedown', off); } }),0); return; }
   const row=row0; if(!row) return; e.preventDefault(); const id=row.dataset.id; if(!multi.has(id)&&selected!==id){ multi.clear(); selected=id; render(); }
   document.querySelectorAll('.ctxm').forEach(x=>x.remove()); const others=lists.filter(l=>l.id!==activeId); const ids=selIds(); const m=document.createElement('div'); m.className='ctxm';
-  m.innerHTML=(ids.length===1?camSwitchItems(find(ids[0])):'')+`<div data-grp="1">グループ</div><div data-dup="1">複製</div>`+(selCues().some(x=>x.type==='group')?'<div data-ungrp="1">グループ解除</div>':'')+(clip?'<div data-pst="1">ペースト</div>':'')+(ids.length===1?'<div data-acp="1">属性をコピー</div>':'')+(attrClip?'<div data-aps="pos">位置を揃える</div><div data-aps="fx">エフェクトを揃える</div><div data-aps="anim">アニメを揃える</div><div data-aps="all">全部揃える</div>':'')+others.map(l=>`<div data-mv="${l.id}">→ ${esc(l.name)} に移動</div>`).join('')+(others.length?'<div class="hd">　</div>':'')+others.map(l=>`<div data-cp="${l.id}">→ ${esc(l.name)} にコピー</div>`).join('');
+  m.innerHTML=(ids.length===1?camSwitchItems(find(ids[0])):'')+`<div data-grp="1">グループ</div><div data-dup="1">複製</div><div data-flg="1">${selCues().every(x=>x.flagged)?'要調整マークを外す':'要調整マーク'}</div>`+(selCues().some(x=>x.type==='group')?'<div data-ungrp="1">グループ解除</div>':'')+(clip?'<div data-pst="1">ペースト</div>':'')+(ids.length===1?'<div data-acp="1">属性をコピー</div>':'')+(attrClip?'<div data-aps="pos">位置を揃える</div><div data-aps="fx">エフェクトを揃える</div><div data-aps="anim">アニメを揃える</div><div data-aps="all">全部揃える</div>':'')+others.map(l=>`<div data-mv="${l.id}">→ ${esc(l.name)} に移動</div>`).join('')+(others.length?'<div class="hd">　</div>':'')+others.map(l=>`<div data-cp="${l.id}">→ ${esc(l.name)} にコピー</div>`).join('');
   m.style.left=Math.min(e.clientX,innerWidth-230)+'px'; m.style.top=Math.min(e.clientY,innerHeight-40-others.length*60)+'px'; document.body.appendChild(m);
   if(ids.length===1) camMenuWire(m, find(ids[0]));
-  m.addEventListener('click', ev=>{ if(ev.target.closest('[data-camsw]')) return; if(ev.target.closest('[data-dup]')){ m.remove(); insertCopy(JSON.stringify(selCues()), true); return; } if(ev.target.closest('[data-grp]')){ m.remove(); groupSelection(); return; } if(ev.target.closest('[data-ungrp]')){ m.remove(); ungroupSelection(); return; } if(ev.target.closest('[data-pst]')){ m.remove(); insertCopy(clip, true); return; } if(ev.target.closest('[data-acp]')){ m.remove(); copyAttrs(find(ids[0])); return; } { const ap=ev.target.closest('[data-aps]'); if(ap){ m.remove(); pasteAttrs(ap.dataset.aps); return; } } const a=ev.target.closest('[data-mv],[data-cp]'); if(!a) return; m.remove(); const L=lists.find(l=>l.id===(a.dataset.mv||a.dataset.cp)); sendToList(ids, L, !!a.dataset.cp); });
+  m.addEventListener('click', ev=>{ if(ev.target.closest('[data-camsw]')) return; if(ev.target.closest('[data-dup]')){ m.remove(); insertCopy(JSON.stringify(selCues()), true); return; } if(ev.target.closest('[data-grp]')){ m.remove(); groupSelection(); return; } if(ev.target.closest('[data-ungrp]')){ m.remove(); ungroupSelection(); return; } if(ev.target.closest('[data-pst]')){ m.remove(); insertCopy(clip, true); return; } if(ev.target.closest('[data-flg]')){ m.remove(); const cs=selCues(), on=!cs.every(x=>x.flagged); snapshot(); cs.forEach(x=>{ x.flagged=on; }); save(); render(); renderInspector(); return; } if(ev.target.closest('[data-acp]')){ m.remove(); copyAttrs(find(ids[0])); return; } { const ap=ev.target.closest('[data-aps]'); if(ap){ m.remove(); pasteAttrs(ap.dataset.aps); return; } } const a=ev.target.closest('[data-mv],[data-cp]'); if(!a) return; m.remove(); const L=lists.find(l=>l.id===(a.dataset.mv||a.dataset.cp)); sendToList(ids, L, !!a.dataset.cp); });
   setTimeout(()=>addEventListener('mousedown', function off(ev){ if(!m.contains(ev.target)){ m.remove(); removeEventListener('mousedown', off); } }),0); });
 $('tabAdd').addEventListener('click', e=>{ e.currentTarget.blur(); const old=document.querySelector('.addmenu'); if(old){ old.remove(); return; }
   const r=e.currentTarget.getBoundingClientRect(), m=document.createElement('div'); m.className='addmenu'; m.style.left=r.left+'px'; m.style.top=(r.bottom+4)+'px';
@@ -4341,6 +4372,8 @@ const ibody=$('ibody');
 try{ const _ihs=()=>{ const h=Math.round(ibody.clientHeight); if(h>0) ibody.style.setProperty('--ih',h+'px'); requestAnimationFrame(()=>{ try{ updTpv(); }catch(_){} }); }; new ResizeObserver(_ihs).observe(ibody); _ihs(); }catch(_){}
 function onIb(type,fn,opt){ ibody.addEventListener(type,fn,opt); IBH.push([type,fn,opt]); }
 const animAct=e=>{ const k=e.target.dataset&&(e.target.dataset.k||e.target.dataset.live); if(!k||!/^(anim(In|Out)(Dur|Dir)?|animEase)$/.test(k)) return; const c=find(ibody.dataset.cue);
+  // 秒数を書いたら、「なし」のままにせずディゾルブにする
+  if(c && /^anim(In|Out)Dur$/.test(k)){ const tk=k.slice(0,-3); setTimeout(()=>{ if(!(+c[k]>0)) return; const was=(c.type==='text'||c.type==='stop'||c.animOn)?c[tk]:'none'; if(was && was!=='none') return; if(c.type!=='text'&&c.type!=='stop'&&!c.animOn){ c.animOn=true; c.animIn='none'; c.animOut='none'; } c[tk]='fade'; if(c.type==='stop') c.duration=+c.animOutDur||0; save(); renderInspector(); render(); }, 80); }
   // 「なし」のときは 0 秒、何か選んだら 1 秒から
   if(c && e.type==='change' && (k==='animIn'||k==='animOut')){ const prev=(c.type==='text'||c.type==='stop'||c.animOn)?c[k]:'none', dk=k+'Dur'; setTimeout(()=>{ const v=c[k]; if(v==='none') c[dk]=0; else if(prev==='none'||!(+c[dk]>0)) c[dk]=1; if(c.type==='stop') c.duration=(c.animOut&&c.animOut!=='none')?(+c.animOutDur||0):0; save(); renderInspector(); render(); },0); } if(c&&c.type==='stop'){ setTimeout(()=>{ c.duration = (c.animOut&&c.animOut!=='none') ? (+c.animOutDur||0) : 0; save(); render(); },0); return; } if(c&&c.type!=='text'&&!c.animOn){ c.animOn=true; c.animIn='none'; c.animOut='none'; } if(c&&c.type==='text') c.animOn=true; };
 onIb('input',animAct); onIb('change',animAct);
@@ -4609,7 +4642,9 @@ onIb('click', e=>{
 });
 $('filePick').addEventListener('change', e=>{ const c=find(selected); if(c && e.target.files.length) importFiles(e.target.files, {replace:c}); });
 const notes=$('notes');
-notes.addEventListener('blur', ()=>{ const c=find(playhead); if(c && c.notes!==notes.value){ snapshot(); c.notes=notes.value; render(); } });
+// メモは、書き始めたときに表示していたキューに入れる（書いている間に GO しても、別のキューに入らない）
+notes.addEventListener('blur', ()=>{ const c=find(notes.dataset.cid||playhead); if(c && c.notes!==notes.value){ snapshot(); c.notes=notes.value; save(); render(); } });
+notes.addEventListener('input', ()=>{ const c=find(notes.dataset.cid); if(c){ c.notes=notes.value; save(); } });
 
 /* ---- footer / windows ---- */
 $('mode').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; b.blur(); mode=b.dataset.m; if(mode==='show'){ ose=null; edTgt='cue'; ovlKey='x'; }
@@ -4624,7 +4659,7 @@ setTimeout(fillDefCurve,0);
 $('uiFontReset').addEventListener('click', e=>{ e.currentTarget.blur(); try{ localStorage.removeItem('alienlab.uifont'); }catch(err){} applyUIFont(); fillUIFont(); });
 $('oseBar').addEventListener('click', e=>{ const mo=e.target.closest('[data-mkop]'); if(mo){ mo.blur(); const M=edTgt==='master'?masterMap(shownOut):getMap(find(selected)); if(!M) return; if(!M.masks) M.masks=[]; if(ose==='soft'){ const GM=getMap(find(selected)); if(mo.dataset.mkop==='del' && GM && Array.isArray(GM.grads) && grAct>=0 && GM.grads[grAct]){ snapshot(); GM.grads.splice(grAct,1); grAct=-1; save(); } ovlKey='x'; renderInspector(); return; } if(mo.dataset.mkop==='new') maskAct=-1; else if(M.masks.length){ snapshot(); M.masks.splice(maskAct>=0&&M.masks[maskAct]?maskAct:M.masks.length-1,1); maskAct=-1; save(); }  /* 選んでいなければ最後に描いた形を消す */ ovlKey='x'; renderInspector(); return; } const eb=e.target.closest('[data-edb]'); if(eb){ eb.blur(); edTgt=eb.dataset.edb; if(edTgt!=='cue'&&ose==='mesh') ose=null; ovlKey='x'; $('oseBar')._k=''; renderInspector(); return; } const b=e.target.closest('[data-oseb]'); if(!b) return; b.blur(); setOse(b.dataset.oseb); });
 $('stagewin').addEventListener('click', e=>{ if(!e.target.closest('#btnStageClose')) return; e.stopPropagation(); stageUserHidden=true; $('stagewin').classList.add('hide'); $('btnStage').classList.remove('on'); ose=null; if(document.activeElement) document.activeElement.blur(); });
-$('btnPhones').addEventListener('click', e=>{ e.currentTarget.blur(); const w=$('phonewin'); w.classList.toggle('hide'); e.currentTarget.classList.toggle('on', !w.classList.contains('hide')); });
+$('btnPhones').addEventListener('click', e=>{ e.currentTarget.blur(); const w=$('phonewin'); w.classList.toggle('hide'); e.currentTarget.classList.toggle('on', !w.classList.contains('hide')); renderPhoneConn(); });
 $('btnPhoneClose').addEventListener('click', e=>{ e.currentTarget.blur(); $('phonewin').classList.add('hide'); $('btnPhones').classList.remove('on'); });
 $('btnPop').addEventListener('click', e=>{ e.currentTarget.blur(); openOutputWindow(shownOut); });
 $('btnPopAll').addEventListener('click', e=>{ e.currentTarget.blur(); openAllOutputs(); });
