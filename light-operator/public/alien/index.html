@@ -424,6 +424,7 @@ input.hslr::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;
 .g2{display:flex;align-items:center;gap:6px;margin-bottom:5px}
 .g2>label{width:92px;text-align:right;color:#bdbdbd;flex:none}
 .g2 .in.num{width:64px}
+.olframe{position:absolute;pointer-events:none;z-index:6}
 .camph{position:absolute;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#2b2b2b 0 40px,#333 40px 80px);color:rgba(255,255,255,.45);font:600 72px 'Hiragino Sans','Hiragino Kaku Gothic ProN',sans-serif;pointer-events:none}
 .gwrap{position:absolute;left:0;top:0;width:1920px;height:var(--sh,1080px);transform-origin:50% 50%;pointer-events:none}
 .gdl{position:absolute;left:0;top:0;width:1920px;height:var(--sh,1080px);overflow:visible;pointer-events:none;z-index:4;transform-origin:0 0}
@@ -788,8 +789,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.99';
-const BUILT_AT = 1798166900000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.2.0';
+const BUILT_AT = 1798167138000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -858,7 +859,8 @@ const VFX = {
   wave:    {name:'Underwater', ja:'ゆらぎ・歪み', cat:'Distortion', pv:'blur(1px) hue-rotate(20deg)', ps:[{k:'amount',l:'Amount',min:0,max:200,step:1,def:30},{k:'scale',l:'Scale',min:1,max:100,step:1,def:20}]},
   keyer:   {name:'Keyer', ja:'クロマキー', cat:'Keying', pv:'', icon:'◩', ps:[{k:'key',l:'Key Color',t:'select',o:{green:'グリーン',blue:'ブルー'},def:'green'},{k:'strength',l:'Strength',min:0,max:100,step:1,def:60,u:'%'}]},
   splash:  {name:'Color Splash', ja:'一色だけ残す（他は白黒）', cat:'Color', pv:'grayscale(.8) contrast(1.1)', ps:[{k:'color',l:'Color',t:'color',def:'#e02020'},{k:'range',l:'Range',min:0,max:100,step:1,def:20,u:'%'},{k:'amount',l:'Amount',min:0,max:200,step:1,def:100,u:'%'}]},
-  rot3d:   {name:'3D Rotate', ja:'3D回転', cat:'Distortion', pv:'contrast(1.05)', icon:'⟲', ps:[{k:'rx',l:'X',min:-180,max:180,step:1,def:0,u:'°'},{k:'ry',l:'Y',min:-180,max:180,step:1,def:30,u:'°'},{k:'rz',l:'Z',min:-180,max:180,step:1,def:0,u:'°'},{k:'persp',l:'Perspective',min:300,max:6000,step:10,def:1800,u:'px'}]},
+  spin:    {name:'Rotate', ja:'回転', cat:'Distortion', pv:'contrast(1.05)', icon:'↻', ps:[{k:'axis',l:'Axis',t:'select',o:{z:'Z（平面）',y:'Y（横回り）',x:'X（縦回り）'},def:'z'},{k:'period',l:'Speed',min:0.2,max:60,step:0.1,def:4,u:'秒'},{k:'dir',l:'Direction',t:'select',o:{cw:'右回り',ccw:'左回り'},def:'cw'},{k:'mode',l:'Motion',t:'select',o:{loop:'回り続ける',swing:'行って戻る'},def:'loop'},{k:'angle',l:'Angle',min:10,max:1080,step:5,def:360,u:'°'},{k:'persp',l:'Perspective',min:300,max:6000,step:10,def:1800,u:'px'}]},
+  rot3d:   {name:'3D Rotate', ja:'3D回転', cat:'Distortion', hideNew:true, pv:'contrast(1.05)', icon:'⟲', ps:[{k:'rx',l:'X',min:-180,max:180,step:1,def:0,u:'°'},{k:'ry',l:'Y',min:-180,max:180,step:1,def:30,u:'°'},{k:'rz',l:'Z',min:-180,max:180,step:1,def:0,u:'°'},{k:'persp',l:'Perspective',min:300,max:6000,step:10,def:1800,u:'px'}]},
   outline: {name:'Outline', ja:'アウトライン', cat:'Stylize', pv:'drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)', icon:'▢', ps:[{k:'mode',l:'Type',t:'select',o:{frame:'枠',shape:'形に沿う'},def:'frame'},{k:'width',l:'Width',min:0,max:80,step:1,def:8,u:'px'},{k:'color',l:'Color',t:'color',def:'#ffffff'}]},
   heat:    {name:'Heat Wave', ja:'陽炎（ヒートエフェクト）', cat:'Distortion', pv:'blur(.6px)', icon:'≈', ps:[{k:'amount',l:'Amount',min:0,max:100,step:1,def:35,u:'%'},{k:'scale',l:'Detail',min:0,max:100,step:1,def:35,u:'%'},{k:'speed',l:'Speed',min:0,max:100,step:1,def:40,u:'%'},{k:'rise',l:'Bottom',min:0,max:100,step:1,def:30,u:'%'}]},
   fisheye: {name:'Fisheye', ja:'魚眼', cat:'Distortion', pv:'', icon:'◉', ps:[{k:'strength',l:'Strength',min:-100,max:100,step:1,def:50,u:'%'},{k:'cx',l:'Center X',min:0,max:100,step:1,def:50,u:'%'},{k:'cy',l:'Center Y',min:0,max:100,step:1,def:50,u:'%'}]},
@@ -1698,7 +1700,13 @@ function fishFx(c, p){ const f=(c?effVfx(c):[]).find(f=>f.on&&f.type==='fisheye'
 function fishNow(c, p){ if(p && p.fishOv!=null) return p.fishOv; const f=(c?effVfx(c):[]).find(f=>f.on&&f.type==='fisheye'); return f?(+f.p.strength||0)/100:0; }
 // 陽炎：ゆらゆら上へ流れる歪み（GPU で描く）
 // アウトライン：枠（映像のふち）か、形に沿う（透明な部分のある素材の輪郭）
-function olFx(c){ const f=(c&&c.type!=='group'?(c.vfx||[]):[]).find(f=>f.on&&f.type==='outline'); return f && (+f.p.width>0) ? f.p : null; }
+function olFx(c){ const f=(c&&c.type!=='group'?(c.vfx||[]):[]).find(f=>f.on&&f.type==='outline'&&f.p.mode==='shape'); return f && (+f.p.width>0) ? f.p : null; }
+// 枠のアウトライン：トリムした端に白い枠を重ねるだけ（軽い）。グループに付けた枠は、中でいちばん大きい素材の枠になる
+function olFrame(c,p){ const own=(c&&c.vfx||[]).find(f=>f.on&&f.type==='outline'&&f.p.mode!=='shape'&&+f.p.width>0); if(own) return own.p;
+  for(const g of ancGroups(c)){ const f=(g.vfx||[]).find(f=>f.on&&f.type==='outline'&&f.p.mode!=='shape'&&+f.p.width>0); if(!f) continue; let best=null, ba=-1;
+    for(const x of running.values()){ const q=x.player&&x.player.quad; if(!q||!isDesc(g,x.cue)||x.player.kind==='flat') continue; const xs=q.map(v=>v[0]), ys=q.map(v=>v[1]), cr=x.player._crop||[0,0,0,0], fw=x.player.w?(x.player.w-cr[0]-cr[2])/x.player.w:1, fh=x.player.h?(x.player.h-cr[1]-cr[3])/x.player.h:1, a=(Math.max(...xs)-Math.min(...xs))*(Math.max(...ys)-Math.min(...ys))*fw*fh; if(a>ba){ ba=a; best=x.player; } }
+    if(best===p) return f.p; }
+  return null; }
 function heatFx(c){ const f=(c?effVfx(c):[]).find(f=>f.on&&f.type==='heat'); return f && (+f.p.amount>0) ? f.p : null; }
 function hslFx(c){ return (c?effVfx(c):[]).find(f=>f.on&&f.type==='hsl'&&HSL_BANDS.some(([k])=>(+f.p[k+'H']||0)||(+f.p[k+'S']||0)||(+f.p[k+'L']||0))) || null; }
 function makeGL(p){
@@ -1970,13 +1978,20 @@ function renderVisual(p, c, op){
     const cr=M.crop; L.style.clipPath = (cr[0]||cr[1]||cr[2]||cr[3]) ? `inset(${cr[1]}px ${cr[2]}px ${cr[3]}px ${cr[0]}px)` : 'none';
     const mk=maskOf(M,w,h,true); L.style.webkitMaskImage=mk; L.style.webkitMaskRepeat=L.style.maskRepeat='no-repeat'; L.style.maskImage=mk; L.style.webkitMaskComposite = mk==='none'?'':'source-in'; L.style.maskComposite = mk==='none'?'':'intersect';
     p.mapKey=key; p.w=w; p.h=h; L.style.width=w+'px'; L.style.height=h+'px'; }  /* 箱の大きさを素材の大きさに決めておく（エフェクトで中身が描き直し用の画面に替わっても、トリムが全部を切り落とさないように） */
-  const HF=hslFx(c), SP=splashFx(c), FI=fishFx(c,p); p._ht=heatFx(c); p._ol=olFx(c); p._crop=M.crop; const useMesh = (M.mesh.on || !!HF || !!SP || !!FI || !!p.aged || !!p._ht || !!p._ol) && !!p.el && p.kind!=='flat';
+  p._crop=M.crop;
+  { const OF=olFrame(c,p); if(OF){ if(!p.olf){ const d=document.createElement('div'); d.className='olframe'; L.appendChild(d); p.olf=d; } const cr=M.crop||[0,0,0,0], k=[cr[0],cr[1],w-cr[0]-cr[2],h-cr[1]-cr[3],OF.width,OF.color].join(','); if(p.olf._k!==k){ p.olf._k=k; Object.assign(p.olf.style,{display:'',left:cr[0]+'px',top:cr[1]+'px',width:Math.max(0,w-cr[0]-cr[2])+'px',height:Math.max(0,h-cr[1]-cr[3])+'px',boxShadow:`inset 0 0 0 ${+OF.width||0}px ${OF.color||'#ffffff'}`}); } } else if(p.olf && p.olf.style.display!=='none'){ p.olf.style.display='none'; p.olf._k=''; } }
+  const HF=hslFx(c), SP=splashFx(c), FI=fishFx(c,p); p._ht=heatFx(c); p._ol=olFx(c); const useMesh = (M.mesh.on || !!HF || !!SP || !!FI || !!p.aged || !!p._ht || !!p._ol) && !!p.el && p.kind!=='flat';
   if(useMesh){ if(!p.gl){ p.gl=makeGL(p); if(p.gl){ L.insertBefore(p.gl.cv, L.firstChild); p.el.style.display='none'; } } if(p.gl) drawMesh(p, M.mesh.on ? M : {...M, mesh:{on:true,cols:1,rows:1,pts:[[0,0],[0,0],[0,0],[0,0]]}}, w, h, HF, SP, FI); }
   else if(p.gl){ p.gl.cv.remove(); p.gl=null; p.el.style.display=''; p.mapKey=''; }
   masterMeshLayer(p, c, L, w, h, M);
   applyVfx(p, c);
   if(p.fadeFx){ const ff=((p.vfxCss||'')+' '+p.fadeFx).trim(); if(p.layer.style.filter!==ff) p.layer.style.filter=ff; }
-  { const T=(gz&&gz.tf)?`${gz.tf} ${p._mtx}`:p._mtx; if(T && !L._mm && p._tfS!==T){ L.style.transform=T; p._tfS=T; }  // グループの動きを中身に同じだけかける（舞台の中心まわり）
+  // 回転エフェクト：かけている間ずっと回り続ける（または行って戻る）。トリムした範囲の中心まわり
+  let spinT=''; { const S=spinOf(c); if(S && p.w){ if(p._spT0==null) p._spT0=now(); const per=Math.max(0.1,+S.period||4), t=now()-p._spT0, dir=S.dir==='ccw'?-1:1; let ang;
+      if(S.mode==='swing'){ const amp=+S.angle||360, u=(t%(per*2))/per; ang=(u<=1?u:2-u)*amp; } else ang=(t/per*360)%360;
+      ang*=dir; const cr=p._crop||[0,0,0,0], cx=cr[0]+(p.w-cr[0]-cr[2])/2, cy=cr[1]+(p.h-cr[1]-cr[3])/2, ax=S.axis||'z';
+      spinT=` translate(${cx.toFixed(1)}px,${cy.toFixed(1)}px)${ax==='z'?'':` perspective(${Math.max(200,+S.persp||1800)}px)`} rotate${ax==='x'?'X':ax==='y'?'Y':'Z'}(${ang.toFixed(2)}deg) translate(${(-cx).toFixed(1)}px,${(-cy).toFixed(1)}px)`; } else p._spT0=null; }
+  { const T=((gz&&gz.tf)?`${gz.tf} ${p._mtx}`:p._mtx)+spinT; if(T && !L._mm && p._tfS!==T){ L.style.transform=T; p._tfS=T; }  // グループの動きを中身に同じだけかける（舞台の中心まわり）
     const gf=(gz&&gz.fl)||''; if(gf||p._gfl){ const ff=[p.vfxCss||'', p.fadeFx||'', gf].filter(Boolean).join(' ')||'none'; if(L.style.filter!==ff) L.style.filter=ff; p._gfl=gf; } }
   const bm=c.blend&&c.blend!=='normal'?c.blend:''; if(L.style.mixBlendMode!==bm) L.style.mixBlendMode=bm;
   ovMask(p);
@@ -2216,7 +2231,7 @@ function grpAnim(c){ for(const g of ancGroups(c)) if(g.animOn && g.animIn && g.a
 function inSrc(c){ return c; }
 // グループのアニメーションは、中身をまとめた1枚（gwrap）にかける。中身それぞれには効かせない
 const GW=new Map();
-function grpOl(g){ const f=(g.vfx||[]).find(f=>f.on&&f.type==='outline'&&+f.p.width>0); if(!f) return ''; const w=+f.p.width, c=f.p.color||'#ffffff', d=[[1,0],[-1,0],[0,1],[0,-1]]; return d.map(([x,y])=>`drop-shadow(${x*w}px ${y*w}px 0 ${c})`).join(' '); }  // グループのアウトラインは、まとめた1枚の外側に1本
+function grpOl(g){ const f=(g.vfx||[]).find(f=>f.on&&f.type==='outline'&&f.p.mode==='shape'&&+f.p.width>0); if(!f) return ''; const w=+f.p.width, c=f.p.color||'#ffffff', d=[[1,0],[-1,0],[0,1],[0,-1]]; return d.map(([x,y])=>`drop-shadow(${x*w}px ${y*w}px 0 ${c})`).join(' '); }  // グループのアウトラインは、まとめた1枚の外側に1本
 // まとめた1枚（gwrap）が要るのは、アウトラインと、切り抜き系（ワイプ・ブラインド・アイリス）のときだけ。
 // それ以外（フェード・移動・拡大・回転・ぼかし…）は、グループの動きを中身それぞれに同じだけかける：1枚に入れたり出したりしないので、終わった瞬間にチカッとしない・ブレンドの見え方も変わらない
 const GWRAP_TYPES=new Set(['wipe','blinds','iris']);
@@ -2227,6 +2242,7 @@ function grpAnimRun(g){ const r=grpRun(g); return (r && grpNeedWrap(g,r)) ? r : 
 let tickT=0;
 // グループは「中でいちばん大きい素材」1枚として動かす：動きの中心・向きの基準は、その素材の枠
 function grpRef(g){ let best=null, ba=-1; for(const x of running.values()){ const q=x.player&&x.player.quad; if(!q || !isDesc(g,x.cue)) continue; const xs=q.map(v=>v[0]), ys=q.map(v=>v[1]), b=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)], a=(b[2]-b[0])*(b[3]-b[1]); if(a>ba){ ba=a; best=b; } } return best||[0,0,1920,SH]; }
+function spinOf(c){ const f=(c?effVfx(c):[]).find(f=>f.on!==false&&f.type==='spin'); return f?f.p:null; }
 function rot3dOf(c){ const f=(c&&c.vfx||[]).find(f=>f.on!==false&&f.type==='rot3d'); return f?f.p:null; }
 // その場で起きる動き（ブラウン管・ズーム・ポップ・スピンなど）は、グループの中身それぞれが自分の位置で動く。移動・ワイプ系はグループ全体で1枚として動く
 const GRP_EACH=new Set(['crt','scale','zoom','pop','spin','twirl','flip','swing','blur','persp','fade']);
@@ -2945,7 +2961,7 @@ function renderSide(t){
 }
 
 /* ================= inspector ================= */
-const JPL={Perspective:'遠近',Width:'太さ',Detail:'細かさ',Speed:'速さ',Bottom:'下ほど強く','Max Reduction':'最大リダクション',Flicker:'ちらつき',Jitter:'揺れ',Scratches:'傷',Dust:'ホコリ',Hairs:'毛',Focus:'ピンぼけ',Vignette:'周辺の暗さ',Range:'範囲','Center X':'中心 X','Center Y':'中心 Y',Frequency:'周波数',Amount:'量',Attack:'アタック',Blur:'ぼかし',Color:'色',Contrast:'コントラスト',Cutoff:'カットオフ',Decay:'減衰',Depth:'深さ',Distance:'距離',Drive:'ドライブ',Exposure:'露出',Falloff:'ぼかし幅',Feedback:'フィードバック',Gain:'ゲイン',Hue:'色相',Invert:'反転','Key Color':'抜く色','Make Up':'補正',Mix:'ミックス',Opacity:'不透明度','Output Ceiling':'上限','Pre-Delay':'プリディレイ',Radius:'半径',Rate:'速さ',Ratio:'比率',Release:'リリース',Resonance:'レゾナンス',Saturation:'彩度',Scale:'拡大',Size:'大きさ',Softness:'柔らかさ',Strength:'強さ',Threshold:'しきい値',Time:'時間',Tone:'音色',Type:'種類','Low Pass':'ローパス','High Pass':'ハイパス','Band Pass':'バンドパス'};
+const JPL={Axis:'軸',Direction:'向き',Motion:'動き',Angle:'角度',Perspective:'遠近',Width:'太さ',Detail:'細かさ',Speed:'速さ',Bottom:'下ほど強く','Max Reduction':'最大リダクション',Flicker:'ちらつき',Jitter:'揺れ',Scratches:'傷',Dust:'ホコリ',Hairs:'毛',Focus:'ピンぼけ',Vignette:'周辺の暗さ',Range:'範囲','Center X':'中心 X','Center Y':'中心 Y',Frequency:'周波数',Amount:'量',Attack:'アタック',Blur:'ぼかし',Color:'色',Contrast:'コントラスト',Cutoff:'カットオフ',Decay:'減衰',Depth:'深さ',Distance:'距離',Drive:'ドライブ',Exposure:'露出',Falloff:'ぼかし幅',Feedback:'フィードバック',Gain:'ゲイン',Hue:'色相',Invert:'反転','Key Color':'抜く色','Make Up':'補正',Mix:'ミックス',Opacity:'不透明度','Output Ceiling':'上限','Pre-Delay':'プリディレイ',Radius:'半径',Rate:'速さ',Ratio:'比率',Release:'リリース',Resonance:'レゾナンス',Saturation:'彩度',Scale:'拡大',Size:'大きさ',Softness:'柔らかさ',Strength:'強さ',Threshold:'しきい値',Time:'時間',Tone:'音色',Type:'種類','Low Pass':'ローパス','High Pass':'ハイパス','Band Pass':'バンドパス'};
 const TAB_LBL={Timeline:'タイムライン','Fade Curve':'カーブ',Animation:'アニメーション',Basics:'基本',Triggers:'トリガー','I/O':'I/O','Time & Loops':'タイム','Audio Levels':'レベル',Objects:'オブジェクト',Trim:'トリム','Effects':'エフェクト',Geometry:'配置',Text:'テキスト',Camera:'カメラ',Smartphone:'スマホ',Levels:'レベル',Curves:'カーブ',Settings:'設定',Mode:'モード',Script:'スクリプト'};
 function tabsFor(c){
   const base=['Basics','Triggers'];
