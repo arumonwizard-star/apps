@@ -424,6 +424,7 @@ input.hslr::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;
 .g2{display:flex;align-items:center;gap:6px;margin-bottom:5px}
 .g2>label{width:92px;text-align:right;color:#bdbdbd;flex:none}
 .g2 .in.num{width:64px}
+.camph{position:absolute;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#2b2b2b 0 40px,#333 40px 80px);color:rgba(255,255,255,.45);font:600 72px 'Hiragino Sans','Hiragino Kaku Gothic ProN',sans-serif;pointer-events:none}
 .gwrap{position:absolute;left:0;top:0;width:1920px;height:var(--sh,1080px);transform-origin:50% 50%;pointer-events:none}
 .gdl{position:absolute;left:0;top:0;width:1920px;height:var(--sh,1080px);overflow:visible;pointer-events:none;z-index:4;transform-origin:0 0}
 .ovl{position:absolute;left:0;top:0;width:1920px;height:var(--sh,1080px);overflow:visible;pointer-events:none;z-index:5;transform-origin:0 0}
@@ -787,8 +788,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.1.98';
-const BUILT_AT = 1798165901000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.1.99';
+const BUILT_AT = 1798166900000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1751,7 +1752,7 @@ function camBox(el){ const vw=el.videoWidth, vh=el.videoHeight; if(!vw||!vh) ret
   const b = a>=1 ? [1920, Math.round(1920/a)] : [Math.round(1920*a), 1920];
   if(!el._box || el._box[0]!==b[0] || el._box[1]!==b[1]){ el._box=b; el.style.width=b[0]+'px'; el.style.height=b[1]+'px'; el.style.objectFit='fill'; }
   return el._box; }
-function contentSize(p){ if(p.kind==='flat') return [1920,SH]; if(p.kind==='text') return p.el?[p.el._lw||p.el.width, p.el._lh||p.el.height]:[0,0]; const el=p.el; if(p.kind==='camera') return p.real ? camBox(el) : [el.width, el.height]; return [el.naturalWidth||el.videoWidth||0, el.naturalHeight||el.videoHeight||0]; }
+function contentSize(p){ if(p.kind==='flat') return [1920,SH]; if(p.kind==='text') return p.el?[p.el._lw||p.el.width, p.el._lh||p.el.height]:[0,0]; const el=p.el; if(p.kind==='camera'){ if(!p.real) return [el.width, el.height]; const b=camBox(el); return (b[0]&&b[1]) ? b : (p._phOn ? p._phBox : b); } return [el.naturalWidth||el.videoWidth||0, el.naturalHeight||el.videoHeight||0]; }
 function makeCameraLayer(c, isPreview){
   let cam=camOf(c), onBk=null; if(!isPreview && cam && !camAlive(cam)){ const bk=camBackup(cam); if(bk && camAlive(bk)){ log(`${cam.name} が切れているので予備の ${bk.name} で出します: ${cueLabel(c)}`); cam=bk; onBk=bk.id; } } const L=document.createElement('div'); L.className='layer'; if(!isPreview) L.style.opacity=0;
   if(cam && cam.type!=='sim'){
@@ -1951,6 +1952,12 @@ function renderVisual(p, c, op){
   // Mac は再生中の映像を別の層（オーバーレイ）で出すため、親の透明度が効かずフェードが飛ぶことがある → 映像そのものに透明度をかける
   if(p.kind==='video' && p.el && p.el.tagName==='VIDEO' && !p.gl){ const f=op<0.999?`opacity(${op.toFixed(4)})`:''; if(p.el.style.filter!==f) p.el.style.filter=f; if(p.el.style.opacity!==String(op)) p.el.style.opacity=String(op); L.style.opacity=op>0?1:0; }
   else L.style.opacity=op; const zl=String(c.layer||0); if(L.style.zIndex!==zl) L.style.zIndex=zl;
+  // カメラの映像がまだ来ていないとき（つながっていない等）は、編集中だけ灰色の板を出して、置き場所と大きさが分かるようにする（SHOW では出さない）
+  if(p.kind==='camera' && p.real){ const noVid=!(p.el.readyState>=2 && p.el.videoWidth>0), on=noVid && mode!=='show';
+    if(on && !p._phBox){ const cm=camOf(c); const [rw,rh]=String(cm&&cm.res||'1920x1080').split(/[x×]/).map(Number); p._phBox=[rw||1920, rh||1080]; }
+    if(on && !p.ph){ const d=document.createElement('div'); d.className='camph'; L.appendChild(d); p.ph=d; }
+    if(p.ph){ const want=on?'':'none'; if(p.ph.style.display!==want) p.ph.style.display=want; if(on){ const cm=camOf(c), nm=cm?cm.name:''; if(p.ph._nm!==nm){ p.ph._nm=nm; p.ph.textContent=nm; } } }
+    p._phOn=on; }
   if(p.kind==='camera'){ if(p.real){ const tf=(c.camMirror?'scaleX(-1) ':'')+(c.camFlipV?'scaleY(-1)':''); p.baseTf=tf.trim(); if(!p._anim && p.el.style.transform!==tf) p.el.style.transform=tf; } else drawCam(p, c); }
   if(p.kind==='text'){ const k=textStyleKey(c); if(p.lastText!==k){ p.el=styleText(L,c); p.lastText=k; p.typeN=null; p.mapKey=''; } }
   let [w,h]=contentSize(p); if(!w||!h){ L.style.visibility='hidden'; return; } L.style.visibility='';
