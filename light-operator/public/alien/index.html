@@ -430,6 +430,7 @@ input.hslr::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;
 .g2 .in.num{width:64px}
 .cvbar{display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap}.cvbar .btn.has{box-shadow:inset 0 -2px 0 #e8c53a}
 .cvwrap{border:1px solid #2a2a2a;border-radius:6px;overflow:hidden}.cvsvg{display:block;width:100%;height:190px;touch-action:none;cursor:crosshair}
+.lin{position:absolute;left:0;top:0;width:100%;height:100%}
 .olframe{position:absolute;pointer-events:none;z-index:6}
 .camph{position:absolute;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#2b2b2b 0 40px,#333 40px 80px);color:rgba(255,255,255,.45);font:600 72px 'Hiragino Sans','Hiragino Kaku Gothic ProN',sans-serif;pointer-events:none}
 .gwrap{position:absolute;left:0;top:0;width:1920px;height:var(--sh,1080px);transform-origin:50% 50%;pointer-events:none}
@@ -795,8 +796,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.2.1';
-const BUILT_AT = 1798183970000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.2.2';
+const BUILT_AT = 1798249620000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -861,13 +862,14 @@ const VFX = {
   glow:    {name:'Glow', ja:'グロー', cat:'Light', pv:'brightness(1.35) contrast(1.1) blur(.6px)', ps:[{k:'radius',l:'Radius',min:0,max:80,step:1,def:18,u:'px'},{k:'amount',l:'Amount',min:0,max:300,step:1,def:120,u:'%'}]},
   vignette:{name:'Vignette', ja:'周辺減光', cat:'Light', pv:'', vg:true, ps:[{k:'size',l:'Size',min:0,max:100,step:1,def:45,u:'%'},{k:'falloff',l:'Falloff',min:1,max:100,step:1,def:50,u:'%'},{k:'amount',l:'Amount',min:0,max:100,step:1,def:70,u:'%'}]},
   grain:   {name:'Film Grain', ja:'フィルム粒子', cat:'Stylize', pv:'contrast(1.2) saturate(.7)', ps:[{k:'amount',l:'Amount',min:0,max:100,step:1,def:35,u:'%'},{k:'size',l:'Size',min:1,max:10,step:0.5,def:2}]},
-  shadow:  {name:'Drop Shadow', ja:'ドロップシャドウ', cat:'Stylize', pv:'drop-shadow(0 4px 4px #000)', ps:[{k:'distance',l:'Distance',min:0,max:80,step:1,def:12,u:'px'},{k:'blur',l:'Blur',min:0,max:80,step:1,def:16,u:'px'},{k:'opacity',l:'Opacity',min:0,max:100,step:1,def:70,u:'%'}]},
+  shadow:  {name:'Drop Shadow', ja:'ドロップシャドウ', cat:'Stylize', pv:'drop-shadow(0 4px 4px #000)', ps:[{k:'distance',l:'Distance',min:0,max:200,step:1,def:12,u:'px'},{k:'blur',l:'Blur',min:0,max:120,step:1,def:16,u:'px'},{k:'opacity',l:'Opacity',min:0,max:100,step:1,def:70,u:'%'},{k:'angle',l:'Angle',min:0,max:360,step:1,def:270,u:'°'},{k:'color',l:'Color',t:'color',def:'#000000'}]},
+  oglow:   {name:'Outer Glow', ja:'外側の光（グロー）', cat:'Light', pv:'drop-shadow(0 0 3px #fff)', ps:[{k:'radius',l:'Size',min:0,max:80,step:1,def:4,u:'px'},{k:'blur',l:'Blur',min:0,max:120,step:1,def:14,u:'px'},{k:'opacity',l:'Opacity',min:0,max:100,step:1,def:75,u:'%'},{k:'color',l:'Color',t:'color',def:'#ffffff'}]},
   wave:    {name:'Underwater', ja:'ゆらぎ・歪み', cat:'Distortion', pv:'blur(1px) hue-rotate(20deg)', ps:[{k:'amount',l:'Amount',min:0,max:200,step:1,def:30},{k:'scale',l:'Scale',min:1,max:100,step:1,def:20}]},
   keyer:   {name:'Keyer', ja:'クロマキー', cat:'Keying', pv:'', icon:'◩', ps:[{k:'key',l:'Key Color',t:'select',o:{green:'グリーン',blue:'ブルー'},def:'green'},{k:'strength',l:'Strength',min:0,max:100,step:1,def:60,u:'%'}]},
   splash:  {name:'Color Splash', ja:'一色だけ残す（他は白黒）', cat:'Color', pv:'grayscale(.8) contrast(1.1)', ps:[{k:'color',l:'Color',t:'color',def:'#e02020'},{k:'range',l:'Range',min:0,max:100,step:1,def:20,u:'%'},{k:'amount',l:'Amount',min:0,max:200,step:1,def:100,u:'%'}]},
   spin:    {name:'Rotate', ja:'回転', cat:'Distortion', pv:'contrast(1.05)', icon:'↻', ps:[{k:'axis',l:'Axis',t:'select',o:{z:'Z（平面）',y:'Y（横回り）',x:'X（縦回り）'},def:'z'},{k:'period',l:'Speed',min:0.2,max:60,step:0.1,def:4,u:'秒'},{k:'dir',l:'Direction',t:'select',o:{cw:'右回り',ccw:'左回り'},def:'cw'},{k:'mode',l:'Motion',t:'select',o:{loop:'回り続ける',swing:'行って戻る'},def:'loop'},{k:'angle',l:'Angle',min:10,max:1080,step:5,def:360,u:'°'},{k:'persp',l:'Perspective',min:300,max:6000,step:10,def:1800,u:'px'}]},
   rot3d:   {name:'3D Rotate', ja:'3D回転', cat:'Distortion', hideNew:true, pv:'contrast(1.05)', icon:'⟲', ps:[{k:'rx',l:'X',min:-180,max:180,step:1,def:0,u:'°'},{k:'ry',l:'Y',min:-180,max:180,step:1,def:30,u:'°'},{k:'rz',l:'Z',min:-180,max:180,step:1,def:0,u:'°'},{k:'persp',l:'Perspective',min:300,max:6000,step:10,def:1800,u:'px'}]},
-  outline: {name:'Outline', ja:'アウトライン', cat:'Stylize', pv:'drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)', icon:'▢', ps:[{k:'mode',l:'Type',t:'select',o:{frame:'枠',shape:'形に沿う'},def:'frame'},{k:'width',l:'Width',min:0,max:80,step:1,def:8,u:'px'},{k:'color',l:'Color',t:'color',def:'#ffffff'}]},
+  outline: {name:'Outline', ja:'アウトライン', cat:'Stylize', pv:'drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)', icon:'▢', ps:[{k:'mode',l:'Type',t:'select',o:{auto:'自動',frame:'枠',shape:'形に沿う'},def:'auto'},{k:'width',l:'Width',min:0,max:80,step:1,def:8,u:'px'},{k:'color',l:'Color',t:'color',def:'#ffffff'}]},
   heat:    {name:'Heat Wave', ja:'陽炎（ヒートエフェクト）', cat:'Distortion', pv:'blur(.6px)', icon:'≈', ps:[{k:'amount',l:'Amount',min:0,max:100,step:1,def:35,u:'%'},{k:'scale',l:'Detail',min:0,max:100,step:1,def:35,u:'%'},{k:'speed',l:'Speed',min:0,max:100,step:1,def:40,u:'%'},{k:'rise',l:'Bottom',min:0,max:100,step:1,def:30,u:'%'}]},
   fisheye: {name:'Fisheye', ja:'魚眼', cat:'Distortion', pv:'', icon:'◉', ps:[{k:'strength',l:'Strength',min:-100,max:100,step:1,def:50,u:'%'},{k:'cx',l:'Center X',min:0,max:100,step:1,def:50,u:'%'},{k:'cy',l:'Center Y',min:0,max:100,step:1,def:50,u:'%'}]},
   aged:    {name:'Aged Film', ja:'古い映写機', cat:'Stylize', pv:'sepia(.5) contrast(1.15) blur(.5px)', icon:'▦', ps:[{k:'flicker',l:'Flicker',min:0,max:100,step:1,def:60,u:'%'},{k:'jitter',l:'Jitter',min:0,max:100,step:1,def:40,u:'%'},{k:'scratches',l:'Scratches',min:0,max:100,step:1,def:50,u:'%'},{k:'dust',l:'Dust',min:0,max:100,step:1,def:50,u:'%'},{k:'hairs',l:'Hairs',min:0,max:100,step:1,def:40,u:'%'},{k:'focus',l:'Focus',min:0,max:20,step:0.5,def:1,u:'px'},{k:'sat',l:'Saturation',min:-100,max:100,step:1,def:-60,u:'%'},{k:'vig',l:'Vignette',min:0,max:100,step:1,def:40,u:'%'}]},
@@ -1643,7 +1645,8 @@ function cssFx(f){ const p=f.p;
     case 'aged': return `blur(${(+p.focus||0)*0.5}px) saturate(${Math.max(0,1+(+p.sat||0)/100).toFixed(2)})`;
     case 'sepia': return `sepia(${p.amount}%)`;
     case 'invert': return `invert(${p.amount}%)`;
-    case 'shadow': return `drop-shadow(0 ${p.distance}px ${p.blur}px rgba(0,0,0,${p.opacity/100}))`;
+    case 'shadow': { const a=(p.angle==null?270:+p.angle)*Math.PI/180, d=+p.distance||0; return `drop-shadow(${(Math.cos(a)*d).toFixed(1)}px ${(-Math.sin(a)*d).toFixed(1)}px ${+p.blur||0}px ${hexA(p.color||'#000000',(+p.opacity||0)/100)})`; }
+    case 'oglow': { const col=hexA(p.color||'#ffffff',(+p.opacity||0)/100), r=+p.radius||0, b=+p.blur||0; return `drop-shadow(0 0 ${Math.max(0.5,r)}px ${col}) drop-shadow(0 0 ${b}px ${col})${b>20?` drop-shadow(0 0 ${(b/2).toFixed(1)}px ${col})`:''}`; }
   } return null; }
 function applyVfx(p, c){
   const VF=effVfx(c); const key = JSON.stringify(VF); if(p.vfxKey===key) { if(p.grainEl) p.grainEl.style.backgroundPosition=`${Math.random()*200|0}px ${Math.random()*200|0}px`; agedTick(p); return; }
@@ -1654,9 +1657,9 @@ function applyVfx(p, c){
     if(f.type==='vignette'){ vg=f; continue; } if(f.type==='grain'){ gr=f; continue; }
     const body=svgFilterBody(f); if(body){ const id='svgf'+(svgfSeq++); const el=document.createElementNS(svgNS,'filter'); el.setAttribute('id',id); el.setAttribute('x','-20%'); el.setAttribute('y','-20%'); el.setAttribute('width','140%'); el.setAttribute('height','140%'); el.setAttribute('color-interpolation-filters','sRGB'); el.innerHTML=body; fxDefs().appendChild(el); p.svgf.push(el); parts.push(`url(#${id})`); } }
   p.vfxCss = parts.join(' '); p.layer.style.filter = p.vfxCss || 'none';
-  if(vg){ p.ovKey=''; if(!p.vgEl){ p.vgEl=document.createElement('div'); p.vgEl.className='ov'; p.layer.appendChild(p.vgEl); } const a=vg.p.size, b=Math.min(160,a+vg.p.falloff); p.vgEl.style.background=`radial-gradient(ellipse at center, rgba(0,0,0,0) ${a}%, rgba(0,0,0,${vg.p.amount/100}) ${b}%)`; }
+  if(vg){ p.ovKey=''; if(!p.vgEl){ p.vgEl=document.createElement('div'); p.vgEl.className='ov'; (p.inner||p.layer).appendChild(p.vgEl); } const a=vg.p.size, b=Math.min(160,a+vg.p.falloff); p.vgEl.style.background=`radial-gradient(ellipse at center, rgba(0,0,0,0) ${a}%, rgba(0,0,0,${vg.p.amount/100}) ${b}%)`; }
   else if(p.vgEl){ p.vgEl.remove(); p.vgEl=null; }
-  if(gr){ p.ovKey=''; if(!p.grainEl){ p.grainEl=document.createElement('div'); p.grainEl.className='ov'; p.grainEl.style.backgroundImage=GRAIN_URL; p.grainEl.style.mixBlendMode='overlay'; p.layer.appendChild(p.grainEl); } p.grainEl.style.opacity=gr.p.amount/100*1.6; p.grainEl.style.backgroundSize=`${gr.p.size*100}px`; }
+  if(gr){ p.ovKey=''; if(!p.grainEl){ p.grainEl=document.createElement('div'); p.grainEl.className='ov'; p.grainEl.style.backgroundImage=GRAIN_URL; p.grainEl.style.mixBlendMode='overlay'; (p.inner||p.layer).appendChild(p.grainEl); } p.grainEl.style.opacity=gr.p.amount/100*1.6; p.grainEl.style.backgroundSize=`${gr.p.size*100}px`; }
   else if(p.grainEl){ p.grainEl.remove(); p.grainEl=null; }
   const ag=VF.find(f=>f.on&&f.type==='aged');
   if(ag){ p.aged=ag.p; if(!p.agedS) p.agedS={t:0, sc:[], hair:null}; agedTick(p, true); } else { p.aged=null; p.agedU=null; }
@@ -1716,10 +1719,18 @@ function fishFx(c, p){ const f=(c?effVfx(c):[]).find(f=>f.on&&f.type==='fisheye'
 function fishNow(c, p){ if(p && p.fishOv!=null) return p.fishOv; const f=(c?effVfx(c):[]).find(f=>f.on&&f.type==='fisheye'); return f?(+f.p.strength||0)/100:0; }
 // 陽炎：ゆらゆら上へ流れる歪み（GPU で描く）
 // アウトライン：枠（映像のふち）か、形に沿う（透明な部分のある素材の輪郭）
-function olFx(c){ const f=(c&&c.type!=='group'?(c.vfx||[]):[]).find(f=>f.on&&f.type==='outline'&&f.p.mode==='shape'); return f && (+f.p.width>0) ? f.p : null; }
+// 透けている素材か（PNG の透明・透過動画）。一度だけ小さく描いて調べる
+const ALPHA=new Map();
+function hasAlpha(p){ if(!p) return false; if(p.kind==='text') return true; if(p.kind==='camera') return false; const key=p.el&&(p.el.currentSrc||p.el.src); if(!key) return false; if(ALPHA.has(key)) return ALPHA.get(key);
+  const el=p.el; const ready = p.kind==='image' ? (el.complete && el.naturalWidth>0) : (el.readyState>=2 && el.videoWidth>0); if(!ready) return false;
+  let a=false; try{ const cv=document.createElement('canvas'); cv.width=48; cv.height=48; const g=cv.getContext('2d',{willReadFrequently:true}); g.drawImage(el,0,0,48,48); const d=g.getImageData(0,0,48,48).data; for(let i=3;i<d.length;i+=4) if(d[i]<245){ a=true; break; } }catch(_){ a=false; }
+  ALPHA.set(key,a); return a; }
+// 枠か形に沿うか：自動なら、透けている素材は形に沿う・それ以外は枠
+function olMode(f,p){ const m=f.p.mode||'auto'; if(m==='shape') return 'shape'; if(m==='frame' && f.p.modeSet) return 'frame'; return hasAlpha(p)?'shape':'frame'; }
+function olFx(c,p){ const f=(c&&c.type!=='group'?(c.vfx||[]):[]).find(f=>f.on&&f.type==='outline'&&+f.p.width>0); return f && olMode(f,p)==='shape' ? f.p : null; }
 // 枠のアウトライン：トリムした端に白い枠を重ねるだけ（軽い）。グループに付けた枠は、中でいちばん大きい素材の枠になる
-function olFrame(c,p){ const own=(c&&c.vfx||[]).find(f=>f.on&&f.type==='outline'&&f.p.mode!=='shape'&&+f.p.width>0); if(own) return own.p;
-  for(const g of ancGroups(c)){ const f=(g.vfx||[]).find(f=>f.on&&f.type==='outline'&&f.p.mode!=='shape'&&+f.p.width>0); if(!f) continue; let best=null, ba=-1;
+function olFrame(c,p){ const own=(c&&c.vfx||[]).find(f=>f.on&&f.type==='outline'&&+f.p.width>0); if(own) return olMode(own,p)==='frame' ? own.p : null;
+  for(const g of ancGroups(c)){ const f=(g.vfx||[]).find(f=>f.on&&f.type==='outline'&&f.p.mode!=='shape'&&+f.p.width>0); if(!f) continue; if(f.p.mode!=='frame' || !f.p.modeSet){ if(hasAlpha(p)) continue; } let best=null, ba=-1;
     for(const x of running.values()){ const q=x.player&&x.player.quad; if(!q||!isDesc(g,x.cue)||x.player.kind==='flat') continue; const xs=q.map(v=>v[0]), ys=q.map(v=>v[1]), cr=x.player._crop||[0,0,0,0], fw=x.player.w?(x.player.w-cr[0]-cr[2])/x.player.w:1, fh=x.player.h?(x.player.h-cr[1]-cr[3])/x.player.h:1, a=(Math.max(...xs)-Math.min(...xs))*(Math.max(...ys)-Math.min(...ys))*fw*fh; if(a>ba){ ba=a; best=x.player; } }
     if(best===p) return f.p; }
   return null; }
@@ -1751,7 +1762,7 @@ function drawMesh(p, M, w, h, HF, SP, FI){
   const G=p.gl; const gl=G.gl;
   { const A=p.aged&&p.agedU; if(A){ gl.uniform4f(G.uAg,1,A.mul,A.jit,A.seed); gl.uniform4f(G.uAd,A.dust,A.grain,A.vig,0); gl.uniform4fv(G.uSx,A.sx); gl.uniform4fv(G.uSa,A.sa); gl.uniform4f(G.uHr,A.hx,A.hy,A.hr,A.ha); gl.uniform2f(G.uHa,A.h0,A.hl); } else gl.uniform4f(G.uAg,0,1,0,0); }
   { const HT=p._ht; if(HT){ const sc=2+(+HT.scale||0)/100*38, sp=(+HT.speed||0)/100*2.2; gl.uniform4f(G.uHt, (+HT.amount||0)/100*0.03, sc, (+HT.rise||0)/100, (performance.now()/1000*sp*sc*0.25)%1000); } else gl.uniform4f(G.uHt,0,1,0,0); }
-  { const O=p._ol; if(O){ const wpx=Math.max(0,+O.width||0), hx=(O.color||'#ffffff').replace('#',''), n=parseInt(hx.length===3?hx.split('').map(x=>x+x).join(''):hx,16)||0; gl.uniform4f(G.uOl, 1, wpx/Math.max(1,w), wpx/Math.max(1,h), O.mode==='shape'?1:0); { const cr=p._crop||[0,0,0,0]; gl.uniform4f(G.uCr, (+cr[0]||0)/Math.max(1,w), (+cr[1]||0)/Math.max(1,h), (+cr[2]||0)/Math.max(1,w), (+cr[3]||0)/Math.max(1,h)); }  /* 枠のアウトラインは、トリムした端に出す */ gl.uniform3f(G.uOc, (n>>16&255)/255, (n>>8&255)/255, (n&255)/255); } else gl.uniform4f(G.uOl,0,0,0,0); }
+  { const O=p._ol; if(O){ const wpx=Math.max(0,+O.width||0), hx=(O.color||'#ffffff').replace('#',''), n=parseInt(hx.length===3?hx.split('').map(x=>x+x).join(''):hx,16)||0; gl.uniform4f(G.uOl, 1, wpx/Math.max(1,w), wpx/Math.max(1,h), 1);  /* GL では形に沿うアウトラインだけ描く（枠は別の軽い枠） */ { const cr=p._crop||[0,0,0,0]; gl.uniform4f(G.uCr, (+cr[0]||0)/Math.max(1,w), (+cr[1]||0)/Math.max(1,h), (+cr[2]||0)/Math.max(1,w), (+cr[3]||0)/Math.max(1,h)); }  /* 枠のアウトラインは、トリムした端に出す */ gl.uniform3f(G.uOc, (n>>16&255)/255, (n>>8&255)/255, (n&255)/255); } else gl.uniform4f(G.uOl,0,0,0,0); }
   gl.uniform4f(G.uSp, SP?1:0, SP?SP.hue:0, SP?SP.w:0, SP?SP.g:1); gl.uniform4f(G.uFi, FI?1:0, FI?FI.s:0, FI?FI.cx:0.5, FI?FI.cy:0.5); gl.uniform1f(G.uAR, h>0?w/h:1);
   { const k=HF?JSON.stringify(HF.p):''; if(G.hk!==k){ G.hk=k; gl.uniform1f(G.uOn, HF?1:0); if(HF){ const a=[]; HSL_BANDS.forEach(([b])=>a.push(+HF.p[b+'H']||0, +HF.p[b+'S']||0, +HF.p[b+'L']||0)); gl.uniform3fv(G.uB, new Float32Array(a)); } } }
   const S=p.kind==='text'?(p.el._k||1):1;
@@ -1979,7 +1990,7 @@ function renderVisual(p, c, op){
   // カメラの映像がまだ来ていないとき（つながっていない等）は、編集中だけ灰色の板を出して、置き場所と大きさが分かるようにする（SHOW では出さない）
   if(p.kind==='camera' && p.real){ const noVid=!(p.el.readyState>=2 && p.el.videoWidth>0), on=noVid && mode!=='show';
     if(on && !p._phBox){ const cm=camOf(c); const [rw,rh]=String(cm&&cm.res||'1920x1080').split(/[x×]/).map(Number); p._phBox=[rw||1920, rh||1080]; }
-    if(on && !p.ph){ const d=document.createElement('div'); d.className='camph'; L.appendChild(d); p.ph=d; }
+    if(on && !p.ph){ const d=document.createElement('div'); d.className='camph'; (p.inner||L).appendChild(d); p.ph=d; }
     if(p.ph){ const want=on?'':'none'; if(p.ph.style.display!==want) p.ph.style.display=want; if(on){ const cm=camOf(c), nm=cm?cm.name:''; if(p.ph._nm!==nm){ p.ph._nm=nm; p.ph.textContent=nm; } } }
     p._phOn=on; }
   if(p.kind==='camera'){ if(p.real){ const tf=(c.camMirror?'scaleX(-1) ':'')+(c.camFlipV?'scaleY(-1)':''); p.baseTf=tf.trim(); if(!p._anim && p.el.style.transform!==tf) p.el.style.transform=tf; } else drawCam(p, c); }
@@ -1991,13 +2002,17 @@ function renderVisual(p, c, op){
   const wq=w;
   const M00=p.mapOv||cueMap(c), M0=(c.curves && p._ta!=null && !p.mapOv) ? (()=>{ const t=p._ta, sc=curveV(c,'scale',t), dx=curveV(c,'x',t), dy=curveV(c,'y',t), dr=curveV(c,'rot',t); return (sc==null&&dx==null&&dy==null&&dr==null)?M00:{...M00, scale:(+M00.scale||100)*(sc==null?1:Math.max(0,sc)/100), x:(+M00.x||0)+(dx||0), y:(+M00.y||0)+(dy||0), rot:(+M00.rot||0)+(dr||0)}; })() : M00, R3=c.type==='group'?null:rot3dOf(c), M=R3?{...M0, rotX:(+M0.rotX||0)+(+R3.rx||0), rotY:(+M0.rotY||0)+(+R3.ry||0), rot:(+M0.rot||0)+(+R3.rz||0), persp:+R3.persp||1800}:M0; const key=w+'x'+h+'/'+wq+'/'+SH+JSON.stringify(M);  // 3D回転のエフェクトは、置き方（四隅の位置）に足して描く
   if(p.mapKey!==key){ p.quad=quadOf(M,wq,h); p.H=homography([[0,0],[w,0],[w,h],[0,h]], p.quad); p._mtx=matrix3d(p.H); p._tfS='';
-    const cr=M.crop; L.style.clipPath = (cr[0]||cr[1]||cr[2]||cr[3]) ? `inset(${cr[1]}px ${cr[2]}px ${cr[3]}px ${cr[0]}px)` : 'none';
+    p._clipK='';
     const mk=maskOf(M,w,h,true); L.style.webkitMaskImage=mk; L.style.webkitMaskRepeat=L.style.maskRepeat='no-repeat'; L.style.maskImage=mk; L.style.webkitMaskComposite = mk==='none'?'':'source-in'; L.style.maskComposite = mk==='none'?'':'intersect';
     p.mapKey=key; p.w=w; p.h=h; L.style.width=w+'px'; L.style.height=h+'px'; }  /* 箱の大きさを素材の大きさに決めておく（エフェクトで中身が描き直し用の画面に替わっても、トリムが全部を切り落とさないように） */
   p._crop=M.crop;
+  { const cr=M.crop||[0,0,0,0], hasCr=cr[0]||cr[1]||cr[2]||cr[3], outFx=/drop-shadow/.test(p.vfxCss||''); const want=hasCr&&outFx;
+    if(want && !p.inner){ const d=document.createElement('div'); d.className='lin'; [...L.childNodes].forEach(n=>{ if(!(n.classList&&n.classList.contains('olframe'))) d.appendChild(n); }); L.insertBefore(d, L.firstChild); p.inner=d; }
+    const ip=`inset(${cr[1]}px ${cr[2]}px ${cr[3]}px ${cr[0]}px)`, lk=(want?'i':'l')+ip;
+    if(p._clipK!==lk){ p._clipK=lk; if(want){ L.style.clipPath='none'; p.inner.style.clipPath=ip; } else { if(p.inner) p.inner.style.clipPath='none'; L.style.clipPath=hasCr?ip:'none'; } } }  /* トリムして影や光をつけたとき、トリムの外に出る影が切れないように */
   { const OF=olFrame(c,p); if(OF){ if(!p.olf){ const d=document.createElement('div'); d.className='olframe'; L.appendChild(d); p.olf=d; } const cr=M.crop||[0,0,0,0], k=[cr[0],cr[1],w-cr[0]-cr[2],h-cr[1]-cr[3],OF.width,OF.color].join(','); if(p.olf._k!==k){ p.olf._k=k; Object.assign(p.olf.style,{display:'',left:cr[0]+'px',top:cr[1]+'px',width:Math.max(0,w-cr[0]-cr[2])+'px',height:Math.max(0,h-cr[1]-cr[3])+'px',boxShadow:`inset 0 0 0 ${+OF.width||0}px ${OF.color||'#ffffff'}`}); } } else if(p.olf && p.olf.style.display!=='none'){ p.olf.style.display='none'; p.olf._k=''; } }
-  const HF=hslFx(c), SP=splashFx(c), FI=fishFx(c,p); p._ht=heatFx(c); p._ol=olFx(c); const useMesh = (M.mesh.on || !!HF || !!SP || !!FI || !!p.aged || !!p._ht || !!p._ol) && !!p.el && p.kind!=='flat';
-  if(useMesh){ if(!p.gl){ p.gl=makeGL(p); if(p.gl){ L.insertBefore(p.gl.cv, L.firstChild); p.el.style.display='none'; } } if(p.gl) drawMesh(p, M.mesh.on ? M : {...M, mesh:{on:true,cols:1,rows:1,pts:[[0,0],[0,0],[0,0],[0,0]]}}, w, h, HF, SP, FI); }
+  const HF=hslFx(c), SP=splashFx(c), FI=fishFx(c,p); p._ht=heatFx(c); p._ol=olFx(c,p); const useMesh = (M.mesh.on || !!HF || !!SP || !!FI || !!p.aged || !!p._ht || !!p._ol) && !!p.el && p.kind!=='flat';
+  if(useMesh){ if(!p.gl){ p.gl=makeGL(p); if(p.gl){ const hb=p.inner||L; hb.insertBefore(p.gl.cv, hb.firstChild); p.el.style.display='none'; } } if(p.gl) drawMesh(p, M.mesh.on ? M : {...M, mesh:{on:true,cols:1,rows:1,pts:[[0,0],[0,0],[0,0],[0,0]]}}, w, h, HF, SP, FI); }
   else if(p.gl){ p.gl.cv.remove(); p.gl=null; p.el.style.display=''; p.mapKey=''; }
   masterMeshLayer(p, c, L, w, h, M);
   applyVfx(p, c);
@@ -4690,7 +4705,7 @@ onIb('input', e=>{ const el=e.target; if(!el.matches('input[data-fxp]')) return;
 onIb('change', e=>{ const el=e.target;
   if(el.dataset.aspcus){ const c=find(ibody.dataset.cue); if(!c) return; const r=ratioParse(el.value); if(!r){ el.value=ratioTxt(c.aspectW||16,c.aspectH||9); return; } snapshot(); c.aspectW=r[0]; c.aspectH=r[1]; el.value=ratioTxt(r[0],r[1]); el.blur(); save(); render(); return; }
   if(el.dataset.fxon){ const c0=find(ibody.dataset.cue); const rr=c0&&fxFind(c0,el.dataset.fxon); const f=rr&&rr.f; if(f){ snapshot(); f.on=el.checked; save(); renderInspector(); } return; }
-  if(el.dataset.fxc||el.dataset.fxs||el.dataset.fxk){ const {f}=curFx(); if(!f) return; snapshot(); const k=el.dataset.fxc||el.dataset.fxs||el.dataset.fxk; f.p[k] = el.dataset.fxk ? el.checked : el.value; save(); return; }
+  if(el.dataset.fxc||el.dataset.fxs||el.dataset.fxk){ const {f}=curFx(); if(!f) return; snapshot(); const k=el.dataset.fxc||el.dataset.fxs||el.dataset.fxk; f.p[k] = el.dataset.fxk ? el.checked : el.value; if(f.type==='outline' && k==='mode') f.p.modeSet=true; save(); return; }
   if(el.id==='meshOn'){ const c=find(ibody.dataset.cue); snapshot(); getMap(c).mesh.on=el.checked; if(el.checked){ ose='mesh'; showStage(0,true); } else if(ose==='mesh') ose=null; ovlKey='x'; save(); renderInspector(); return; }
   if(el.id==='maskInvC'){ const c0=find(selected); if(!c0) return; snapshot(); getMap(c0).maskInv=el.checked; el.blur(); save(); renderInspector(); return; }
   if(el.id==='maskInv'){ snapshot(); masterMap(shownOut).maskInv=el.checked; el.blur(); save(); renderInspector(); return; }
