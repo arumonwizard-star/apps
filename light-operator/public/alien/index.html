@@ -68,6 +68,8 @@ button{font:inherit;color:inherit}
 .notes:focus{border-color:#4d78b4}
 .notes::placeholder{color:var(--dimmer)}
 .omtr{flex:none;display:flex;gap:6px;padding:0 8px 0 2px;align-items:stretch}.omtr:empty{display:none}
+.brunbar{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9000;display:flex;gap:10px;align-items:center;background:#1d2a3a;border:1px solid #2f5d8a;color:#cfe3ff;border-radius:8px;padding:6px 8px 6px 14px;font-size:13px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+.camst{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:0 8px;max-width:130px;overflow:hidden}.camst:empty{display:none}.camst .cs{display:flex;align-items:center;gap:6px;font-size:11.5px;color:#cfcfd2;white-space:nowrap}.camst .cs i{flex:none;width:9px;height:9px;border-radius:50%}.camst .cs span{overflow:hidden;text-overflow:ellipsis}
 .om{display:flex;flex-direction:column;align-items:center;gap:2px;width:38px}.om em{font-style:normal;font-size:10.5px;font-variant-numeric:tabular-nums;color:#cfcfd2;white-space:nowrap}.om em.over{color:#e5484d;font-weight:700}.om .omb{flex:1;width:12px;display:flex;gap:1px}
 .om .omb i{flex:1;background:#151515;border-radius:2px;position:relative;overflow:hidden}.om .omb i b{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(to top,#2fa75a 0,#3ec36b 60%,#e0c040 82%,#e8a33a 100%);background-size:100% var(--h,60px);background-position:bottom}
 .om .omb i.over b{background:#e5484d}.om span{font-size:10.5px;color:#9a9aa0;white-space:nowrap;max-width:40px;overflow:hidden;text-overflow:ellipsis}
@@ -649,6 +651,7 @@ body.placing #rows{cursor:copy}
     </div>
     <div class="vsplit" id="splitRt"></div>
     <div class="omtr" id="omtr"></div>
+    <div class="camst" id="camst"></div>
     <div class="rt">
       <div class="rtbox" id="rtbox" title="開演時刻">
         <div class="clock" id="clock">--:--:--</div>
@@ -704,14 +707,14 @@ body.placing #rows{cursor:copy}
     <button class="fbtn" id="btnPhones" title="スマホの接続"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="4.5" y="1.5" width="7" height="13" rx="1.6"/><path d="M7 12.5h2"/></svg></button>
     <button class="fbtn" id="btnStage" title="映像出力ウィンドウ"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="9" rx="1.2"/><path d="M5.5 14h5M8 11.5V14"/></svg></button>
     <button class="fbtn" id="btnSide" title="リスト・カート・実行中"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><line x1="10" y1="2.5" x2="10" y2="13.5"/></svg></button>
-    <button class="fbtn" id="btnDiag" title="点検（キューが正常に動くか調べる）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4 2v4a3 3 0 0 0 6 0V2"/><path d="M7 9v1.5a3 3 0 0 0 6 0V9"/><circle cx="13" cy="7.5" r="1.4"/></svg></button>
+    <button class="fbtn" id="btnBrun" title="裏ランスルー（客席に出さずに、全部のキューを順番に読み込んで確かめる）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M13 8a5 5 0 1 1-1.5-3.6"/><path d="M13 2.5v3h-3"/><path d="M7 6l3 2-3 2z" fill="currentColor"/></svg></button><button class="fbtn" id="btnDiag" title="点検（キューが正常に動くか調べる）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4 2v4a3 3 0 0 0 6 0V2"/><path d="M7 9v1.5a3 3 0 0 0 6 0V9"/><circle cx="13" cy="7.5" r="1.4"/></svg></button>
     <button class="fbtn" id="btnStatus" title="状態"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><polyline points="1.5,9 4.5,9 6.5,4 9.5,12 11.5,7 14.5,7"/></svg></button>
     <button class="fbtn" id="btnSettings" title="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   </div>
 
   <div class="stagewin hide" id="stagewin">
     <div class="stagehd" id="stagehd"><span>ディスプレイ</span><select class="sel2" id="outSel" style="height:19px;font-size:11px"></select><span class="small" id="outPopNote"></span><span class="pv" id="pvLabel">プレビュー</span><span class="spacer"></span>
-      <button class="fbtn" id="btnGuide" title="補助線"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1"><rect x="1.5" y="2.5" width="13" height="11"/><path id="gdIco" d="M6.2 2.5v11M10.8 2.5v11M1.5 6.2h13M1.5 9.8h13" stroke-dasharray="1.5 1"/></svg><b id="gdNum" style="font-size:9px;margin-left:1px"></b></button><button class="fbtn" id="btnTestPat" title="テストパターン"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1"><rect x="1.5" y="2.5" width="13" height="11"/><path d="M5.8 2.5v11M10.2 2.5v11M1.5 6.2h13M1.5 9.8h13"/><circle cx="8" cy="8" r="2.6"/></svg></button><button class="fbtn" id="btnTestMat" title="素材" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="3" width="13" height="10" rx="1"/><circle cx="5.3" cy="6.3" r="1.2"/><path d="M2 12l4-4 3 3 2-2 3.5 3.5"/></svg></button><button class="fbtn mastb" id="btnMaster" title="マスターマッピング（出力全体）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 3.5l11-1v11l-11-1z"/><path d="M5 6.5h6M5 9.5h6" stroke-dasharray="1.5 1.2"/></svg></button><button class="fbtn" id="btnPopAll" title="全出力"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="5.5" width="7" height="6" rx="1"/><rect x="7.5" y="2.5" width="7" height="6" rx="1"/></svg></button>
+      <button class="fbtn" id="btnGuide" title="補助線"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1"><rect x="1.5" y="2.5" width="13" height="11"/><path id="gdIco" d="M6.2 2.5v11M10.8 2.5v11M1.5 6.2h13M1.5 9.8h13" stroke-dasharray="1.5 1"/></svg><b id="gdNum" style="font-size:9px;margin-left:1px"></b></button><button class="fbtn" id="btnTestPat" title="テストパターン"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1"><rect x="1.5" y="2.5" width="13" height="11"/><path d="M5.8 2.5v11M10.2 2.5v11M1.5 6.2h13M1.5 9.8h13"/><circle cx="8" cy="8" r="2.6"/></svg></button><button class="fbtn" id="btnTestMat" title="素材" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1.5" y="3" width="13" height="10" rx="1"/><circle cx="5.3" cy="6.3" r="1.2"/><path d="M2 12l4-4 3 3 2-2 3.5 3.5"/></svg></button><button class="fbtn" id="btnTestKind" title="テストパターンの種類" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M4 6l4 4 4-4"/></svg></button><button class="fbtn mastb" id="btnMaster" title="マスターマッピング（出力全体）"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 3.5l11-1v11l-11-1z"/><path d="M5 6.5h6M5 9.5h6" stroke-dasharray="1.5 1.2"/></svg></button><button class="fbtn" id="btnPopAll" title="全出力"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="5.5" width="7" height="6" rx="1"/><rect x="7.5" y="2.5" width="7" height="6" rx="1"/></svg></button>
       <button class="fbtn" id="btnPop" title="出力ウィンドウ"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="4.5" width="10" height="9" rx="1"/><path d="M8 1.5h6.5V8M14.5 1.5L8 8"/></svg></button>
       <button class="fbtn" id="btnFull" title="全画面"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
       <button class="fbtn" id="btnStageClose" title="閉じる"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
@@ -796,8 +799,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.2.4';
-const BUILT_AT = 1798251275000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.2.5';
+const BUILT_AT = 1798261603000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -1031,16 +1034,29 @@ function warpGL(holder, el, ready, mapUV, key, isStatic){ let G=holder._wg; if(!
   if(G.cv.height!==SH){ G.cv.height=SH; G.cv.style.height=SH+'px'; gl.viewport(0,0,1920,SH); } gl.uniform2f(G.uS,1920,SH); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); if(G.texOK){ gl.drawElements(gl.TRIANGLES,G.n,gl.UNSIGNED_SHORT,0); G.drawn=true; } return G; }
 // テストパターン
 const testPat={}, testPatMat={}; let testPatImg=null, testPatLines=null;
+// テストパターンの種類（この Mac で覚える）
+const TP_KINDS={grid:'格子と円', bars:'カラーバー', cross:'細かい格子', checker:'市松', white:'白（明るさ・ピント）', gray:'グレーの段階', rgb:'赤・緑・青・白', star:'ピント合わせ（放射）', edge:'端と中心'};
+let tpKind='grid'; try{ tpKind=localStorage.getItem('al.tpKind')||'grid'; }catch(_){} if(!TP_KINDS[tpKind]) tpKind='grid';
+function patSvg(kind,H){ const W=1920, cy=H/2; let b='';
+  if(kind==='bars'){ const cs=['#c0c0c0','#c0c000','#00c0c0','#00c000','#c000c0','#c00000','#0000c0']; const w=W/7, h1=H*0.67; cs.forEach((c,i)=>b+=`<rect x='${i*w}' y='0' width='${w+1}' height='${h1}' fill='${c}'/>`); const cs2=['#0000c0','#131313','#c000c0','#131313','#00c0c0','#131313','#c0c0c0']; cs2.forEach((c,i)=>b+=`<rect x='${i*w}' y='${h1}' width='${w+1}' height='${H*0.08}' fill='${c}'/>`); const y3=h1+H*0.08, w4=W/6; ['#00214c','#ffffff','#32006a','#131313','#090909','#1d1d1d'].forEach((c,i)=>b+=`<rect x='${i*w4}' y='${y3}' width='${w4+1}' height='${H-y3}' fill='${c}'/>`); return `<rect width='${W}' height='${H}' fill='black'/>${b}`; }
+  if(kind==='cross'){ for(let x=0;x<=W;x+=60) b+=`<line x1='${x}' y1='0' x2='${x}' y2='${H}' stroke-opacity='${x%240?0.35:0.8}'/>`; for(let y=0;y<=H;y+=60) b+=`<line x1='0' y1='${y}' x2='${W}' y2='${y}' stroke-opacity='${y%240?0.35:0.8}'/>`; return `<rect width='${W}' height='${H}' fill='black'/><g stroke='white' stroke-width='1.5'>${b}</g><g stroke='white' stroke-width='4'><line x1='${W/2}' y1='0' x2='${W/2}' y2='${H}'/><line x1='0' y1='${cy}' x2='${W}' y2='${cy}'/></g>`; }
+  if(kind==='checker'){ const s=120; for(let y=0;y<H;y+=s) for(let x=0;x<W;x+=s) if(((x+y)/s)%2===0) b+=`<rect x='${x}' y='${y}' width='${s}' height='${s}'/>`; return `<rect width='${W}' height='${H}' fill='black'/><g fill='white'>${b}</g>`; }
+  if(kind==='white') return `<rect width='${W}' height='${H}' fill='white'/><g stroke='black' stroke-width='2' fill='none'><line x1='${W/2-40}' y1='${cy}' x2='${W/2+40}' y2='${cy}'/><line x1='${W/2}' y1='${cy-40}' x2='${W/2}' y2='${cy+40}'/></g>`;
+  if(kind==='gray'){ const n=11, w=W/n; for(let i=0;i<n;i++){ const v=Math.round(i/(n-1)*255); b+=`<rect x='${i*w}' y='0' width='${w+1}' height='${H/2}' fill='rgb(${v},${v},${v})'/>`; } return `<defs><linearGradient id='gg'><stop offset='0' stop-color='black'/><stop offset='1' stop-color='white'/></linearGradient></defs><rect width='${W}' height='${H}' fill='black'/>${b}<rect x='0' y='${H/2}' width='${W}' height='${H/2}' fill='url(%23gg)'/>`; }
+  if(kind==='rgb'){ return `<rect x='0' y='0' width='${W/2}' height='${cy}' fill='#ff0000'/><rect x='${W/2}' y='0' width='${W/2}' height='${cy}' fill='#00ff00'/><rect x='0' y='${cy}' width='${W/2}' height='${cy}' fill='#0000ff'/><rect x='${W/2}' y='${cy}' width='${W/2}' height='${cy}' fill='#ffffff'/>`; }
+  if(kind==='star'){ const R=Math.min(W,H)*0.46, n=36; for(let i=0;i<n;i++){ const a0=i/n*Math.PI*2, a1=(i+0.5)/n*Math.PI*2; b+=`<path d='M${W/2} ${cy}L${W/2+R*Math.cos(a0)} ${cy+R*Math.sin(a0)}A${R} ${R} 0 0 1 ${W/2+R*Math.cos(a1)} ${cy+R*Math.sin(a1)}Z'/>`; } return `<rect width='${W}' height='${H}' fill='black'/><g fill='white'>${b}</g><g fill='none' stroke='white' stroke-width='3'><rect x='2' y='2' width='${W-4}' height='${H-4}'/></g>`; }
+  if(kind==='edge'){ return `<rect width='${W}' height='${H}' fill='black'/><g fill='none' stroke='white' stroke-width='6'><rect x='3' y='3' width='${W-6}' height='${H-6}'/></g><g fill='none' stroke='#ffcc00' stroke-width='3'><rect x='96' y='${H*0.05}' width='${W-192}' height='${H*0.9}'/></g><g stroke='white' stroke-width='3'><line x1='${W/2}' y1='0' x2='${W/2}' y2='60'/><line x1='${W/2}' y1='${H-60}' x2='${W/2}' y2='${H}'/><line x1='0' y1='${cy}' x2='60' y2='${cy}'/><line x1='${W-60}' y1='${cy}' x2='${W}' y2='${cy}'/><line x1='${W/2-80}' y1='${cy}' x2='${W/2+80}' y2='${cy}'/><line x1='${W/2}' y1='${cy-80}' x2='${W/2}' y2='${cy+80}'/></g>`; }
+  return null; }
 // 素材を見せるときは、黒い背景なしの線だけのパターンを素材の上に重ねる
-function patImgLines(){ if(testPatLines) return testPatLines; const im=patImg(); testPatLines=new Image(); testPatLines.src=im.src.replace(/<rect width='1920' height='\d+' fill='black'\/>/, ''); return testPatLines; }
-function patImg(){ if(testPatImg) return testPatImg; const H=SH, cy=H/2; let g=''; for(let x=0;x<=1920;x+=120) g+=`<line x1='${x}' y1='0' x2='${x}' y2='${H}'/>`; for(let y=0;y<=H;y+=120) g+=`<line x1='0' y1='${y}' x2='1920' y2='${y}'/>`;
+function patImgLines(){ if(testPatLines && testPatLines._k===tpKind+SH) return testPatLines; const k0=tpKind; tpKind='grid'; testPatImg=null; const im=patImg(); tpKind=k0; testPatImg=null; testPatLines=null; testPatLines=new Image(); testPatLines._k=tpKind+SH; testPatLines.src=im.src.replace(/<rect width='1920' height='\d+' fill='black'\/>/, ''); return testPatLines; }
+function patImg(){ if(testPatImg && testPatImg._k===tpKind+SH) return testPatImg; if(tpKind!=='grid'){ const body=patSvg(tpKind,SH); if(body){ testPatImg=new Image(); testPatImg._k=tpKind+SH; testPatImg.src='data:image/svg+xml;utf8,'+(`<svg xmlns='http://www.w3.org/2000/svg' width='1920' height='${SH}'>${body}</svg>`).replace(/#/g,'%23'); return testPatImg; } } const H=SH, cy=H/2; let g=''; for(let x=0;x<=1920;x+=120) g+=`<line x1='${x}' y1='0' x2='${x}' y2='${H}'/>`; for(let y=0;y<=H;y+=120) g+=`<line x1='0' y1='${y}' x2='1920' y2='${y}'/>`;
   const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='1920' height='${H}'><rect width='1920' height='${H}' fill='black'/><g stroke='%23ffffff' stroke-opacity='.55' stroke-width='2'>${g}</g><rect x='2' y='2' width='1916' height='${H-4}' fill='none' stroke='white' stroke-width='4'/><g fill='none' stroke='white' stroke-width='3'><circle cx='960' cy='${cy}' r='520'/><circle cx='960' cy='${cy}' r='260'/><circle cx='240' cy='240' r='180'/><circle cx='1680' cy='240' r='180'/><circle cx='240' cy='${H-240}' r='180'/><circle cx='1680' cy='${H-240}' r='180'/><line x1='0' y1='0' x2='1920' y2='${H}' stroke-opacity='.5'/><line x1='1920' y1='0' x2='0' y2='${H}' stroke-opacity='.5'/></g><g stroke='%23ff4040' stroke-width='4'><line x1='960' y1='0' x2='960' y2='${H}'/><line x1='0' y1='${cy}' x2='1920' y2='${cy}'/></g></svg>`;
-  testPatImg=new Image(); testPatImg.src='data:image/svg+xml;utf8,'+svg.replace(/#/g,'%23'); return testPatImg; }
+  testPatImg=new Image(); testPatImg._k='grid'+SH; testPatImg.src='data:image/svg+xml;utf8,'+svg.replace(/#/g,'%23'); return testPatImg; }
 function drawTestPat(base,i){ const on=!!testPat[i]; let el=base._tp;
   if(!on){ if(el){ el.remove(); base._tp=null; } return; }
   const MM=masterMap(i), mat=!!testPatMat[i], im=mat?patImgLines():patImg();
   if(el && el._sh!==SH){ el.remove(); base._tp=el=null; }  // 比率が変わったら作り直す
-  if(el && el._mat!==mat){ if(el._img){ el._img.remove(); el._img=null; } if(el._wg){ el._wg.cv.remove(); el._wg=null; } }
+  if(el && (el._mat!==mat || el._kind!==tpKind)){ if(el._img){ el._img.remove(); el._img=null; } if(el._wg){ el._wg.cv.remove(); el._wg=null; } el._kind=tpKind; }
   if(!el){ el=document.createElement('div'); el.className='layer testpat'; el.style.cssText='width:1920px;height:'+SH+'px;z-index:99999'; el._sh=SH; base._tp=el; }
   if(el.parentNode!==base._mr) base._mr.appendChild(el);
   if(!el._img){ const c=im.cloneNode(); c.style.cssText='display:block;width:1920px;height:'+SH+'px'; el.appendChild(c); el._img=c; el._mat=mat; }
@@ -1126,7 +1142,7 @@ let dirty=false;
 function setDirty(v){ dirty=v; if(!v){ try{ _ubase=USTATE(); _ucov=false; clearTimeout(_utm); }catch(e){} } const m=document.getElementById('dirtyMark'); if(m) m.textContent = v ? '● 未保存' : ''; }
 let snapMute=false;
 let _ubase=null, _ucov=false, _utm=null;
-const USTATE=()=>JSON.stringify({l:lists.map(L=>{ const {selected:_s, playhead:_p, ...rest}=L; return rest; }), s:settings.surfaces||{}, o:(settings.outputs||[]).map(o=>({master:o.master||null}))});
+const USTATE=()=>JSON.stringify({l:lists.map(L=>{ const {selected:_s, playhead:_p, ...rest}=L; return rest; }), s:settings.surfaces||{}, o:(settings.outputs||[]).map(o=>({master:o.master||null}))}, (k,v)=> (k==='collapsed'||k==='mediaDur') ? undefined : v);  // グループの開け閉め・素材の長さの自動更新は「変更」に数えない
 function uSettle(){ try{ msPropagate(); }catch(_){} try{ const cur=USTATE(); if(_ubase===null){ _ubase=cur; _ucov=false; return; } if(cur!==_ubase){ if(!_ucov){ undoStack.push(_ubase); if(undoStack.length>200) undoStack.shift(); redoStack.length=0; setDirty(true); } _ubase=cur; } _ucov=false; }catch(e){} }
 function uSched(){ clearTimeout(_utm); _utm=setTimeout(uSettle,250); }
 function snapshot(){ if(snapMute) return; if(_ubase===null) _ubase=USTATE(); _ucov=true; setDirty(true); undoStack.push(USTATE()); if(undoStack.length>200) undoStack.shift(); redoStack.length=0; }
@@ -1332,7 +1348,7 @@ function setShown(i){ const win=$('stagewin'); const cur=OUTS[shownOut]; if(cur 
   win.querySelectorAll('.popnote').forEach(x=>x.remove()); shownOut=i; const o=OUTS[i];
   if(outOpen(i)){ if(!o.mir){ const v=document.createElement('div'); v.className='stageview popnote'; v.innerHTML='<div class="stagecanvas"></div><div class="blackout"></div>'; const pc=document.createElement('div'); pc.className='stagecanvas pvc'; v.insertBefore(pc, v.lastChild); o.mir={view:v, canvas:v.firstChild, pvc:pc, bo:v.lastChild, zoomable:true}; const mo=o; attachZoom(v, ()=>mo.mir); ro.observe(v); } win.insertBefore(o.mir.view, win.children[1]||null); startMirror(); }
   else win.insertBefore(o.view, win.children[1]||null);
-  stageView=o.view; stageCanvas=o.canvas; fitStage(); renderOutSel(); const tb=document.getElementById('btnTestPat'); if(tb){ tb.classList.toggle('on', !!testPat[i]); const tm=document.getElementById('btnTestMat'); if(tm){ tm.hidden=!testPat[i]; tm.classList.toggle('on', !!testPatMat[i]); } } }
+  stageView=o.view; stageCanvas=o.canvas; fitStage(); renderOutSel(); const tb=document.getElementById('btnTestPat'); if(tb){ tb.classList.toggle('on', !!testPat[i]); const tm=document.getElementById('btnTestMat'); if(tm){ tm.hidden=!testPat[i]; const tk=document.getElementById('btnTestKind'); if(tk) tk.hidden=!testPat[i]; tm.classList.toggle('on', !!testPatMat[i]); } } }
 let SCREENS=[];
 async function loadScreens(){ if(!APP) return; const done=()=>{ try{ renderOutSettings(); renderInspector(); }catch(_){} };
   const f=async()=>{ try{ if(APP.displays){ const ds=await APP.displays(); SCREENS=ds.map(q=>({key:q.x+','+q.y,x:q.x,y:q.y,w:q.w,h:q.h,primary:!!q.primary,label:q.label||''})); done(); autoOutputs(); return true; } }catch(e){} return false; };
@@ -2207,6 +2223,11 @@ function buildPhones(){ const box=$('phones'); box.innerHTML=''; phones.length=0
     box.appendChild(d); phones.push({name:n, scr:d.querySelector('.scr'), led:d.querySelector('.led')}); } }
 // スマホの接続：カメラにしているスマホと、操作・表示に使っているスマホが、いまつながっているか
 // スマホの接続：カメラはいま映っているものを小さく出す（つながっているか目で確かめられる）。操作に使っているスマホも並べる
+// マスターのメーターの横：カメラごとに、つながっているか（青＝接続中・橙＝映像なし・赤＝切断）
+function renderCamSt(){ const box=$('camst'); if(!box) return; const cams=(settings.cameras||[]).filter(x=>x.type!=='sim');
+  const h=cams.map(cm=>{ const [col,t]=camStat(cm); const c2=/接続中/.test(t)?'#4fa3ff':/映像なし/.test(t)?'#f0a030':'#e5484d'; return `<div class="cs" title="${esc(cm.name)}　${esc(t)}"><i style="background:${c2}"></i><span>${esc(cm.name)}</span></div>`; }).join('');
+  if(box._h!==h){ box._h=h; box.innerHTML=h; } }
+setInterval(()=>{ try{ renderCamSt(); }catch(_){} }, 700);
 function renderPhoneConn(){ const box=$('phoneConn'); if(!box || $('phonewin').classList.contains('hide')) return; const cams=(settings.cameras||[]).filter(x=>x.type!=='sim'), devs=RM.devs||[];
   if(!box._init){ box._init=true; box.innerHTML='<div class="ph" id="pcCamH">カメラ</div><div class="pcams" id="pcCams"></div><div class="ph" id="pcDevH">操作・表示</div><div id="pcDevs"></div><div class="pr" id="pcNone"><i>つながっているスマホはありません</i></div>'; box._tiles=new Map(); }
   const wrap=$('pcCams'), T=box._tiles, ids=new Set(cams.map(x=>x.id));
@@ -4816,7 +4837,11 @@ $('stagewin').addEventListener('pointerdown', e=>{
   const hd=e.target.getAttribute&&e.target.getAttribute('data-h'); const c=pickAt(e);
   if(c && c.id!==selected && (!hd || hd==='move')){ select(c.id); e.stopPropagation(); e.preventDefault(); }
 }, true);
-function syncTestBtns(){ $('btnTestPat').classList.toggle('on', !!testPat[shownOut]); $('btnTestMat').hidden=!testPat[shownOut]; $('btnTestMat').classList.toggle('on', !!testPatMat[shownOut]); }
+function syncTestBtns(){ $('btnTestPat').classList.toggle('on', !!testPat[shownOut]); $('btnTestMat').hidden=!testPat[shownOut]; $('btnTestKind').hidden=!testPat[shownOut]; $('btnTestMat').classList.toggle('on', !!testPatMat[shownOut]); }
+$('btnTestKind').addEventListener('click', e=>{ e.stopPropagation(); e.currentTarget.blur(); document.querySelectorAll('.ctxm').forEach(x=>x.remove()); const r=e.currentTarget.getBoundingClientRect(), m=document.createElement('div'); m.className='ctxm';
+  m.innerHTML=Object.entries(TP_KINDS).map(([k,l])=>`<div data-tpk="${k}">${k===tpKind?'● ':'　'}${l}</div>`).join(''); m.style.left=Math.max(4,r.right-220)+'px'; m.style.top=(r.bottom+4)+'px'; document.body.appendChild(m);
+  m.addEventListener('click', ev=>{ const it=ev.target.closest('[data-tpk]'); if(!it) return; tpKind=it.dataset.tpk; try{ localStorage.setItem('al.tpKind',tpKind); }catch(_){} testPatImg=null; m.remove(); log('テストパターン: '+TP_KINDS[tpKind]); });
+  setTimeout(()=>document.addEventListener('pointerdown', function off(ev){ if(!m.contains(ev.target)){ m.remove(); document.removeEventListener('pointerdown', off, true); } }, true), 0); });
 $('btnTestMat').addEventListener('click', e=>{ e.stopPropagation(); e.currentTarget.blur(); testPatMat[shownOut]=!testPatMat[shownOut]; syncTestBtns(); });
 $('btnGuide').addEventListener('click', e=>{ e.stopPropagation(); e.currentTarget.blur(); guideN = guideN>=4 ? 0 : guideN<2 ? 2 : guideN+1; try{ localStorage.setItem('al.guide', String(guideN)); }catch(_){} setGuideBtn(); gdlKey=''; drawGuides(); });
 setGuideBtn();
@@ -4894,6 +4919,32 @@ function openDiag(again){ if(!again){ diagMediaCheck(); } const r=diagnose().con
   $('diagList').innerHTML = r.map((x,i)=>`<div data-dg="${i}" style="display:flex;gap:10px;padding:6px 4px;border-bottom:1px solid #2a2a2a;cursor:${x.c?'pointer':'default'}">${IC[x.lv]}<b style="min-width:12em;font-weight:600">${x.c?esc(cueLabel(x.c)):'—'}</b><span>${esc(x.msg)}</span></div>`).join('');
   $('diagList')._r=r; if(!again) openModal('mDiag'); }
 $('btnDiag').addEventListener('click', e=>{ e.currentTarget.blur(); openDiag(); });
+// ---- 裏ランスルー：プロジェクターには出さず、手元のプレビューだけで全部のキューを順番に出して、ちゃんと出るか確かめる（SHOW 中でもできる）----
+let brun=null;
+function brunUI(){ let b=$('brunBar'); if(!brun){ if(b) b.remove(); $('btnBrun').classList.remove('on'); return; } $('btnBrun').classList.add('on');
+  if(!b){ b=document.createElement('div'); b.id='brunBar'; b.className='brunbar'; b.innerHTML='<span id="brunTx"></span><button class="btn" id="brunStop">■</button>'; document.body.appendChild(b); b.querySelector('#brunStop').addEventListener('click', ev=>{ ev.currentTarget.blur(); brunEnd(true); }); }
+  const c=brun.items[brun.i]; $('brunTx').textContent=`裏ランスルー ${Math.min(brun.i+1,brun.items.length)}/${brun.items.length}　${c?cueLabel(c):''}`; }
+function brunClear(){ const p=brun&&brun.p; if(!p) return; try{ p.layer.remove(); }catch(_){} try{ if(p.el&&p.el.pause){ p.el.pause(); if(p.kind!=='camera') p.el.removeAttribute('src'); } }catch(_){} brun.p=null; }
+function brunStart(){ if(brun){ brunEnd(true); return; } const items=[]; (function f(list){ for(const c of list){ if(c.armed!==false && (c.type==='camera'||c.type==='text'||(c.type==='video'&&mediaOf(c)))) items.push(c); if(c.children) f(c.children); } })(cues);
+  if(!items.length){ toast('✓'); return; } brun={items,i:0,res:[]}; log(`裏ランスルー開始（${items.length}件）`); brunNext(); }
+function brunNext(){ if(!brun) return; brunClear(); if(brun.i>=brun.items.length){ brunEnd(false); return; } const c=brun.items[brun.i]; brunUI(); let p; try{ p=makePreview(c); }catch(e){ brun.res.push({c,lv:'err',msg:'出せない：'+e.message}); brun.i++; setTimeout(brunNext,50); return; }
+  brun.p=p; const t0=now(); let okT=null, failed=null; if(p.el) p.el.addEventListener && p.el.addEventListener('error', ()=>{ failed='素材を再生できない'; }, {once:true}); if(p.el && p.kind==='video'){ try{ p.el.play().catch(()=>{}); }catch(_){} }
+  const tick=()=>{ if(!brun||brun.p!==p) return; try{ renderVisual(p, c, (c.opacity??100)/100); }catch(e){ failed=failed||('表示できない：'+e.message); }
+    const el=p.el, ready = failed?false : p.kind==='text' ? true : p.kind==='image' ? (el&&el.complete&&el.naturalWidth>0) : p.kind==='camera' ? (c.type==='camera' && (()=>{ const cm=camOf(c); return !!(cm && !camCut(cm) && (!p.real || (el&&el.readyState>=2&&el.videoWidth>0))); })()) : (el&&el.readyState>=2&&el.videoWidth>0);
+    const t=now()-t0; if(ready && okT==null) okT=t;
+    if(failed){ brun.res.push({c,lv:'err',msg:failed}); brun.i++; brunNext(); return; }
+    if(okT!=null && t-okT>=0.6){ if(okT>2.5) brun.res.push({c,lv:'warn',msg:`出るまでに ${okT.toFixed(1)} 秒かかった`}); brun.i++; brunNext(); return; }
+    if(t>5){ brun.res.push({c,lv: c.type==='camera'?'warn':'err', msg: c.type==='camera'?'カメラの映像が来ない（つながっていない）':'5秒たっても出ない'}); brun.i++; brunNext(); return; }
+    requestAnimationFrame(tick); };
+  requestAnimationFrame(tick); }
+function brunEnd(stopped){ if(!brun) return; const r=brun.res, n=brun.i, tot=brun.items.length; brunClear(); brun=null; brunUI(); try{ syncPreview(); }catch(_){}
+  log(`裏ランスルー${stopped?'を止めました':'終わり'}（${n}/${tot}件・問題 ${r.length}件）`);
+  const IC={err:'<span style="color:#ff5a5a">✕</span>',warn:'<span style="color:#f0a030">⚠</span>'}, ne=r.filter(x=>x.lv==='err').length, nw=r.length-ne;
+  $('diagSum').innerHTML = r.length ? `<span style="color:${ne?'#ff5a5a':'#f0a030'}">${ne?`✕ ${ne}件`:''}${ne&&nw?'　':''}${nw?`⚠ ${nw}件`:''}</span>` : `<span style="color:#3ec36b">✓ ${n}件すべて出ました</span>`;
+  $('diagProg').textContent = `裏ランスルー ${n}/${tot}件${stopped?'（途中で止めました）':''}`;
+  $('diagList').innerHTML = r.map((x,i)=>`<div data-dg="${i}" style="display:flex;gap:10px;padding:6px 4px;border-bottom:1px solid #2a2a2a;cursor:pointer">${IC[x.lv]}<b style="min-width:12em;font-weight:600">${esc(cueLabel(x.c))}</b><span>${esc(x.msg)}</span></div>`).join('');
+  $('diagList')._r=r; diagRun++; openModal('mDiag'); }
+$('btnBrun').addEventListener('click', e=>{ e.currentTarget.blur(); brunStart(); });
 $('btnDiagAgain').addEventListener('click', e=>{ e.currentTarget.blur(); openDiag(); });
 $('diagList').addEventListener('click', e=>{ const d=e.target.closest('[data-dg]'); if(!d) return; const x=($('diagList')._r||[])[+d.dataset.dg]; if(!x||!x.c) return; const L=lists.find(l=>{ let f=false; const w=a=>a.forEach(y=>{ if(y===x.c) f=true; if(y.children) w(y.children); }); w(l.cues); return f; }); if(L && L.id!==activeId) setActive(L.id); const pr=parentOf(x.c); if(pr) pr.collapsed=false; closeModals(); select(x.c.id); render(); scrollToSel(); });
 $('warn').addEventListener('click', openDiag);
