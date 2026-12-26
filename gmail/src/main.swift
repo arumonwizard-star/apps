@@ -365,6 +365,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     func setBadge(_ n: Int) {
         NSApp.dockTile.badgeLabel = n > 0 ? (n > 999 ? "999+" : "\(n)") : nil
+        // 通知側のバッジも同じ数にする（画面を閉じても・終了しても残る）
+        UNUserNotificationCenter.current().setBadgeCount(n) { e in if let e = e { log("バッジの設定に失敗: \(e)") } }
         UserDefaults.standard.set(n, forKey: "badge")
     }
 
