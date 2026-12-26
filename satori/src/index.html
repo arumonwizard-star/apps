@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>サトリ</title>
+<meta name="claude:search" content="サトリ。相手が思い浮かべた名前や言葉を当てるメンタルマジック用の道具。演者が手元で「あり」「なし」を押すと候補が絞られ、答えが浮かび上がる。深い緑の画面に大きな目と文字。読心術、プログレッシブ・アナグラム、数当ての仲間。">
+<style>
+:root{color-scheme:dark;--bg:#0c2024;--deep:#08171a;--line:#28474c;--ink:#f3ede1;--dim:#93aeb0;--hot:#ff6f52}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.3 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:-3px}
+main{height:100dvh;max-width:520px;margin:auto;display:flex;flex-direction:column}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<style>
+header{display:flex;align-items:center;padding:0 16px;height:44px;flex:none}
+h1{font-size:16px;font-weight:600;margin:0}header small{font-size:13px;color:var(--dim);margin:0 auto 0 8px}
+header button{height:44px;padding:0 0 0 20px;font-size:15px}header button:disabled{color:var(--line)}
+nav{display:grid;grid-template-columns:repeat(5,1fr);padding:0 10px;flex:none}
+nav button{height:38px;font-size:14px;color:var(--dim);border-bottom:2px solid transparent}
+nav button[aria-pressed=true]{color:var(--ink);font-weight:700;border-color:var(--hot)}
+</style>
+<header><h1>サトリ</h1><small>1.0</small><button id="undo">取消</button><button id="reset">リセット</button></header>
+<nav id="modes"></nav>
+<style>
+#eye{flex:1 1 200px;min-height:128px;position:relative;display:grid;place-items:center;overflow:hidden}
+#eye svg{position:absolute;inset:4px 8px;width:calc(100% - 16px);height:calc(100% - 8px);overflow:visible}
+#lid{fill:var(--deep);stroke:var(--dim);stroke-width:2;vector-effect:non-scaling-stroke;transform-origin:0 0;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.done #lid{fill:var(--hot);stroke:var(--hot)}
+#say{position:relative;text-align:center;font-family:"Hiragino Mincho ProN","Noto Serif JP",serif}
+#kind{font:15px/1 "Hiragino Sans","Noto Sans JP",sans-serif;color:var(--dim);height:15px}
+#big{font-size:var(--fs,76px);line-height:1.15;font-weight:600;white-space:nowrap}
+.guess #big{color:var(--hot)}.done #big,.done #kind{color:var(--deep)}
+.pop{animation:pop .28s cubic-bezier(.2,.8,.2,1)}@keyframes pop{from{opacity:0;transform:scale(.88)}}
+#top{flex:none;height:78px;margin:0 16px;display:grid;grid-template-rows:repeat(3,26px)}
+#top div{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:12px;align-items:center;font-size:15px}
+#top span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#top i{height:4px;background:var(--line);overflow:hidden}#top i::after{content:"";display:block;height:4px;background:var(--ink);transform:scaleX(var(--p));transform-origin:0 0;transition:transform .3s}
+</style>
+<section id="eye"><svg viewBox="-100 -50 200 100" preserveAspectRatio="none" aria-hidden="true"><path id="lid" d="M-99 0C-55 -65 55 -65 99 0C55 65 -55 65 -99 0Z"/></svg>
+<div id="say" aria-live="polite"><div id="kind"></div><div id="big"></div></div></section>
+<div id="top"></div>
+<style>
+#hints{flex:none;padding:6px 16px 8px}#hints.off{visibility:hidden}
+#hints div{display:grid;grid-template-columns:76px repeat(6,1fr);align-items:center}
+#hints b{font-size:14px;font-weight:400;color:var(--dim);white-space:nowrap}
+#hints button{height:38px;font-size:16px}#hints button[aria-pressed=true]{background:var(--ink);color:var(--deep);font-weight:700}
+#ans{flex:none;display:grid;grid-template-columns:2fr 1fr 2fr;height:clamp(76px,14dvh,112px)}
+#ans button{font-size:24px;font-weight:700}#no{background:var(--deep)}#skip{background:#17343a;font-size:16px!important}#yes{background:var(--hot);color:var(--deep)}
+#ans button:active{opacity:.75}#ans button:disabled{opacity:.3}
+</style>
+<div id="hints"></div>
+<div id="ans"><button id="no">なし</button><button id="skip">別案</button><button id="yes">あり</button></div>
+</main>
+<script src="data.js"></script><script src="engine.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const MODES=[['mei','名前'],['sei','名字'],['yumei','有名人'],['word','単語'],['animal','動物'],['food','食べ物'],['pref','都道府県'],['country','国'],['free','自由']];
+const HINT=[['len','文字数',[['1',1],['2',2],['3',3],['4',4],['5',5],['6+',6]]],
+ ['head','最初の口',[...'あいうえおん'].slice(0,5).map((c,i)=>[c,i])],['tail','最後の口',[...'あいうえおん'].map((c,i)=>[c,i])]];
+let mode='mei';try{const m=localStorage.getItem('satori.mode');if(MODES.some(x=>x[0]===m))mode=m}catch{}
+let game=new Satori.Game(mode),last='';
+$('modes').innerHTML=MODES.map(([k,n])=>`<button data-m="${k}">${n}</button>`).join('');
+$('hints').innerHTML=HINT.map(([k,n,v])=>`<div><b>${n}</b>${v.map(([t,x])=>`<button data-h="${k}" data-v="${x}" aria-label="${n} ${t}">${t}</button>`).join('')}</div>`).join('');
+$('top').innerHTML='<div><span></span><i></i></div>'.repeat(3);
+function name(x){return x.k===x.y?x.k:x.k+'　'+x.y}
+function draw(){
+ const s=game.s,g=s.done||s.guess;let kind='',big='';
+ if(g){kind=g.k===g.y?'':g.y;big=g.k}else if(s.q){kind=s.q.kind;big=s.q.v}
+ if(game.free&&s.prefix&&!s.done)kind=s.prefix+'○　'+kind;
+ document.body.className=s.done?'done':s.guess?'guess':'';
+ $('kind').textContent=kind;$('big').textContent=big;
+ $('big').style.setProperty('--fs',Math.min(76,Math.floor(Math.min(innerWidth,520)*.74/Math.max(1,[...big].length)))+'px');
+ if(last!==kind+big){last=kind+big;const e=$('say');e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop')}
+ $('lid').style.transform=`scaleY(${.62+.36*game.sure()})`;
+ const t=game.top();[...$('top').children].forEach((d,i)=>{const x=s.done?null:t[i];d.style.visibility=x?'':'hidden';if(x){d.firstChild.textContent=name(x);d.lastChild.style.setProperty('--p',x.p)}});
+ document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
+ document.querySelectorAll('[data-h]').forEach(b=>b.setAttribute('aria-pressed',s.hint[b.dataset.h]===+b.dataset.v));
+ $('hints').classList.toggle('off',game.free);
+ $('undo').disabled=!game.stack.length;$('yes').disabled=$('no').disabled=!!s.done;$('skip').disabled=!s.q;
+}
+const act={yes(){const d=game.s.done;game.answer(true);if(game.s.done&&!d)navigator.vibrate?.(60)},no(){game.answer(false)},skip(){game.skip()},undo(){game.undo()},reset(){game.reset()}};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;b.blur();
+ if(act[b.id])act[b.id]();
+ else if(b.dataset.h)game.hint(b.dataset.h,+b.dataset.v);
+ else if(b.dataset.m&&b.dataset.m!==mode){mode=b.dataset.m;try{localStorage.setItem('satori.mode',mode)}catch{}game=new Satori.Game(mode)}
+ draw()});
+const KEY={ArrowRight:'yes',ArrowLeft:'no',ArrowDown:'skip',Backspace:'undo'};
+addEventListener('keydown',e=>{const k=KEY[e.key];if(k&&!e.metaKey&&!e.ctrlKey){e.preventDefault();act[k]();draw()}});
+addEventListener('resize',draw);
+draw();
+}
+</script></body></html>
