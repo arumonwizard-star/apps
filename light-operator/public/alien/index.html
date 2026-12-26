@@ -796,8 +796,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.2.3';
-const BUILT_AT = 1798249942000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.2.4';
+const BUILT_AT = 1798251275000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -2055,7 +2055,7 @@ function tf(c){ // 古い項目からの引き継ぎも含めた実際の値
     bgOn: !!c.bgOn, bgColor: c.bgColor||'#000000', bgOpacity: n(c.bgOpacity,60), bgShape: c.bgShape||'round', bgPad: n(c.bgPad,20),
     outlines: Array.isArray(c.outlines) ? c.outlines.map(o=>({on:o.on!==false,color:o.color||'#000000',opacity:n(o.opacity,100),width:n(o.width,3),blur:n(o.blur,0),join:o.join||'round',wrap3d:!!o.wrap3d})) : ((c.outlineOn!=null?!!c.outlineOn:(c.strokeW>0)) ? [{on:true,color:c.outlineColor||c.strokeColor||'#000000',opacity:n(c.outlineOpacity,100),width:n(c.outlineWidth,c.strokeW>0?c.strokeW:3),blur:n(c.outlineBlur,0),join:'miter'}] : []),
     boxH: n(c.boxH,0), valign: c.valign||'middle', d3On: !!c.d3On, d3Depth: n(c.d3Depth,20), d3Angle: n(c.d3Angle,-45), d3Color: c.d3Color||'#444444', d3Shade: n(c.d3Shade,35), d3Shine: n(c.d3Shine,0), d3Light: n(c.d3Light,135), d3Bevel: n(c.d3Bevel,0), d3BevelAmt: n(c.d3BevelAmt,60), d3Round: !!c.d3Round, d3Mat: c.d3Mat||'matte',
-    italic: !!c.italic, underline: !!c.underline, strike: !!c.strike, hScale: n(c.hScale,100), wordSpacing: n(c.wordSpacing,0), kernMap: c.kern||{},
+    italic: !!c.italic, underline: !!c.underline, strike: !!c.strike, hScale: n(c.hScale,100), wordSpacing: n(c.wordSpacing,0), kernMap: c.kern||{}, sizeMap: c.csize||{},
   };
 }
 const _tmc=document.createElement('canvas').getContext('2d');
@@ -2066,15 +2066,18 @@ function layoutText(c, T){
   const g=_tmc; g.font=textFontStr(T); g.textBaseline='middle'; g.textAlign='left';
   const fs=T.size; let txt=liveText(c); if(T.caps) txt=txt.toUpperCase();
   const lines=txt.split('\n'), lh=fs*1.2+T.lineSpacing, KM=T.kernMap||{}, trk=T.tracking/100*fs+T.kerning;
-  const charMode=Object.keys(KM).some(k=>+KM[k]); const L=[]; let off=0, W=0, H=0;
+  const SM=T.sizeMap||{}, sizeMode=Object.keys(SM).some(k=>+SM[k]>0 && +SM[k]!==fs);
+  const charMode=sizeMode||Object.keys(KM).some(k=>+KM[k]); const L=[]; let off=0, W=0, H=0;
   if(!T.vertical){
     try{ g.letterSpacing=trk+'px'; g.wordSpacing=T.wordSpacing+'px'; }catch(e){}
-    lines.forEach((ln,i)=>{ const ch=Array.from(ln); let w, items;
-      if(charMode){ items=[]; let x=0; ch.forEach((q,j)=>{ x+=(+KM[off+j]||0); items.push({s:q,x,idx:off+j}); x+=g.measureText(q).width; }); w=x; }
+    let yAcc=0;
+    lines.forEach((ln,i)=>{ const ch=Array.from(ln); let w, items, lmax=fs;
+      if(charMode){ items=[]; let x=0; ch.forEach((q,j)=>{ const sz=(+SM[off+j]>0)?+SM[off+j]:fs; if(sz>lmax) lmax=sz; x+=(+KM[off+j]||0); if(sz!==fs){ g.font=textFontStr({...T,size:sz}); try{ g.letterSpacing=(T.tracking/100*sz+T.kerning)+'px'; }catch(e){} } items.push({s:q,x,idx:off+j,fs:sz}); x+=g.measureText(q).width; if(sz!==fs){ g.font=textFontStr(T); try{ g.letterSpacing=trk+'px'; }catch(e){} } }); w=x; }
       else { w=g.measureText(ln).width; items=[{s:ln,x:0,idx:off,whole:true}]; }
       if(ch.length) w-=trk;  // 最後の文字のうしろの文字間隔は幅に入れない（中央揃えが左に寄らないように）
-      L.push({w,items,y:(i+0.5)*lh}); off+=ch.length+1; W=Math.max(W,w); });
-    H=lines.length*lh;
+      const lhi=sizeMode ? lmax*1.2+T.lineSpacing : lh; if(sizeMode) items.forEach(it=>{ it.dy=(lmax-(it.fs||fs))*0.36; });  // 大きさの違う文字は、下の線をそろえる
+      L.push({w,items,y:yAcc+lhi/2,lmax}); yAcc+=lhi; off+=ch.length+1; W=Math.max(W,w); });
+    H=yAcc;
   } else {
     try{ g.letterSpacing='0px'; g.wordSpacing='0px'; }catch(e){}
     const cols=lines.length;
@@ -2113,7 +2116,7 @@ function renderTextCanvas(c, cv, limit){
     g.font=textFontStr(T); g.textBaseline='middle';
     if(!G.vertical){ g.textAlign='left'; try{ g.letterSpacing=G.trk+'px'; g.wordSpacing=T.wordSpacing+'px'; }catch(e){}
       G.L.forEach(l=>{ const ox=T.align==='center'?(G.W-l.w)/2:T.align==='right'?G.W-l.w:0;
-        l.items.forEach(it=>{ let s=it.s; if(it.whole){ if(it.idx+Array.from(s).length>lim) s=Array.from(s).slice(0,Math.max(0,lim-it.idx)).join(''); } else if(it.idx>=lim) return; if(!s) return; if(op==='stroke') g.strokeText(s,ox+it.x,l.y); else g.fillText(s,ox+it.x,l.y); }); });
+        l.items.forEach(it=>{ let s=it.s; if(it.whole){ if(it.idx+Array.from(s).length>lim) s=Array.from(s).slice(0,Math.max(0,lim-it.idx)).join(''); } else if(it.idx>=lim) return; if(!s) return; const big=it.fs&&it.fs!==fs; if(big){ g.font=textFontStr({...T,size:it.fs}); try{ g.letterSpacing=(T.tracking/100*it.fs+T.kerning)+'px'; }catch(e){} } const yy=l.y+(it.dy||0); if(op==='stroke') g.strokeText(s,ox+it.x,yy); else g.fillText(s,ox+it.x,yy); if(big){ g.font=textFontStr(T); try{ g.letterSpacing=G.trk+'px'; }catch(e){} } }); });
     } else { g.textAlign='center'; try{ g.letterSpacing='0px'; g.wordSpacing='0px'; }catch(e){}
       G.L.forEach(l=>{ const oy=T.align==='center'?(G.H-l.h)/2:T.align==='right'?G.H-l.h:0;
         l.items.forEach(it=>{ if(it.idx>=lim||it.s===' '||it.s==='　') return; g.save(); let dx=0,dy=0; if(VSHIFT.has(it.s)){ dx=fs*.55; dy=-fs*.5; } g.translate(l.x+dx, oy+it.y+dy); if(VROT.has(it.s)) g.rotate(Math.PI/2); if(op==='stroke') g.strokeText(it.s,0,0); else g.fillText(it.s,0,0); g.restore(); }); });
@@ -4479,6 +4482,7 @@ function commitField(el){
   else if(k==='wallTime'){ const s=parseTime(el.value); v=[Math.floor(s/3600)%24,Math.floor(s/60)%60,Math.floor(s%60)].map(x=>String(x).padStart(2,'0')).join(':'); }
   else if(k==='sndNo'||k==='page'){ v=toHalf(el.value).trim(); if(k==='page') v=v.replace(/^[pPｐＰ]\s*/,''); }
   else v=el.value;
+  if(k==='fontSize' && selSize(c) && typeof v==='number' && isFinite(v)){ snapshot(); setCharSize(c,v); save(); renderInspector(); setTimeout(render,0); return; }  /* 文字を選んでいれば、その文字だけ */
   if(c[k]!==v){ snapshot(); c[k]=v; if(k==='sndCat'&&v&&!c.sndNo) c.sndNo=String(nextSnd(v)); if(k==='output'){ runsOf(c).forEach(r=>{ if(r.player&&r.player.layer) addLayer(r.player.layer, c); }); removePreview(); ovlKey='x'; } if(k==='volume') runsOf(c).forEach(r=>{ if(r.player) r.player.level=v; }); if(k==='rate') runsOf(c).forEach(r=>{ if(r.player&&r.player.el&&r.player.el.playbackRate!=null) r.player.el.playbackRate=v; }); }
   setTimeout(render,0);
 }
@@ -4541,7 +4545,7 @@ onIb('pointerdown', e=>{ const h=e.target.closest('[data-tpdrag]'); if(!h||e.tar
 onIb('pointermove', e=>{ if(!tpDrag) return; const w=e.target.ownerDocument.defaultView; const x=clamp(e.clientX-tpDrag.dx,0,w.innerWidth-120), y=clamp(e.clientY-tpDrag.dy,0,w.innerHeight-40); tpDrag.pn.style.left=x+'px'; tpDrag.pn.style.top=y+'px'; tpPos={x,y}; });
 onIb('pointerup', ()=>{ tpDrag=null; });
 onIb('click', e=>{ const b=e.target.closest('[data-instime]'); if(!b) return; b.blur(); const ta=$('liveText'); if(!ta) return; const v=ta.value, i=ta.selectionStart??v.length, j=ta.selectionEnd??v.length; ta.value=v.slice(0,i)+'{時刻}'+v.slice(j); ta.selectionStart=ta.selectionEnd=i+4; ta.dispatchEvent(new Event('input',{bubbles:true})); });
-onIb('input', e=>{ if(e.target.id!=='liveText' && e.target.id!=='tpText') return; { const o=e.target.id==='tpText'?$('liveText'):(tpWin&&!tpWin.closed&&tpWin.document.getElementById('tpText'))||document.getElementById('tpText'); if(o && o!==e.target) o.value=e.target.value; } fitLiveText(); const c=find(ibody.dataset.cue); if(c){ if(!c.locked){ const t=Date.now(); if(t-(window._typSnap||0)>1500) snapshot(); window._typSnap=t; c.text=e.target.value; save(); renderList(); try{ updTpv(); syncPreview(); }catch(_){} } } });
+onIb('input', e=>{ if(e.target.id!=='liveText' && e.target.id!=='tpText') return; { const o=e.target.id==='tpText'?$('liveText'):(tpWin&&!tpWin.closed&&tpWin.document.getElementById('tpText'))||document.getElementById('tpText'); if(o && o!==e.target) o.value=e.target.value; } fitLiveText(); const c=find(ibody.dataset.cue); if(c){ if(!c.locked){ const t=Date.now(); if(t-(window._typSnap||0)>1500) snapshot(); window._typSnap=t; remapCharMaps(c, c.text, e.target.value); c.text=e.target.value; save(); renderList(); try{ updTpv(); syncPreview(); }catch(_){} } } });
 function codeKey(e){ const c=e.code||''; if(/^Key[A-Z]$/.test(c)) return c.slice(3); if(/^Digit\d$/.test(c)) return c.slice(5); if(/^Numpad\d$/.test(c)) return c.slice(6); if(/^F\d{1,2}$/.test(c)) return c; return null; }
 let hkCapture=null;
 const normHK = (v) => toHalf(String(v||'')).trim().toUpperCase();
@@ -4559,7 +4563,7 @@ function openKb(c, anchor){ closeKb(); const doc=anchor.ownerDocument, used=new 
   doc.body.appendChild(pop); const r=anchor.getBoundingClientRect(), vw=doc.documentElement.clientWidth, vh=doc.documentElement.clientHeight, pw=pop.offsetWidth, ph=pop.offsetHeight; pop.style.left=Math.max(4,Math.min(vw-pw-4,r.left))+'px'; pop.style.top=(r.bottom+6+ph>vh?Math.max(4,r.top-ph-6):r.bottom+6)+'px';
   pop.addEventListener('click', e=>{ const b=e.target.closest('[data-kb]'); if(!b) return; e.stopPropagation(); b.blur(); assignHK(c,b.dataset.kb); });
   const out=e=>{ if(!pop.contains(e.target) && e.target!==anchor){ closeKb(); hkCapture=null; renderInspector(); } }; doc.addEventListener('pointerdown', out, true); doc._kbOff=()=>doc.removeEventListener('pointerdown', out, true); }
-onIb('input', e=>{ const el=e.target; if(!el.matches('input[type=range][data-live]')) return; txtBusy(); const c=find(ibody.dataset.cue); const k=el.dataset.live; let v=parseFloat(el.value); { const mn=+el.min, mx=+el.max; if(mn<0&&mx>0&&Math.abs(v)<(mx-mn)*0.02&&v!==0){ v=0; el.value=0; } } if(k==='kernAt') setKern(c,v); else if(k.startsWith('ol:')) olSet(c,k,v); else c[k]=v;
+onIb('input', e=>{ const el=e.target; if(!el.matches('input[type=range][data-live]')) return; txtBusy(); const c=find(ibody.dataset.cue); const k=el.dataset.live; let v=parseFloat(el.value); { const mn=+el.min, mx=+el.max; if(mn<0&&mx>0&&Math.abs(v)<(mx-mn)*0.02&&v!==0){ v=0; el.value=0; } } if(k==='kernAt') setKern(c,v); else if(k.startsWith('ol:')) olSet(c,k,v); else if(k==='fontSize' && selSize(c)) setCharSize(c,v); else c[k]=v;
   const RT=el.closest('#tpscroll')||ibody; const num=RT.querySelector(`input.in[data-k="${k}"]`); if(num) num.value=v; if(k==='volume') runsOf(c).forEach(r=>{ if(r.player) r.player.level=v; }); save(); });
 
 /* ---------- 縦フェーダー（QLab の Audio Levels 風） ---------- */
@@ -4585,10 +4589,18 @@ function fillUIFont(){ const sel=$('uiFont'); if(!sel) return; const cur=uiFontG
   const list=[...new Set([...(sysFonts.length?sysFonts:base), ...(cur?[cur]:[])])];
   sel.innerHTML=`<option value="">Hiragino Sans</option>`+list.map(f=>`<option value="${esc(f)}" style="font-family:'${esc(f).replace(/'/g,'')}',sans-serif;font-size:15px"${f===cur?' selected':''}>${esc(f)}　あいうえお ABC 123</option>`).join(''); }
 applyUIFont();
-function caretSync(){ const t=$('liveText'); if(!t) return; textCaret=Array.from(t.value.slice(0,t.selectionStart||0)).length; const c=find(ibody.dataset.cue); if(!c) return;
+let textSel=null;  // 文字を選んでいるとき：その文字だけ大きさを変える
+function caretSync(src){ const t=(src&&src.id==='tpText')?src:$('liveText'); if(!t) return; textCaret=Array.from(t.value.slice(0,t.selectionStart||0)).length; const c=find(ibody.dataset.cue); if(!c) return;
+  { const a=Array.from(t.value.slice(0,t.selectionStart||0)).length, b=Array.from(t.value.slice(0,t.selectionEnd||0)).length; textSel = b>a ? {cue:c.id, s:a, e:b} : null; }
+  { const fsz=textSel ? ((c.csize&&+c.csize[textSel.s])||+c.fontSize||120) : (+c.fontSize||120); for(const RT of [ibody, tpWin&&!tpWin.closed?tpWin.document:null]){ if(!RT) continue; RT.querySelectorAll('input[data-live="fontSize"],input.in[data-k="fontSize"]').forEach(x=>{ if(document.activeElement!==x) x.value=fsz; }); } }
   const txt=Array.from(c.text||''), ci=Math.min(textCaret,txt.length), kv=+((c.kern||{})[ci])||0; const p=$('kernPair'); if(p) p.textContent=((ci>0?txt[ci-1]:'｜')+'|'+(ci<txt.length?txt[ci]:'｜')).replace(/\n/g,'↵');
   for(const RT of [ibody, tpWin&&!tpWin.closed?tpWin.document:null]){ if(!RT) continue; const r=RT.querySelector('input[data-live="kernAt"]'); if(r) r.value=kv; const n=RT.querySelector('input.in[data-k="kernAt"]'); if(n) n.value=kv; } }
-['keyup','mouseup','focusin','select'].forEach(ev=>onIb(ev, e=>{ if(e.target.id==='liveText') caretSync(); }));
+['keyup','mouseup','focusin','select'].forEach(ev=>onIb(ev, e=>{ if(e.target.id==='liveText'||e.target.id==='tpText') caretSync(e.target); }));
+function selSize(c){ return !!(textSel && c && textSel.cue===c.id && textSel.e>textSel.s && textSel.e<=Array.from(c.text||'').length); }
+function setCharSize(c,v){ const m=c.csize=c.csize||{}; const base=+c.fontSize||120; for(let i=textSel.s;i<textSel.e;i++){ if(Math.abs(v-base)<0.01) delete m[i]; else m[i]=v; } }
+// 文字を足したり消したりしたら、文字ごとの大きさ・字間もずらしてついていく
+function remapCharMaps(c, oldT, newT){ const A=Array.from(oldT||''), B=Array.from(newT||''); let p=0; while(p<A.length&&p<B.length&&A[p]===B[p]) p++; let q=0; while(q<A.length-p&&q<B.length-p&&A[A.length-1-q]===B[B.length-1-q]) q++; const d=B.length-A.length, insEnd=B.length-q;
+  for(const key of ['csize','kern']){ const m=c[key]; if(!m||!Object.keys(m).length) continue; const n={}; for(const k in m){ const i=+k; if(i<p) n[i]=m[k]; else if(i>=A.length-q) n[i+d]=m[k]; } if(key==='csize' && p>0 && m[p-1]!=null) for(let i=p;i<insEnd;i++) n[i]=m[p-1]; c[key]=n; } }
 onIb('dragover', e=>{ const b=e.target.closest&&e.target.closest('[data-srcdrop]'); if(!b||![...(e.dataTransfer?.types||[])].includes('Files')) return; e.preventDefault(); e.stopPropagation(); b.classList.add('dropto'); });
 onIb('dragleave', e=>{ const b=e.target.closest&&e.target.closest('[data-srcdrop]'); if(b && !b.contains(e.relatedTarget)) b.classList.remove('dropto'); });
 onIb('drop', e=>{ const b=e.target.closest&&e.target.closest('[data-srcdrop]'); if(!b) return; e.preventDefault(); e.stopPropagation(); b.classList.remove('dropto'); const c=find(ibody.dataset.cue); if(c && !c.locked && e.dataTransfer.files.length) importFiles(e.dataTransfer.files, {replace:c}); }, true);
