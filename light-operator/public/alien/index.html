@@ -796,8 +796,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.2.2';
-const BUILT_AT = 1798249620000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.2.3';
+const BUILT_AT = 1798249942000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -2690,6 +2690,8 @@ function toCanvasStage(e){ return toCanvas(e); }
 function toCanvas(e){ const r=(ovl.parentNode||stageView).getBoundingClientRect(); const pt=[(e.clientX-r.left-stageOff[0])/stageScale,(e.clientY-r.top-stageOff[1])/stageScale]; const c=find(selected); return (c&&edTgt!=='master')? applyH(invH(parentH(c)),pt) : pt; }
 ovl.addEventListener('pointerdown', e=>{
   const h=e.target.getAttribute && e.target.getAttribute('data-h'); if(!h) return; e.preventDefault(); e.stopPropagation();
+  // ⌥ を押しながら素材をつかむと、複製してから複製の方を動かす（Final Cut と同じ）
+  if(h==='move' && e.altKey && mode==='edit' && edTgt!=='master'){ const c0=find(selected); if(c0 && edKind(c0)==='cue'){ insertCopy(JSON.stringify(selCues()), true); try{ syncPreview(); }catch(_){} } }
   const c=find(selected), P=editPlayer(); if(!P||(!c&&edTgt!=='master')) return; snapshot();
   if(h==='grnew'||h.startsWith('gr-')||h.startsWith('grm-')){ const M=getMap(c); if(!Array.isArray(M.grads)) M.grads=[]; const Hi=invH(P.H), loc=ev=>applyH(Hi,toCanvas(ev)).map(v=>Math.round(v)); let mv0;
     if(h==='grnew'){ const p0=loc(e); M.grads.push({a:p0, b:p0.slice()}); grAct=M.grads.length-1; const q=M.grads[grAct]; mv0=ev=>{ q.b=loc(ev); ovlKey='x'; }; }
@@ -2707,7 +2709,7 @@ ovl.addEventListener('pointerdown', e=>{
   const M=getMap(c); if(h.startsWith('mesh-')) meshPts(M,P.w,P.h); const M0=cloneMap(M), p0=toCanvas(e), Hi=invH(P.H), center=[960+M0.x,SH/2-M0.y], W=P.w, HH=P.h;
   const r1=v=>Math.round(v*10)/10;
   const mv=ev=>{ const p=toCanvas(ev), dx=p[0]-p0[0], dy=p[1]-p0[1];
-    snapGuides=[]; const snapOn=!(ev.altKey||ev.metaKey), th=5/stageScale;   // マグネットは画面上 5px 以内だけ（⌥ か ⌘ を押している間は吸い付かない）
+    snapGuides=[]; const snapOn=!ev.metaKey, th=5/stageScale;   // マグネットは画面上 5px 以内だけ（⌘ を押している間は吸い付かない。⌥ は複製）
     const GN=guideN>1?guideN:2, gx=[], gy=[]; for(let i=0;i<=GN;i++){ gx.push(1920*i/GN); gy.push(SH*i/GN); } const gcx=[], gcy=[]; for(let i=0;i<GN;i++){ gcx.push(1920*(i+.5)/GN); gcy.push(SH*(i+.5)/GN); }
     const near=(pairs)=>{ let best=null; for(const [v,t] of pairs){ const d=Math.abs(v-t); if(d<th && (!best||d<best.d)) best={d,v,t}; } return best; };
     const snapPt=(pt)=>{ let [x,y]=pt; const bx=near(gx.map(t=>[x,t])), by=near(gy.map(t=>[y,t])); if(bx){ x=bx.t; snapGuides.push({x:bx.t}); } if(by){ y=by.t; snapGuides.push({y:by.t}); } return [x,y]; };
