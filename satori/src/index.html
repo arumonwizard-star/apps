@@ -1,8 +1,9 @@
 <!DOCTYPE html>
+<!-- 音声：HTS Voice "Mei" (c) MMDAgent Project Team, Nagoya Institute of Technology, CC BY 3.0 -->
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>サトリ</title>
-<meta name="claude:search" content="サトリ。相手が思い浮かべた名前や言葉を当てるメンタルマジック用の道具。演者が手元で「あり」「なし」を押すと候補が絞られ、答えが浮かび上がる。深い緑の画面に大きな目と文字。読心術、プログレッシブ・アナグラム、数当ての仲間。">
+<meta name="claude:search" content="サトリ。相手が思い浮かべた名前や言葉を当てるメンタルマジック用の道具。「誘導」は誰も何も入力せず、頭の中の計算で決まった答えに導く台本を、イヤホンの声で順に読み上げる。「質問」は演者が「あり」「なし」を押して候補を絞る。深い緑の画面に大きな目と文字。読心術、プログレッシブ・アナグラム、数当ての仲間。">
 <style>
 :root{color-scheme:dark;--bg:#0c2024;--deep:#08171a;--line:#28474c;--ink:#f3ede1;--dim:#93aeb0;--hot:#ff6f52}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -15,13 +16,39 @@ main{height:100dvh;max-width:520px;margin:auto;display:flex;flex-direction:colum
 </style></head><body><main>
 <style>
 header{display:flex;align-items:center;padding:0 16px;height:44px;flex:none}
-h1{font-size:16px;font-weight:600;margin:0}header small{font-size:13px;color:var(--dim);margin:0 auto 0 8px}
-header button{height:44px;padding:0 0 0 20px;font-size:15px}header button:disabled{color:var(--line)}
+h1{font-size:16px;font-weight:600;margin:0}header small{font-size:13px;color:var(--dim);margin:0 10px 0 6px}
+header>button{height:44px;padding:0 0 0 14px;font-size:15px}header>button:disabled{color:var(--line)}[hidden]{display:none!important}
+#views{display:flex;margin-right:auto}#views button{height:44px;padding:0 12px;font-size:16px;color:var(--dim)}#views button[aria-pressed=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 -3px var(--hot)}
+.view{flex:1;min-height:0;display:flex;flex-direction:column}
 nav{display:grid;grid-template-columns:repeat(5,1fr);padding:0 10px;flex:none}
 nav button{height:38px;font-size:14px;color:var(--dim);border-bottom:2px solid transparent}
 nav button[aria-pressed=true]{color:var(--ink);font-weight:700;border-color:var(--hot)}
 </style>
-<header><h1>サトリ</h1><small>1.0</small><button id="undo">取消</button><button id="reset">リセット</button></header>
+<header><h1>サトリ</h1><small>2.0</small><div id="views"><button data-w="lead">誘導</button><button data-w="ask">質問</button></div><button id="undo">取消</button><button id="reset">リセット</button></header>
+<div class="view" id="lead">
+<style>
+#cats{grid-template-columns:repeat(4,1fr)}
+#goal{flex:none;height:148px;position:relative;display:grid;place-items:center;margin:4px 8px}
+#goal svg{position:absolute;inset:0;width:100%;height:100%}#goal path{fill:var(--hot)}
+#goal div{position:relative;text-align:center;color:var(--deep)}
+#goal p{margin:0;font-size:15px}#goal strong{display:block;font:600 var(--fs,54px)/1.2 "Hiragino Mincho ProN","Noto Serif JP",serif;white-space:nowrap}
+#lines{flex:1;min-height:0;overflow-y:auto;margin:4px 0 0;padding:0 16px 8px;list-style:none}
+#lines li{padding:9px 0 9px 14px;border-left:3px solid var(--line);font-size:16px;line-height:1.5;color:var(--ink);line-break:strict}
+#lead.on #lines li{color:var(--dim)}#lead.on #lines li.now{color:var(--ink);border-color:var(--hot);font-weight:700}
+.opt{flex:none;display:grid;grid-template-columns:76px repeat(3,1fr);align-items:center;padding:0 16px}
+.opt b{font-size:14px;font-weight:400;color:var(--dim)}.opt button{height:38px;font-size:15px}.opt button[aria-pressed=true]{background:var(--ink);color:var(--deep);font-weight:700}
+#run{flex:none;display:grid;grid-template-columns:1fr 2fr;height:clamp(68px,12dvh,96px);margin-top:8px}
+#run button{font-size:24px;font-weight:700}#other{background:#17343a;font-size:18px!important}#play{background:var(--hot);color:var(--deep)}#lead.on #play{background:var(--ink)}
+#run button:disabled{opacity:.3}
+</style>
+<nav id="cats"></nav>
+<div id="goal"><svg viewBox="-100 -50 200 100" preserveAspectRatio="none" aria-hidden="true"><path d="M-99 0C-55 -65 55 -65 99 0C55 65 -55 65 -99 0Z"/></svg><div><p id="rate"></p><strong id="name"></strong></div></div>
+<ol id="lines"></ol>
+<div id="opts"></div>
+<div id="run"><button id="other">別案</button><button id="play">開始</button></div>
+<audio id="au" preload="auto"></audio>
+</div>
+<div class="view" id="ask" hidden>
 <nav id="modes"></nav>
 <style>
 #eye{flex:1 1 200px;min-height:128px;position:relative;display:grid;place-items:center;overflow:hidden}
@@ -52,8 +79,9 @@ nav button[aria-pressed=true]{color:var(--ink);font-weight:700;border-color:var(
 </style>
 <div id="hints"></div>
 <div id="ans"><button id="no">なし</button><button id="skip">別案</button><button id="yes">あり</button></div>
+</div>
 </main>
-<script src="data.js"></script><script src="engine.js"></script>
+<script src="data.js"></script><script src="engine.js"></script><script src="routines.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -82,14 +110,76 @@ function draw(){
  $('undo').disabled=!game.stack.length;$('yes').disabled=$('no').disabled=!!s.done;$('skip').disabled=!s.q;
 }
 const act={yes(){const d=game.s.done;game.answer(true);if(game.s.done&&!d)navigator.vibrate?.(60)},no(){game.answer(false)},skip(){game.skip()},undo(){game.undo()},reset(){game.reset()}};
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;b.blur();
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!b.closest("#ask,#undo,#reset"))return;b.blur();
  if(act[b.id])act[b.id]();
  else if(b.dataset.h)game.hint(b.dataset.h,+b.dataset.v);
  else if(b.dataset.m&&b.dataset.m!==mode){mode=b.dataset.m;try{localStorage.setItem('satori.mode',mode)}catch{}game=new Satori.Game(mode)}
  draw()});
 const KEY={ArrowRight:'yes',ArrowLeft:'no',ArrowDown:'skip',Backspace:'undo'};
-addEventListener('keydown',e=>{const k=KEY[e.key];if(k&&!e.metaKey&&!e.ctrlKey){e.preventDefault();act[k]();draw()}});
+addEventListener('keydown',e=>{const k=KEY[e.key];if(k&&!$('ask').hidden&&!e.metaKey&&!e.ctrlKey){e.preventDefault();act[k]();draw()}});
 addEventListener('resize',draw);
 draw();
+}
+{ // 誘導
+const $=i=>document.getElementById(i),RATE=16000;
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('satori.'+k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem('satori.'+k,JSON.stringify(v))}catch{}};
+const CATS=[['all','全部'],['person','人物'],['pref','都道府県'],['animal','動物'],['food','食べ物'],['country','国'],['event','行事']];
+const OPTS=[['wait','開始まで',[['10秒',10],['30秒',30],['1分',60]]],['gap','間',[['短',.65],['標準',1],['長',1.6]]]];
+let view=load('view','lead'),cat=load('cat','all'),used=load('used',[]),opt={wait:10,gap:1,...load('opt',{})},cur,cues=[],url='',job=0,voice;
+$('cats').innerHTML=CATS.map(([k,n])=>`<button data-c="${k}">${n}</button>`).join('');
+$('opts').innerHTML=OPTS.map(([k,n,v])=>`<div class="opt"><b>${n}</b>${v.map(([t,x])=>`<button data-o="${k}" data-v="${x}">${t}</button>`).join('')}</div>`).join('');
+const au=$('au'),clips={};
+function pick(){ // 最近使った答えと計算を避ける
+ const g=Lead.GOAL.filter(g=>cat==='all'||g.cat===cat),old=x=>used.lastIndexOf(x);
+ const lo=Math.min(...g.map(x=>old(x.k))),c=g.filter(x=>old(x.k)===lo),goal=c[Math.random()*c.length|0];
+ let m;do m=Math.random()*Lead.MATH.length|0;while(cur&&cur.m===m);
+ cur={goal,m,lines:Lead.lines(m,goal)};used=[...used.filter(x=>x!==goal.k),goal.k].slice(-40);save('used',used);show();build();
+}
+async function clip(t){
+ if(clips[t])return clips[t];
+ voice||=fetch('voice.json').then(r=>r.json());const voices=await voice;
+ const b=Uint8Array.from(atob(voices[t]),c=>c.charCodeAt()).buffer,c=new(window.OfflineAudioContext||window.webkitOfflineAudioContext)(1,1,RATE);
+ return clips[t]=(await c.decodeAudioData(b)).getChannelData(0);
+}
+async function build(){ // 1本の音声にまとめる。画面を触らなくても最後まで流れる
+ const id=++job;stop();$('play').disabled=true;
+ try{
+  const say='答えは、'+cur.goal.y,seq=[say,...cur.lines,say],pcm=await Promise.all(seq.map(clip));if(id!==job)return;
+  const parts=[];let at=0;cues=[];const put=(i,sec)=>{cues.push([at/RATE,i]);parts.push([at,pcm[i]]);at+=pcm[i].length+Math.round(sec*RATE)};
+  put(0,opt.wait);
+  cur.lines.forEach((t,i)=>put(i+1,pcm[i+1].length/RATE*1.15+(i===cur.lines.length-1?2:5*opt.gap)));
+  put(seq.length-1,.5);
+  const v=new DataView(new ArrayBuffer(44+at*2)),w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt()));
+  w(0,'RIFF');v.setUint32(4,36+at*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,RATE,true);v.setUint32(28,RATE*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,at*2,true);
+  const o=new Int16Array(v.buffer,44);for(const[p,d]of parts)for(let i=0;i<d.length;i++)o[p+i]=Math.max(-1,Math.min(1,d[i]))*32767;
+  if(url)URL.revokeObjectURL(url);au.src=url=URL.createObjectURL(new Blob([v],{type:'audio/wav'}));$('play').disabled=false;
+ }catch(e){voice=null;console.error(e)}
+}
+function stop(){au.pause();if(au.src)au.currentTime=0;state()}
+function state(){
+ const on=!au.paused&&!au.ended;$('lead').classList.toggle('on',on);$('play').textContent=on?'停止':'開始';
+ let n=-1;if(on)for(const[t,i]of cues)if(au.currentTime>=t-.05)n=i-1;
+ [...$('lines').children].forEach((l,i)=>{const now=i===n;if(now&&!l.classList.contains('now'))l.scrollIntoView({block:'nearest'});l.classList.toggle('now',now)});
+}
+function show(){
+ const g=cur.goal;$('rate').textContent=(g.k===g.y?'':g.y+'　')+(g.sure?'確実':'高確率');$('name').textContent=g.k;
+ $('name').style.setProperty('--fs',Math.min(54,Math.min(innerWidth,520)*.7/[...g.k].length|0)+'px');
+ $('lines').replaceChildren(...cur.lines.map(t=>{const l=document.createElement('li');l.textContent=t;return l}));$('lines').scrollTop=0;press();
+}
+function press(){
+ const set=(q,f)=>document.querySelectorAll(q).forEach(b=>b.setAttribute('aria-pressed',f(b.dataset)));
+ set('[data-c]',d=>d.c===cat);set('[data-o]',d=>opt[d.o]===+d.v);set('[data-w]',d=>d.w===view);
+ for(const v of['lead','ask'])$(v).hidden=v!==view;$('undo').hidden=$('reset').hidden=view!=='ask';
+}
+for(const e of['play','pause','ended','timeupdate'])au.addEventListener(e,state);
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+ if(d.w){view=d.w;save('view',view);if(view==='ask')stop();press();dispatchEvent(new Event('resize'))}
+ else if(d.c){cat=d.c;save('cat',cat);pick()}
+ else if(d.o){opt[d.o]=+d.v;save('opt',opt);press();build()}
+ else if(b.id==='other')pick();
+ else if(b.id==='play'){if(au.paused){au.currentTime=0;au.play().catch(state)}else stop()}
+ else return;
+ b.blur()});
+pick();
 }
 </script></body></html>
