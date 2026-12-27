@@ -78,7 +78,7 @@ $('nm').value=LS('alcam.nm')||(model+' '+ID.slice(1,4).toUpperCase()); $('nmv').
 let lensId=LS('alcam.lens')||'', zoomV=1, facing=LS('alcam.face')||'environment', stream=null, pc=null, busy=false, retryT=0, lastOK=0;
 const setDot=(s)=>{ $('dot').className='dot'+(s==='on'?' on':s==='wait'?' wait':''); $('live').classList.toggle('on', s==='on'); try{ if(parent!==window) parent.postMessage({alcam:{st:s}}, '*'); }catch(e){} };
 // カメラを開くのは同時に1つだけ（切り替え中に繋ぎ直しが重なって、開いたばかりのカメラを止めてしまうのを防ぐ）
-let camLock=null, flipping=false;
+let camLock=null, flipping=false, camWarm=false;
 function openCam(){ if(camLock) return camLock; camLock=openCam1().finally(()=>{ camLock=null; }); return camLock; }
 // 背面は、勝手にレンズが切り替わる「デュアル／トリプル」ではなく、普通の広角レンズ1枚を使う（近づいたときなどに画角がガクッと変わるのを防ぐ）
 async function pickWide(){ try{ const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'); const w=ds.find(d=>/^(背面カメラ|back camera)$/i.test((d.label||'').trim())); return w?w.deviceId:''; }catch(e){ return ''; } }
@@ -87,6 +87,8 @@ async function openCam1(){
   const vc={width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:30, max:30}};
   if(lensId && facing==='environment') vc.deviceId={exact:lensId}; else vc.facingMode={ideal:facing};
   const old=stream; let ns=null;
+  // 開いた最初の1回だけ、反対側のカメラも一瞬開いて閉じる：iPhone の「カメラを許可しますか？」は準備のときにまとめて出し、本番中の切り替えでは出ないようにする
+  if(!old && !camWarm){ camWarm=true; try{ const o=facing==='user'?'environment':'user'; const t=await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:o}}}); t.getTracks().forEach(x=>x.stop()); }catch(e){} }
   // 新しいカメラを先に開いてから古い方を止める（切り替えの間も、送る映像は最後のコマのまま止まらない）
   try{ ns=await navigator.mediaDevices.getUserMedia({audio:false, video:vc}); }
   catch(e){ if(old) old.getTracks().forEach(t=>t.stop());
@@ -216,8 +218,14 @@ $('nm').addEventListener('change', ()=>{ LS('alcam.nm', $('nm').value.trim()); $
   el.addEventListener('mousedown', e=>{ if(e.button===0) start(e); }); el.addEventListener('mouseup', end); el.addEventListener('mouseleave', reset);
   el.addEventListener('contextmenu', e=>e.preventDefault()); })();
 $('flip').addEventListener('click', async e=>{ e.currentTarget.blur(); if(flipping) return; flipping=true; facing = facing==='environment'?'user':'environment'; LS('alcam.face', facing);
-  let ok=false; try{ await openCam(); ok=true; }catch(err){}
+  let ok=false; if(await flipFast()) ok=true; else { try{ await openCam(); ok=true; }catch(err){} }
   flipping=false; if(!ok) connect(); });
+// 内・外の切り替えは、まず今のカメラのまま向きだけ変える（カメラを開き直さないので、iPhone の許可の確認が出ない）。できない機種だけ開き直す
+async function flipFast(){ const tr=stream&&stream.getVideoTracks()[0]; if(!tr || tr.readyState!=='live' || !tr.applyConstraints) return false;
+  const vc={width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:30, max:30}}; if(lensId && facing==='environment') vc.deviceId={exact:lensId}; else vc.facingMode={exact:facing};
+  try{ await tr.applyConstraints(vc); }catch(e){ return false; }
+  const st=tr.getSettings?tr.getSettings():{}; if(st.facingMode ? st.facingMode!==facing : !(vc.deviceId && st.deviceId===lensId)) return false;
+  try{ setupControls().catch(()=>{}); }catch(e){} $('box').style.transform = facing==='user' ? 'scaleX(-1)' : ''; rotLast=0; ensureSend(); try{ sendInfo(); }catch(e){} return true; }
 // 画面を消さない
 let wl=null; async function keepAwake(){ try{ if('wakeLock' in navigator && !wl){ wl=await navigator.wakeLock.request('screen'); wl.addEventListener('release', ()=>{ wl=null; }); } }catch(e){} }
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ keepAwake(); if(!pc || pc.connectionState!=='connected') connect(); } });
