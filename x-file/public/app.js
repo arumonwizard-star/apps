@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.66';
+const VERSION = '0.99.67';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -320,7 +320,7 @@ async function start() {
   else await cfgP;
   applyCfg();
   applyView();
-  loadTheme();
+  loadTheme(); pullSeen();
   loadPeople();
   loadBms();
   syncPush();
@@ -1192,19 +1192,32 @@ const shownKey = (it) => it.type === 'folder' ? it.id + ':' + (it.latest_child |
 const newObs = 'IntersectionObserver' in window ? new IntersectionObserver((es) => {
   let ch = false;
   for (const e of es) { if (!e.isIntersecting) continue; const k = e.target.dataset.newk; newObs.unobserve(e.target); if (k && !seen.shown[k]) { seen.shown[k] = Date.now(); ch = true; } }
-  if (ch) { const cut = Date.now() - NEW_DAYS; for (const [k, v] of Object.entries(seen.shown)) if (v < cut) delete seen.shown[k]; store.set('newShown', seen.shown); }
+  if (ch) { const cut = Date.now() - NEW_DAYS; for (const [k, v] of Object.entries(seen.shown)) if (v < cut) delete seen.shown[k]; store.set('newShown', seen.shown); pushSeen(); }
 }, { threshold: 0.5 }) : null;
 function watchNew(root = document) { if (newObs) root.querySelectorAll('.card.is-new[data-newk]').forEach((c) => newObs.observe(c)); }
 { let t = 0; new MutationObserver(() => { cancelAnimationFrame(t); t = requestAnimationFrame(() => watchNew()); }).observe(document.getElementById('list') || document.body, { childList: true, subtree: true }); }
+// 「見た」記録をアカウントに保存（少し待ってまとめて送る）。ほかの端末の記録とは、新しい方を残して合わせる
+let seenPushT = 0;
+function pushSeen() { clearTimeout(seenPushT); seenPushT = setTimeout(() => { api('/api/me/seen', { method: 'PUT', json: { items: seen.items, folders: seen.folders, shown: seen.shown, base: store.get('newBase') } }).catch(() => {}); }, 2500); }
+async function pullSeen() {
+  try {
+    const r = await api('/api/me/seen'); let ch = false;
+    for (const key of ['items', 'folders', 'shown']) { const dst = seen[key]; for (const [k, v] of Object.entries(r[key] || {})) if (!(dst[k] >= v)) { dst[k] = v; ch = true; } }
+    if (r.base && r.base < (store.get('newBase') || Infinity)) { store.set('newBase', r.base); ch = true; }
+    store.set('seenItems', seen.items); store.set('folderVisit', seen.folders); store.set('newShown', seen.shown);
+    pushSeen();   // この端末にしかない記録も、アカウントへ
+    if (ch) render();
+  } catch {}
+}
 function markSeen(it) {
   if (!it || seen.items[it.id]) return;
   seen.items[it.id] = Date.now();
   // 古い記録は消して軽く保つ
   const cut = Date.now() - NEW_DAYS;
   for (const [k, v] of Object.entries(seen.items)) if (v < cut) delete seen.items[k];
-  store.set('seenItems', seen.items);
+  store.set('seenItems', seen.items); pushSeen();
 }
-function markFolderVisit(id) { if (!id) return; seen.folders[id] = Date.now(); store.set('folderVisit', seen.folders); }
+function markFolderVisit(id) { if (!id) return; seen.folders[id] = Date.now(); store.set('folderVisit', seen.folders); pushSeen(); }
 function isNew(it) {
   const sh = seen.shown[shownKey(it)]; if (sh && sh < SESSION_T) return false;
   const base = Math.max(store.get('newBase', Date.now()), Date.now() - NEW_DAYS);

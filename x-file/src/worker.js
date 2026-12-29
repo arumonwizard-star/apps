@@ -2432,6 +2432,20 @@ async function requestAccess(env, name, it, origin, bg) {
   }
 
   // 自分の見た目（背景と色）。名前ごとに保存して、ほかの端末でも同じにする
+  // 新着マークの「見た」記録：端末でなくアカウントごと（各端末の記録を合わせて持つ）
+  if (p === '/api/me/seen' && (m === 'GET' || m === 'PUT')) {
+    const cut = Date.now() - 15 * 86400e3, cap = 4000;
+    const cur = sj(await getSetting(env, 'seen:' + who), {}) || {};
+    const pickMap = (o) => { const r = {}; if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { const n = Number(v); if (n > cut && k.length < 80) r[k] = n; } return r; };
+    const merge = (a, b) => { const r = { ...pickMap(a) }; for (const [k, v] of Object.entries(pickMap(b))) if (!(r[k] >= v)) r[k] = v; const ks = Object.keys(r); if (ks.length > cap) ks.sort((x, y) => r[y] - r[x]).slice(cap).forEach((k) => delete r[k]); return r; };
+    if (m === 'PUT') {
+      const b = await req.json().catch(() => ({}));
+      const next = { items: merge(cur.items, b.items), folders: merge(cur.folders, b.folders), shown: merge(cur.shown, b.shown), base: Number(cur.base) || Number(b.base) || Date.now() };
+      await setSetting(env, 'seen:' + who, JSON.stringify(next));
+      return json({ ok: true, ...next });
+    }
+    return json({ items: pickMap(cur.items), folders: pickMap(cur.folders), shown: pickMap(cur.shown), base: Number(cur.base) || 0 });
+  }
   if (p === '/api/me/theme' && (m === 'GET' || m === 'PUT')) {
     if (m === 'GET') {
       // 背景の画像が入っていて大きいので、端末に同じものがあれば送らない
