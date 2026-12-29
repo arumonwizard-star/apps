@@ -87,8 +87,6 @@ async function openCam1(){
   const vc={width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:30, max:30}};
   if(lensId && facing==='environment') vc.deviceId={exact:lensId}; else vc.facingMode={ideal:facing};
   const old=stream; let ns=null;
-  // 開いた最初の1回だけ、反対側のカメラも一瞬開いて閉じる：iPhone の「カメラを許可しますか？」は準備のときにまとめて出し、本番中の切り替えでは出ないようにする
-  if(!old && !camWarm){ camWarm=true; try{ const o=facing==='user'?'environment':'user'; const t=await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:o}}}); t.getTracks().forEach(x=>x.stop()); }catch(e){} }
   // 新しいカメラを先に開いてから古い方を止める（切り替えの間も、送る映像は最後のコマのまま止まらない）
   try{ ns=await navigator.mediaDevices.getUserMedia({audio:false, video:vc}); }
   catch(e){ if(old) old.getTracks().forEach(t=>t.stop());
