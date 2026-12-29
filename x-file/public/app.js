@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.67';
+const VERSION = '0.99.68';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -440,7 +440,7 @@ async function load(quiet = false) {
       state.items = data.items; state.path = data.path; state.space = data.space || null; state.project = data.project || null;
       store.set(key, { items: data.items, path: data.path, space: state.space, project: state.project });
     }
-    render(); paintFolderNotes();
+    render(); paintFolderNotes(); paintDiary();
   } catch (e) {
     if (stale()) return;
     if (e.offline) {
@@ -6336,6 +6336,49 @@ function fnThread(box, d) {
   const one = (c, reply) => `<div class="fm-c${reply ? ' re' : ''}" data-id="${esc(c.id)}"><div class="fm-cw">${avatarHtml(c.who_name || '', 'xs')}<b>${esc(c.who_name || '名前なし')}</b><span>${dt(c.at)}${editedMark(c)}</span></div><div class="fm-cb">${esc(c.body)}</div><div class="fm-ca">${reply ? '' : '<button type="button" class="fm-re">返信</button>'}${c.who_name === state.name ? '<button type="button" class="fm-ed">編集</button>' : ''}${(c.who_id === state.config?.uid || c.who_name === state.name || isAdmin) ? '<button type="button" class="fm-del">削除</button>' : ''}</div></div>`;
   el.innerHTML = tops.map((c) => one(c, false) + cs.filter((r) => r.parent_id === c.id).map((r) => one(r, true)).join('')).join('');
   box._comments = cs;
+}
+// ---------- 日記（試作：管理者のみ）：アイコンの上の短い吹き出し。24時間で消える ----------
+let diarySeq = 0;
+async function paintDiary() {
+  const seq = ++diarySeq, pj = state.project;
+  let bar = $('#diaryBar');
+  if (state.role !== 'admin' || !pj || state.mode !== 'folder' || state.query) { bar?.remove(); return; }
+  if (bar && bar.dataset.id !== pj.id) { bar.remove(); bar = null; }
+  let d; try { d = await api('/api/diary?project=' + encodeURIComponent(pj.id)); } catch { return; }
+  if (seq !== diarySeq || state.project?.id !== pj.id) return;
+  const mine = (d.entries || []).find((e) => e.who_name === state.name);
+  const others = (d.entries || []).filter((e) => e !== mine);
+  const slot = (e, me) => `<button type="button" class="dy-it${me ? ' me' : ''}" ${me ? 'data-me="1"' : ''}><span class="dy-b">${e ? esc(e.body) : '日記'}</span>${avatarHtml(me ? state.name : e.who_name, 'dy-av')}<span class="dy-n">${esc(me ? state.name : e.who_name)}</span></button>`;
+  const html = slot(mine, true) + others.map((e) => slot(e, false)).join('');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'diaryBar'; bar.dataset.id = pj.id; ($('#fNotes') || $('#list')).before(bar); bar.addEventListener('click', (ev) => { if (ev.target.closest('[data-me]')) diarySheet(); }); }
+  if (bar.dataset.h !== html) { bar.dataset.h = html; bar.innerHTML = html; }
+}
+async function diarySheet() {
+  let d; try { d = await api('/api/diary/mine'); } catch (er) { toast(er.message, 3000); return; }
+  const now = Date.now(), cur = (d.entries || []).find((e) => e.expires > now);
+  const sel = new Set(state.project ? [state.project.id] : (cur ? cur.projects : []));
+  const sh = document.createElement('div'); sh.className = 'note-sheet';
+  const past = (d.entries || []).filter((e) => e !== cur).slice(0, 10);
+  sh.innerHTML = `<div class="ns-bg"></div><div class="ns-box"><div class="ns-head"><b>日記</b><button class="ns-x" type="button" aria-label="閉じる">×</button></div><div class="ns-list dy-w">
+    <textarea class="dy-ta" rows="3" maxlength="80" placeholder="今日のひとこと">${esc(cur ? cur.body : '')}</textarea><div class="dy-cnt"></div>
+    <div class="dy-lb">載せる場所</div><div class="tg-chips">${(d.projects || []).map((x) => `<button type="button" class="tg-chip${sel.has(x.id) ? ' on' : ''}" data-id="${esc(x.id)}">${esc(x.name)}</button>`).join('') || '<div class="ns-empty">プロジェクトなし</div>'}</div>
+    <div class="dy-lb">表示は24時間</div>
+    <button type="button" class="ns-ans dy-ok">投稿</button>${cur ? '<button type="button" class="ns-del dy-del">削除</button>' : ''}
+    ${past.length ? `<div class="dy-lb">過去</div>${past.map((e) => `<div class="dy-past"><span>${esc(noteDt(e.at))}</span>${esc(e.body)}</div>`).join('')}` : ''}</div></div>`;
+  document.body.appendChild(sh);
+  const ta = sh.querySelector('.dy-ta'), cnt = sh.querySelector('.dy-cnt'), upd = () => { cnt.textContent = `${ta.value.length}/80`; }; upd(); ta.addEventListener('input', upd);
+  const done = () => sh.remove();
+  sh.querySelector('.ns-bg').addEventListener('click', done); sh.querySelector('.ns-x').addEventListener('click', done);
+  sh.querySelectorAll('.tg-chip').forEach((c) => c.addEventListener('click', () => { c.classList.toggle('on'); c.classList.contains('on') ? sel.add(c.dataset.id) : sel.delete(c.dataset.id); }));
+  sh.querySelector('.dy-ok').addEventListener('click', async () => {
+    const body = ta.value.trim(); if (!body) { toast('内容を入力してください'); return; } if (!sel.size) { toast('載せるプロジェクトを選んでください'); return; }
+    try { await api('/api/diary', { method: 'POST', json: { body, projects: [...sel] } }); done(); toastMid('投稿しました', 900); paintDiary(); } catch (er) { toast(er.message, 4000); }
+  });
+  const del = sh.querySelector('.dy-del');
+  del?.addEventListener('click', async () => {
+    if (!del.classList.contains('arm')) { del.classList.add('arm'); del.textContent = '削除を確定'; return; }
+    try { await api('/api/diary?id=' + encodeURIComponent(cur.id), { method: 'DELETE' }); done(); paintDiary(); } catch (er) { toast(er.message, 4000); }
+  });
 }
 async function paintFolderNotes() {
   const seq = ++fnSeq, id = state.parent;

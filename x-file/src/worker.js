@@ -2432,6 +2432,44 @@ async function requestAccess(env, name, it, origin, bg) {
   }
 
   // 自分の見た目（背景と色）。名前ごとに保存して、ほかの端末でも同じにする
+  // ---- 日記（試作：管理者のみ）。アイコンの上の短い吹き出し。24時間で消え、載せるプロジェクトを選ぶ ----
+  if (p === '/api/diary' || p === '/api/diary/mine') {
+    if (role !== 'admin') return fail('まだ使えません', 403);
+    if (!globalThis.__diary) {
+      await env.DB.prepare('CREATE TABLE IF NOT EXISTS diary (id TEXT PRIMARY KEY, who_id TEXT, who_name TEXT, body TEXT, at INTEGER, expires INTEGER, projects TEXT)').run();
+      await env.DB.prepare('CREATE INDEX IF NOT EXISTS diary_exp ON diary (expires)').run();
+      globalThis.__diary = 1;
+    }
+    const now = Date.now();
+    if (m === 'GET' && p === '/api/diary') {
+      const pid = String(url.searchParams.get('project') || '').replace(/[^a-z0-9]/gi, '');
+      if (!pid) return json({ entries: [] });
+      const { results } = await env.DB.prepare('SELECT id, who_id, who_name, body, at, expires FROM diary WHERE expires > ? AND projects LIKE ? ORDER BY at DESC LIMIT 50').bind(now, `%"${pid}"%`).all();
+      return json({ entries: results || [] });
+    }
+    if (m === 'GET') {
+      const { results } = await env.DB.prepare('SELECT id, body, at, expires, projects FROM diary WHERE who_id = ? ORDER BY at DESC LIMIT 30').bind(actor.id).all();
+      const pr = await env.DB.prepare('SELECT id, name FROM items WHERE proj = 1 AND parent_id IS NULL ORDER BY name').all();
+      return json({ entries: (results || []).map((r) => ({ ...r, projects: sj(r.projects, []) })), projects: pr.results || [] });
+    }
+    if (m === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      const body = String(b.body || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, 80);
+      const projects = [...new Set((Array.isArray(b.projects) ? b.projects : []).map((x) => String(x).replace(/[^a-z0-9]/gi, '')).filter(Boolean))].slice(0, 30);
+      if (!body) return fail('内容を入力してください');
+      if (!projects.length) return fail('載せるプロジェクトを選んでください');
+      await env.DB.prepare('UPDATE diary SET expires = ? WHERE who_id = ? AND expires > ?').bind(now, actor.id, now).run();   // いまの1件は新しいものに置き換わる
+      const id = newId();
+      await env.DB.prepare('INSERT INTO diary (id, who_id, who_name, body, at, expires, projects) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, actor.id, who, body, now, now + 24 * 3600e3, JSON.stringify(projects)).run();
+      return json({ ok: true, id });
+    }
+    if (m === 'DELETE') {
+      const id = String(url.searchParams.get('id') || '');
+      await env.DB.prepare('UPDATE diary SET expires = ? WHERE id = ? AND who_id = ?').bind(now, id, actor.id).run();
+      return json({ ok: true });
+    }
+  }
+
   // 新着マークの「見た」記録：端末でなくアカウントごと（各端末の記録を合わせて持つ）
   if (p === '/api/me/seen' && (m === 'GET' || m === 'PUT')) {
     const cut = Date.now() - 15 * 86400e3, cap = 4000;
