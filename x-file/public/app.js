@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.65';
+const VERSION = '0.99.66';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -5059,8 +5059,8 @@ async function renderPdf(box, it) {
     cs.sort((a, b) => Math.abs(a.offsetTop + a.offsetHeight / 2 - mid) - Math.abs(b.offsetTop + b.offsetHeight / 2 - mid));
     const dpr = window.devicePixelRatio || 1;
     // メモリ節約：見えている付近のページだけ描く（拡大すると全ページ分で端末が落ちるため）。離れたページは絵を捨てる
-    const top0 = pagesEl.scrollTop, hh = pagesEl.clientHeight;
-    const near = (c) => { const t = c.offsetTop, b = t + c.offsetHeight; return b > top0 - hh && t < top0 + hh * 2; };
+    const pr = pagesEl.getBoundingClientRect(), hh = pagesEl.clientHeight || pr.height || 800;
+    const near = (c) => { const r = c.getBoundingClientRect(); return r.bottom > pr.top - hh * 1.5 && r.top < pr.bottom + hh * 2.5; };
     for (const c of cs) {
       if (my !== token || !box.isConnected) return;
       if (!near(c)) { if (c.classList.contains('drawn') && c.width > 1) { c.classList.remove('drawn'); c.width = 1; c.height = 1; } continue; }
@@ -5088,7 +5088,7 @@ async function renderPdf(box, it) {
   };
   // 拡大中にスクロールしたら、新しく見えるページを描く
   let sct = null;
-  pagesEl.addEventListener('scroll', () => { if (scale <= 1.2) return; clearTimeout(sct); sct = setTimeout(() => { if (box.isConnected && !pz) draw(); }, 250); }, { passive: true });
+  pagesEl.addEventListener('scroll', () => { clearTimeout(sct); sct = setTimeout(() => { if (box.isConnected && !pz) draw(); }, 120); }, { passive: true });
   let td = 0;
   pagesEl.addEventListener('touchstart', (e) => { if (e.touches.length === 2) { const [a, b] = e.touches; td = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); pzStart((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); e.stopPropagation(); } }, { passive: true });
   pagesEl.addEventListener('touchmove', (e) => { if (pz && e.touches.length === 2) { e.preventDefault(); e.stopPropagation(); const [a, b] = e.touches; pzMove(Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / td); } }, { passive: false });
