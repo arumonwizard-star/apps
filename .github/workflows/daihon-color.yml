@@ -1,0 +1,36 @@
+name: 台本カラー を作成
+on:
+  push:
+    branches: [main]
+    paths: ['daihon-color/src/**', 'daihon-color/Info.plist', 'daihon-color/AppIcon.icns', 'daihon-color/build.sh', '.github/workflows/daihon-color.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: daihon-color-build
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: 作成
+        run: bash daihon-color/build.sh
+      - name: 確認
+        run: |
+          APP=daihon-color/台本カラー.app
+          file $APP/Contents/MacOS/DaihonColor
+          plutil -lint $APP/Contents/Info.plist
+          # AppleScript の文法と、Pages が無いときに静かに終わることの確認
+          mkdir -p ~/Applications/.daihon-color
+          $APP/Contents/MacOS/DaihonColor & P=$!; sleep 8; kill $P 2>/dev/null || true
+          cat ~/Applications/.daihon-color/log.txt || true
+          osascript -e 'considering case, diacriticals, hyphens, punctuation and white space
+          return "a" is "a"
+          end considering'
+      - name: リポジトリに送信
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f daihon-color/台本カラー.app
+          git commit -m "台本カラー.app を作成 [skip ci]" || exit 0
+          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep 5; done
+          exit 1

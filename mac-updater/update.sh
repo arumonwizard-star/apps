@@ -196,6 +196,17 @@ if [ -f "$T/Contents/MacOS/TelopPalette" ]; then
   fi
 fi
 
+# 台本カラー（無ければ入れる。あれば中身だけ入れ替える。許可が外れないよう実行ファイルは入れ替えない）
+C="$S/daihon-color/台本カラー.app"; CA="$A/台本カラー.app"
+if [ -f "$C/Contents/MacOS/DaihonColor" ]; then
+  if [ ! -d "$CA" ]; then
+    ditto "$C" "$CA" && chmod +x "$CA/Contents/MacOS/DaihonColor" && xattr -dr com.apple.quarantine "$CA" 2>/dev/null
+    [ -d "$CA" ] && log "台本カラー を入れました" && /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$CA" 2>/dev/null || FAIL=1
+  else
+    sync "$C" "$CA" DaihonColor
+  fi
+fi
+
 # この仕組み自体
 SELF=0
 if [ -f "$S/mac-updater/update.sh" ] && ! cmp -s "$S/mac-updater/update.sh" "$D/update.sh"; then

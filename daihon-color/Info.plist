@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+ <key>CFBundleName</key><string>台本カラー</string>
+ <key>CFBundleDisplayName</key><string>台本カラー</string>
+ <key>CFBundleIdentifier</key><string>jp.yuito.daihoncolor</string>
+ <key>CFBundleShortVersionString</key><string>1.0</string>
+ <key>CFBundleVersion</key><string>1</string>
+ <key>CFBundlePackageType</key><string>APPL</string>
+ <key>CFBundleExecutable</key><string>DaihonColor</string>
+ <key>CFBundleIconFile</key><string>AppIcon</string>
+ <key>CFBundleDevelopmentRegion</key><string>ja</string>
+ <key>LSMinimumSystemVersion</key><string>14.0</string>
+ <key>LSUIElement</key><true/>
+ <key>NSAppleEventsUsageDescription</key><string>Pages の文字色の変更</string>
+</dict></plist>
