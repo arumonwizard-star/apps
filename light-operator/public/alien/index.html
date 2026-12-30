@@ -619,8 +619,8 @@ body.inspOut #insp{display:none}
 .tlreg>span{display:block;height:14px;line-height:14px;padding:0 5px;background:var(--rc);overflow:hidden;text-overflow:ellipsis}
 .tlreg.sum{opacity:.85}.tlwv{display:block;pointer-events:none}
 .tlclip{cursor:grab;touch-action:none}.tlclip.inf{-webkit-mask-image:linear-gradient(90deg,#000 70%,transparent)}
-.tll{position:absolute;left:0;top:0;bottom:0;width:7px;cursor:ew-resize;background:#ffffff30;z-index:1}.tlclip.sel{outline:2px solid #fff;outline-offset:-1px}
-.tlh{position:absolute;right:0;top:0;bottom:0;width:7px;cursor:ew-resize;background:#ffffff30}
+.tll{position:absolute;left:0;top:0;bottom:0;width:10px;cursor:ew-resize;background:#ffffff30;z-index:3}.tll:hover,.tlh:hover{background:#ffd60a}.tlclip.sel{outline:2px solid #fff;outline-offset:-1px}
+.tlh{position:absolute;right:0;top:0;bottom:0;width:10px;cursor:ew-resize;background:#ffffff30;z-index:3}
 .tlpos{position:absolute;top:0;bottom:0;width:2px;background:#4a9eff;display:none;pointer-events:none;z-index:2}.tlpos::before{content:'';position:absolute;top:0;left:-5px;border:6px solid transparent;border-top-color:#4a9eff}
 .tlin>.tlrl{cursor:pointer}
 .tlph{position:absolute;top:0;bottom:0;width:2px;background:#ff4d4d;display:none;pointer-events:none}
@@ -799,8 +799,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.2.8';
-const BUILT_AT = 1798516313000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.2.9';
+const BUILT_AT = 1798652277000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -3116,7 +3116,10 @@ let inspFell='';
 function tabMarked(c,t){ const z=k=>+c[k]||0; if(t==='Motion Curves') return hasCurves(c); switch(t){ case 'Audio Levels': return ['volume','lvL','lvR','inL','inR','xpL','xpR'].some(z); case 'Time & Loops': return (c.env&&c.env.length)||z('startOff')||z('endOff')||z('fadeIn')||z('fadeOut')||(c.type!=='text'&&((c.loop??1)!==1||(c.rate??1)!==1)); case 'Trim': return !!z('trim'); case 'Effects': return !!((c.afx&&c.afx.length)||(c.vfx&&c.vfx.length)); default: return false; } }
 
 /* ---- Group timeline editor ---- */
-let tlZoom=40, tlDrag=false; const tlPos={}, tlSel=new Set(), tlScroll={};
+let tlZoom=40, tlDrag=false, inspPend=false;
+// つまんで動かしている最中は、裏で画面を描き直さない（カメラの状態が変わったときなどの描き直しで、つまんでいたものが外れてしまうため）。離したら描き直す
+function inspBusy(){ try{ return tlDrag || !!wDrag; }catch(e){ return tlDrag; } }
+function inspFlush(){ if(inspPend){ inspPend=false; renderInspector(); } } const tlPos={}, tlSel=new Set(), tlScroll={};
 function setLen(c, v){ if(!(v>0)) return; if((c.type==='audio'||c.type==='video') && !isImage(c)){ if(c.loop===0) c.loop=1; const rate=c.rate||1, loops=Math.max(1,c.loop||1), md=c.mediaDur||Infinity; c.endOff=Math.min(md,(c.startOff||0)+v*rate/loops); } else if(c.type==='group') c.grpLen=v; else c.duration=v; }
 function tlSplit(g){ const T=tlPos[g.id]; if(T==null){ toast('✕ 位置', true); return; } const st=tlStarts(g); let n=0; snapshot();
   for(let i=g.children.length-1;i>=0;i--){ const k=g.children[i], d=actDur(k); if(tlSel.size && !tlSel.has(k.id)) continue; if(!isFinite(d) || T<=st[i]+0.02 || T>=st[i]+d-0.02) continue; if(k.children) continue;
@@ -3141,7 +3144,7 @@ function drawTL(c){
   const col=ch=>ch.color||({audio:'#3f8f5a',video:'#3b6fd8',text:'#8a5bd1',camera:'#2f8f9b',fade:'#c78a2a',wait:'#6b7280',phone:'#c0548a',light:'#c9b13a'}[ch.type]||'#5b6b8f');
   const gEnd=(()=>{ const L=c.loop; c.loop=1; const v=groupDur(c); c.loop=L; return isFinite(v)?v:0; })();
   const LANES=(()=>{ if(!c.tlPack) return kids.map((_,i)=>[i]); const ord=kids.map((_,i)=>i).sort((a,b)=>st[a]-st[b]); const ends=[], out=[]; for(const i of ord){ const e=st[i]+(isFinite(dur[i])?dur[i]:1e9); let L=ends.findIndex(x=>x<=st[i]+1e-6); if(L<0){ L=ends.length; ends.push(0); out.push([]); } ends[L]=e; out[L].push(i); } return out.length?out:[[]]; })();
-  host.innerHTML=`<div class="tlbar"><span class="segb"><button data-tz="-1">−</button><button data-tz="1">＋</button></span><span class="segb" style="margin-left:8px"><button data-tlplay="1" style="width:auto;padding:0 10px">▶</button><button data-tlcut="1" style="width:auto;padding:0 10px" title="カット">✂</button><button data-tldel="1" style="width:auto;padding:0 10px" title="削除">🗑</button></span><span class="segb" style="margin-left:8px"><button data-tlpack="1" class="${c.tlPack?'on':''}" style="width:auto;padding:0 10px" >トラックを非表示</button></span></div>
+  host.innerHTML=`<div class="tlbar"><span class="segb"><button data-tz="-1"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d='M3 8h10'/></svg></button><button data-tz="1"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d='M3 8h10M8 3v10'/></svg></button></span><span class="segb" style="margin-left:8px"><button data-tlplay="1" style="width:auto;padding:0 10px"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d='M5 3.5l7 4.5-7 4.5z' fill='currentColor' stroke='none'/></svg></button><button data-tlcut="1" style="width:auto;padding:0 10px" title="カット"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx='4.5' cy='12' r='2'/><circle cx='11.5' cy='12' r='2'/><path d='M5.8 10.5L12 2.5M10.2 10.5L4 2.5'/></svg></button><button data-tldel="1" style="width:auto;padding:0 10px" title="削除"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d='M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5'/></svg></button></span><span class="segb" style="margin-left:8px"><button data-tlpack="1" class="${c.tlPack?'on':''}" style="width:auto;padding:0 10px" >トラックを非表示</button></span></div>
   <div class="tlwrap"><div class="tllab" style="width:${LBL}px;${c.tlPack?'display:none':''}"><div class="tlrl"></div><div class="tlname tlsum"><span class="tlsw" style="background:${col(c)}"></span><span class="tlno">${esc(c.number||'')}</span><span class="tlnm">${esc(dispName(c)||'Group')}</span></div>${LANES.map((ln,li)=> c.tlPack ? `<div class="tlname"><span class="tlsw" style="background:#5b6b8f"></span><span class="tlnm">${li+1}</span></div>` : (ch=>`<div class="tlname"><span class="tlsw" style="background:${col(ch)}"></span><span class="tlic">${ICON[ch.type]||''}</span><span class="tlno">${esc(ch.number||'')}</span><span class="tlnm" title="${esc(cueLabel(ch))}">${esc(dispName(ch))}</span></div>`)(kids[ln[0]])).join('')}</div>
   <div class="tlscroll"><div class="tlin" style="width:${W}px"><div class="tlrl">${ticks}</div>
   <div class="tllane tlsum"><div class="tlreg sum" style="left:0;width:${Math.max(6,gEnd*tlZoom)}px;--rc:${col(c)}"><span>${esc(dispName(c)||'Group')}</span></div></div>
@@ -3198,7 +3201,7 @@ function drawTL(c){
         else { let a=near(s0+dx); let b=near(s0+dx+d0); let np; if(a!==s0+dx) np=a; else if(b!==s0+dx+d0) np=b-d0; else np=s0+dx; let dd=np-s0; dd=Math.max(dd, -Math.min(...grp.map(q=>q.p0)));
           grp.forEach(q=>{ q.k.preWait=Math.max(0,+(q.p0+dd).toFixed(3)); if(q.el) q.el.style.left=q.k.preWait*tlZoom+'px'; }); }
       };
-      const up=()=>{ tlDrag=false; el.removeEventListener('pointermove',mv); el.removeEventListener('pointerup',up); el.removeEventListener('pointercancel',up); if(moved){ save(); render(); } };
+      const up=()=>{ tlDrag=false; el.removeEventListener('pointermove',mv); el.removeEventListener('pointerup',up); el.removeEventListener('pointercancel',up); if(moved){ save(); render(); } else inspFlush(); };
       el.addEventListener('pointermove',mv); el.addEventListener('pointerup',up); el.addEventListener('pointercancel',up);
     });
   });
@@ -3218,6 +3221,7 @@ function tlTick(byCue){
   const t=r.phase==='pre'?0:Math.max(0,now()-r.actStart); ph.style.display='block'; ph.style.left=(t*tlZoom)+'px';
 }
 function renderInspector(){
+  if(inspBusy()){ inspPend=true; return; } inspPend=false;
   const c = find(selected); const tabs=$('itabs'), body=$('ibody'); 
   { const ae=body.ownerDocument.activeElement; if(ae && body.contains(ae) && ae.matches('input.in,textarea.in')) return; } // 入力中は書き換えない
   if(!c){ tabs.innerHTML=''; body.className='ibody none'; body.innerHTML=''; renderTpWin(); return; }
@@ -4685,7 +4689,7 @@ onIb('pointermove', e=>{ if(!fDrag) return; const {st,c,k,y0,v0,fine,y2v}=fDrag;
 onIb('pointerup', ()=>{ if(fDrag){ fDrag=null; save(); } });
 let wDrag=null, wSel=null;
 let ENV_EDIT=false;  // 音量カーブは、カーブのボタンを押して書くモードにしたときだけ書ける（QLab と同じ）
-function wEnd(){ clearTimeout(window._envLP); if(!wDrag) return; hoverThumbHide(); const t=wDrag.trim; wDrag=null; save(); if(t){ const c=find(ibody.dataset.cue); if(c) applyTrimChange(c); } }
+function wEnd(){ clearTimeout(window._envLP); if(!wDrag) return; hoverThumbHide(); const t=wDrag.trim; wDrag=null; save(); inspFlush(); if(t){ const c=find(ibody.dataset.cue); if(c) applyTrimChange(c); } }
 addEventListener('pointerup', wEnd, true); addEventListener('pointercancel', wEnd, true); addEventListener('blur', wEnd);
 function waveXY(e,cv){ const r=cv.getBoundingClientRect(); return [e.clientX-r.left, e.clientY-r.top, r.width, r.height]; }
 const wYdb=(y,h)=>clamp(ENV_MAX-((y-W_RULER-ENV_PAD)/(h-W_RULER-ENV_PAD*2))*(ENV_MAX-ENV_MIN),ENV_MIN,ENV_MAX);
