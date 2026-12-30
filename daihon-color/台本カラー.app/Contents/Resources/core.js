@@ -27,6 +27,15 @@ function lcsMask(a, b) {
   }
   return { keep: keep, len: t[0] };
 }
+// いちばん長い共通の並び：b の中の [始まり, 長さ]
+function common(a, b) {
+  var r = [0, 0], w = new Array(b.length + 1).fill(0);
+  for (var i = 0; i < a.length; i++) for (var j = b.length; j > 0; j--) {
+    w[j] = a[i] === b[j - 1] ? w[j - 1] + 1 : 0;
+    if (w[j] > r[1]) r = [j - w[j], w[j]];
+  }
+  return r;
+}
 function sim(a, b) {
   if (a === b) return 1;
   var x = Array.from(a), y = Array.from(b);
@@ -100,7 +109,17 @@ function plan(baseText, nowText, ren) {
     if (part[i]) return;
     var c = core(x.n), mark = new Array(x.g.length).fill(false), k;
     if (!c) return;
-    if (P[i] < 0) { if (oc[c]) return; for (k = 0; k < mark.length; k++) mark[k] = true; }
+    if (P[i] < 0) {
+      if (oc[c]) return;
+      for (k = 0; k < mark.length; k++) mark[k] = true;
+      // 1行を2行に分けたときなど、前後の行にそのままある言葉は塗らない
+      var u = i - 1, d = i + 1; while (u >= 0 && P[u] < 0) u--; while (d < L.length && P[d] < 0) d++;
+      var at0 = [], ch0 = []; x.g.forEach(function (ch, q) { if (!/^\s+$/.test(ch)) { at0.push(q); ch0.push(ch); } });
+      for (var y = u >= 0 ? P[u] : 0; y <= (d < L.length ? P[d] : O.length - 1); y++) {
+        var h = common(graphemes(O[y]), ch0);
+        if (h[1] >= 5) for (k = h[0]; k < h[0] + h[1]; k++) mark[at0[k]] = false;
+      }
+    }
     else {
       var o = O[P[i]]; if (o === x.n || core(o) === c) return;
       var a = graphemes(o), idx = [], b = [];
