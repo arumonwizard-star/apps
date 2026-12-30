@@ -486,7 +486,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             if let x = c.url { webView.load(URLRequest(url: x)) }
             return
         }
-        if ["http", "https"].contains(u.scheme ?? ""), a.targetFrame?.isMainFrame == true, !inApp(u) {
+        if ["http", "https"].contains(u.scheme ?? ""), a.targetFrame?.isMainFrame == true, !inApp(u), a.navigationType == .linkActivated {
             openOutside(u); h(.cancel); return
         }
         h(.allow)
@@ -635,7 +635,7 @@ final class PopupCatcher: NSObject, WKNavigationDelegate {
         guard let u = a.request.url, u.absoluteString != "about:blank" else { h(.allow); return }
         h(.cancel)
         if let o = owner {
-            if u.host == "accounts.google.com" { o.webView.load(a.request) } else { o.openOutside(u) }
+            if o.inApp(u) || u.host?.contains("accounts") == true { o.webView.load(a.request) } else { o.openOutside(u) }
             o.popupCatchers.removeAll { $0 === w }
         }
     }
