@@ -1,13 +1,13 @@
 // ホーム画面に追加できるようにするための最小限のサービスワーカー。
 // 画面のファイルだけキャッシュし、データ（/api）は常にネットから取ります。
-const CACHE = 'x-file-v304';
+const CACHE = 'x-file-v305';
 const SHELL = ['/', '/index.html', '/style.css', '/app.js', '/guide/guide.js', '/icon-192.png', '/favicon.png', '/manifest.webmanifest', '/art/ufo.svg', '/art/cow.png', '/art/sheep.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== 'xf-pdf').map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);

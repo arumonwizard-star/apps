@@ -2874,11 +2874,22 @@ async function requestAccess(env, name, it, origin, bg) {
   if (pdfm && m === 'GET') {
     const it = await env.DB.prepare('SELECT * FROM items WHERE id = ?').bind(pdfm[1]).first();
     if (it && !(await access()).canOpen(it)) return fail('🔒 鍵がかかっています', 403);
-    const data = it && await env.PDFS.get('pdf:' + it.id, 'arrayBuffer');
+    // lite：スマホ用に大きすぎる画像だけ縮めたもの（元の PDF はそのまま残してある）。今の版のものがあるときだけ使う
+    let data = null, lite = false;
+    if (it && url.searchParams.get('lite')) { const l = await env.PDFS.getWithMetadata('pdfl:' + it.id, 'arrayBuffer').catch(() => null); if (l?.value && l.metadata?.at === it.pdf_at) { data = l.value; lite = true; } }
+    if (it && !data) data = await env.PDFS.get('pdf:' + it.id, 'arrayBuffer');
     if (!data) return fail('PDF はまだありません', 404);
     const fname = String(it.name).replace(/[\\/:*?"<>|]/g, '_') + '.pdf';
-    return new Response(data, { headers: { 'content-type': 'application/pdf', 'content-disposition': `${url.searchParams.get('dl') ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(fname)}`, 'cache-control': 'private, max-age=60' } });
+    return new Response(data, { headers: { 'content-type': 'application/pdf', 'content-disposition': `${url.searchParams.get('dl') ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(fname)}`, 'cache-control': 'private, max-age=60', ...(lite ? { 'x-lite': '1' } : {}) } });
   }
+  { const lm = p.match(/^\/api\/pdf\/([\w-]+)\/lite$/);   // 管理者の端末が縮めたものを、ほかの人にも使えるように置く
+    if (lm && m === 'PUT') {
+      if (role !== 'admin') return fail('できません', 403);
+      const it = await env.DB.prepare('SELECT id, pdf_at FROM items WHERE id = ?').bind(lm[1]).first(), buf = await req.arrayBuffer();
+      if (!it || Number(url.searchParams.get('at')) !== it.pdf_at) return fail('版が違います', 409);
+      if (buf.byteLength < 100 || buf.byteLength > 24 * 1024 * 1024 || new TextDecoder().decode(new Uint8Array(buf, 0, 5)) !== '%PDF-') return fail('PDF ではありません');
+      await env.PDFS.put('pdfl:' + it.id, buf, { metadata: { at: it.pdf_at } }); return json({ ok: true });
+    } }
 
   // 画像を自分のところを通して見せるための、短い時間だけ使える鍵つき URL
   { const iu = p.match(/^\/api\/img-url\/([\w-]+)$/);

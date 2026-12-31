@@ -1307,7 +1307,7 @@ body.dens-l .cs-paper { font-size: 9px; } body.dens-l .cs-paper b { font-size: 1
 .ok-text { color: #3fd68f; font-weight: 700; }
 /* ---- v0.55 PDF ---- */
 .pdf-pages { display: block !important; touch-action: pan-x pan-y; }
-.pdf-inner { display: flex; flex-direction: column; align-items: center; gap: 10px; width: max-content; min-width: 100%; margin: 0 auto; will-change: transform; }
+.pdf-inner { display: flex; flex-direction: column; align-items: center; gap: 10px; width: max-content; min-width: 100%; margin: 0 auto; }
 .pdf-row { display: flex; gap: 8px; justify-content: center; }
 .pdf-page { background: #fff; }
 .pdf-seg { background: rgba(255,255,255,.1); }
@@ -2258,3 +2258,5 @@ tr.tk.ws > td:first-child { box-shadow: inset 4px 0 0 var(--c); } .ws-b { font-s
 .nw-o { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0; font-size: 13px; } .nw-o b { margin-right: 2px; } .nw-o span { padding: 6px 12px; border-radius: 14px; background: rgba(255,255,255,.09); white-space: nowrap; }
 .tk-open[hidden] { display: none; }
 .nw-t i { font-style: normal; display: inline-block; }
+
+.pdf-det { position: absolute; z-index: 1; pointer-events: none; }

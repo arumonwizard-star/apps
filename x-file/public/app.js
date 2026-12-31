@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.77';
+const VERSION = '0.99.78';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -327,6 +327,7 @@ function setGuestMode(on) {
 $('#loginGuest').addEventListener('click', (e) => { e.currentTarget.blur(); setGuestMode(true); $('#loginName').focus(); });
 $('#loginBack').addEventListener('click', (e) => { e.currentTarget.blur(); setGuestMode(false); });
 function logout(silent) {
+  try { caches.delete('xf-pdf'); } catch {}
   WARM.clear();
   state.token = null; store.del('token');
   closeSheet(); closeViewer();
@@ -5016,8 +5017,48 @@ function setViewerFs(on) {
   if (!on && hint) hint.hidden = true;
 }
 
+// ---------- 落ちたことに気づく ----------
+// iPhone はメモリが足りないと画面ごと落とす。そのとき「終わりの合図」が来ないので、次に開いたときに分かる。記録を残し、落ちた PDF は軽い表示で、同じページから開く
+const MOB = matchMedia('(pointer: coarse)').matches;
+let CRASH = null;
+{ const l = store.get('live', null);
+  if (l && !l.bg && Date.now() - l.t < 30 * 60e3) { CRASH = l; if (l.pdf) store.set('pdfSafe', { until: Date.now() + 14 * DAY_MS(), id: l.pdf, pg: l.pg || 1, at: Date.now() }); setTimeout(() => logError('crash', JSON.stringify(l)), 4000); }
+  store.del?.('live'); }
+function DAY_MS() { return 86400e3; }
+const liveInfo = { pdf: null, pg: 0, sc: 1, mp: 0 };
+function liveMark() {
+  if (!state.token) return;
+  const v = !$('#viewer').hidden ? viewerList[viewerIdx] : null;
+  store.set('live', { t: Date.now(), v: VERSION, bg: document.hidden, w: v ? `${v.type}:${v.id}` : location.hash.slice(0, 40), ...liveInfo });
+}
+setInterval(() => { if (!document.hidden) liveMark(); }, 8000);
+document.addEventListener('visibilitychange', liveMark);
+window.addEventListener('pagehide', () => { try { localStorage.removeItem('vd.live'); } catch {} });
+window.addEventListener('pageshow', (e) => { if (e.persisted) liveMark(); });
 // ---------- PDF を全ページ表示（pdf.js をこのアプリの中に同梱） ----------
 let pdfjsP = null;
+// 中身を受け取り、大きすぎる画像があれば縮める（縮め終わったものは手元に残すので、次からすぐ開く）
+async function pdfBytes(it, onSlim) {
+  const key = `/pdf-view/${it.id}/${it.pdf_at || 0}/${MOB ? 'm' : 'p'}`; let c = null;
+  try { c = await caches.open('xf-pdf'); const h = await c.match(key); if (h) return new Uint8Array(await h.arrayBuffer()); } catch {}
+  const r = await fetch(`/api/pdf/${it.id}?v=${it.pdf_at || 0}${MOB ? '&lite=1' : ''}`, { headers: authHeaders() });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || '読み込めませんでした');
+  let u8 = new Uint8Array(await r.arrayBuffer());
+  const opt = MOB ? { limit: 9e6, side: 2200 } : { limit: 40e6, side: 5000 };
+  try {
+    const { bigImages } = await import('/pdf-slim.js');
+    if (bigImages(u8, opt.limit).length) {
+      onSlim?.();
+      const wk = new Worker('/pdf-slim.js', { type: 'module' });
+      const x = await new Promise((ok, ng) => { wk.onmessage = (e) => ok(e.data); wk.onerror = (e) => ng(new Error(e.message || 'worker')); wk.postMessage({ u8, opt }); }).finally(() => wk.terminate());
+      if (x.u8) { u8 = x.u8; if (x.left.length) logError('pdf-big-left', JSON.stringify({ id: it.id, left: x.left }));
+        if (MOB && x.done.length && !x.left.length && state.role === 'admin') fetch(`/api/pdf/${it.id}/lite?at=${it.pdf_at}`, { method: 'PUT', headers: { ...authHeaders(), 'content-type': 'application/pdf' }, body: u8.slice() }).catch(() => {}); }
+      else logError('pdf-slim', x.error);
+    }
+  } catch (e) { logError('pdf-slim', String(e && e.message || e)); }
+  try { if (c) { for (const k of await c.keys()) if (k.url.includes('/pdf-view/' + it.id + '/')) await c.delete(k); await c.put(key, new Response(u8.slice(), { headers: { 'content-type': 'application/pdf' } })); const ks = await c.keys(); for (const k of ks.slice(0, Math.max(0, ks.length - 10))) await c.delete(k); } } catch {}
+  return u8;
+}
 function loadPdfjs() {
   if (!pdfjsP) pdfjsP = import('/vendor/pdfjs/pdf.min.js').then((m) => { m.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js'; return m; });
   return pdfjsP;
@@ -5056,11 +5097,11 @@ function drivePdf(it) {
   if (PDF_DOCS.has(it.id)) { const p = PDF_DOCS.get(it.id); PDF_DOCS.delete(it.id); PDF_DOCS.set(it.id, p); return p; }
   const p = (async () => {
     const r = await api('/api/stream-url/' + it.id), lib = await loadPdfjs();
-    return lib.getDocument({ url: r.src, disableAutoFetch: true, rangeChunkSize: 1 << 20, isEvalSupported: false, cMapUrl: '/vendor/pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: '/vendor/pdfjs/standard_fonts/' }).promise;
+    return lib.getDocument({ url: r.src, disableAutoFetch: true, rangeChunkSize: 1 << 20, isEvalSupported: false, ...(MOB ? { maxImageSize: 40e6 } : {}), cMapUrl: '/vendor/pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: '/vendor/pdfjs/standard_fonts/' }).promise;
   })();
   p.catch(() => PDF_DOCS.get(it.id) === p && PDF_DOCS.delete(it.id));
   PDF_DOCS.set(it.id, p);
-  while (PDF_DOCS.size > 6) { const k = PDF_DOCS.keys().next().value; PDF_DOCS.get(k).then((d) => d.destroy()).catch(() => {}); PDF_DOCS.delete(k); }
+  while (PDF_DOCS.size > (MOB ? 3 : 6)) { const k = PDF_DOCS.keys().next().value; PDF_DOCS.get(k).then((d) => d.destroy()).catch(() => {}); PDF_DOCS.delete(k); }
   return p;
 }
 async function renderPdf(box, it) {
@@ -5089,78 +5130,164 @@ async function renderPdf(box, it) {
     }
     return v > h;
   };
+  let task = null, dead = false, pz = null;
   const open = async () => {
     if (it.pdfDoc) return it.pdfDoc;
-    const lib = await loadPdfjs();
-    const task = lib.getDocument({ url: it.pdfUrl || '/api/pdf/' + it.id + '?v=' + (it.pdf_at || 0), httpHeaders: it.pdfUrl ? {} : authHeaders(), ...(it.pdfUrl ? { disableAutoFetch: true, rangeChunkSize: 1 << 20 } : {}), isEvalSupported: false, cMapUrl: '/vendor/pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: '/vendor/pdfjs/standard_fonts/' });
-    return task.promise;
+    const [lib, data] = await Promise.all([loadPdfjs(), it.pdfUrl ? null : pdfBytes(it)]);
+    if (dead) throw new Error('closed');
+    const old = task;
+    task = lib.getDocument({ ...(it.pdfUrl ? { url: it.pdfUrl, disableAutoFetch: true, rangeChunkSize: 1 << 20 } : { data }), isEvalSupported: false, ...(MOB ? { maxImageSize: 40e6 } : {}), cMapUrl: '/vendor/pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: '/vendor/pdfjs/standard_fonts/' });
+    const d = await task.promise; if (old) old.destroy().catch(() => {});   // 新しい版に入れ替えたら、前の版は片づける
+    return d;
   };
   try { doc = await open(); }
-  catch (e) { pagesEl.innerHTML = `<p class="muted small pdf-loading">PDF を読み込めませんでした（${esc(e.message || e)}）</p>`; logError('pdf-load', String(e && e.message || e)); return; }
+  catch (e) { if (!box.isConnected) return; pagesEl.innerHTML = `<p class="muted small pdf-loading">PDF を読み込めませんでした（${esc(e.message || e)}）</p>`; logError('pdf-load', String(e && e.message || e)); return; }
   const inner = document.createElement('div'); inner.className = 'pdf-inner';
   const paintSeg = () => box.querySelectorAll('[data-sp]').forEach((b) => b.classList.toggle('on', (b.dataset.sp === '1') === spread));
-  // ページの枠を先に全部並べてから、見えているところから順に描く（くっきり描くため、画面の解像度より細かく描く）
-  const draw = async (keep) => {
+  // ---- 描き方（使うメモリに上限をつける。何ページあっても、どれだけ拡大しても増えない） ----
+  // ・見えているページと前後だけをくっきり描く。離れたら小さな絵に置きかえて、メモリをすぐ返す
+  // ・一度描いたページは、大きさが変わらないかぎり描き直さない
+  // ・拡大したときは、ページ全体ではなく画面に見えている範囲だけを、画面の細かさで重ねて描く
+  const safe = MOB && (store.get('pdfSafe', null)?.until || 0) > Date.now();   // 前に落ちた端末は、さらに控えめに
+  const dpr = window.devicePixelRatio || 1;
+  const Q = safe ? Math.min(2, dpr) : Math.min(4, dpr * 1.35), CAP1 = safe ? 2.2e6 : MOB ? 4e6 : 12e6, CAPALL = safe ? 6e6 : MOB ? 14e6 : 60e6, CAPDET = safe ? 2.5e6 : MOB ? 5e6 : 16e6, LOW = 160;
+  const free = (c) => { if (c) { c.width = 0; c.height = 0; } };
+  let fitPw = 0, cs = [], busy = false, job = null, det = [], lowT = 0;
+  const layout = (keep) => {
     if (!box.isConnected) return;
-    const my = ++token;
     $('#viewer').classList.toggle('zoomed', scale > 1.01);
-    if (!sizes.length) for (let n = 1; n <= doc.numPages; n++) { const v = (await doc.getPage(n)).getViewport({ scale: 1 }); sizes.push([v.width, v.height]); }
     const W = pagesEl.clientWidth - 16, H = pagesEl.clientHeight - 16, gap = 3;
     const [w1, h1] = sizes[0]; if (it.host === 'gdrive') PDF_RATIO.set(it.id, w1 / h1);
-    const fitW = spread ? Math.min((W - gap) / 2, H * (w1 / h1)) : Math.min(W, H * (w1 / h1));
-    const pw = Math.max(120, fitW) * scale;
-    const rows = [];
+    fitPw = Math.max(120, spread ? Math.min((W - gap) / 2, H * (w1 / h1)) : Math.min(W, H * (w1 / h1)));
+    const pw = fitPw * scale, rows = [];
     if (spread) { rows.push([1]); for (let n = 2; n <= doc.numPages; n += 2) { const pr = n + 1 <= doc.numPages ? [n, n + 1] : [n]; rows.push(rtl ? pr.reverse() : pr); } }
     else for (let n = 1; n <= doc.numPages; n++) rows.push([n]);
-    // ページの並びが同じなら、今の絵を残したまま大きさだけ変えて、上から描き直す（画面が消えたりちらついたりしないように）
+    // ページの並びが同じなら、今の絵を残したまま大きさだけ変える（画面が消えたりちらついたりしないように）
     const key = rows.map((r) => r.join(',')).join('|');
-    if (key === layoutKey && inner.querySelector('canvas')) {
-      for (const c of inner.querySelectorAll('canvas')) { const n = +c.dataset.n, [w, h] = sizes[n - 1]; const cw = Math.round(pw * (w / w1)); c.style.width = cw + 'px'; c.style.height = Math.round(cw * h / w) + 'px'; }
-    } else {
-      layoutKey = key;
-      inner.innerHTML = rows.map((r) => `<div class="pdf-row">${r.map((n) => { const [w, h] = sizes[n - 1]; const cw = Math.round(pw * (w / w1)); return `<canvas class="pdf-page" data-n="${n}" style="width:${cw}px;height:${Math.round(cw * h / w)}px"></canvas>`; }).join('')}</div>`).join('');
+    const css = (n) => { const [w, h] = sizes[n - 1], cw = Math.round(pw * (w / w1)); return [cw, Math.round(cw * h / w)]; };
+    if (key === layoutKey && cs.length) for (const c of cs) { const [a, b] = css(+c.dataset.n); c.style.width = a + 'px'; c.style.height = b + 'px'; }
+    else {
+      layoutKey = key; cs.forEach(free); dropDet();
+      inner.innerHTML = rows.map((r) => `<div class="pdf-row">${r.map((n) => { const [a, b] = css(n); return `<canvas class="pdf-page" data-n="${n}" width="0" height="0" style="width:${a}px;height:${b}px"></canvas>`; }).join('')}</div>`).join('');
+      cs = [...inner.querySelectorAll('canvas')]; cs.sort((a, b) => a.dataset.n - b.dataset.n);
     }
     if (!inner.isConnected) {
-      const pre = pagesEl.querySelector('.pdf-pre'), c1 = inner.querySelector('canvas[data-n="1"]');
+      const pre = pagesEl.querySelector('.pdf-pre'), c1 = cs[0];
       if (pre?.src && c1) { c1.style.setProperty('--pre', `url("${pre.src}")`); c1.classList.add('pre-bg'); }
       pagesEl.innerHTML = ''; pagesEl.appendChild(inner);
     }
     keep?.();
-    const cs = [...inner.querySelectorAll('canvas')];
-    const mid = pagesEl.scrollTop + pagesEl.clientHeight / 2;
-    cs.sort((a, b) => Math.abs(a.offsetTop + a.offsetHeight / 2 - mid) - Math.abs(b.offsetTop + b.offsetHeight / 2 - mid));
-    const dpr = window.devicePixelRatio || 1;
-    // メモリ節約：見えている付近のページだけ描く（拡大すると全ページ分で端末が落ちるため）。離れたページは絵を捨てる
-    const pr = pagesEl.getBoundingClientRect(), hh = pagesEl.clientHeight || pr.height || 800;
-    const near = (c) => { const r = c.getBoundingClientRect(); return r.bottom > pr.top - hh * 1.5 && r.top < pr.bottom + hh * 2.5; };
-    for (const c of cs) {
-      if (my !== token || !box.isConnected) return;
-      if (!near(c)) { if (c.classList.contains('drawn') && c.width > 1) { c.classList.remove('drawn'); c.width = 1; c.height = 1; } continue; }
-      const n = +c.dataset.n, page = await doc.getPage(n);
-      const cssW = parseFloat(c.style.width), cssH = parseFloat(c.style.height);
-      const q = Math.min(Math.min(4, dpr * 1.6), Math.sqrt((scale > 1.2 ? 7e6 : 12e6) / (cssW * cssH)));
-      const vp = page.getViewport({ scale: (cssW / sizes[n - 1][0]) * q });
-      const off = document.createElement('canvas'); off.width = Math.floor(vp.width); off.height = Math.floor(vp.height);
-      await page.render({ canvasContext: off.getContext('2d'), viewport: vp }).promise;
-      if (my !== token) return;
-      c.width = off.width; c.height = off.height; c.getContext('2d').drawImage(off, 0, 0);
-      c.classList.add('drawn');   // 描けてから見せる（白い四角が先に出ないように）
+  };
+  const full = (c) => { const [w, h] = sizes[c.dataset.n - 1], fw = fitPw * (w / sizes[0][0]), fh = fw * h / w; return Math.round(fw * Math.min(Q, Math.sqrt(CAP1 / (fw * fh)))); };   // くっきり描くときの横幅（拡大しても同じ）
+  function dropDet(keepSet) { det = det.filter((d) => { if (keepSet?.has(d)) return true; free(d.el); d.el.remove(); return false; }); }
+  const toLow = (c) => {   // 小さな絵に置きかえる
+    if (c.dataset.s !== 'full') return; const lw = Math.min(LOW, c.width), lh = Math.max(1, Math.round(lw * c.height / c.width)), t = document.createElement('canvas'); t.width = lw; t.height = lh; t.getContext('2d').drawImage(c, 0, 0, lw, lh);
+    c.width = lw; c.height = lh; c.getContext('2d').drawImage(t, 0, 0); free(t); c.dataset.s = 'low';
+  };
+  // 今やるべきことを1つ選ぶ（いらなくなった絵はここで片づける）
+  const plan = () => {
+    const pr = pagesEl.getBoundingClientRect(), hh = pr.height || 800, mid = pr.top + hh / 2; if (!hh) return null;
+    const up = safe ? 0.1 : 0.7, dn = safe ? 0.3 : 1.2, near = [], vis = [];
+    for (const c of cs) { const r = c.getBoundingClientRect(); if (r.bottom > pr.top - hh * up && r.top < pr.bottom + hh * dn) near.push([c, r, Math.abs((r.top + r.bottom) / 2 - mid)]); if (r.bottom > pr.top && r.top < pr.bottom && r.right > pr.left && r.left < pr.right) vis.push([c, r]); }
+    near.sort((a, b) => a[2] - b[2]);
+    let px = 0; const keep = new Set(); for (const [c] of near) { const w = full(c), a = w * w * sizes[c.dataset.n - 1][1] / sizes[c.dataset.n - 1][0]; if (keep.size && px + a > CAPALL) break; px += a; keep.add(c); }
+    for (const c of cs) if (!keep.has(c)) toLow(c);
+    if (vis.length) { const top = vis.reduce((a, b) => (Math.abs(b[1].top + b[1].height / 2 - mid) < Math.abs(a[1].top + a[1].height / 2 - mid) ? b : a)); liveInfo.pg = +top[0].dataset.n; }
+    liveInfo.pdf = it.id; liveInfo.sc = +scale.toFixed(2);
+    for (const [c] of near) if (keep.has(c) && (c.dataset.s !== 'full' || Math.abs(c.width - full(c)) > 2)) return { c, n: +c.dataset.n, w: full(c), still: () => { const r = c.getBoundingClientRect(), q = pagesEl.getBoundingClientRect(); return cs.includes(c) && r.bottom > q.top - hh * 1.2 && r.top < q.bottom + hh * 1.6; } };
+    // 拡大中：見えている範囲だけを細かく
+    const used = new Set();
+    for (const [c, r] of vis) {
+      if (r.width * dpr <= c.width * 1.12) continue;
+      const vx0 = Math.max(r.left, pr.left), vx1 = Math.min(r.right, pr.right), vy0 = Math.max(r.top, pr.top), vy1 = Math.min(r.bottom, pr.bottom); if (vx1 - vx0 < 4 || vy1 - vy0 < 4) continue;
+      const n = +c.dataset.n, ok = det.find((d) => d.n === n && Math.abs(d.cw - r.width) < 1.5 && d.x <= vx0 - r.left + 1 && d.y <= vy0 - r.top + 1 && d.x + d.w >= vx1 - r.left - 1 && d.y + d.h >= vy1 - r.top - 1);
+      if (ok) { used.add(ok); continue; }
+      const mx = pr.width * 0.18, my = hh * 0.2, x = Math.max(0, Math.floor(vx0 - r.left - mx)), y = Math.max(0, Math.floor(vy0 - r.top - my)), w = Math.min(r.width, vx1 - r.left + mx) - x, h = Math.min(r.height, vy1 - r.top + my) - y;
+      const ir = inner.getBoundingClientRect(), cw = r.width;
+      return { det: true, c, n, cw, x, y, w, h, L: r.left - ir.left + x, T: r.top - ir.top + y, q: Math.min(dpr, Math.sqrt(CAPDET / vis.length / (w * h))), still: () => { const a = c.getBoundingClientRect(), b = pagesEl.getBoundingClientRect(); return !pz && Math.abs(a.width - cw) < 1.5 && a.top + y < b.bottom && a.top + y + h > b.top && a.left + x < b.right && a.left + x + w > b.left; } };
+    }
+    dropDet(used);
+    return null;
+  };
+  const run = async (j) => {
+    const page = await doc.getPage(j.n), [w] = sizes[j.n - 1], t = document.createElement('canvas');
+    const vp = j.det ? page.getViewport({ scale: (j.cw / w) * j.q, offsetX: -j.x * j.q, offsetY: -j.y * j.q }) : page.getViewport({ scale: j.w / w });
+    t.width = j.det ? Math.round(j.w * j.q) : j.w; t.height = j.det ? Math.round(j.h * j.q) : Math.round(vp.height);
+    const g = t.getContext('2d', { alpha: false }); g.fillStyle = '#fff'; g.fillRect(0, 0, t.width, t.height);
+    j.task = page.render({ canvasContext: g, viewport: vp });
+    try { await j.task.promise; } catch (e) { free(t); if (e?.name !== 'RenderingCancelledException') { j.c.dataset.bad = (+j.c.dataset.bad || 0) + 1; throw e; } return; }
+    finally { try { page.cleanup(); } catch {} }
+    if (dead || !box.isConnected || !cs.includes(j.c)) { free(t); return; }
+    if (j.det) {
+      if (!j.still()) { free(t); return; }
+      t.className = 'pdf-det'; t.style.cssText = `left:${j.L}px;top:${j.T}px;width:${j.w}px;height:${j.h}px`; inner.appendChild(t);
+      const old = det.filter((d) => d.n === j.n); det = det.filter((d) => d.n !== j.n); old.forEach((d) => { free(d.el); d.el.remove(); });
+      det.push({ el: t, n: j.n, cw: j.cw, x: j.x, y: j.y, w: j.w, h: j.h });
+    } else {
+      j.c.width = t.width; j.c.height = t.height; j.c.getContext('2d', { alpha: false }).drawImage(t, 0, 0); free(t);
+      j.c.dataset.s = 'full'; j.c.classList.add('drawn'); if (j.c.classList.contains('pre-bg')) { j.c.classList.remove('pre-bg'); j.c.style.removeProperty('--pre'); }   // 描けてから見せる（白い四角が先に出ないように）
       box.querySelector('.pdf-thumb')?.remove();
     }
-    repaintPins();
+    liveInfo.mp = +([...cs, ...det.map((d) => d.el)].reduce((a, c) => a + c.width * c.height, 0) / 1e6).toFixed(1);
   };
+  const pump = async () => {
+    if (busy || dead) return; busy = true; let err = 0;
+    try {
+      for (;;) {
+        if (dead || !box.isConnected || pz) break;
+        job = plan(); if (!job) break;
+        try { await run(job); } catch (e) { if (++err > 3) { logError('pdf-draw', String(e && e.message || e)); break; } }
+        job = null; await new Promise((ok) => setTimeout(ok, 0));
+      }
+    } finally { busy = false; job = null; }
+    clearTimeout(lowT); if (!safe && !dead) lowT = setTimeout(lowNext, 350);
+  };
+  // 並べ方や大きさを変えても、読んでいたページのまま
+  const toPage = (n, f = 0) => { const c = cs[n - 1]; if (!c) return; const r = c.getBoundingClientRect(); pagesEl.scrollTop += r.top + r.height * f - pagesEl.getBoundingClientRect().top - (parseFloat(getComputedStyle(pagesEl).paddingTop) || 0); };
+  const here = () => { const n = liveInfo.pg || 1, c = cs[n - 1]; if (!c) return () => {}; const r = c.getBoundingClientRect(), f = (pagesEl.getBoundingClientRect().top + (parseFloat(getComputedStyle(pagesEl).paddingTop) || 0) - r.top) / (r.height || 1); return () => toPage(n, Math.max(0, Math.min(0.95, f))); };
+  const kick = () => { if (job?.task && !job.still()) job.task.cancel(); pump(); };
+  // 手があいたら、まだ見ていないページの小さな絵を近い順に用意する（速くスクロールしても灰色にならないように）
+  const lowNext = async () => {
+    if (busy || dead || pz || !box.isConnected || document.hidden) return;
+    const at = liveInfo.pg || 1, c = cs.filter((x) => !x.dataset.s && Math.abs(x.dataset.n - at) <= 60).sort((a, b) => Math.abs(a.dataset.n - at) - Math.abs(b.dataset.n - at))[0]; if (!c) return;
+    busy = true;
+    try {
+      const page = await doc.getPage(+c.dataset.n), [w] = sizes[c.dataset.n - 1], vp = page.getViewport({ scale: LOW / w }), t = document.createElement('canvas'); t.width = LOW; t.height = Math.round(vp.height);
+      const g = t.getContext('2d', { alpha: false }); g.fillStyle = '#fff'; g.fillRect(0, 0, t.width, t.height); await page.render({ canvasContext: g, viewport: vp }).promise; page.cleanup();
+      if (!c.dataset.s) { c.width = t.width; c.height = t.height; c.getContext('2d', { alpha: false }).drawImage(t, 0, 0); c.dataset.s = 'low'; c.classList.add('drawn'); } free(t);
+    } catch { c.dataset.s = 'none'; }
+    busy = false; if (dead) return; if (plan()) pump(); else lowT = setTimeout(lowNext, 30);
+  };
+  // 大きさを決めて並べ、描き始める。ページの大きさは1ページ目と同じとみなしてすぐ出し、違うページがあれば裏で確かめて直す
+  const draw = async (keep) => {
+    if (!box.isConnected || dead) return;
+    if (!sizes.length) {
+      const d0 = doc, v = (await d0.getPage(1)).getViewport({ scale: 1 }); if (doc !== d0 || dead) return; sizes = Array.from({ length: d0.numPages }, () => [v.width, v.height]);
+      cs.forEach((c) => { if (c.dataset.s === 'full') c.dataset.s = 'old'; else delete c.dataset.s; }); dropDet(); if (cs.length !== d0.numPages) layoutKey = '';
+      (async () => { let diff = false; const real = []; for (let n = 1; n <= d0.numPages; n++) { if (dead || doc !== d0) return; const x = (await d0.getPage(n)).getViewport({ scale: 1 }); real.push([x.width, x.height]); if (Math.abs(x.width - v.width) > 1 || Math.abs(x.height - v.height) > 1) diff = true; }
+        if (diff && !dead && doc === d0) { const c = cs[(liveInfo.pg || 1) - 1], y0 = c ? c.getBoundingClientRect().top : 0; sizes = real; layout(() => { if (c) pagesEl.scrollTop += c.getBoundingClientRect().top - y0; }); repaintPins(); kick(); } })().catch(() => {});
+    }
+    layout(keep); repaintPins(); kick();
+  };
+  // 閉じたら全部返す（閉じても残っていた分が積み重なって落ちるのを防ぐ）
+  const dispose = () => {
+    if (dead) return; dead = true; clearInterval(alive); clearTimeout(lowT); clearTimeout(sct); try { job?.task?.cancel(); } catch {}
+    cs.forEach(free); det.forEach((d) => free(d.el)); cs = []; det = []; inner.innerHTML = ''; ptCache.clear?.(); strCache.clear();
+    document.removeEventListener('zoom-reset', zr); window.removeEventListener('resize', onSize); if (liveInfo.pdf === it.id) { liveInfo.pdf = null; liveInfo.pg = 0; liveInfo.mp = 0; liveInfo.sc = 1; }
+    if (!it.pdfDoc) task?.destroy().catch(() => {}); else try { doc.cleanup(); } catch {}
+  };
+  let gone = 0; const alive = setInterval(() => { if (box.isConnected) gone = 0; else if (++gone >= 2) dispose(); }, 700);
   // 指2本（トラックパッドのピンチも）で大きさを変える。動かしている間は見た目だけ拡大し、離したらくっきり描き直す
-  let pz = null;
-  const pzStart = (fx, fy) => { const r = pagesEl.getBoundingClientRect(); pz = { fx: fx - r.left, fy: fy - r.top, cx: pagesEl.scrollLeft + fx - r.left, cy: pagesEl.scrollTop + fy - r.top, r: 1 }; inner.style.transformOrigin = `${pz.cx}px ${pz.cy}px`; };
+  const pzStart = (fx, fy) => { const r = pagesEl.getBoundingClientRect(); pz = { fx: fx - r.left, fy: fy - r.top, cx: pagesEl.scrollLeft + fx - r.left, cy: pagesEl.scrollTop + fy - r.top, r: 1 }; inner.style.transformOrigin = `${pz.cx}px ${pz.cy}px`; inner.style.willChange = 'transform'; };
   const pzMove = (ratio) => { const ns = Math.max(0.5, Math.min(6, scale * ratio)); pz.r = ns / scale; inner.style.transform = `scale(${pz.r})`; };
   const pzEnd = () => {
     if (!pz) return; const p = pz; pz = null;
     scale = scale * p.r;
-    draw(() => { inner.style.transform = ''; pagesEl.scrollLeft = p.cx * p.r - p.fx; pagesEl.scrollTop = p.cy * p.r - p.fy; });
+    draw(() => { inner.style.transform = ''; inner.style.willChange = ''; dropDet(); pagesEl.scrollLeft = p.cx * p.r - p.fx; pagesEl.scrollTop = p.cy * p.r - p.fy; });
   };
-  // 拡大中にスクロールしたら、新しく見えるページを描く
-  let sct = null;
-  pagesEl.addEventListener('scroll', () => { clearTimeout(sct); sct = setTimeout(() => { if (box.isConnected && !pz) draw(); }, 120); }, { passive: true });
+  // スクロールしたら、新しく見えるページを描く（動かしている間も、止まるのを待たずに）
+  let sct = null, scl = 0;
+  pagesEl.addEventListener('scroll', () => { const go = () => { scl = performance.now(); if (box.isConnected && !pz) kick(); }; clearTimeout(sct); if (performance.now() - scl > 160) go(); else sct = setTimeout(go, 90); }, { passive: true });
   let td = 0;
   pagesEl.addEventListener('touchstart', (e) => { if (e.touches.length === 2) { const [a, b] = e.touches; td = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); pzStart((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); e.stopPropagation(); } }, { passive: true });
   pagesEl.addEventListener('touchmove', (e) => { if (pz && e.touches.length === 2) { e.preventDefault(); e.stopPropagation(); const [a, b] = e.touches; pzMove(Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / td); } }, { passive: false });
@@ -5184,17 +5311,16 @@ async function renderPdf(box, it) {
       catch (ex) { toast(ex.offline ? 'オフラインのため、電波があるときに押してください' : ex.message); }
       return;
     }
-    if (b.dataset.sp) { spread = b.dataset.sp === '1'; store.set('pdfSpread', spread); paintSeg(); scale = 1; draw(); }
+    if (b.dataset.sp) { spread = b.dataset.sp === '1'; store.set('pdfSpread', spread); paintSeg(); const h = here(); scale = 1; draw(h); }
   });
-  pagesEl.addEventListener('dblclick', (e) => { if (scale !== 1) { e.stopPropagation(); scale = 1; draw(); } });
-  const zr = () => { if (!box.isConnected) { document.removeEventListener('zoom-reset', zr); return; } if (scale !== 1) { scale = 1; draw(); } };
+  pagesEl.addEventListener('dblclick', (e) => { if (scale !== 1) { e.stopPropagation(); const h = here(); scale = 1; draw(h); } });
+  const zr = () => { if (!box.isConnected) { document.removeEventListener('zoom-reset', zr); return; } if (scale !== 1) { const h = here(); scale = 1; draw(h); } };
   document.addEventListener('zoom-reset', zr);
   // ---- 場所つき付箋（PDF）：なぞった範囲に貼る。PDF が新しくなったら、貼った文を探して付け直す ----
-  const ptCache = new WeakMap();
+  const ptCache = new Map(), strCache = new Map();   // 細かい位置は直近の数ページ分だけ、文字だけは全ページ分（軽い）
   const mulM = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
   const pageText = async (n) => {   // その頁の文字と、それぞれの位置（頁の中の割合）
-    let m = ptCache.get(doc); if (!m) { m = new Map(); ptCache.set(doc, m); }
-    if (m.has(n)) return m.get(n);
+    const m = ptCache; if (m.has(n)) return m.get(n);
     const page = await doc.getPage(n), vp = page.getViewport({ scale: 1 }), tc = await page.getTextContent(), out = [];
     for (const t of tc.items) {
       if (!t.str) continue;
@@ -5204,9 +5330,11 @@ async function renderPdf(box, it) {
       const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
       out.push({ str: t.str, x0: Math.min(...xs) / vp.width, x1: Math.max(...xs) / vp.width, y0: Math.min(...ys) / vp.height, y1: Math.max(...ys) / vp.height });
     }
-    m.set(n, out); return out;
+    try { page.cleanup(); } catch {}
+    m.set(n, out); while (m.size > 8) m.delete(m.keys().next().value); return out;
   };
   const normQ = (x) => x.replace(/\s+/g, '');
+  const pageStr = async (n) => { if (!strCache.has(n)) { const pg = await doc.getPage(n), tc = await pg.getTextContent(); strCache.set(n, tc.items.map((t) => normQ(t.str || '')).join('')); try { pg.cleanup(); } catch {} } return strCache.get(n); };
   const quoteIn = async (n, r) => (await pageText(n)).filter((t) => t.x1 > r.x && t.x0 < r.x + r.w && t.y1 > r.y && t.y0 < r.y + r.h).map((t) => t.str).join('');
   const findQuote = async (p) => {
     const q0 = normQ(p.quote); if (!q0) return null;
@@ -5214,6 +5342,7 @@ async function renderPdf(box, it) {
     for (const q of [q0.slice(0, 80), q0.slice(0, 24)]) {
       if (q.length < 3) continue;
       for (const n of order) {
+        if (dead) return null; if (!(await pageStr(n)).includes(q)) continue;
         const items = await pageText(n); let full = '', spans = [];
         for (const t of items) { const s0 = full.length; full += normQ(t.str); spans.push([s0, full.length, t]); }
         const i = full.indexOf(q); if (i < 0) continue;
@@ -5275,8 +5404,11 @@ async function renderPdf(box, it) {
   };
   pagesEl.addEventListener('pointerup', endDrag); pagesEl.addEventListener('pointercancel', () => { if (drag) { drag.el.remove(); drag = null; } });
   paintSeg();
-  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (box.isConnected) draw(); }, 250); });
-  await draw();
+  let rt; const onSize = () => { clearTimeout(rt); rt = setTimeout(() => { if (box.isConnected) draw(); }, 250); }; window.addEventListener('resize', onSize);
+  // 前に落ちた書類は、そのとき読んでいたページから
+  const sv = store.get('pdfSafe', null), back = CRASH?.pdf === it.id && sv?.pg > 1 && Date.now() - sv.at < 3600e3 ? sv.pg : 0;
+  await draw(() => { if (back) toPage(back); });
+  if (back) { CRASH = null; store.set('pdfSafe', { ...sv, pg: 1 }); }
   // 縦書きかどうかは、1ページ目を出してから裏で調べる（見開きのときだけ並びが変わる）
   detectRtl().then((v) => { if (v !== rtl) { rtl = v; if (spread && box.isConnected) draw(); } }).catch(() => {});
   // 新しい PDF が届いたら、その場で入れ替える（読んでいる位置はそのまま）
@@ -5288,7 +5420,7 @@ async function renderPdf(box, it) {
         if (r.item?.pdf_at && r.item.pdf_at !== it.pdf_at) {
           it.pdf_at = r.item.pdf_at;
           const nd = await open(); if (!box.isConnected) return;
-          doc = nd; sizes = []; PIN.loc.clear(); rtl = await detectRtl();
+          doc = nd; sizes = []; ptCache.clear(); strCache.clear(); PIN.loc.clear(); rtl = await detectRtl();
           const fx = pagesEl.scrollLeft, fy = pagesEl.scrollTop;
           await draw(() => { pagesEl.scrollLeft = fx; pagesEl.scrollTop = fy; });
           const lab = box.querySelector('.pdf-when'); if (lab) lab.textContent = '最新版：' + fmtWhen(it.pdf_at);
@@ -5306,7 +5438,7 @@ async function renderPdf(box, it) {
       if (r.item?.pdf_at && r.item.pdf_at !== it.pdf_at) {
         it.pdf_at = r.item.pdf_at; waitUntil = 0; paintUpd();
         const nd = await open(); if (!box.isConnected) return;
-        doc = nd; sizes = []; PIN.loc.clear(); rtl = await detectRtl();
+        doc = nd; sizes = []; ptCache.clear(); strCache.clear(); PIN.loc.clear(); rtl = await detectRtl();
         const fx = pagesEl.scrollLeft, fy = pagesEl.scrollTop;
         await draw(() => { pagesEl.scrollLeft = fx; pagesEl.scrollTop = fy; });
         const lab = box.querySelector('.pdf-when'); if (lab) lab.textContent = '最新版：' + fmtWhen(it.pdf_at);
