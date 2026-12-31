@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.74';
+const VERSION = '0.99.75';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -1833,7 +1833,7 @@ function renderSideMore() {
     ${L('settings', ICON.gear, '設定')}
     ${L('about', ICON.info, 'アプリの説明')}
     ${state.role === 'admin' ? `<div class="side-sep"></div><div class="side-cap">管理者</div>
-      ${L('tasks', ICON.bell, 'タスク（試作）')}
+      ${L('tasks', ICON.bell, 'タスク（試作）', '<i class="dot tk-bdg" hidden></i>')}
       ${L('cal', '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>', 'カレンダー（試作）')}
       ${L('members', ICON.users, 'メンバー')}
       ${L('guide', ICON.info, '案内の試運転')}
@@ -1848,6 +1848,7 @@ function renderSideMore() {
     <a class="side-link" href="/privacy.html" target="_blank">${ICON.doc}<span>プライバシーポリシー</span></a>
     <a class="side-link" href="/terms.html" target="_blank">${ICON.doc}<span>利用規約</span></a>
     <div class="side-ver drawer-ver">X-FILE v${VERSION}</div>`;
+  tBadge();
 }
 const isDrawerMode = () => !matchMedia('(min-width: 900px)').matches;
 function openDrawer() {
@@ -6364,6 +6365,7 @@ function paintBn() {
   nav.classList.toggle('n4', !adm);
 }
 let tList = [], tMe = '';
+{ const c = store.get('tasksC', null); if (c && c.me && c.me === state.name) { tList = c.tasks || []; tMe = c.me; } }   // 前の中身で、印をすぐ出す
 // 日付は、どの端末でも日本時間で扱う
 const J9 = 9 * 3600e3, DAY1 = 86400e3, WD = '日月火水木金土', j2 = (n) => String(n).padStart(2, '0');
 const jd = (ms) => new Date(ms + J9), j0 = (ms) => Math.floor((ms + J9) / DAY1) * DAY1 - J9;
@@ -6377,13 +6379,19 @@ const tStage = (t, at) => !t.due ? 0 : at >= (t.due_t ? t.due : t.due + DAY1) ? 
 const tHushed = (t, now = Date.now()) => { const a = tSeen[t.id]; return !!a && tStage(t, a) === tStage(t, now) && now - a < [24, 3, 2][tStage(t, now)] * 3600e3; };
 let tSeen = store.get('tSeen', {}) || {};
 function tMark(ids) {
-  const now = Date.now(); ids = ids.filter((id) => !(now - tSeen[id] < 60e3)); if (!ids.length) return;
+  const now = Date.now(); ids = ids.filter((id) => !(now - tSeen[id] < 60e3)); if (tMe && !tSeen._tab) ids.push('_tab'); if (!ids.length) return;
   for (const id of ids) tSeen[id] = now; store.set('tSeen', tSeen); tBarPaint();
   api('/api/tasks', { method: 'PUT', quiet: true, json: { seen: ids } }).catch(() => {});
 }
-const tMine = () => tList.filter((t) => !t.done_at && (t.to_names || []).includes(tMe));
+const tDid = (t, n) => t.done_names ? Object.hasOwn(t.done_names, n) : !!t.done_at;   // その人の分が終わっているか
+const tMine = () => tList.filter((t) => !t.done_at && (t.to_names || []).includes(tMe) && !tDid(t, tMe));
+// タスクの印：自分の残りの件数。ひとつもない人には、はじめて開くまでだけ新着の点
+function tBadge() {
+  const n = state.role === 'admin' ? tMine().length : 0, nw = state.role === 'admin' && !n && tMe && !tSeen._tab;
+  for (const el of document.querySelectorAll('.tk-bdg')) { el.hidden = !n && !nw; el.classList.toggle('num', !!n); el.textContent = n ? (n > 99 ? '99+' : n) : ''; }
+}
 function tBarPaint() {
-  const mine = tMine(), show = mine.filter((t) => !tHushed(t)), dot = $('#tkDot'); if (dot) dot.hidden = !mine.length;
+  const show = tMine().filter((t) => !tHushed(t)); tBadge();
   let bar = $('#tBar');
   if (!show.length) { if (bar && !bar._out) bar.remove(); return; }
   if (!bar || bar._out) { bar?.remove(); bar = document.createElement('button'); bar.id = 'tBar'; bar.type = 'button'; document.body.appendChild(bar); tBarSwipe(bar); }
@@ -6413,7 +6421,7 @@ async function tPoll() {
     if (document.body.classList.contains('has-q') !== !!$('#qBar')) document.body.classList.toggle('has-q', !!$('#qBar'));
   } catch {}
 }
-setTimeout(tPoll, 5000); setInterval(tPoll, 60000);
+setTimeout(() => { tBadge(); tPoll(); }, 1500); setInterval(tPoll, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tPoll(); });
 // 頼んだ直後：だれに何を頼んだかを中央に出す　／　終わったとき：「済」のハンコ
 function tCard(html, ms) {
@@ -6422,7 +6430,7 @@ function tCard(html, ms) {
   setTimeout(() => el.classList.add('out'), ms); setTimeout(() => el.remove(), ms + 400);
 }
 const tSent = (to, title) => tCard(`<div class="tk-s1">タスクを送信</div><div class="tk-s3">${to.map((n) => `<span class="tk-w">${avatarHtml(n, 'xs')}${esc(n)}</span>`).join('')}</div><div class="tk-s4">${esc(title)}</div>`, 1700);
-const tStamp = (title) => tCard(`<div class="tk-s2">済</div><div class="tk-s4">${esc(title)}</div>`, 1500);
+const tStamp = (title, rest) => tCard(`<div class="tk-s2">済</div><div class="tk-s4">${esc(title)}</div>${rest ? `<div class="tk-s1">${rest}</div>` : ''}`, 1500);
 let tTab = 'open', calAt = null, calDay = null;
 const CAL_C = ['#e5484d', '#e8703a', '#c99700', '#2f9e5f', '#3f7df0', '#9b5cf6'];
 async function tasksSheet(tab, hit) {   // hit：光らせるタスク（帯や通知から開いたとき）
@@ -6431,17 +6439,19 @@ async function tasksSheet(tab, hit) {   // hit：光らせるタスク（帯や�
   let d = store.get('tasksC', null), names = d?.names || [], openId = null, form = null;   // form = { kind: 'task' | 'ev', it }
   const sel = new Set(), me = () => tMe || state.name, wide = () => matchMedia('(min-width: 900px)').matches;
   const who = (n) => `<span class="tk-w${[...n].length > 12 ? ' lg' : ''}">${avatarHtml(n, 'xs')}<span>${esc(n)}</span></span>`;
-  const ppl = (a) => a?.length ? `<div class="tk-ppl">${a.map(who).join('')}</div>` : '—';
-  const isTo = (t) => (t.to_names || []).includes(me()), isFrom = (t) => t.from_name === me();
+  const ppl = (a, f = who) => a?.length ? `<div class="tk-ppl">${a.map((n) => f(n)).join('')}</div>` : '—';
+  const isTo = (t) => (t.to_names || []).includes(me()), isFrom = (t) => t.from_name === me(), my = (t) => isTo(t) && tDid(t, me());
+  const cnt = (t) => `${(t.to_names || []).filter((n) => tDid(t, n)).length}/${(t.to_names || []).length}`, many = (t) => (t.to_names || []).length > 1;
+  const whoT = (t) => (n) => who(n).replace('class="tk-w', `class="${tDid(t, n) ? 'dn ' : ''}tk-w`);
   const kv = (k, v) => v ? `<div class="tk-k">${k}</div><div class="tk-v">${v}</div>` : '';
   const isArch = (t) => t.done_at && (t.arch || Date.now() - t.done_at >= DAY1);
   const acts = (own, done, del = '削除') => `<div class="tk-acts">${done || ''}${own ? `<button type="button" class="tk-e">編集</button>${del ? `<button type="button" class="tk-x">${del}</button>` : ''}` : ''}</div>`;
   const when = (ms, t) => `<span class="tk-d">${jMD(ms)}</span><span class="tk-dw">${jW(ms)}${t ? ' ' + jHM(ms) : ''}</span>`;
   // ---- タスクの表 ----
-  const taskDt = (t, cs, cal) => `<tr class="tk-dt" data-id="${esc(t.id)}"><td colspan="${cs}"><div class="tk-kv">${kv('内容', esc(t.title))}${kv('依頼', who(t.from_name))}${kv('担当', (t.to_names || []).map(who).join(''))}${kv('依頼日', jMD(t.created_at))}${kv('期限', tDueTx(t))}${kv('プロジェクト', esc(t.project_name || ''))}${kv('完了', t.done_at ? `${jMD(t.done_at)}　${esc(t.done_by || '')}` : '')}</div>${acts(isFrom(t), !isTo(t) && !isFrom(t) ? '' : cal ? `<button type="button" class="tk-fin">${t.done_at ? '未完了' : '完了'}</button>` : t.done_at && !isArch(t) ? '<button type="button" class="tk-ar2">アーカイブ</button>' : '', t.done_at ? '削除' : cal ? '取り消し' : '')}</td></tr>`;
+  const taskDt = (t, cs, cal) => `<tr class="tk-dt" data-id="${esc(t.id)}"><td colspan="${cs}"><div class="tk-kv">${kv('内容', esc(t.title))}${kv('依頼', who(t.from_name))}${kv('担当', (t.to_names || []).map(whoT(t)).join(''))}${kv('依頼日', jMD(t.created_at))}${kv('期限', tDueTx(t))}${kv('プロジェクト', esc(t.project_name || ''))}${kv('完了', (t.to_names || []).filter((n) => tDid(t, n)).map((n) => `<span class="tk-w">${jMD(t.done_names?.[n] || t.done_at)}　${esc(n)}</span>`).join(''))}</div>${acts(isFrom(t), !isTo(t) && !isFrom(t) ? '' : cal ? (isTo(t) ? `<button type="button" class="tk-fin">${my(t) ? '未完了' : '完了'}</button>` : '') : t.done_at && !isArch(t) ? '<button type="button" class="tk-ar2">アーカイブ</button>' : '', t.done_at ? '削除' : cal ? '取り消し' : '')}</td></tr>`;
   const row = (t) => {
     const can = isTo(t) || isFrom(t), arch = tTab === 'arch';
-    return `<tr class="tk${t.done_at ? ' done' : ''}${tOver(t) ? ' over' : tNear(t) ? ' near' : ''}${openId === t.id ? ' open' : ''}${can && t.done_at && !isArch(t) ? ' sw' : ''}${hits.has(t.id) ? ' hit' : ''}" data-id="${esc(t.id)}"${hits.has(t.id) ? ` style="--hd:-${Date.now() - hitAt}ms"` : ''}><td class="tk-c1">${can ? `<button type="button" class="tk-ck" aria-label="${t.done_at ? '未完了に戻す' : '完了'}">${t.done_at ? '✓' : ''}</button>` : `<span class="tk-ck no">${t.done_at ? '✓' : ''}</span>`}</td><td class="tk-c2"><div class="tk-t">${esc(t.title)}</div>${t.project_name ? `<div class="tk-pjs">${esc(t.project_name)}</div>` : ''}<div class="tk-by">依頼${who(t.from_name)}</div>${isFrom(t) && !t.done_at ? '<button type="button" class="tk-x tk-cx">取り消し</button>' : ''}</td><td class="tk-c3">${ppl([t.from_name])}</td><td class="tk-c4">${ppl(t.to_names)}</td><td class="tk-c5">${arch ? when(t.done_at, 0) : t.due ? when(t.due, t.due_t) : '—'}</td><td class="tk-c6">${esc(t.project_name || '—')}</td></tr>`
+    return `<tr class="tk${t.done_at ? ' done' : ''}${tOver(t) ? ' over' : tNear(t) ? ' near' : ''}${openId === t.id ? ' open' : ''}${can && t.done_at && !isArch(t) ? ' sw' : ''}${hits.has(t.id) ? ' hit' : ''}" data-id="${esc(t.id)}"${hits.has(t.id) ? ` style="--hd:-${Date.now() - hitAt}ms"` : ''}><td class="tk-c1">${isTo(t) ? `<button type="button" class="tk-ck${my(t) ? ' ok' : ''}" aria-label="${my(t) ? '未完了に戻す' : '完了'}">${my(t) ? '✓' : ''}</button>` : `<span class="tk-ck no${t.done_at ? ' ok' : ''}">${t.done_at ? '✓' : ''}</span>`}${many(t) ? `<div class="tk-pg">${cnt(t)}</div>` : ''}</td><td class="tk-c2"><div class="tk-t">${esc(t.title)}</div>${t.project_name ? `<div class="tk-pjs">${esc(t.project_name)}</div>` : ''}<div class="tk-by">依頼${who(t.from_name)}</div>${isFrom(t) && !t.done_at ? '<button type="button" class="tk-x tk-cx">取り消し</button>' : ''}</td><td class="tk-c3">${ppl([t.from_name])}</td><td class="tk-c4">${ppl(t.to_names, whoT(t))}</td><td class="tk-c5">${arch ? when(t.done_at, 0) : t.due ? when(t.due, t.due_t) : '—'}</td><td class="tk-c6">${esc(t.project_name || '—')}</td></tr>`
       + (openId === t.id ? taskDt(t, wide() ? 6 : 4) : '');
   };
   const grp = (cap, a) => a.length ? `<tr class="tk-g"><th colspan="${wide() ? 6 : 4}">${cap}　${a.length}</th></tr>${a.map(row).join('')}` : '';
@@ -6457,7 +6467,7 @@ async function tasksSheet(tab, hit) {   // hit：光らせるタスク（帯や�
   const calRow = (x) => {
     const o = x.o, ev = x.k === 'ev', on = openId === x.id, multi = x.ed > x.sd;
     const t1 = ev && multi ? `<span class="tk-d">${jMD(o.start)} ${jW(o.start)}</span><span class="tk-d">〜${jMD(x.ed)} ${jW(x.ed)}</span>` : ev ? when(o.start, o.st) + (o.et && o.end > o.start ? `<span class="tk-dw">〜${jHM(o.end)}</span>` : '') : when(o.due, o.due_t);
-    return `<tr class="tk ${x.k}${o.done_at ? ' done' : ''}${on ? ' open' : ''}" data-id="${esc(x.id)}" style="--c:${x.c}"><td class="cal-c1">${t1}</td><td class="tk-c2"><div class="tk-t">${esc(o.title)}</div><div class="tk-pjs show">${ev ? '' : '<span class="cal-tag">タスク</span>'}${esc(o.project_name || '')}</div></td><td class="tk-c4">${ppl(o.to_names)}</td></tr>`
+    return `<tr class="tk ${x.k}${o.done_at ? ' done' : ''}${on ? ' open' : ''}" data-id="${esc(x.id)}" style="--c:${x.c}"><td class="cal-c1">${t1}</td><td class="tk-c2"><div class="tk-t">${esc(o.title)}</div><div class="tk-pjs show">${ev ? '' : '<span class="cal-tag">タスク</span>'}${esc(o.project_name || '')}</div></td><td class="tk-c4">${ppl(o.to_names, ev ? who : whoT(o))}</td></tr>`
       + (!on ? '' : !ev ? taskDt(o, 3, true) : `<tr class="tk-dt" data-id="${esc(x.id)}"><td colspan="3"><div class="tk-kv">${kv('内容', esc(o.title))}${kv('開始', `${jMD(o.start)} ${jW(o.start)}${o.st ? ' ' + jHM(o.start) : ''}`)}${multi || o.et ? kv('終了', `${jMD(o.end)} ${jW(o.end)}${o.et ? ' ' + jHM(o.end) : ''}`) : ''}${kv('担当', (o.to_names || []).map(who).join(''))}${kv('プロジェクト', esc(o.project_name || ''))}${kv('作成', who(o.from_name))}</div>${acts(true)}</td></tr>`);
   };
   const cal = () => {
@@ -6487,10 +6497,10 @@ async function tasksSheet(tab, hit) {   // hit：光らせるタスク（帯や�
   const body = () => {
     const all = d?.tasks || [], open = all.filter((t) => !t.done_at);
     const recent = all.filter((t) => t.done_at && !isArch(t)), arch = all.filter(isArch).sort((a, b) => b.done_at - a.done_at);
-    const mine = open.filter(isTo), from = open.filter((t) => !isTo(t) && isFrom(t)), rest = open.filter((t) => !isTo(t) && !isFrom(t));
+    const mine = open.filter((t) => isTo(t) && !my(t)), wait = open.filter(my), from = open.filter((t) => !isTo(t) && isFrom(t)), rest = open.filter((t) => !isTo(t) && !isFrom(t));
     const tb = (k, tx) => `<button type="button" data-tt="${k}" class="${tTab === k ? 'on' : ''}">${tx}</button>`;
     return `<div class="seg tk-seg">${tb('open', `進行中 ${open.length}`)}${tb('cal', 'カレンダー')}${tb('arch', `アーカイブ ${arch.length}`)}</div>`
-      + (!d ? '<div class="skeleton tk-sk"></div>' : tTab === 'cal' ? cal() : table(tTab === 'arch' ? arch.map(row).join('') : grp('自分宛て', mine) + grp('自分から', from) + grp('ほかのメンバー', rest) + grp('完了', recent)));
+      + (!d ? '<div class="skeleton tk-sk"></div>' : tTab === 'cal' ? cal() : table(tTab === 'arch' ? arch.map(row).join('') : grp('自分宛て', mine) + grp('ほかの担当待ち', wait) + grp('自分から', from) + grp('ほかのメンバー', rest) + grp('完了', recent)));
   };
   // ---- 入力 ----
   const people = () => names.map((n) => `<button type="button" class="tk-p${sel.has(n) ? ' on' : ''}" data-n="${esc(n)}">${avatarHtml(n, 'xs')}<span class="tk-pn">${esc(n)}</span><span class="tk-box"></span></button>`).join('');
@@ -6543,9 +6553,13 @@ async function tasksSheet(tab, hit) {   // hit：光らせるタスク（帯や�
   sheet.addEventListener('click', (e) => { if (performance.now() - swAt < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
   sheet.addEventListener('change', (e) => { if (e.target.matches('.cal-pj')) { store.set('calPj', e.target.value); paint(); } });
   const finish = async (t) => {
-    const was = [t.done_at, t.done_by, t.arch], on = !t.done_at;
-    t.arch = null; t.done_at = on ? Date.now() : null; t.done_by = on ? me() : null; paint(); if (on) tStamp(t.title);   // 押したらすぐ反映
-    try { await api('/api/tasks', { method: 'PUT', json: { id: t.id, done: on } }); store.set('tasksC', d); tPoll(); } catch (er) { [t.done_at, t.done_by, t.arch] = was; paint(); document.querySelector('.tk-stamp')?.remove(); toast(er.message, 4000); }
+    if (!isTo(t)) return;
+    const was = [t.done_at, t.done_by, t.arch, t.done_names], on = !my(t), map = { ...(t.done_names || Object.fromEntries(t.done_at ? t.to_names.map((n) => [n, t.done_at]) : [])) };
+    if (on) map[me()] = Date.now(); else delete map[me()];
+    t.done_names = map; const all = t.to_names.every((n) => Object.hasOwn(map, n));
+    if (!all) t.arch = t.done_at = t.done_by = null; else if (!t.done_at) { t.done_at = Date.now(); t.done_by = me(); }
+    paint(); if (on) tStamp(t.title, all ? '' : `あと${t.to_names.filter((n) => !Object.hasOwn(map, n)).length}人`);   // 押したらすぐ反映
+    try { const r = await api('/api/tasks', { method: 'PUT', json: { id: t.id, done: on } }); Object.assign(t, { done_at: r.done_at, done_by: r.done_by, done_names: r.done_names }); store.set('tasksC', d); tList = d.tasks; paint(); tBarPaint(); } catch (er) { [t.done_at, t.done_by, t.arch, t.done_names] = was; paint(); document.querySelector('.tk-stamp')?.remove(); toast(er.message, 4000); }
   };
   sheet.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
