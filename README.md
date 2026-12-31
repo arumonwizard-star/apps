@@ -15,6 +15,7 @@ Claude が作ったアプリの本体をここにまとめる。どのチャッ�
 | wasurenai | ワスレナイ（ランダムに通知するリマインダー。習慣を学習） | Cloudflare Workers（Git 連携で自動反映） |
 | telop-palette | テロップパレット（Final Cut のテロップのペーストと単語ごとのプリセット適用） | Mac：~/Applications/テロップパレット.app |
 | daihon-color | 台本カラー（Pages の台本で、前の版から変わった文字だけを赤くする） | Mac：~/Applications/台本カラー.app |
+| sorouhi | ソロウヒ（稽古・会議の日程調整。リンクと名前だけで回答） | Cloudflare Workers（Git 連携で自動反映）：https://sorouhi.arumonwizard.workers.dev/ |
 | x-file | X-FILE | Cloudflare Workers（未移行） |
 | satori | サトリ（思い浮かべた名前・言葉を当てるマジック用） | Claude 上のページ：https://claude.ai/artifact/FnjCDhrbeHxzatZqNWWGcv |
 | voice-fix | Voice FIX（音割れ・風切音・Dereverb・ボーカル抽出のプラグイン。Logic Pro / Final Cut Pro） | Mac：~/Library/Audio/Plug-Ins/Components/Voice FIX.component |

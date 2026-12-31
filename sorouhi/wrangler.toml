@@ -1,0 +1,21 @@
+name = "sorouhi"
+main = "src/worker.js"
+compatibility_date = "2025-06-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/e/*"]
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+[vars]
+# Google のワンタップ連携用（公開してよい番号）。空の間はボタンが出ない
+GOOGLE_CLIENT_ID = ""
