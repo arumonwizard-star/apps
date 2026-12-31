@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.68';
+const VERSION = '0.99.69';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -384,6 +384,7 @@ function goFromHash(h) {
 async function route() {
   if (goFromHash(location.hash)) return route();
   // 通知から：管理者のリクエスト一覧・メンバー
+  if (/^#\/tasks/.test(location.hash) && state.role === 'admin') { history.replaceState(null, '', '#/'); setTimeout(tasksSheet, 400); }
   if (/^#\/(requests|members)/.test(location.hash)) { const k = location.hash.slice(2); history.replaceState(null, '', '#/'); setTimeout(() => (k.startsWith('requests') ? requestsSheet() : membersSheet()), 300); }
   setTimeout(pingPlace, 0);
   const al = albumFromHash();
@@ -1800,6 +1801,7 @@ function renderSideMore() {
     ${L('settings', ICON.gear, '設定')}
     ${L('about', ICON.info, 'アプリの説明')}
     ${state.role === 'admin' ? `<div class="side-sep"></div><div class="side-cap">管理者</div>
+      ${L('tasks', ICON.bell, 'タスク（試作）')}
       ${L('members', ICON.users, 'メンバー')}
       ${L('guide', ICON.info, '案内の試運転')}
       ${L('guideL', ICON.info, '案内の試運転（劇団員以外）')}
@@ -1839,6 +1841,7 @@ $('#side').addEventListener('click', (e) => {
   if (a === 'theme') themeSheet();
   if (a === 'about') aboutSheet();
   if (a === 'members') membersSheet();
+  if (a === 'tasks') tasksSheet();
   if (a === 'guide' || a === 'guideL') setTimeout(() => maybeGuide(a === 'guide' ? true : 'limited'), 300);
   if (a === 'requests') requestsSheet();
   if (a === 'adminpw') adminPasswordSheet();
@@ -6308,6 +6311,60 @@ function noteColor(name) {
   // 名前から決める（誰の付箋かで、どの画面でも同じ色になる）
   let h = 0; for (const ch of String(name || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
   return h % 12;
+}
+// ---- タスク（試作：管理者のみ）：名指しで頼み、終わるまで通知が続く。自分宛ては終わるまで画面の下に出続ける ----
+let tList = [], tMe = '';
+const tDue = (t) => t.due ? new Date(t.due + 9 * 3600e3) : null;
+const tDueTx = (t) => { const d = tDue(t); return d ? `${d.getUTCMonth() + 1}/${d.getUTCDate()}` : ''; };
+const tOver = (t) => t.due && !t.done_at && Date.now() >= t.due + 86400e3;
+const tNear = (t) => t.due && !t.done_at && Date.now() >= t.due - 86400e3;
+async function tPoll() {
+  if (state.role !== 'admin') return;
+  try {
+    const d = await api('/api/tasks'); tList = d.tasks || []; tMe = d.me || state.name;
+    const mine = tList.filter((t) => !t.done_at && (t.to_names || []).includes(tMe));
+    let bar = $('#tBar');
+    if (!mine.length) { bar?.remove(); return; }
+    if (!bar) { bar = document.createElement('button'); bar.id = 'tBar'; bar.type = 'button'; document.body.appendChild(bar); bar.addEventListener('click', () => tasksSheet()); }
+    bar.classList.toggle('over', mine.some(tOver));
+    bar.innerHTML = `タスク <b>${mine.length}件</b>　${esc(mine[0].from_name)}：${esc(mine[0].title.slice(0, 24))}`;
+    if (document.body.classList.contains('has-q') !== !!$('#qBar')) document.body.classList.toggle('has-q', !!$('#qBar'));
+  } catch {}
+}
+setTimeout(tPoll, 5000); setInterval(tPoll, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tPoll(); });
+async function tasksSheet() {
+  let d, names = [];
+  try { [d, names] = await Promise.all([api('/api/tasks'), api('/api/people/names').then((r) => r.names || []).catch(() => [])]); } catch (er) { toast(er.message, 3000); return; }
+  tList = d.tasks; tMe = d.me; names = [...new Set([tMe, ...names])].filter(Boolean);
+  const sel = new Set([tMe]);
+  const row = (t) => {
+    const mineT = (t.to_names || []).includes(tMe), isFrom = t.from_name === tMe;
+    return `<div class="tk${t.done_at ? ' done' : ''}${tOver(t) ? ' over' : tNear(t) ? ' near' : ''}" data-id="${esc(t.id)}"><button type="button" class="tk-ck" aria-label="${t.done_at ? '未完了に戻す' : '完了'}">${t.done_at ? '✓' : ''}</button><div class="tk-m"><div class="tk-t">${esc(t.title)}</div><div class="tk-s">${esc(t.from_name)} → ${esc((t.to_names || []).join('・'))}${t.project_name ? `　${esc(t.project_name)}` : ''}${t.due ? `　<b class="tk-d">期限 ${tDueTx(t)}</b>` : ''}</div></div>${isFrom ? '<button type="button" class="tk-x">削除</button>' : ''}</div>`;
+  };
+  const open = d.tasks.filter((t) => !t.done_at), done = d.tasks.filter((t) => t.done_at);
+  const mine = open.filter((t) => (t.to_names || []).includes(tMe)), other = open.filter((t) => !(t.to_names || []).includes(tMe));
+  openSheet(`<h2>タスク</h2>
+    <div class="tk-new"><input class="tk-in" maxlength="200" placeholder="内容"><div class="tg-chips">${names.map((n) => `<button type="button" class="tg-chip${sel.has(n) ? ' on' : ''}" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+      <div class="tk-opt"><label>期限<input type="date" class="tk-due"></label><label>プロジェクト<select class="tk-pj"><option value="">なし</option>${(d.projects || []).map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label></div>
+      <button type="button" class="ns-ans tk-add">追加</button></div>
+    ${mine.length ? `<div class="tk-cap">自分宛て</div>${mine.map(row).join('')}` : ''}
+    ${other.length ? `<div class="tk-cap">自分から</div>${other.map(row).join('')}` : ''}
+    ${!open.length ? '<div class="ns-empty">タスクなし</div>' : ''}
+    ${done.length ? `<div class="tk-cap">完了（7日）</div>${done.map(row).join('')}` : ''}`,
+  (sheet) => {
+    sheet.querySelectorAll('.tg-chip').forEach((c) => c.addEventListener('click', () => { c.classList.toggle('on'); c.classList.contains('on') ? sel.add(c.dataset.n) : sel.delete(c.dataset.n); }));
+    sheet.querySelector('.tk-add').addEventListener('click', async () => {
+      const title = sheet.querySelector('.tk-in').value.trim(); if (!title) { toast('内容を入力してください'); return; } if (!sel.size) { toast('宛先を選んでください'); return; }
+      try { await api('/api/tasks', { method: 'POST', json: { title, to: [...sel], due: sheet.querySelector('.tk-due').value || null, project: sheet.querySelector('.tk-pj').value || null } }); toastMid('追加しました', 900); closeSheet(); tPoll(); tasksSheet(); } catch (er) { toast(er.message, 4000); }
+    });
+    sheet.addEventListener('click', async (e) => {
+      const r = e.target.closest('.tk'); if (!r) return; const id = r.dataset.id, t = d.tasks.find((x) => x.id === id); if (!t) return;
+      if (e.target.closest('.tk-ck')) { try { await api('/api/tasks', { method: 'PUT', json: { id, done: !t.done_at } }); closeSheet(); tPoll(); tasksSheet(); } catch (er) { toast(er.message, 4000); } return; }
+      const x = e.target.closest('.tk-x');
+      if (x) { if (!x.classList.contains('arm')) { x.classList.add('arm'); x.textContent = '削除を確定'; return; } try { await api('/api/tasks?id=' + encodeURIComponent(id), { method: 'DELETE' }); closeSheet(); tPoll(); tasksSheet(); } catch (er) { toast(er.message, 4000); } }
+    });
+  });
 }
 // ---- 自分宛ての質問（答えるまで、画面の下に出続ける） ----
 let qList = [];

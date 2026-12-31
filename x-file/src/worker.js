@@ -634,6 +634,44 @@ async function pushQuestion(env, it, note, origin, remind) {
   }
   return sent;
 }
+// ---- タスク（試作：管理者のみ）。名指しで頼み、終わるまで通知が続く ----
+async function ensureTasks(env) {
+  if (globalThis.__tasks) return;
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, title TEXT, from_name TEXT, to_names TEXT, project_id TEXT, project_name TEXT, due INTEGER, created_at INTEGER, done_at INTEGER, done_by TEXT, remind_at INTEGER)').run();
+  globalThis.__tasks = 1;
+}
+// 通知の間隔：ふだん 24 時間、期限の前の日から 3 時間、期限を過ぎたら 2 時間
+function taskGap(t, now) {
+  if (t.due) { if (now >= t.due + 86400e3) return 2 * 3600e3; if (now >= t.due - 86400e3) return 3 * 3600e3; }
+  return 24 * 3600e3;
+}
+async function pushTask(env, t, remind, origin) {
+  const live = (await getSetting(env, 'tasks_open')) === '1';   // 試作の間は、頼んだ本人（自分宛て）にだけ届ける
+  const names = sj(t.to_names, []).filter((n) => live || n === t.from_name);
+  if (!names.length) return 0;
+  const prefs = await allPrefs(env); let sent = 0; const now = Date.now();
+  const over = t.due && now >= t.due + 86400e3;
+  const dd = t.due ? new Date(t.due + 9 * 3600e3) : null;
+  const dueTx = dd ? `　期限 ${dd.getUTCMonth() + 1}/${dd.getUTCDate()}${over ? '（過ぎています）' : ''}` : '';
+  const msg = { title: over ? 'タスク（期限切れ）' : remind ? 'タスク（未完了）' : 'タスク', body: `${t.from_name}：${String(t.title).slice(0, 80)}${dueTx}`, tag: 'task-' + t.id, url: '/#/tasks', sticky: true };
+  for (const nm of names) {
+    if (inQuiet(prefOf(prefs, nm).quiet)) continue;
+    const subs = (await env.DB.prepare('SELECT * FROM push_subs WHERE name = ?').bind(nm).all()).results;
+    const rs = await Promise.allSettled(subs.slice(0, 10).map((s) => sendPush(env, s, msg, origin || 'https://x-file.app', 'high')));
+    if (rs.length) sent++;
+  }
+  return sent;
+}
+async function taskRemind(env) {
+  await ensureTasks(env);
+  const now = Date.now();
+  const { results } = await env.DB.prepare('SELECT * FROM tasks WHERE done_at IS NULL LIMIT 200').all();
+  for (const t of results) {
+    if (now - (t.remind_at || 0) < taskGap(t, now) - 5 * 60e3) continue;
+    const sent = await pushTask(env, t, true, null).catch(() => 0);
+    if (sent) await env.DB.prepare('UPDATE tasks SET remind_at = ? WHERE id = ?').bind(now, t.id).run();
+  }
+}
 async function qRemind(env) {
   await ensureNotes(env);
   const now = Date.now();
@@ -1550,6 +1588,7 @@ export default {
     ctx.waitUntil(fillLinkThumbs(env).catch(() => {}));
     ctx.waitUntil(quietDigest(env).catch((e) => writeLog(env, 'system', 'sync', 'quiet-error', String(e && e.message || e))));
     ctx.waitUntil(qRemind(env).catch(() => {}));
+    ctx.waitUntil(taskRemind(env).catch(() => {}));
     ctx.waitUntil(addDigest(env).catch((e) => writeLog(env, 'system', 'sync', 'add-digest-error', String(e && e.message || e))));
     ctx.waitUntil(csProbeOnce(env).catch((e) => writeLog(env, 'system', 'server', 'cosense-probe-error', String(e && e.message || e))));
     // Cosense は1日1回（朝4時台）
@@ -2432,6 +2471,49 @@ async function requestAccess(env, name, it, origin, bg) {
   }
 
   // 自分の見た目（背景と色）。名前ごとに保存して、ほかの端末でも同じにする
+  // ---- タスク（試作：管理者のみ）----
+  if (p === '/api/tasks') {
+    if (role !== 'admin') return fail('まだ使えません', 403);
+    await ensureTasks(env);
+    const now = Date.now();
+    if (m === 'GET') {
+      const like = `%"${who.replace(/[%_"\\]/g, '')}"%`;
+      const { results } = await env.DB.prepare('SELECT * FROM tasks WHERE (from_name = ? OR to_names LIKE ?) AND (done_at IS NULL OR done_at > ?) ORDER BY done_at IS NOT NULL, IFNULL(due, 9e15), created_at DESC LIMIT 200').bind(who, like, now - 7 * 86400e3).all();
+      const pr = await env.DB.prepare('SELECT id, name FROM items WHERE proj = 1 AND parent_id IS NULL ORDER BY name').all();
+      return json({ tasks: (results || []).map((t) => ({ ...t, to_names: sj(t.to_names, []) })), projects: pr.results || [], me: who });
+    }
+    if (m === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      const clean = (s) => String(s || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
+      const title = clean(b.title).slice(0, 200); if (!title) return fail('内容を入力してください');
+      const to = [...new Set((Array.isArray(b.to) ? b.to : []).map((x) => clean(x).slice(0, 40)).filter(Boolean))].slice(0, 20);
+      if (!to.length) return fail('宛先を選んでください');
+      let due = null; const mm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(b.due || ''));
+      if (mm) due = Date.UTC(+mm[1], +mm[2] - 1, +mm[3]) - 9 * 3600e3;
+      let pid = null, pname = null;
+      if (b.project) { const pi = await env.DB.prepare('SELECT id, name FROM items WHERE id = ? AND proj = 1').bind(String(b.project)).first(); if (pi) { pid = pi.id; pname = pi.name; } }
+      const t = { id: newId(), title, from_name: who, to_names: JSON.stringify(to), project_id: pid, project_name: pname, due, created_at: now, done_at: null, done_by: null, remind_at: now };
+      await env.DB.prepare('INSERT INTO tasks (id, title, from_name, to_names, project_id, project_name, due, created_at, remind_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(t.id, t.title, t.from_name, t.to_names, pid, pname, due, now, now).run();
+      bg.push(pushTask(env, t, false, url.origin).catch(() => {}));
+      return json({ ok: true, id: t.id });
+    }
+    if (m === 'PUT') {
+      const b = await req.json().catch(() => ({}));
+      const t = await env.DB.prepare('SELECT * FROM tasks WHERE id = ?').bind(String(b.id || '')).first(); if (!t) return fail('見つかりません', 404);
+      if (t.from_name !== who && !sj(t.to_names, []).includes(who)) return fail('操作できません', 403);
+      if (b.done) await env.DB.prepare('UPDATE tasks SET done_at = ?, done_by = ? WHERE id = ?').bind(now, who, t.id).run();
+      else await env.DB.prepare('UPDATE tasks SET done_at = NULL, done_by = NULL, remind_at = ? WHERE id = ?').bind(now, t.id).run();
+      return json({ ok: true, done_at: b.done ? now : null, done_by: b.done ? who : null });
+    }
+    if (m === 'DELETE') {
+      const t = await env.DB.prepare('SELECT from_name FROM tasks WHERE id = ?').bind(String(url.searchParams.get('id') || '')).first();
+      if (!t) return json({ ok: true });
+      if (t.from_name !== who) return fail('頼んだ人だけ消せます', 403);
+      await env.DB.prepare('DELETE FROM tasks WHERE id = ?').bind(String(url.searchParams.get('id'))).run();
+      return json({ ok: true });
+    }
+  }
+
   // ---- 日記（試作：管理者のみ）。アイコンの上の短い吹き出し。24時間で消え、載せるプロジェクトを選ぶ ----
   if (p === '/api/diary' || p === '/api/diary/mine') {
     if (role !== 'admin') return fail('まだ使えません', 403);

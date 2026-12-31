@@ -2077,3 +2077,24 @@ h1, h2, h3, .dialog p, .dialog h2, .toast, .toast-mid { text-wrap: balance; }
 .dy-past span { opacity: .6; margin-right: 8px; font-size: 11px; }
 .dy-b::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; background: inherit; transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
 .dy-n { margin-top: -4px; }
+
+/* タスク（試作） */
+#tBar { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 130px); z-index: 80; height: 46px; border-radius: 23px; background: #1e6fd9; color: #fff; border: 0; font: inherit; font-size: 14px; padding: 0 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 4px 16px rgba(0,0,0,.4); text-align: center; }
+#tBar.over { background: #d32f2f; }
+#tBar b { font-weight: 800; }
+.tk-new { display: grid; gap: 8px; padding: 4px 0 12px; }
+.tk-in, .tk-due, .tk-pj { box-sizing: border-box; width: 100%; border-radius: 12px; padding: 10px; background: rgba(255,255,255,.08); color: inherit; border: 1px solid rgba(255,255,255,.2); font: inherit; font-size: 15px; }
+.tk-opt { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px; opacity: .95; }
+.tk-opt label { display: grid; gap: 4px; }
+.tk-cap { font-size: 12px; opacity: .7; margin: 12px 0 4px; }
+.tk { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.1); }
+.tk-ck { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); background: none; color: #fff; font-size: 16px; display: grid; place-items: center; padding: 0; }
+.tk.done .tk-ck { background: #2e9d57; border-color: #2e9d57; }
+.tk.done .tk-t { text-decoration: line-through; opacity: .6; }
+.tk-m { flex: 1; min-width: 0; }
+.tk-t { font-size: 15px; word-break: break-word; }
+.tk-s { font-size: 12px; opacity: .75; margin-top: 2px; }
+.tk.near .tk-d { color: #ffb74d; }
+.tk.over .tk-d { color: #ff6e6e; }
+.tk-x { flex: none; background: none; border: 0; color: #ff8a80; font: inherit; font-size: 12px; padding: 4px 6px; white-space: nowrap; }
+#sheetWrap:not([hidden]) ~ #tBar { display: none; }
