@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.76';
+const VERSION = '0.99.77';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -151,7 +151,7 @@ const warmPut = (path) => { const p = api0(path); WARM.set(path, { at: Date.now(
 function warmReset() { const ks = [...WARM.keys()]; WARM.clear(); if (!ks.length) return; clearTimeout(warmT); warmT = setTimeout(() => { if (state.token && navigator.onLine) ks.forEach((k) => { if (!WARM.has(k)) warmPut(k).catch(() => {}); }); }, 1200); }
 function warmStart() {
   if (!state.token || state.limited || state.role === 'reviewer') return;
-  for (const k of ['/api/people/names', '/api/groups', '/api/activity?limit=300', ...(state.role === 'admin' ? ['/api/tasks', '/api/admin/members'] : [])]) if (!WARM.has(k)) warmPut(k).catch(() => {});
+  for (const k of ['/api/people/names', '/api/groups', '/api/activity?limit=300', '/api/tasks', ...(state.role === 'admin' ? ['/api/admin/members'] : [])]) if (!WARM.has(k)) warmPut(k).catch(() => {});
 }
 async function api(path, opts = {}) {
   const get = !opts.method || opts.method === 'GET', quiet = opts.quiet || QUIET_API.test(path);
@@ -303,6 +303,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
     }
     state.token = data.token; state.name = data.name || name;
     state.freshLogin = !!(data.needPassword || guestMode);
+    state.firstLogin = !!data.limited;
     store.set('token', state.token); store.set('name', state.name);
     $('#loginPass').value = '';
     await start();
@@ -362,7 +363,7 @@ async function start() {
   processQueue();
   pollFeed(true);
   if (state.pendingShare) { const s = state.pendingShare; state.pendingShare = null; handleSharedLink(s); }
-  setTimeout(maybeGuide, 1500); setTimeout(warmStart, 1800);
+  setTimeout(maybeGuide, 1500); setTimeout(warmStart, 1800); cfgP.then(() => setTimeout(newsOnce, 1600));
   if (state.role === 'admin') api('/api/wishes', { quiet: true }).then((r) => wishCount(r.wishes)).catch(() => {});
   if (!state.limited && state.role !== 'reviewer') api('/api/access-requests').then((r) => { state.reqCount = r.requests.length; renderSideMore(); }).catch(() => {});
 }
@@ -417,7 +418,7 @@ function goFromHash(h) {
 async function route() {
   if (goFromHash(location.hash)) return route();
   // 通知から：管理者のリクエスト一覧・メンバー
-  if (/^#\/tasks/.test(location.hash) && state.role === 'admin') { const id = (location.hash.match(/^#\/tasks\/([\w-]+)/) || [])[1]; history.replaceState(null, '', '#/'); setTimeout(() => tasksSheet('open', id ? [id] : null), 400); }
+  if (/^#\/tasks/.test(location.hash) && state.token) { const id = (location.hash.match(/^#\/tasks\/([\w-]+)/) || [])[1]; history.replaceState(null, '', '#/'); setTimeout(() => tasksSheet('open', id ? [id] : null), 400); }
   if (/^#\/wish/.test(location.hash) && state.token) { history.replaceState(null, '', '#/'); setTimeout(wishSheet, 400); }
   if (/^#\/(requests|members)/.test(location.hash)) { const k = location.hash.slice(2); history.replaceState(null, '', '#/'); setTimeout(() => (k.startsWith('requests') ? requestsSheet() : membersSheet()), 300); }
   setTimeout(pingPlace, 0);
@@ -1823,21 +1824,27 @@ async function groupsSheet() {
   }));
 }
 
+const NEWS_IC = {
+  tasks: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12.5l3 3 5-6"/></svg>', cal: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  diary: '<svg viewBox="0 0 24 24"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-5l-4 4v-4H5A1.5 1.5 0 0 1 3.5 14V6A1.5 1.5 0 0 1 5 4.5z"/><path d="M8 8.5h8M8 11.5h5"/></svg>',
+  wish: '<svg viewBox="0 0 24 24"><path d="M9.5 17.5h5M10.5 20.5h3M8.6 14.4a6 6 0 1 1 6.8 0c-.6.5-.9 1-.9 1.7v.4h-5v-.4c0-.7-.3-1.2-.9-1.7z"/></svg>',
+  news: '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.1 5.6 5.9.4-4.6 3.7 1.5 5.8L12 15.8 7.1 19l1.5-5.8L4 9.500l5.900-.4z"/></svg>',
+};
 // ---------- 左のメニュー（PC はいつも表示・スマホは ≡ で出す） ----------
 function renderSideMore() {
   const s = state.config || {};
   const L = (a, ic, t, extra = '') => `<button class="side-link" data-sa="${a}">${ic}<span>${t}</span>${extra}</button>`;
   $('#sideMore').innerHTML = `
+    ${taskOn() ? `<div class="side-sep"></div>${L('tasks', NEWS_IC.tasks, 'タスク', '<i class="dot tk-bdg" hidden></i>')}${planOn() ? L('cal', NEWS_IC.cal, 'カレンダー') : ''}` : ''}
     <div class="side-sep"></div>
     ${state.limited ? '' : L('requests', ICON.key, '閲覧リクエスト', state.reqCount ? `<i class="dot"></i>` : '')}
     ${L('trash', ICON.trash, 'ゴミ箱')}
     ${state.limited ? '' : L('groups', ICON.users, 'グループ')}
     ${L('settings', ICON.gear, '設定')}
-    ${state.role === 'reviewer' ? '' : L('wish', '<svg viewBox="0 0 24 24"><path d="M9.5 17.5h5M10.5 20.5h3M8.6 14.4a6 6 0 1 1 6.8 0c-.6.5-.9 1-.9 1.7v.4h-5v-.4c0-.7-.3-1.2-.9-1.7z"/></svg>', '機能リクエスト', state.role === 'admin' && state.wishN ? `<i class="dot tk-num num">${state.wishN}</i>` : '')}
+    ${state.role === 'reviewer' ? '' : L('wish', NEWS_IC.wish, '機能リクエスト', state.role === 'admin' && state.wishN ? `<i class="dot tk-num num">${state.wishN}</i>` : '')}
+    ${state.role === 'reviewer' ? '' : L('news', NEWS_IC.news, '追加された機能')}
     ${L('about', ICON.info, 'アプリの説明')}
     ${state.role === 'admin' ? `<div class="side-sep"></div><div class="side-cap">管理者</div>
-      ${L('tasks', ICON.bell, 'タスク（試作）', '<i class="dot tk-bdg" hidden></i>')}
-      ${L('cal', '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>', 'カレンダー（試作）')}
       ${L('members', ICON.users, 'メンバー')}
       ${L('guide', ICON.info, '案内の試運転')}
       ${L('guideL', ICON.info, '案内の試運転（劇団員以外）')}
@@ -1878,6 +1885,7 @@ $('#side').addEventListener('click', (e) => {
   if (a === 'theme') themeSheet();
   if (a === 'about') aboutSheet();
   if (a === 'wish') wishSheet();
+  if (a === 'news') newsSheet();
   if (a === 'members') membersSheet();
   if (a === 'tasks') tasksSheet(tTab === 'cal' ? 'open' : tTab);
   if (a === 'cal') tasksSheet('cal');
@@ -6360,13 +6368,17 @@ function noteColor(name) {
   let h = 0; for (const ch of String(name || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
   return h % 12;
 }
-// ---- タスク（試作：管理者のみ）：名指しで頼み、終わるまで通知が続く。自分宛ては終わるまで画面の下に出続ける ----
+// 劇団員だけ：タスクの依頼・カレンダー・日記。劇団員以外は、頼まれたタスクがあるときだけタスクが出る
+function planOn() { return !!state.token && !state.limited && (state.role === 'admin' || state.role === 'member'); }
+function taskOn() { return planOn() || (!!state.token && state.role === 'member' && tList.length > 0); }
+// ---- タスク：名指しで頼み、終わるまで通知が続く。自分宛ては終わるまで画面の下に出続ける ----
 function paintBn() {
   const nav = $('#bottomNav'); if (!nav) return;
-  const adm = state.role === 'admin', me = nav.querySelector('[data-bn="me"]'), tk = nav.querySelector('[data-bn="tasks"]');
+  const adm = taskOn(), me = nav.querySelector('[data-bn="me"]'), tk = nav.querySelector('[data-bn="tasks"]');
   if (me) me.hidden = true;
   if (tk) tk.hidden = !adm;
   nav.classList.toggle('n4', !adm);
+  const k = `${state.role}|${!!state.limited}|${adm}`; if (paintBn.k !== k) { const first = !paintBn.k; paintBn.k = k; if (!first || $('#sideMore').childElementCount) renderSideMore(); }
 }
 let tList = [], tMe = '';
 { const c = store.get('tasksC', null); if (c && c.me && c.me === state.name) { tList = c.tasks || []; tMe = c.me; } }   // 前の中身で、印をすぐ出す
@@ -6391,7 +6403,7 @@ const tDid = (t, n) => t.done_names ? Object.hasOwn(t.done_names, n) : !!t.done_
 const tMine = () => tList.filter((t) => !t.done_at && (t.to_names || []).includes(tMe) && !tDid(t, tMe));
 // タスクの印：自分の残りの件数。ひとつもない人には、はじめて開くまでだけ新着の点
 function tBadge() {
-  const n = state.role === 'admin' ? tMine().length : 0, nw = state.role === 'admin' && !n && tMe && !tSeen._tab;
+  const n = taskOn() ? tMine().length : 0, nw = planOn() && !n && tMe && !tSeen._tab;
   for (const el of document.querySelectorAll('.tk-bdg')) { el.hidden = !n && !nw; el.classList.toggle('num', !!n); el.textContent = n ? (n > 99 ? '99+' : n) : ''; }
 }
 function tBarPaint() {
@@ -6417,11 +6429,11 @@ function tBarSwipe(bar) {
   bar.addEventListener('click', () => { if (act || bar._out) { act = false; return; } tasksSheet('open', bar._ids); });
 }
 async function tPoll() {
-  if (state.role !== 'admin') return;
+  if (!state.token || (state.role !== 'admin' && state.role !== 'member')) return;
   try {
     const d = await api('/api/tasks', { fresh: true, quiet: true }); tList = d.tasks || []; tMe = d.me || state.name; store.set('tasksC', { ...d, names: store.get('tasksC', null)?.names || [] });
     for (const [k, v] of Object.entries(d.seen || {})) if (!(tSeen[k] >= v)) tSeen[k] = v;
-    store.set('tSeen', tSeen); tBarPaint();
+    store.set('tSeen', tSeen); paintBn(); tBarPaint();
     if (document.body.classList.contains('has-q') !== !!$('#qBar')) document.body.classList.toggle('has-q', !!$('#qBar'));
   } catch {}
 }
@@ -6439,7 +6451,7 @@ let tTab = 'open', calAt = null, calDay = null;
 const CAL_C = ['#e5484d', '#e8703a', '#c99700', '#2f9e5f', '#3f7df0', '#9b5cf6'];
 async function tasksSheet(tab, hit) {   // hit：光らせるタスク（帯や通知から開いたとき）
   const hits = new Set(hit || []), hitAt = Date.now();
-  if (typeof tab === 'string') tTab = tab;
+  if (typeof tab === 'string') tTab = tab; if (!planOn() && tTab === 'cal') tTab = 'open';
   let d = store.get('tasksC', null), names = d?.names || [], openId = null, form = null;   // form = { kind: 'task' | 'ev', it }
   const sel = new Set(), me = () => tMe || state.name, wide = () => matchMedia('(min-width: 900px)').matches;
   const who = (n) => `<span class="tk-w${[...n].length > 12 ? ' lg' : ''}">${avatarHtml(n, 'xs')}<span>${esc(n)}</span></span>`;
@@ -6472,7 +6484,7 @@ async function tasksSheet(tab, hit) {   // hit：光らせるタスク（帯や�
     const o = x.o, ev = x.k === 'ev', on = openId === x.id, multi = x.ed > x.sd;
     const t1 = ev && multi ? `<span class="tk-d">${jMD(o.start)} ${jW(o.start)}</span><span class="tk-d">〜${jMD(x.ed)} ${jW(x.ed)}</span>` : ev ? when(o.start, o.st) + (o.et && o.end > o.start ? `<span class="tk-dw">〜${jHM(o.end)}</span>` : '') : when(o.due, o.due_t);
     return `<tr class="tk ${x.k}${o.done_at ? ' done' : ''}${on ? ' open' : ''}" data-id="${esc(x.id)}" style="--c:${x.c}"><td class="cal-c1">${t1}</td><td class="tk-c2"><div class="tk-t">${esc(o.title)}</div><div class="tk-pjs show">${ev ? '' : '<span class="cal-tag">タスク</span>'}${esc(o.project_name || '')}</div></td><td class="tk-c4">${ppl(o.to_names, ev ? who : whoT(o))}</td></tr>`
-      + (!on ? '' : !ev ? taskDt(o, 3, true) : `<tr class="tk-dt" data-id="${esc(x.id)}"><td colspan="3"><div class="tk-kv">${kv('内容', esc(o.title))}${kv('開始', `${jMD(o.start)} ${jW(o.start)}${o.st ? ' ' + jHM(o.start) : ''}`)}${multi || o.et ? kv('終了', `${jMD(o.end)} ${jW(o.end)}${o.et ? ' ' + jHM(o.end) : ''}`) : ''}${kv('担当', (o.to_names || []).map(who).join(''))}${kv('プロジェクト', esc(o.project_name || ''))}${kv('作成', who(o.from_name))}</div>${acts(true)}</td></tr>`);
+      + (!on ? '' : !ev ? taskDt(o, 3, true) : `<tr class="tk-dt" data-id="${esc(x.id)}"><td colspan="3"><div class="tk-kv">${kv('内容', esc(o.title))}${kv('開始', `${jMD(o.start)} ${jW(o.start)}${o.st ? ' ' + jHM(o.start) : ''}`)}${multi || o.et ? kv('終了', `${jMD(o.end)} ${jW(o.end)}${o.et ? ' ' + jHM(o.end) : ''}`) : ''}${kv('担当', (o.to_names || []).map(who).join(''))}${kv('プロジェクト', esc(o.project_name || ''))}${kv('作成', who(o.from_name))}</div>${acts(true, '', isFrom(o) || state.role === 'admin' ? '削除' : '')}</td></tr>`);
   };
   const cal = () => {
     const today = j0(Date.now()); calAt ??= Date.UTC(jd(today).getUTCFullYear(), jd(today).getUTCMonth(), 1) - J9;
@@ -6503,7 +6515,7 @@ async function tasksSheet(tab, hit) {   // hit：光らせるタスク（帯や�
     const recent = all.filter((t) => t.done_at && !isArch(t)), arch = all.filter(isArch).sort((a, b) => b.done_at - a.done_at);
     const mine = open.filter((t) => isTo(t) && !my(t)), wait = open.filter(my), from = open.filter((t) => !isTo(t) && isFrom(t)), rest = open.filter((t) => !isTo(t) && !isFrom(t));
     const tb = (k, tx) => `<button type="button" data-tt="${k}" class="${tTab === k ? 'on' : ''}">${tx}</button>`;
-    return `<div class="seg tk-seg">${tb('open', `進行中 ${open.length}`)}${tb('cal', 'カレンダー')}${tb('arch', `アーカイブ ${arch.length}`)}</div>`
+    return `<div class="seg tk-seg">${tb('open', `進行中 ${open.length}`)}${planOn() ? tb('cal', 'カレンダー') : ''}${tb('arch', `アーカイブ ${arch.length}`)}</div>`
       + (!d ? '<div class="skeleton tk-sk"></div>' : tTab === 'cal' ? cal() : table(tTab === 'arch' ? arch.map(row).join('') : grp('自分宛て', mine) + grp('ほかの担当待ち', wait) + grp('自分から', from) + grp('ほかのメンバー', rest) + grp('完了', recent)));
   };
   // ---- 入力 ----
@@ -6522,7 +6534,7 @@ async function tasksSheet(tab, hit) {   // hit：光らせるタスク（帯や�
   const sheet = openSheet(`<h2>タスク</h2><button type="button" class="ns-ans tk-open"></button><div class="tk-new" hidden></div><div class="tk-body"></div>`);
   sheet.classList.add('tk-sheet');
   const $s = (q) => sheet.querySelector(q);
-  const paint = () => { if (!sheet.isConnected) return; const o = $s('.tk-open'); o.textContent = form ? '閉じる' : tTab === 'cal' ? '予定追加' : '依頼'; o.classList.toggle('sub', !!form); $s('.tk-new').hidden = !form; $s('.tk-body').hidden = !!form; if (!form) { $s('.tk-body').innerHTML = body(); if (tTab === 'open') tMark(tMine().map((t) => t.id)); } };
+  const paint = () => { if (!sheet.isConnected) return; const o = $s('.tk-open'); o.textContent = form ? '閉じる' : tTab === 'cal' ? '予定追加' : '依頼'; o.classList.toggle('sub', !!form); o.hidden = !planOn(); $s('.tk-new').hidden = !form; $s('.tk-body').hidden = !!form; if (!form) { $s('.tk-body').innerHTML = body(); if (tTab === 'open') tMark(tMine().map((t) => t.id)); } };
   const setForm = (f) => { form = f; sel.clear(); (f?.it?.to_names || []).forEach((n) => sel.add(n)); $s('.tk-new').innerHTML = f ? formHtml() : ''; paint(); if (f) sheet.scrollTop = 0; };
   const pull = async () => {
     try {
@@ -6604,6 +6616,29 @@ async function tasksSheet(tab, hit) {   // hit：光らせるタスク（帯や�
     }
   });
 }
+// ---- 追加された機能：はじめて開いたときに一度だけ出る（アカウントごと）。メニューからいつでも見られる ----
+const NEWS_ID = '2027-01-01';
+function newsSheet() {
+  const it = [
+    planOn() && ['tasks', '#e8562a', 'タスク', '人を選んで依頼。|終わるまで通知。|全員の完了で終了'],
+    planOn() && ['cal', '#3f7df0', 'カレンダー', '本番・場当たり・|印刷などの予定と、|タスクの期限を一覧で'],
+    planOn() && ['diary', '#d59a00', '日記', 'プロジェクトの一番上に、|アイコンと吹き出し。|表示は24時間'],
+    ['wish', '#2f9e5f', '機能リクエスト', '欲しい機能・|直してほしいところの|送り先'],
+  ].filter(Boolean);
+  const sheet = openSheet(`<h2>追加された機能</h2><div class="nw-l">${it.map(([k, c, t, x]) => `<button type="button" class="nw" data-nw="${k}"><span class="nw-i" style="--c:${c}">${NEWS_IC[k]}</span><span class="nw-t"><b>${t}</b><span>${x.split('|').map((y) => `<i>${y}</i>`).join('')}</span></span><svg class="nw-a" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>`).join('')}</div>
+    <div class="nw-o"><b>ほか</b>${['付箋への返信', '付箋の表示・非表示', '音源のループ', '表示の高速化'].map((x) => `<span>${x}</span>`).join('')}</div>
+    <button type="button" class="ns-ans tk-open sub" data-close>閉じる</button>`);
+  sheet.addEventListener('click', (e) => { const b = e.target.closest('[data-nw]'); if (!b) return; const k = b.dataset.nw; closeSheet(); setTimeout(() => (k === 'wish' ? wishSheet() : k === 'diary' ? diarySheet() : tasksSheet(k === 'cal' ? 'cal' : 'open')), 260); });
+  return sheet;
+}
+function newsOnce() {
+  if (!state.token || !state.config?.role || state.role === 'reviewer' || state.config.news === NEWS_ID) return;
+  const done = () => { state.config.news = NEWS_ID; store.set('config', state.config); api('/api/me/news', { method: 'POST', quiet: true, json: { id: NEWS_ID } }).catch(() => {}); };
+  if (state.firstLogin && !state.config.news) { done(); return; }   // はじめて入った人には出さない
+  const busy = document.hidden || !$('#sheetWrap').hidden || !$('#viewer').hidden || !$('#dialogWrap').hidden || !$('#login').hidden || document.querySelector('.note-sheet, .guide, .tk-stamp');
+  if (busy) { setTimeout(newsOnce, 2500); return; }
+  const sh = newsSheet(); setTimeout(() => { if (sh.isConnected && !document.hidden) done(); else newsOnce(); }, 1500);
+}
 // ---- 機能リクエスト：だれでも送れる窓口。状態と返事が付く ----
 const WISH = [['受付', '#4f8ef7'], ['検討中', '#e09a20'], ['対応済み', '#2e9d57'], ['見送り', '#7c8496']];
 function wishCount(a) { state.wishN = (a || []).filter((x) => !x.status).length; if (state.role === 'admin') renderSideMore(); }
@@ -6670,11 +6705,11 @@ function fnThread(box, d) {
   el.innerHTML = tops.map((c) => one(c, false) + cs.filter((r) => r.parent_id === c.id).map((r) => one(r, true)).join('')).join('');
   box._comments = cs;
 }
-// ---------- 日記（試作：管理者のみ）：アイコンの上の短い吹き出し。24時間で消える ----------
+// ---------- 日記（劇団員）：アイコンの上の短い吹き出し。24時間で消える ----------
 let diarySeq = 0;
 async function paintDiary() {
   const seq = ++diarySeq, pj = state.project;
-  if (state.role !== 'admin' || !pj || state.mode !== 'folder' || state.query) { $('#diaryBar')?.remove(); return; }
+  if (!planOn() || !pj || state.mode !== 'folder' || state.query) { $('#diaryBar')?.remove(); return; }
   const k = 'diary:' + pj.id, live = (a) => (a || []).filter((e) => e.expires > Date.now());
   const draw = (list) => {
     let bar = $('#diaryBar'); if (bar && bar.dataset.id !== pj.id) { bar.remove(); bar = null; }

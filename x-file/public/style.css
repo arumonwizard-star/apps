@@ -2250,3 +2250,11 @@ tr.tk.ws > td:first-child { box-shadow: inset 4px 0 0 var(--c); } .ws-b { font-s
 .ws-r { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.07); font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; } .ws-r b { display: block; font-size: 11px; opacity: .7; }
 .ws-sheet .tk-by { display: flex; } .ws-ch { padding-bottom: 10px; } .ws-ch .tg-chip { height: 36px; padding: 0 12px; font-size: 13.5px; white-space: nowrap; } .ws-rp { min-height: 76px; }
 @media (min-width: 900px) { .sheet.ws-sheet { width: min(640px, 92vw); } }
+
+/* 追加された機能 */
+.nw-l { display: grid; gap: 10px; } .nw { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px; border-radius: 16px; background: rgba(255,255,255,.07); color: inherit; text-align: left; font: inherit; }
+.nw-i { flex: none; width: 46px; height: 46px; border-radius: 13px; background: var(--c); display: grid; place-items: center; } .nw-i svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.nw-t { flex: 1; min-width: 0; display: grid; gap: 3px; } .nw-t b { font-size: 16.5px; } .nw-t span { font-size: 13.5px; line-height: 1.55; opacity: .92; text-wrap: pretty; } .nw-a { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: .6; }
+.nw-o { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0; font-size: 13px; } .nw-o b { margin-right: 2px; } .nw-o span { padding: 6px 12px; border-radius: 14px; background: rgba(255,255,255,.09); white-space: nowrap; }
+.tk-open[hidden] { display: none; }
+.nw-t i { font-style: normal; display: inline-block; }

@@ -103,7 +103,7 @@ async function renameAll(env, from, to, merge) {
   // 見られる範囲：名前の変更では引き継ぐ。統合では残す名前の設定のまま
   if (def.has('limited')) { if (!merge) add('INSERT OR IGNORE INTO limited (name, at) SELECT ?, at FROM limited WHERE name = ?', to, from); add('DELETE FROM limited WHERE name = ?', from); }
   // 設定
-  for (const k of ['theme:', 'npref:', 'seen:', 'tseen:']) { add('UPDATE OR IGNORE settings SET key = ? WHERE key = ?', k + to, k + from); add('DELETE FROM settings WHERE key = ?', k + from); }
+  for (const k of ['theme:', 'npref:', 'seen:', 'tseen:', 'news:']) { add('UPDATE OR IGNORE settings SET key = ? WHERE key = ?', k + to, k + from); add('DELETE FROM settings WHERE key = ?', k + from); }
   const { results: la } = await D.prepare("SELECT key, value FROM settings WHERE substr(key, 1, 3) = 'la.' AND instr(value, ?) > 0").bind(from).all();
   for (const r of la) { const o = sj(r.value, null); if (!o || typeof o !== 'object') continue; let ch = false; for (const k of Object.keys(o)) if (o[k] === from) { o[k] = to; ch = true; } if (ch) add('UPDATE settings SET value = ? WHERE key = ?', JSON.stringify(o), r.key); }
   const put = (k, v) => add('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', k, JSON.stringify(v));
@@ -685,7 +685,7 @@ async function pushQuestion(env, it, note, origin, remind) {
   }
   return sent;
 }
-// ---- タスク（試作：管理者のみ）。名指しで頼み、終わるまで通知が続く ----
+// ---- タスク。名指しで頼み、終わるまで通知が続く ----
 async function ensureTasks(env) {
   if (globalThis.__tasks) return;
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, title TEXT, from_name TEXT, to_names TEXT, project_id TEXT, project_name TEXT, due INTEGER, created_at INTEGER, done_at INTEGER, done_by TEXT, remind_at INTEGER)').run();
@@ -723,8 +723,7 @@ async function planFields(env, b) {
   return { title, to, pid, pname };
 }
 async function pushTask(env, t, remind, origin) {
-  const live = (await getSetting(env, 'tasks_open')) === '1';   // 試作の間は、頼んだ本人（自分宛て）にだけ届ける
-  const did = doneMap(t), names = sj(t.to_names, []).filter((n) => (live || n === t.from_name) && !Object.hasOwn(did, n));   // もう完了した人には送らない
+  const did = doneMap(t), names = sj(t.to_names, []).filter((n) => !Object.hasOwn(did, n));   // もう完了した人には送らない
   if (!names.length) return 0;
   const prefs = await allPrefs(env); let sent = 0; const now = Date.now();
   const over = t.due && now >= taskEnd(t);
@@ -1842,6 +1841,8 @@ async function requestAccess(env, name, it, origin, bg) {
   }
   let _acc = null;
   const access = async () => (_acc ||= makeAccess(await accessData(env), who, role));
+  // 自分には見えない（鍵付き・他人のマイドライブの）プロジェクト。タスク・予定・日記に名前や中身が出ないようにする
+  const hiddenProj = async () => { const [a, r] = await Promise.all([access(), env.DB.prepare('SELECT * FROM items WHERE proj = 1').all()]); return { all: r.results, no: new Set(r.results.filter((x) => !a.canOpen(x)).map((x) => x.id)) }; };
   // Mac の自動書き出しは /api/sync/ だけ使える
   if (role === 'sync' && !p.startsWith('/api/sync/')) return fail('使えません', 403);
   if (p.startsWith('/api/sync/') && p !== '/api/sync/setup' && role !== 'sync' && role !== 'admin') return fail('使えません', 403);
@@ -2160,6 +2161,7 @@ async function requestAccess(env, name, it, origin, bg) {
     const out = {
       role,
       limited,
+      news: await getSetting(env, 'news:' + who),   // 見終わった「追加された機能」の番号
       name: auth.name || (role === 'admin' && who !== '名無し' && who !== headerName(req) ? who : null),
       directUpload,
       directUploadEnabled: env.YT_DIRECT_UPLOAD === 'true' || (env.YT_DIRECT_UPLOAD === 'admin' && (role === 'admin' || role === 'reviewer')),
@@ -2534,19 +2536,25 @@ async function requestAccess(env, name, it, origin, bg) {
   }
 
   // 自分の見た目（背景と色）。名前ごとに保存して、ほかの端末でも同じにする
-  // ---- タスク（試作：管理者のみ）----
+  // ---- タスク：劇団員は全員分、劇団員以外は自分に関係する分だけ見える ----
   if (p === '/api/tasks') {
-    if (role !== 'admin') return fail('まだ使えません', 403);
+    if (role !== 'admin' && role !== 'member') return fail('使えません', 403);
     await ensureTasks(env);
     const now = Date.now();
     if (m === 'GET') {
       // だれが誰に何を頼んでいるか、全員分を返す
       const { results } = await env.DB.prepare('SELECT * FROM tasks WHERE done_at IS NULL OR done_at > ? ORDER BY done_at IS NOT NULL, IFNULL(due, 9e15), created_at DESC LIMIT 400').bind(now - 90 * 86400e3).all();
       const ev = await env.DB.prepare('SELECT * FROM cal_events WHERE e_at > ? ORDER BY s_at LIMIT 1500').bind(now - 400 * 86400e3).all();
-      const pr = await env.DB.prepare('SELECT id, name FROM items WHERE proj = 1 AND parent_id IS NULL ORDER BY name').all();
-      return json({ tasks: (results || []).map((t) => ({ ...t, to_names: sj(t.to_names, []), done_names: doneMap(t) })), events: (ev.results || []).map((t) => ({ ...t, start: t.s_at, end: t.e_at, to_names: sj(t.to_names, []) })), projects: pr.results || [], me: who, seen: sj(await getSetting(env, 'tseen:' + who), {}) || {} });
+      const hp = await hiddenProj(), rel = (t) => t.from_name === who || t.to_names.includes(who), ok = (t) => rel(t) || (!limited && !hp.no.has(t.project_id));
+      return json({
+        tasks: (results || []).map((t) => ({ ...t, to_names: sj(t.to_names, []), done_names: doneMap(t) })).filter(ok),
+        events: limited ? [] : (ev.results || []).map((t) => ({ ...t, start: t.s_at, end: t.e_at, to_names: sj(t.to_names, []) })).filter(ok),
+        projects: limited ? [] : hp.all.filter((x) => !x.parent_id && !hp.no.has(x.id)).map((x) => ({ id: x.id, name: x.name })).sort((a, b) => a.name.localeCompare(b.name, 'ja')),
+        me: who, seen: sj(await getSetting(env, 'tseen:' + who), {}) || {},
+      });
     }
     if (m === 'POST') {
+      if (limited) return fail('依頼は劇団員だけができます', 403);
       const b = await req.json().catch(() => ({}));
       const f = await planFields(env, b); if (f.error) return fail(f.error);
       if (!f.to.length) return fail('宛先を選んでください');
@@ -2626,12 +2634,16 @@ async function requestAccess(env, name, it, origin, bg) {
     }
   }
 
-  // ---- カレンダーの予定（試作：管理者のみ）：本番・印刷・場当たりなど。読むのは /api/tasks でまとめて ----
+  // ---- カレンダーの予定（劇団員）：本番・印刷・場当たりなど。読むのは /api/tasks でまとめて ----
   if (p === '/api/cal') {
-    if (role !== 'admin') return fail('まだ使えません', 403);
+    if (limited || (role !== 'admin' && role !== 'member')) return fail('使えません', 403);
     await ensureTasks(env);
     const now = Date.now();
-    if (m === 'DELETE') { await env.DB.prepare('DELETE FROM cal_events WHERE id = ?').bind(String(url.searchParams.get('id') || '')).run(); return json({ ok: true }); }
+    if (m === 'DELETE') {
+      const id = String(url.searchParams.get('id') || ''), x = await env.DB.prepare('SELECT from_name FROM cal_events WHERE id = ?').bind(id).first(); if (!x) return json({ ok: true });
+      if (x.from_name !== who && role !== 'admin') return fail('作った人だけ消せます', 403);
+      await env.DB.prepare('DELETE FROM cal_events WHERE id = ?').bind(id).run(); return json({ ok: true });
+    }
     if (m === 'POST' || m === 'PUT') {
       const b = await req.json().catch(() => ({})), f = await planFields(env, b); if (f.error) return fail(f.error);
       const s = jstMs(b.start, b.stime); if (!s) return fail('開始の日付を選んでください');
@@ -2649,9 +2661,9 @@ async function requestAccess(env, name, it, origin, bg) {
     }
   }
 
-  // ---- 日記（試作：管理者のみ）。アイコンの上の短い吹き出し。24時間で消え、載せるプロジェクトを選ぶ ----
+  // ---- 日記（劇団員）。アイコンの上の短い吹き出し。24時間で消え、載せるプロジェクトを選ぶ ----
   if (p === '/api/diary' || p === '/api/diary/mine') {
-    if (role !== 'admin') return fail('まだ使えません', 403);
+    if (limited || (role !== 'admin' && role !== 'member')) return fail('使えません', 403);
     if (!globalThis.__diary) {
       await env.DB.prepare('CREATE TABLE IF NOT EXISTS diary (id TEXT PRIMARY KEY, who_id TEXT, who_name TEXT, body TEXT, at INTEGER, expires INTEGER, projects TEXT)').run();
       await env.DB.prepare('CREATE INDEX IF NOT EXISTS diary_exp ON diary (expires)').run();
@@ -2660,13 +2672,13 @@ async function requestAccess(env, name, it, origin, bg) {
     const now = Date.now();
     if (m === 'GET' && p === '/api/diary') {
       const pid = String(url.searchParams.get('project') || '').replace(/[^a-z0-9]/gi, '');
-      if (!pid) return json({ entries: [] });
+      if (!pid || (await hiddenProj()).no.has(pid)) return json({ entries: [] });
       const { results } = await env.DB.prepare('SELECT id, who_id, who_name, body, at, expires FROM diary WHERE expires > ? AND projects LIKE ? ORDER BY at DESC LIMIT 50').bind(now, `%"${pid}"%`).all();
       return json({ entries: results || [] });
     }
     if (m === 'GET') {
-      const { results } = await env.DB.prepare('SELECT id, body, at, expires, projects FROM diary WHERE who_id = ? ORDER BY at DESC LIMIT 30').bind(actor.id).all();
-      const pr = await env.DB.prepare('SELECT id, name FROM items WHERE proj = 1 AND parent_id IS NULL ORDER BY name').all();
+      const { results } = await env.DB.prepare('SELECT id, body, at, expires, projects FROM diary WHERE who_name = ? ORDER BY at DESC LIMIT 30').bind(who).all();
+      const hp = await hiddenProj(), pr = { results: hp.all.filter((x) => !x.parent_id && !hp.no.has(x.id)).map((x) => ({ id: x.id, name: x.name })).sort((a, b) => a.name.localeCompare(b.name, 'ja')) };
       return json({ entries: (results || []).map((r) => ({ ...r, projects: sj(r.projects, []) })), projects: pr.results || [] });
     }
     if (m === 'POST') {
@@ -2675,18 +2687,21 @@ async function requestAccess(env, name, it, origin, bg) {
       const projects = [...new Set((Array.isArray(b.projects) ? b.projects : []).map((x) => String(x).replace(/[^a-z0-9]/gi, '')).filter(Boolean))].slice(0, 30);
       if (!body) return fail('内容を入力してください');
       if (!projects.length) return fail('載せるプロジェクトを選んでください');
-      await env.DB.prepare('UPDATE diary SET expires = ? WHERE who_id = ? AND expires > ?').bind(now, actor.id, now).run();   // いまの1件は新しいものに置き換わる
+      await env.DB.prepare('UPDATE diary SET expires = ? WHERE who_name = ? AND expires > ?').bind(now, who, now).run();   // いまの1件は新しいものに置き換わる
       const id = newId();
       await env.DB.prepare('INSERT INTO diary (id, who_id, who_name, body, at, expires, projects) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, actor.id, who, body, now, now + 24 * 3600e3, JSON.stringify(projects)).run();
       return json({ ok: true, id });
     }
     if (m === 'DELETE') {
       const id = String(url.searchParams.get('id') || '');
-      await env.DB.prepare('UPDATE diary SET expires = ? WHERE id = ? AND who_id = ?').bind(now, id, actor.id).run();
+      await env.DB.prepare('UPDATE diary SET expires = ? WHERE id = ? AND who_name = ?').bind(now, id, who).run();
       return json({ ok: true });
     }
   }
 
+  if (p === '/api/me/news' && m === 'POST') {
+    const b = await req.json().catch(() => ({})); await setSetting(env, 'news:' + who, String(b.id || '').replace(/[^\w-]/g, '').slice(0, 20)); return json({ ok: true });
+  }
   // 新着マークの「見た」記録：端末でなくアカウントごと（各端末の記録を合わせて持つ）
   if (p === '/api/me/seen' && (m === 'GET' || m === 'PUT')) {
     const cut = Date.now() - 15 * 86400e3, cap = 4000;
