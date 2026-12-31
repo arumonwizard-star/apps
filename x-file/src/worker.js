@@ -2478,7 +2478,7 @@ async function requestAccess(env, name, it, origin, bg) {
     const now = Date.now();
     if (m === 'GET') {
       const like = `%"${who.replace(/[%_"\\]/g, '')}"%`;
-      const { results } = await env.DB.prepare('SELECT * FROM tasks WHERE (from_name = ? OR to_names LIKE ?) AND (done_at IS NULL OR done_at > ?) ORDER BY done_at IS NOT NULL, IFNULL(due, 9e15), created_at DESC LIMIT 200').bind(who, like, now - 7 * 86400e3).all();
+      const { results } = await env.DB.prepare('SELECT * FROM tasks WHERE (from_name = ? OR to_names LIKE ?) AND (done_at IS NULL OR done_at > ?) ORDER BY done_at IS NOT NULL, IFNULL(due, 9e15), created_at DESC LIMIT 200').bind(who, like, now - 90 * 86400e3).all();
       const pr = await env.DB.prepare('SELECT id, name FROM items WHERE proj = 1 AND parent_id IS NULL ORDER BY name').all();
       return json({ tasks: (results || []).map((t) => ({ ...t, to_names: sj(t.to_names, []) })), projects: pr.results || [], me: who });
     }
