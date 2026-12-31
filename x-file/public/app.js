@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.78';
+const VERSION = '0.99.79';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -253,7 +253,7 @@ function openSheet(html, onMount) {
 }
 const closeSheetReal = () => closeSheet();
 function closeSheet(o = {}) {
-  const wasOpen = !$('#sheetWrap').hidden;
+  const wasOpen = !$('#sheetWrap').hidden; if ($('#sheet').contains(document.activeElement)) document.activeElement.blur();
   $('#sheetWrap').hidden = true; $('#sheetWrap').classList.remove('see-through'); $('#sheet').innerHTML = ''; sheetOnVisible = null;
   if (wasOpen && !o.fromPop) popOverlay('sheet', o.silent);
 }
@@ -4908,6 +4908,28 @@ function showViewerItem() {
     $('#vOpen').hidden = false;
     $('#vOpen').innerHTML = `${ICON.ext} 表示`;
     $('#vOpen').href = it.page_url;
+  } else if (icPrev(it)) {
+    // Numbers・Pages・Keynote：今あるのは1ページ目の絵だけ。拡大して読める。全ページは Mac に書き出してもらう（届いたら PDF の表示に切り替わる）
+    const app = LINK_KIND[String(it.mime).split(';')[0]]?.[1] || 'iCloud', big = (w) => it.thumb_url.replace(/maxWidth=\d+/, 'maxWidth=' + w);
+    cur.innerHTML = `<img class="ic-prev" src="${esc(it.thumb_url)}" alt="" draggable="false" referrerpolicy="no-referrer"><button type="button" class="pdf-upd ic-get">全ページ取得</button>`;
+    const im = cur.querySelector('img'), get = cur.querySelector('.ic-get'), load = (ws) => { if (!ws.length) return; const x = new Image(); x.referrerPolicy = 'no-referrer'; x.onload = () => { if (im.isConnected && x.naturalWidth >= im.naturalWidth) { im.src = x.src; zoomApply(); } }; x.onerror = () => load(ws.slice(1)); x.src = big(ws[0]); };
+    load([4000, 2400, 1600]);
+    let until = (it.pdf_req_at || 0) > Date.now() - 120000 ? it.pdf_req_at + 120000 : 0;
+    const paintGet = () => { const w = Date.now() < until; get.textContent = w ? '取得中' : '全ページ取得'; get.classList.toggle('busy', w); };
+    const wait = async () => {
+      if (!get.isConnected) return;
+      if (Date.now() > until) { until = 0; paintGet(); toast('Mac から届きませんでした。書類を持っている人の Mac が起きているか確かめてください', 5000); return; }
+      try { const r = await api('/api/items/' + it.id, { quiet: true }); if (r.item?.pdf_at) { Object.assign(it, { pdf_at: r.item.pdf_at, size: r.item.size, pdf_req_at: r.item.pdf_req_at }); if (get.isConnected) { toastMid('取得済み', 1000); showViewerItem(); } return; } } catch {}
+      setTimeout(wait, 3000);
+    };
+    get.addEventListener('click', async (e) => {
+      e.stopPropagation(); get.blur(); if (Date.now() < until) return;
+      try { await api('/api/items/' + it.id + '/pdf-request', { method: 'POST' }); until = Date.now() + 120000; it.pdf_req_at = Date.now(); paintGet(); setTimeout(wait, 3000); } catch (er) { toast(er.offline ? 'オフラインのため、電波があるときに押してください' : er.message, 4000); }
+    });
+    paintGet(); if (until) setTimeout(wait, 3000);
+    $('#vOpen').hidden = false;
+    $('#vOpen').innerHTML = `${ICON.ext} ${app} で表示`;
+    $('#vOpen').href = it.page_url;
   } else if (isLink(it)) {
     // リンク：埋め込めるページはアプリの中に表示、埋め込めないもの（iCloud など）は開くボタン
     let host = ''; try { host = new URL(it.page_url).hostname; } catch {}
@@ -4989,6 +5011,7 @@ function showViewerItem() {
 function closeViewer(o = {}) {
   setTimeout(() => { pingPlace(); paintHere(); }, 0);
   const wasOpen = !$('#viewer').hidden;
+  if (wasOpen && $('#viewer').contains(document.activeElement)) document.activeElement.blur();   // 入力中のまま閉じると、iPhone が画面をずらしたままにする
   if (wasOpen && !o.fromPop) popOverlay('viewer', o.silent);
   setViewerFs(false);
   document.body.classList.remove('v-open');
@@ -5826,7 +5849,8 @@ $('#vPin').addEventListener('click', (e) => { e.currentTarget.blur(); if (!PIN.m
 $('#vPinEye').addEventListener('click', (e) => { e.currentTarget.blur(); const off = !store.get('pinsOff'); store.set('pinsOff', off); if (off && PIN.mode) setPinMode(false); paintPinBtn(); });
 const zm = { z: 1, x: 0, y: 0 };
 // 拡大する対象：画像はその画像、動画は動画の画面（操作ボタンはそのまま）
-const zImg = () => { const v = viewerList[viewerIdx], t = v?.type; return (t === 'image' || (v && linkImgSrc(v))) ? $('#vStage .slide.cur > img') : t === 'video' ? $('#vStage .slide.cur .vp-frame iframe') : null; };
+const icPrev = (it) => isLink(it) && /^icloud\//.test(it.mime || '') && !it.pdf_at && it.thumb_url ? it.thumb_url : null;
+const zImg = () => { const v = viewerList[viewerIdx], t = v?.type; return (t === 'image' || (v && (linkImgSrc(v) || icPrev(v)))) ? $('#vStage .slide.cur > img') : t === 'video' ? $('#vStage .slide.cur .vp-frame iframe') : null; };
 const zBox = () => vStage;   // 動画も画像と同じく、画面いっぱいまで広げて見られるように
 function zoomApply() {
   const img = zImg();
@@ -5919,7 +5943,7 @@ window.addEventListener('touchmove', (e) => {
 }, { passive: false });
 // 写真のタップ：1回 → 全画面の切り替え、2回すばやく → 拡大・元に戻す
 function imageTap(x, y) {
-  if (viewerList[viewerIdx]?.type !== 'image') return;
+  if (viewerList[viewerIdx]?.type !== 'image' && !icPrev(viewerList[viewerIdx])) return;
   const now = Date.now();
   if (now - lastTap < 300) { clearTimeout(tapTimer); lastTap = 0; zoomToggle(x, y); return; }
   lastTap = now;
@@ -5955,7 +5979,7 @@ vStage.addEventListener('wheel', (e) => {
   const f = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0025));
   zoomTo(zm.z * f, e.clientX, e.clientY);
 }, { passive: false });
-vStage.addEventListener('dblclick', (e) => { if (zImg() && (viewerList[viewerIdx]?.type === 'image' || linkImgSrc(viewerList[viewerIdx])) && !matchMedia('(hover: none)').matches) zoomToggle(e.clientX, e.clientY); });
+vStage.addEventListener('dblclick', (e) => { if (zImg() && (viewerList[viewerIdx]?.type === 'image' || linkImgSrc(viewerList[viewerIdx]) || icPrev(viewerList[viewerIdx])) && !matchMedia('(hover: none)').matches) zoomToggle(e.clientX, e.clientY); });
 let mDrag = null;
 vStage.addEventListener('mousedown', (e) => { if (zm.z > 1.001 && zImg() && e.button === 0) { e.preventDefault(); mDrag = { x: e.clientX, y: e.clientY }; vStage.classList.add('dragging'); } });
 window.addEventListener('mousemove', (e) => { if (!mDrag) return; zm.x += e.clientX - mDrag.x; zm.y += e.clientY - mDrag.y; mDrag.x = e.clientX; mDrag.y = e.clientY; zoomClamp(); zoomApply(); });
@@ -7431,7 +7455,24 @@ function fixBars() {
   const kb = typing && vv.height < window.innerHeight * 0.8;
   document.body.classList.toggle('kb-open', !!kb);
   // 下のバーと「新規」は、スクロールしても引っぱっても、いつも画面の同じ位置に置く（ずらさない）
+  fixShift(typing);
 }
+// iPhone が、キーボードを閉じたあとや他のアプリから戻ったあとに、画面全体を上へずらしたままにすることがある（帯が途中に浮き、上のバーが消える）。
+// 見つけたら、まず iPhone に正しい位置へ戻させ、戻らなければ、ずれた分だけ帯を下げて正しい場所に見せる
+let shiftAt = 0, shiftLog = 0;
+function fixShift(typing) {
+  const vv = window.visualViewport, root = document.documentElement; if (!vv) return;
+  const off = typing || vv.scale > 1.01 || document.hidden ? 0 : Math.round(vv.offsetTop);
+  const short = !typing && navigator.standalone && innerWidth < innerHeight && vv.height < screen.height * 0.8;
+  if ((off > 2 || short) && Date.now() - shiftAt > 250) {
+    shiftAt = Date.now(); const y = window.scrollY; window.scrollTo(0, y + 1); window.scrollTo(0, y);
+    if (!shiftLog) { shiftLog = 1; logError('vv-shift', JSON.stringify({ off, vh: vv.height, pt: vv.pageTop, ih: innerHeight, sh: screen.height, y, ae: document.activeElement?.tagName })); }
+    setTimeout(fixBars, 120);
+  }
+  const now = off > 2 ? Math.round(vv.offsetTop) : 0;
+  if ((root._vy || 0) !== now) { root._vy = now; root.style.setProperty('--vvy', now + 'px'); document.body.classList.toggle('vv-off', now > 0); }
+}
+setInterval(() => { if (!document.hidden) fixBars(); }, 1500);
 if (window.visualViewport) { visualViewport.addEventListener('resize', fixBars); visualViewport.addEventListener('scroll', fixBars); }
 ['pageshow', 'focus', 'orientationchange'].forEach((ev) => window.addEventListener(ev, () => { fixBars(); setTimeout(fixBars, 300); }));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { fixBars(); setTimeout(fixBars, 300); setTimeout(fixBars, 1000); } });
