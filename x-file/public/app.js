@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.70';
+const VERSION = '0.99.71';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -134,7 +134,37 @@ function busyToast(text) {
   toast(text, 60000, () => { ac.abort(); toast('キャンセルしました'); });
   return ac;
 }
+// 押した瞬間に「受け付けた」が分かるように、押したものを光らせ、画面の上に線を流す
+let tapAt = -1e9, tapEl = null, busyN = 0, busyT = 0;
+document.addEventListener('click', (e) => { tapAt = performance.now(); tapEl = e.target.closest?.('button, a, .card, label, [role="button"]') || null; }, true);
+const QUIET_API = /^\/api\/(feed|version|calls|views?|me\/seen|config|log|cosense\/questions)\b/;
+function busyOn() {
+  const el = tapEl; el?.classList.add('tap-busy'); busyN++;
+  if (busyN === 1) { clearTimeout(busyT); busyT = setTimeout(() => { let b = $('#busyBar'); if (!b) { b = document.createElement('div'); b.id = 'busyBar'; b.innerHTML = '<i></i>'; document.body.appendChild(b); } b.classList.add('on'); }, 90); }
+  let off = false;
+  return () => { if (off) return; off = true; el?.classList.remove('tap-busy'); if (--busyN <= 0) { busyN = 0; clearTimeout(busyT); $('#busyBar')?.classList.remove('on'); } };
+}
+// よく開く画面の中身は先に受け取っておき、押したらすぐ出す（変更があったら取り直す）
+const WARM = new Map(), WARM_RE = /^\/api\/(people\/names|groups|activity\?limit=300|admin\/members|tasks)$/;
+let warmT = 0;
+const warmPut = (path) => { const p = api0(path); WARM.set(path, { at: Date.now(), p }); p.catch(() => { if (WARM.get(path)?.p === p) WARM.delete(path); }); return p; };
+function warmReset() { const ks = [...WARM.keys()]; WARM.clear(); if (!ks.length) return; clearTimeout(warmT); warmT = setTimeout(() => { if (state.token && navigator.onLine) ks.forEach((k) => { if (!WARM.has(k)) warmPut(k).catch(() => {}); }); }, 1200); }
+function warmStart() {
+  if (!state.token || state.limited || state.role === 'reviewer') return;
+  for (const k of ['/api/people/names', '/api/groups', '/api/activity?limit=300', ...(state.role === 'admin' ? ['/api/tasks', '/api/admin/members'] : [])]) if (!WARM.has(k)) warmPut(k).catch(() => {});
+}
 async function api(path, opts = {}) {
+  const get = !opts.method || opts.method === 'GET', quiet = opts.quiet || QUIET_API.test(path);
+  if (get && WARM_RE.test(path) && !opts.fresh) { const c = WARM.get(path); if (c && Date.now() - c.at < 600e3) { const done = !quiet && performance.now() - tapAt < 600 ? busyOn() : null; try { return structuredClone(await c.p); } finally { done?.(); } } }
+  const done = !quiet && performance.now() - tapAt < 600 ? busyOn() : null;
+  try {
+    if (get && WARM_RE.test(path)) return structuredClone(await warmPut(path));
+    const r = await api0(path, opts);
+    if (!get && !quiet && !/^\/api\/(push|login|guest)/.test(path)) warmReset();
+    return r;
+  } finally { done?.(); }
+}
+async function api0(path, opts = {}) {
   if (!navigator.onLine) throw offlineError();
   const headers = { ...(opts.headers || {}) };
   if (state.token) headers.authorization = 'Bearer ' + state.token;
@@ -266,8 +296,9 @@ $('#loginForm').addEventListener('submit', async (e) => {
     const gid = (location.hash.match(/^#\/go\/([\w-]+)/) || [])[1];
     let data = guestMode ? await api('/api/guest', { method: 'POST', json: { id: gid, name } }) : await api('/api/login', { method: 'POST', json: { passcode: $('#loginPass').value.normalize('NFKC'), name, newName: loginNewOk === name } });
     if (data.similar) {
-      // 打ち間違いかもしれない：似た名前の人を見せて選んでもらう
-      err.innerHTML = `「${esc(data.similar)}」さんではありませんか？<span class="login-sim"><button type="button" class="chip" data-sim="${esc(data.similar)}">${esc(data.similar)} で入る</button><button type="button" class="chip" data-sim-new="${esc(name)}">「${esc(name)}」で入る</button></span>`;
+      // はじめての名前：今いる人の一覧から選べるようにする（同じ人が別の名前で増えないように）
+      const ns = data.names?.length ? data.names : [data.similar];
+      err.innerHTML = `<b class="ls-h">名前の確認</b><span class="login-sim ls-list">${ns.map((n) => `<button type="button" class="chip" data-sim="${esc(n)}">${esc(n)}</button>`).join('')}</span><button type="button" class="chip ls-new" data-sim-new="${esc(name)}">「${esc(name)}」で新規登録</button>`;
       err.classList.add('sim'); err.hidden = false; return;
     }
     state.token = data.token; state.name = data.name || name;
@@ -295,6 +326,7 @@ function setGuestMode(on) {
 $('#loginGuest').addEventListener('click', (e) => { e.currentTarget.blur(); setGuestMode(true); $('#loginName').focus(); });
 $('#loginBack').addEventListener('click', (e) => { e.currentTarget.blur(); setGuestMode(false); });
 function logout(silent) {
+  WARM.clear();
   state.token = null; store.del('token');
   closeSheet(); closeViewer();
   showLogin();
@@ -330,7 +362,7 @@ async function start() {
   processQueue();
   pollFeed(true);
   if (state.pendingShare) { const s = state.pendingShare; state.pendingShare = null; handleSharedLink(s); }
-  setTimeout(maybeGuide, 1500);
+  setTimeout(maybeGuide, 1500); setTimeout(warmStart, 1800);
   if (!state.limited && state.role !== 'reviewer') api('/api/access-requests').then((r) => { state.reqCount = r.requests.length; renderSideMore(); }).catch(() => {});
 }
 // はじめてログインした人には、キャラクターが機能を案内する（ほかの画面が開いているあいだは待つ）
@@ -404,7 +436,7 @@ async function load(quiet = false) {
   const key = state.query ? null : state.mode === 'albums' ? 'albums' : state.mode === 'album' ? 'album:' + state.albumId : 'items:' + (state.parent || 'root');
   // 前に見たフォルダは、まず覚えている中身をすぐ出して、そのあと最新に入れ替える（読み込みを待たせない）
   let shown = false;
-  if (!quiet && key && key.startsWith('items:') && state.mode === 'folder') { const c = store.get(key); if (c && Array.isArray(c.items)) { state.items = c.items; state.path = c.path || []; state.space = c.space || null; state.project = c.project || null; render(); shown = true; } }
+  if (!quiet && key && key.startsWith('items:') && state.mode === 'folder') { const c = store.get(key); if (c && Array.isArray(c.items)) { state.items = c.items; state.path = c.path || []; state.space = c.space || null; state.project = c.project || null; render(); paintDiary(); shown = true; } }
   if (!quiet && !shown) { list._keep = false; list.innerHTML = Array.from({ length: 6 }, () => '<div class="skeleton"></div>').join(''); }
   try {
     if (state.mode === 'bookmarks' && !state.query) {
@@ -2580,7 +2612,7 @@ async function pollFeed(first = false) {
     const r = await api('/api/feed?since=' + feedCursor + (here ? '&here=1&place=' + encodeURIComponent(placeSent = currentPlace()) : ''));
     if (r.online) paintOnline(r.online);
     if (!r.entries.length) return;
-    feedCursor = r.latest;
+    feedCursor = r.latest; warmReset();
     const others = r.entries.filter((e) => e.who_id !== state.config.uid && e.who_name !== state.name && e.action !== 'react');   // リアクションは未読の印を付けない
     if (r.entries.some((e) => e.action === 'profile')) loadPeople();
     const openId = !$('#viewer').hidden ? viewerList[viewerIdx]?.id : $('#sheet .cmt-sheet')?.dataset.id;
@@ -3376,21 +3408,21 @@ async function membersSheet() {
   const ago = (t) => { if (!t) return '—'; const d = Date.now() - t; return d < 600e3 ? 'オンライン' : d < 3600e3 ? `${Math.floor(d / 60e3)}分前` : d < 86400e3 ? `${Math.floor(d / 3600e3)}時間前` : `${Math.floor(d / 86400e3)}日前`; };
   openSheet(`
     <h2>メンバー（${list.length}人）</h2>
+    <button type="button" class="btn wide mg-open" data-mgopen>同一人物の統合</button>
     <div class="mem-list">${list.map((mb) => `
       <div class="mem2" data-row="${esc(mb.name)}">
         ${avatarHtml(mb.name, 'xs')}
         <div class="mem2-t"><div class="mem2-n">${esc(mb.name)}${mb.has_pw ? `<span class="mem-key">${ICON.key}</span>` : ''}</div><div class="mem2-s">${ago(mb.last_seen)}${mb.devices > 1 ? `・${mb.devices}台` : ''}</div></div>
         <div class="seg mem2-seg"><button type="button" class="${mb.limited ? '' : 'on'}" data-lim="0" data-n="${esc(mb.name)}">劇団員</button><button type="button" class="${mb.limited ? 'on' : ''}" data-lim="1" data-n="${esc(mb.name)}">劇団員以外</button></div>
         <button class="icon-btn mem2-more" data-mm="${esc(mb.name)}" aria-label="${esc(mb.name)} のメニュー">${ICON.more}</button>
-        <div class="mem2-acts" hidden>${mb.has_pw ? `<button class="chip" data-reset="${esc(mb.name)}">パスワードをリセット</button>` : ''}<button class="chip" data-merge="${esc(mb.name)}">ほかの名前にまとめる</button><button class="chip danger" data-kick="${esc(mb.name)}">ログアウト</button></div>
+        <div class="mem2-acts" hidden>${mb.has_pw ? `<button class="chip" data-reset="${esc(mb.name)}">パスワードをリセット</button>` : ''}<button class="chip danger" data-kick="${esc(mb.name)}">ログアウト</button></div>
       </div>`).join('') || '<p class="muted small">まだだれもいません</p>'}</div>`,
   (sheet) => sheet.addEventListener('click', async (e) => {
     const mm = e.target.closest('[data-mm]');
     if (mm) { mm.blur(); const a = mm.closest('.mem2').querySelector('.mem2-acts'); a.hidden = !a.hidden; return; }
     const l = e.target.closest('[data-lim]');
     if (l) { l.blur(); if (l.classList.contains('on')) return; try { await api('/api/admin/limited/' + encodeURIComponent(l.dataset.n), { method: 'PUT', json: { limited: l.dataset.lim === '1' } }); l.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === l)); } catch (ex) { toast(ex.message); } return; }
-    const mg = e.target.closest('[data-merge]');
-    if (mg) { mg.blur(); mergeNameSheet(mg.dataset.merge, list.map((x) => x.name)); return; }
+    if (e.target.closest('[data-mgopen]')) { mergeNameSheet(); return; }
     const r = e.target.closest('[data-reset]');
     if (r) {
       r.blur();
@@ -3406,24 +3438,26 @@ async function membersSheet() {
   }));
 }
 
-// 打ち間違いでできた名前を、正しい名前にまとめる
-function mergeNameSheet(from, names) {
-  const others = names.filter((n) => n !== from);
-  let to = null;
-  openSheet(`
-    <h2>「${esc(from)}」をまとめる先</h2>
-    <div class="pick-people">${others.map((n) => `<button type="button" class="pp" data-to="${esc(n)}">${avatarHtml(n, 'xs')}${esc(n)}</button>`).join('')}</div>
-    <button class="btn primary wide" id="mgOk" style="margin-top:12px" disabled>まとめる</button>`,
-  (sheet) => sheet.addEventListener('click', async (e) => {
-    const b = e.target.closest('button'); if (!b) return; b.blur();
-    if (b.dataset.to) { to = b.dataset.to; sheet.querySelectorAll('[data-to]').forEach((x) => x.classList.toggle('on', x === b)); const ok = $('#mgOk', sheet); ok.disabled = false; delete ok.dataset.armed; ok.textContent = `「${to}」にまとめる`; return; }
-    if (b.id === 'mgOk' && to) {
-      if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = '統合する'; return; }
-      b.disabled = true;
-      try { await api('/api/admin/merge-name', { method: 'POST', json: { from, to } }); toast(`「${from}」を「${to}」にまとめました`, 3500); load(); membersSheet(); }
-      catch (ex) { toast(ex.message); b.disabled = false; }
-    }
-  }));
+// 同じ人が別の名前で入っているとき、1つの名前にまとめる（次にその名前で入っても、まとめた先になる）
+async function mergeNameSheet() {
+  let names; try { names = (await api('/api/people/names')).names; } catch (e) { toast(e.message); return; }
+  const sel = new Set(); let to = null, arm = false;
+  openSheet(`<h2>同一人物の統合</h2><div class="tk-pp mg-list">${names.map((n) => `<button type="button" class="tk-p" data-n="${esc(n)}">${avatarHtml(n, 'xs')}<span class="tk-pn">${esc(n)}</span><span class="tk-box"></span></button>`).join('')}</div><div class="mg-to"></div>`,
+  (sheet) => {
+    const box = sheet.querySelector('.mg-to');
+    const paint = () => { if (to && !sel.has(to)) to = null; box.innerHTML = sel.size < 2 ? '' : `<div class="tk-cap">残す名前</div><div class="tg-chips">${[...sel].map((n) => `<button type="button" class="tg-chip${n === to ? ' on' : ''}" data-to="${esc(n)}">${esc(n)}</button>`).join('')}</div><button type="button" class="ns-ans mg-ok"${to ? '' : ' disabled'}>${arm ? '統合を確定' : '統合'}</button>`; };
+    sheet.addEventListener('click', async (e) => {
+      const b = e.target.closest('button'); if (!b) return; b.blur();
+      if (b.dataset.n) { b.classList.toggle('on') ? sel.add(b.dataset.n) : sel.delete(b.dataset.n); arm = false; paint(); return; }
+      if (b.dataset.to) { to = b.dataset.to; arm = false; paint(); return; }
+      if (b.matches('.mg-ok') && to) {
+        if (!arm) { arm = true; paint(); return; }
+        b.disabled = true; b.textContent = '統合中';
+        try { for (const from of [...sel]) if (from !== to) await api('/api/admin/merge-name', { method: 'POST', json: { from, to } }); toastMid('統合済み', 1200); loadPeople(); load(true); mergeNameSheet(); }
+        catch (ex) { toast(ex.message, 4000); arm = false; paint(); }
+      }
+    });
+  });
 }
 
 // ---------- 管理者：Google ドライブ（PDF などのファイルの保存先） ----------
@@ -6329,7 +6363,7 @@ const tNear = (t) => t.due && !t.done_at && Date.now() >= t.due - 86400e3;
 async function tPoll() {
   if (state.role !== 'admin') return;
   try {
-    const d = await api('/api/tasks'); tList = d.tasks || []; tMe = d.me || state.name;
+    const d = await api('/api/tasks', { fresh: true, quiet: true }); tList = d.tasks || []; tMe = d.me || state.name; store.set('tasksC', { ...d, names: store.get('tasksC', null)?.names || [] });
     const mine = tList.filter((t) => !t.done_at && (t.to_names || []).includes(tMe));
     const dot = $('#tkDot'); if (dot) dot.hidden = !mine.length;
     let bar = $('#tBar');
@@ -6342,51 +6376,75 @@ async function tPoll() {
 }
 setTimeout(tPoll, 5000); setInterval(tPoll, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tPoll(); });
-// 依頼を送った直後：画面の中央に「済」のハンコ
-function tStamp(to, title) {
+// 頼んだ直後：だれに何を頼んだかを中央に出す　／　終わったとき：「済」のハンコ
+function tCard(html, ms) {
   document.querySelector('.tk-stamp')?.remove();
-  const el = document.createElement('div'); el.className = 'tk-stamp';
-  el.innerHTML = `<div class="tk-sc"><div class="tk-s1">タスクを送信</div><div class="tk-s2">済</div><div class="tk-s3">${esc(to.join('・'))}</div><div class="tk-s4">${esc(title)}</div></div>`;
-  document.body.appendChild(el);
-  setTimeout(() => el.classList.add('out'), 1500); setTimeout(() => el.remove(), 1900);
+  const el = document.createElement('div'); el.className = 'tk-stamp'; el.innerHTML = `<div class="tk-sc">${html}</div>`; document.body.appendChild(el);
+  setTimeout(() => el.classList.add('out'), ms); setTimeout(() => el.remove(), ms + 400);
 }
+const tSent = (to, title) => tCard(`<div class="tk-s1">タスクを送信</div><div class="tk-s3">${to.map((n) => `<span class="tk-w">${avatarHtml(n, 'xs')}${esc(n)}</span>`).join('')}</div><div class="tk-s4">${esc(title)}</div>`, 1700);
+const tStamp = (title) => tCard(`<div class="tk-s2">済</div><div class="tk-s4">${esc(title)}</div>`, 1500);
+let tTab = 'open';
 async function tasksSheet() {
-  let d, names = [];
-  try { [d, names] = await Promise.all([api('/api/tasks'), api('/api/people/names').then((r) => r.names || []).catch(() => [])]); } catch (er) { toast(er.message, 3000); return; }
-  tList = d.tasks; tMe = d.me; names = [...new Set([tMe, ...names])].filter(Boolean);
-  const sel = new Set();
-  const row = (t) => {
-    const mineT = (t.to_names || []).includes(tMe), isFrom = t.from_name === tMe;
-    return `<div class="tk${t.done_at ? ' done' : ''}${tOver(t) ? ' over' : tNear(t) ? ' near' : ''}" data-id="${esc(t.id)}"><button type="button" class="tk-ck" aria-label="${t.done_at ? '未完了に戻す' : '完了'}">${t.done_at ? '✓' : ''}</button><div class="tk-m"><div class="tk-t">${esc(t.title)}</div><div class="tk-s">${esc(t.from_name)} → ${esc((t.to_names || []).join('・'))}${t.due ? `　<span class="tk-d">期限 ${tDueTx(t)}</span>` : ''}${t.project_name ? `　${esc(t.project_name)}` : ''}</div></div>${isFrom ? '<button type="button" class="tk-x">削除</button>' : ''}</div>`;
+  let d = store.get('tasksC', null), names = d?.names || [];
+  const sel = new Set(), DAY = 86400e3, me = () => tMe || state.name;
+  const who = (n) => `<span class="tk-w">${avatarHtml(n, 'xs')}${esc(n)}</span>`;
+  const isTo = (t) => (t.to_names || []).includes(me()), isFrom = (t) => t.from_name === me();
+  const row = (t) => `<div class="tk${t.done_at ? ' done' : ''}${tOver(t) ? ' over' : tNear(t) ? ' near' : ''}" data-id="${esc(t.id)}">${isTo(t) || isFrom(t) ? `<button type="button" class="tk-ck" aria-label="${t.done_at ? '未完了に戻す' : '完了'}">${t.done_at ? '✓' : ''}</button>` : `<span class="tk-ck no">${t.done_at ? '✓' : ''}</span>`}<div class="tk-m"><div class="tk-t">${esc(t.title)}</div><div class="tk-who">${who(t.from_name)}<span class="tk-ar">→</span>${(t.to_names || []).map(who).join('')}</div>${t.due || t.project_name || t.done_at ? `<div class="tk-s">${[t.done_at ? `完了 ${new Date(t.done_at).getMonth() + 1}/${new Date(t.done_at).getDate()} ${esc(t.done_by || '')}` : '', t.due ? `<span class="tk-d">期限 ${tDueTx(t)}</span>` : '', esc(t.project_name || '')].filter(Boolean).join('　')}</div>` : ''}</div>${isFrom(t) ? '<button type="button" class="tk-x">削除</button>' : ''}</div>`;
+  const grp = (cap, a) => a.length ? `<div class="tk-cap">${cap}</div>${a.map(row).join('')}` : '';
+  const body = () => {
+    const all = d?.tasks || [], now = Date.now(), open = all.filter((t) => !t.done_at);
+    const recent = all.filter((t) => t.done_at && now - t.done_at < DAY), arch = all.filter((t) => t.done_at && now - t.done_at >= DAY).sort((a, b) => b.done_at - a.done_at);
+    const mine = open.filter(isTo), from = open.filter((t) => !isTo(t) && isFrom(t)), rest = open.filter((t) => !isTo(t) && !isFrom(t));
+    return `<div class="seg tk-seg"><button type="button" data-tt="open" class="${tTab === 'open' ? 'on' : ''}">進行中 ${open.length}</button><button type="button" data-tt="arch" class="${tTab === 'arch' ? 'on' : ''}">アーカイブ ${arch.length}</button></div>`
+      + (!d ? '<div class="skeleton tk-sk"></div>' : tTab === 'arch' ? (arch.length ? arch.map(row).join('') : '<div class="ns-empty">なし</div>') : (grp('自分宛て', mine) + grp('自分から', from) + grp('ほかのメンバー', rest) || '<div class="ns-empty">なし</div>') + grp('完了', recent));
   };
-  const now = Date.now(), DAY = 86400e3;
-  const open = d.tasks.filter((t) => !t.done_at);
-  const recent = d.tasks.filter((t) => t.done_at && now - t.done_at < DAY), arch = d.tasks.filter((t) => t.done_at && now - t.done_at >= DAY);
-  const mine = open.filter((t) => (t.to_names || []).includes(tMe)), other = open.filter((t) => !(t.to_names || []).includes(tMe));
-  openSheet(`<h2>タスク</h2>
-    <div class="tk-new"><input class="tk-in" maxlength="200" placeholder="内容">
-      <div class="tk-pp">${names.map((n) => `<button type="button" class="tk-p" data-n="${esc(n)}">${avatarHtml(n, 'xs')}<span class="tk-pn">${esc(n)}</span><span class="tk-box"></span></button>`).join('')}</div>
-      <div class="tk-opt"><label>期限<input type="date" class="tk-due"></label><label>プロジェクト<select class="tk-pj"><option value="">なし</option>${(d.projects || []).map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label></div>
-      <button type="button" class="ns-ans tk-add">依頼</button></div>
-    ${mine.length ? `<div class="tk-cap">自分宛て</div>${mine.map(row).join('')}` : ''}
-    ${other.length ? `<div class="tk-cap">自分から</div>${other.map(row).join('')}` : ''}
-    ${!open.length ? '<div class="ns-empty">タスクなし</div>' : ''}
-    ${recent.length ? `<div class="tk-cap">完了</div>${recent.map(row).join('')}` : ''}
-    ${arch.length ? `<button type="button" class="tk-arch">アーカイブ ${arch.length}件</button><div class="tk-archl" hidden>${arch.map(row).join('')}</div>` : ''}`,
-  (sheet) => {
-    sheet.querySelectorAll('.tk-p').forEach((c) => c.addEventListener('click', () => { c.classList.toggle('on'); c.classList.contains('on') ? sel.add(c.dataset.n) : sel.delete(c.dataset.n); c.blur(); }));
-    sheet.querySelector('.tk-arch')?.addEventListener('click', (e) => { const l = sheet.querySelector('.tk-archl'); l.hidden = !l.hidden; e.currentTarget.classList.toggle('open', !l.hidden); e.currentTarget.blur(); });
-    sheet.querySelector('.tk-add').addEventListener('click', async () => {
-      const title = sheet.querySelector('.tk-in').value.trim(); if (!title) { toast('内容を入力'); return; } if (!sel.size) { toast('宛先を選択'); return; }
-      const to = [...sel];
-      try { await api('/api/tasks', { method: 'POST', json: { title, to, due: sheet.querySelector('.tk-due').value || null, project: sheet.querySelector('.tk-pj').value || null } }); closeSheet(); tStamp(to, title); tPoll(); setTimeout(tasksSheet, 1900); } catch (er) { toast(er.message, 4000); }
-    });
-    sheet.addEventListener('click', async (e) => {
-      const r = e.target.closest('.tk'); if (!r) return; const id = r.dataset.id, t = d.tasks.find((x) => x.id === id); if (!t) return;
-      if (e.target.closest('.tk-ck')) { try { await api('/api/tasks', { method: 'PUT', json: { id, done: !t.done_at } }); closeSheet(); tPoll(); tasksSheet(); } catch (er) { toast(er.message, 4000); } return; }
-      const x = e.target.closest('.tk-x');
-      if (x) { if (!x.classList.contains('arm')) { x.classList.add('arm'); x.textContent = '削除を確定'; return; } try { await api('/api/tasks?id=' + encodeURIComponent(id), { method: 'DELETE' }); closeSheet(); tPoll(); tasksSheet(); } catch (er) { toast(er.message, 4000); } }
-    });
+  const people = () => names.map((n) => `<button type="button" class="tk-p${sel.has(n) ? ' on' : ''}" data-n="${esc(n)}">${avatarHtml(n, 'xs')}<span class="tk-pn">${esc(n)}</span><span class="tk-box"></span></button>`).join('');
+  const projs = () => `<option value="">なし</option>${(d?.projects || []).map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}`;
+  const sheet = openSheet(`<h2>タスク</h2>
+    <button type="button" class="ns-ans tk-open">依頼</button>
+    <div class="tk-new" hidden><input class="tk-in" maxlength="200" placeholder="内容"><div class="tk-pp"></div>
+      <div class="tk-opt"><label>期限<input type="date" class="tk-due"></label><label>プロジェクト<select class="tk-pj"></select></label></div>
+      <button type="button" class="ns-ans tk-add">送信</button></div>
+    <div class="tk-body"></div>`);
+  const $s = (q) => sheet.querySelector(q);
+  const paint = () => { if (!sheet.isConnected) return; $s('.tk-body').innerHTML = body(); };
+  const paintForm = () => { if (!sheet.isConnected) return; const v = $s('.tk-pj').value; $s('.tk-pp').innerHTML = people(); $s('.tk-pj').innerHTML = projs(); $s('.tk-pj').value = v; };
+  const pull = async () => {
+    try {
+      const [a, nm] = await Promise.all([api('/api/tasks', { fresh: true }), api('/api/people/names').then((r) => r.names || []).catch(() => names)]);
+      tMe = a.me || state.name; names = [...new Set([tMe, ...nm])].filter(Boolean); d = { ...a, names }; tList = a.tasks; store.set('tasksC', d);
+      paint(); paintForm();
+    } catch (er) { if (sheet.isConnected) toast(er.message, 3000); }
+  };
+  paint(); paintForm(); pull();
+  const form = (on) => { $s('.tk-new').hidden = !on; $s('.tk-open').textContent = on ? '閉じる' : '依頼'; $s('.tk-open').classList.toggle('sub', on); };
+  sheet.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return; b.blur();
+    if (b.matches('.tk-open')) { form($s('.tk-new').hidden); return; }
+    if (b.dataset.tt) { tTab = b.dataset.tt; paint(); return; }
+    if (b.matches('.tk-p')) { const n = b.dataset.n; b.classList.toggle('on') ? sel.add(n) : sel.delete(n); return; }
+    if (b.matches('.tk-add')) {
+      const title = $s('.tk-in').value.trim(); if (!title) { toast('内容を入力'); return; } if (!sel.size) { toast('宛先を選択'); return; }
+      const to = [...sel]; b.disabled = true; b.textContent = '送信中';
+      try {
+        await api('/api/tasks', { method: 'POST', json: { title, to, due: $s('.tk-due').value || null, project: $s('.tk-pj').value || null } });
+        tSent(to, title); if (sheet.isConnected) { $s('.tk-in').value = ''; $s('.tk-due').value = ''; sel.clear(); form(false); tTab = 'open'; } await pull(); tPoll();
+      } catch (er) { toast(er.message, 4000); }
+      b.disabled = false; b.textContent = '送信'; return;
+    }
+    const r = b.closest('.tk'); if (!r) return; const t = d.tasks.find((x) => x.id === r.dataset.id); if (!t) return;
+    if (b.matches('.tk-ck')) {
+      const was = [t.done_at, t.done_by], on = !t.done_at;
+      t.done_at = on ? Date.now() : null; t.done_by = on ? me() : null; paint(); if (on) tStamp(t.title);   // 押したらすぐ反映
+      try { await api('/api/tasks', { method: 'PUT', json: { id: t.id, done: on } }); store.set('tasksC', d); tPoll(); } catch (er) { [t.done_at, t.done_by] = was; paint(); document.querySelector('.tk-stamp')?.remove(); toast(er.message, 4000); }
+      return;
+    }
+    if (b.matches('.tk-x')) {
+      if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = '削除を確定'; return; }
+      b.disabled = true;
+      try { await api('/api/tasks?id=' + encodeURIComponent(t.id), { method: 'DELETE' }); d.tasks = d.tasks.filter((x) => x !== t); store.set('tasksC', d); paint(); tPoll(); } catch (er) { b.disabled = false; toast(er.message, 4000); }
+    }
   });
 }
 // ---- 自分宛ての質問（答えるまで、画面の下に出続ける） ----
@@ -6421,17 +6479,21 @@ function fnThread(box, d) {
 let diarySeq = 0;
 async function paintDiary() {
   const seq = ++diarySeq, pj = state.project;
-  let bar = $('#diaryBar');
-  if (state.role !== 'admin' || !pj || state.mode !== 'folder' || state.query) { bar?.remove(); return; }
-  if (bar && bar.dataset.id !== pj.id) { bar.remove(); bar = null; }
-  let d; try { d = await api('/api/diary?project=' + encodeURIComponent(pj.id)); } catch { return; }
+  if (state.role !== 'admin' || !pj || state.mode !== 'folder' || state.query) { $('#diaryBar')?.remove(); return; }
+  const k = 'diary:' + pj.id, live = (a) => (a || []).filter((e) => e.expires > Date.now());
+  const draw = (list) => {
+    let bar = $('#diaryBar'); if (bar && bar.dataset.id !== pj.id) { bar.remove(); bar = null; }
+    const mine = list.find((e) => e.who_name === state.name), others = list.filter((e) => e !== mine);
+    const slot = (e, me) => `<button type="button" class="dy-it${me ? ' me' : ''}" ${me ? 'data-me="1"' : ''}><span class="dy-b">${e ? esc(e.body) : '日記'}</span>${avatarHtml(me ? state.name : e.who_name, 'dy-av')}<span class="dy-n">${esc(me ? state.name : e.who_name)}</span></button>`;
+    const html = slot(mine, true) + others.map((e) => slot(e, false)).join('');
+    if (!bar) { bar = document.createElement('div'); bar.id = 'diaryBar'; bar.dataset.id = pj.id; ($('#fNotes') || $('#list')).before(bar); bar.addEventListener('click', (ev) => { if (ev.target.closest('[data-me]')) diarySheet(); }); }
+    if (bar._h !== html) { bar._h = html; bar.innerHTML = html; }
+  };
+  draw(live(store.get(k, [])));   // まず手元の中身で出す
+  let d; try { d = await api('/api/diary?project=' + encodeURIComponent(pj.id), { quiet: true }); } catch { return; }
+  store.set(k, d.entries || []);
   if (seq !== diarySeq || state.project?.id !== pj.id) return;
-  const mine = (d.entries || []).find((e) => e.who_name === state.name);
-  const others = (d.entries || []).filter((e) => e !== mine);
-  const slot = (e, me) => `<button type="button" class="dy-it${me ? ' me' : ''}" ${me ? 'data-me="1"' : ''}><span class="dy-b">${e ? esc(e.body) : '日記'}</span>${avatarHtml(me ? state.name : e.who_name, 'dy-av')}<span class="dy-n">${esc(me ? state.name : e.who_name)}</span></button>`;
-  const html = slot(mine, true) + others.map((e) => slot(e, false)).join('');
-  if (!bar) { bar = document.createElement('div'); bar.id = 'diaryBar'; bar.dataset.id = pj.id; ($('#fNotes') || $('#list')).before(bar); bar.addEventListener('click', (ev) => { if (ev.target.closest('[data-me]')) diarySheet(); }); }
-  if (bar.dataset.h !== html) { bar.dataset.h = html; bar.innerHTML = html; }
+  draw(live(d.entries));
 }
 async function diarySheet() {
   let d; try { d = await api('/api/diary/mine'); } catch (er) { toast(er.message, 3000); return; }

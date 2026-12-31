@@ -1611,6 +1611,7 @@ async function api(req, env, url, bg = []) {
     if (env.REVIEW_PASSCODE && safeEqual(passcode, env.REVIEW_PASSCODE)) return json({ token: await reviewToken(env), role: 'reviewer' });
     let name = cleanName(String(body.name || '').normalize('NFKC'), 40);
     if (!name) return fail('名前を入力してください');
+    { const al = sj(await getSetting(env, 'name_alias'), {}) || {}; if (Object.hasOwn(al, name)) name = al[name]; }   // 統合した名前で入ったら、統合先の人になる
     // 自分のパスワードを決めている人は、それでしか入れない。まだの人は招待パスワードで入れる
     // 名前は、空白・大文字小文字・ひらがな／カタカナの違いを無視して、すでにある名前に合わせる
     const nkey = (x) => String(x).normalize('NFKC').toLowerCase().replace(/\s+/g, '').replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
@@ -1629,8 +1630,10 @@ async function api(req, env, url, bg = []) {
     // はじめての名前が、今いる人の名前とよく似ていたら、打ち間違いかもしれないので聞き返す
     if (first && !body.newName) {
       const { results: ns } = await env.DB.prepare('SELECT DISTINCT name FROM members').all();
-      const near = ns.map((r) => r.name).find((n) => n !== name && nameNear(n, name));
-      if (near) return json({ similar: near });
+      const { results: lm } = await env.DB.prepare('SELECT name FROM limited').all();
+      const out = new Set(lm.map((r) => r.name)), all = ns.map((r) => r.name).filter((n) => n && n !== name && n !== '名無し');
+      const near = all.filter((n) => nameNear(n, name)), names = [...near, ...all.filter((n) => !near.includes(n) && !out.has(n)).sort((a, b) => a.localeCompare(b, 'ja'))];
+      if (names.length) return json({ similar: names[0], names });
     }
     if (first) await env.DB.prepare('INSERT OR IGNORE INTO limited (name, at) VALUES (?, ?)').bind(name, Date.now()).run();
     const id = newId(), secret = randomSecret();
@@ -2012,6 +2015,16 @@ async function requestAccess(env, name, it, origin, bg) {
     await run('DELETE FROM presence WHERE name = ?', from);
     await run('UPDATE OR IGNORE avatars SET name = ? WHERE name = ?', to, from); await run('DELETE FROM avatars WHERE name = ?', from);
     await run('UPDATE OR IGNORE users SET name = ? WHERE name = ?', to, from); await run('DELETE FROM users WHERE name = ?', from);
+    // 付箋・質問・返信・フォルダの付箋・日記・タスク・グループの作成者
+    const opt = async (sql, ...a) => { try { await run(sql, ...a); } catch (e) { if (!/no such (table|column)/i.test(String(e?.message || e))) throw e; } };
+    for (const [t, c] of [['doc_notes', 'who_name'], ['doc_notes', 'answered_by'], ['folder_memos', 'by_name'], ['folder_replies', 'who_name'], ['pins', 'who_name'], ['note_replies', 'who_name'], ['diary', 'who_name'], ['tasks', 'from_name'], ['tasks', 'done_by'], ['groups', 'created_by'], ['access_requests', 'done_by']]) await opt(`UPDATE ${t} SET ${c} = ? WHERE ${c} = ?`, to, from);
+    for (const t of ['doc_notes', 'tasks']) {
+      const { results } = await D.prepare(`SELECT id, to_names AS v FROM ${t} WHERE to_names LIKE ?`).bind('%' + from + '%').all().catch(() => ({ results: [] }));
+      for (const r of results) { const arr = sj(r.v, null); if (Array.isArray(arr) && arr.includes(from)) await run(`UPDATE ${t} SET to_names = ? WHERE id = ?`, JSON.stringify([...new Set(arr.map((x) => x === from ? to : x))]), r.id); }
+    }
+    for (const k of ['npref:', 'seen:']) { await run('UPDATE OR IGNORE settings SET key = ? WHERE key = ?', k + to, k + from); await run('DELETE FROM settings WHERE key = ?', k + from); }
+    { const al = sj(await getSetting(env, 'name_alias'), {}) || {}; for (const k of Object.keys(al)) if (al[k] === from) al[k] = to; delete al[to]; al[from] = to; await setSetting(env, 'name_alias', JSON.stringify(al)); }
+    SET_CACHE.clear();
     await run('DELETE FROM limited WHERE name = ?', from);
     await run('UPDATE OR IGNORE settings SET key = ? WHERE key = ?', 'theme:' + to, 'theme:' + from); await run('DELETE FROM settings WHERE key = ?', 'theme:' + from);
     const { results: gs } = await D.prepare('SELECT id, members FROM groups').all();
@@ -2477,8 +2490,8 @@ async function requestAccess(env, name, it, origin, bg) {
     await ensureTasks(env);
     const now = Date.now();
     if (m === 'GET') {
-      const like = `%"${who.replace(/[%_"\\]/g, '')}"%`;
-      const { results } = await env.DB.prepare('SELECT * FROM tasks WHERE (from_name = ? OR to_names LIKE ?) AND (done_at IS NULL OR done_at > ?) ORDER BY done_at IS NOT NULL, IFNULL(due, 9e15), created_at DESC LIMIT 200').bind(who, like, now - 90 * 86400e3).all();
+      // だれが誰に何を頼んでいるか、全員分を返す
+      const { results } = await env.DB.prepare('SELECT * FROM tasks WHERE done_at IS NULL OR done_at > ? ORDER BY done_at IS NOT NULL, IFNULL(due, 9e15), created_at DESC LIMIT 400').bind(now - 90 * 86400e3).all();
       const pr = await env.DB.prepare('SELECT id, name FROM items WHERE proj = 1 AND parent_id IS NULL ORDER BY name').all();
       return json({ tasks: (results || []).map((t) => ({ ...t, to_names: sj(t.to_names, []) })), projects: pr.results || [], me: who });
     }
@@ -2830,7 +2843,7 @@ async function requestAccess(env, name, it, origin, bg) {
   if (p === '/api/people/names' && m === 'GET') {
     const { results } = await env.DB.prepare("SELECT name FROM members UNION SELECT name FROM presence UNION SELECT name FROM avatars UNION SELECT DISTINCT added_by AS name FROM items WHERE added_by IS NOT NULL").all();
     const { results: lm } = await env.DB.prepare('SELECT name FROM limited').all().catch(() => ({ results: [] }));
-    return json({ names: [...new Set(results.map((r) => r.name).filter((n) => n && n !== '名無し'))].sort((a, b) => a.localeCompare(b, 'ja')), limited: lm.map((r) => r.name) });
+    return json({ names: [...new Set(results.map((r) => r.name).filter((n) => n && n !== '名無し' && n !== 'Mac（自動）' && n !== 'システム'))].sort((a, b) => a.localeCompare(b, 'ja')), limited: lm.map((r) => r.name) });
   }
 
   // ---- 通知（プッシュ通知）の登録 ----
