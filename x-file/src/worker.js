@@ -76,11 +76,11 @@ async function renameAll(env, from, to, merge) {
   const D = env.DB, st = [], add = (sql, ...a) => st.push(D.prepare(sql).bind(...a));
   const { results: tb } = await D.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table'").all();
   const def = new Map(tb.map((r) => [r.name, String(r.sql || '')])), has = (t, c) => def.has(t) && new RegExp(`\\b${c}\\b`).test(def.get(t));
-  const COLS = { items: ['added_by', 'owner', 'pdf_req_by'], comments: ['who_name'], activity: ['who_name', 'owner'], album_items: ['added_by'], albums: ['created_by'], trash: ['deleted_by'], access_requests: ['name', 'done_by'], members: ['name'], push_subs: ['name'], doc_notes: ['who_name', 'answered_by'], folder_memos: ['by_name'], folder_replies: ['who_name'], pins: ['who_name'], note_replies: ['who_name'], diary: ['who_name'], tasks: ['from_name', 'done_by'], groups: ['created_by'] };
+  const COLS = { items: ['added_by', 'owner', 'pdf_req_by'], comments: ['who_name'], activity: ['who_name', 'owner'], album_items: ['added_by'], albums: ['created_by'], trash: ['deleted_by'], access_requests: ['name', 'done_by'], members: ['name'], push_subs: ['name'], doc_notes: ['who_name', 'answered_by'], folder_memos: ['by_name'], folder_replies: ['who_name'], pins: ['who_name'], note_replies: ['who_name'], diary: ['who_name'], tasks: ['from_name', 'done_by'], cal_events: ['from_name'], groups: ['created_by'] };
   for (const [t, cs] of Object.entries(COLS)) for (const c of cs) if (has(t, c)) add(`UPDATE ${t} SET ${c} = ? WHERE ${c} = ?`, to, from);
   // 名前の一覧（JSON）
   const swap = (v) => { const a = sj(v, null); return Array.isArray(a) && a.includes(from) ? JSON.stringify([...new Set(a.map((x) => (x === from ? to : x)))]) : null; };
-  for (const [t, c] of [['items', 'shared'], ['items', 'vis_names'], ['doc_notes', 'to_names'], ['tasks', 'to_names'], ['groups', 'members']]) {
+  for (const [t, c] of [['items', 'shared'], ['items', 'vis_names'], ['doc_notes', 'to_names'], ['tasks', 'to_names'], ['cal_events', 'to_names'], ['groups', 'members']]) {
     if (!has(t, c)) continue;
     const { results } = await D.prepare(`SELECT id, ${c} AS v FROM ${t} WHERE instr(${c}, ?) > 0`).bind(from).all();
     for (const r of results) { const v = swap(r.v); if (v) add(`UPDATE ${t} SET ${c} = ? WHERE id = ?`, v, r.id); }
@@ -499,6 +499,7 @@ async function driveBackup(env, force = false) {
       members: await all('SELECT id, name, created_at, last_seen, dev FROM members'), users: await all('SELECT name, created_at FROM users'),
       settings: (await all('SELECT key, value FROM settings')).filter((x) => BK_SAFE_SETTINGS.test(x.key)), folder_icons: {},
     };
+    for (const t of ['doc_notes', 'pins', 'note_replies', 'folder_memos', 'folder_replies', 'diary', 'tasks', 'cal_events']) d[t] = await all('SELECT * FROM ' + t).catch(() => []);
     for (const f of d.items.filter((i) => i.icon)) { const buf = await env.PDFS?.get('ficon:' + f.id, 'arrayBuffer'); if (buf) { let bin = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 8192) bin += String.fromCharCode(...u.subarray(i, i + 8192)); d.folder_icons[f.id] = btoa(bin); } }
     const folder = await bkFolder(env, 'X-FILE バックアップ', null, b.folder);
     const day = jstDay(d.made_at).replace(/\//g, '-');
@@ -684,21 +685,36 @@ async function pushQuestion(env, it, note, origin, remind) {
 async function ensureTasks(env) {
   if (globalThis.__tasks) return;
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, title TEXT, from_name TEXT, to_names TEXT, project_id TEXT, project_name TEXT, due INTEGER, created_at INTEGER, done_at INTEGER, done_by TEXT, remind_at INTEGER)').run();
+  await env.DB.prepare('ALTER TABLE tasks ADD COLUMN due_t INTEGER').run().catch(() => {});   // 1 = 時刻まで指定
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS cal_events (id TEXT PRIMARY KEY, title TEXT, s_at INTEGER, st INTEGER, e_at INTEGER, et INTEGER, color INTEGER, from_name TEXT, to_names TEXT, project_id TEXT, project_name TEXT, created_at INTEGER, updated_at INTEGER)').run();
   globalThis.__tasks = 1;
 }
+// 日付と時刻（日本時間）→ ミリ秒。t = 時刻の指定があるか
+const jstMs = (d, t) => { const a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); if (!a) return null; const h = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return { ms: Date.UTC(+a[1], +a[2] - 1, +a[3], h ? +h[1] : 0, h ? +h[2] : 0) - 9 * 3600e3, t: h ? 1 : 0 }; };
+const jst0 = (ms) => Math.floor((ms + 9 * 3600e3) / 86400e3) * 86400e3 - 9 * 3600e3;
+const taskEnd = (t) => (t.due_t ? t.due : t.due + 86400e3);   // 時刻の指定がなければ、その日の終わりまで
 // 通知の間隔：ふだん 24 時間、期限の前の日から 3 時間、期限を過ぎたら 2 時間
 function taskGap(t, now) {
-  if (t.due) { if (now >= t.due + 86400e3) return 2 * 3600e3; if (now >= t.due - 86400e3) return 3 * 3600e3; }
+  if (t.due) { if (now >= taskEnd(t)) return 2 * 3600e3; if (now >= jst0(t.due) - 86400e3) return 3 * 3600e3; }
   return 24 * 3600e3;
+}
+// タスクと予定に共通の入力（内容・人・プロジェクト）
+async function planFields(env, b) {
+  const clean = (s) => String(s || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
+  const title = clean(b.title).slice(0, 200); if (!title) return { error: '内容を入力してください' };
+  const to = [...new Set((Array.isArray(b.to) ? b.to : []).map((x) => clean(x).slice(0, 40)).filter(Boolean))].slice(0, 30);
+  let pid = null, pname = null;
+  if (b.project) { const pi = await env.DB.prepare('SELECT id, name FROM items WHERE id = ? AND proj = 1').bind(String(b.project)).first(); if (pi) { pid = pi.id; pname = pi.name; } }
+  return { title, to, pid, pname };
 }
 async function pushTask(env, t, remind, origin) {
   const live = (await getSetting(env, 'tasks_open')) === '1';   // 試作の間は、頼んだ本人（自分宛て）にだけ届ける
   const names = sj(t.to_names, []).filter((n) => live || n === t.from_name);
   if (!names.length) return 0;
   const prefs = await allPrefs(env); let sent = 0; const now = Date.now();
-  const over = t.due && now >= t.due + 86400e3;
+  const over = t.due && now >= taskEnd(t);
   const dd = t.due ? new Date(t.due + 9 * 3600e3) : null;
-  const dueTx = dd ? `　期限 ${dd.getUTCMonth() + 1}/${dd.getUTCDate()}${over ? '（過ぎています）' : ''}` : '';
+  const dueTx = dd ? `　期限 ${dd.getUTCMonth() + 1}/${dd.getUTCDate()}${t.due_t ? ` ${dd.getUTCHours()}:${String(dd.getUTCMinutes()).padStart(2, '0')}` : ''}${over ? '（過ぎています）' : ''}` : '';
   const msg = { title: over ? 'タスク（期限切れ）' : remind ? 'タスク（未完了）' : 'タスク', body: `${t.from_name}：${String(t.title).slice(0, 80)}${dueTx}`, tag: 'task-' + t.id, url: '/#/tasks', sticky: true };
   for (const nm of names) {
     if (inQuiet(prefOf(prefs, nm).quiet)) continue;
@@ -2511,21 +2527,17 @@ async function requestAccess(env, name, it, origin, bg) {
     if (m === 'GET') {
       // だれが誰に何を頼んでいるか、全員分を返す
       const { results } = await env.DB.prepare('SELECT * FROM tasks WHERE done_at IS NULL OR done_at > ? ORDER BY done_at IS NOT NULL, IFNULL(due, 9e15), created_at DESC LIMIT 400').bind(now - 90 * 86400e3).all();
+      const ev = await env.DB.prepare('SELECT * FROM cal_events WHERE e_at > ? ORDER BY s_at LIMIT 1500').bind(now - 400 * 86400e3).all();
       const pr = await env.DB.prepare('SELECT id, name FROM items WHERE proj = 1 AND parent_id IS NULL ORDER BY name').all();
-      return json({ tasks: (results || []).map((t) => ({ ...t, to_names: sj(t.to_names, []) })), projects: pr.results || [], me: who });
+      return json({ tasks: (results || []).map((t) => ({ ...t, to_names: sj(t.to_names, []) })), events: (ev.results || []).map((t) => ({ ...t, start: t.s_at, end: t.e_at, to_names: sj(t.to_names, []) })), projects: pr.results || [], me: who });
     }
     if (m === 'POST') {
       const b = await req.json().catch(() => ({}));
-      const clean = (s) => String(s || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
-      const title = clean(b.title).slice(0, 200); if (!title) return fail('内容を入力してください');
-      const to = [...new Set((Array.isArray(b.to) ? b.to : []).map((x) => clean(x).slice(0, 40)).filter(Boolean))].slice(0, 20);
-      if (!to.length) return fail('宛先を選んでください');
-      let due = null; const mm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(b.due || ''));
-      if (mm) due = Date.UTC(+mm[1], +mm[2] - 1, +mm[3]) - 9 * 3600e3;
-      let pid = null, pname = null;
-      if (b.project) { const pi = await env.DB.prepare('SELECT id, name FROM items WHERE id = ? AND proj = 1').bind(String(b.project)).first(); if (pi) { pid = pi.id; pname = pi.name; } }
-      const t = { id: newId(), title, from_name: who, to_names: JSON.stringify(to), project_id: pid, project_name: pname, due, created_at: now, done_at: null, done_by: null, remind_at: now };
-      await env.DB.prepare('INSERT INTO tasks (id, title, from_name, to_names, project_id, project_name, due, created_at, remind_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(t.id, t.title, t.from_name, t.to_names, pid, pname, due, now, now).run();
+      const f = await planFields(env, b); if (f.error) return fail(f.error);
+      if (!f.to.length) return fail('宛先を選んでください');
+      const due = jstMs(b.due, b.time);
+      const t = { id: newId(), title: f.title, from_name: who, to_names: JSON.stringify(f.to), project_id: f.pid, project_name: f.pname, due: due ? due.ms : null, due_t: due ? due.t : 0, created_at: now, done_at: null, done_by: null, remind_at: now };
+      await env.DB.prepare('INSERT INTO tasks (id, title, from_name, to_names, project_id, project_name, due, due_t, created_at, remind_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(t.id, t.title, t.from_name, t.to_names, t.project_id, t.project_name, t.due, t.due_t, now, now).run();
       bg.push(pushTask(env, t, false, url.origin).catch(() => {}));
       return json({ ok: true, id: t.id });
     }
@@ -2533,6 +2545,15 @@ async function requestAccess(env, name, it, origin, bg) {
       const b = await req.json().catch(() => ({}));
       const t = await env.DB.prepare('SELECT * FROM tasks WHERE id = ?').bind(String(b.id || '')).first(); if (!t) return fail('見つかりません', 404);
       if (t.from_name !== who && !sj(t.to_names, []).includes(who)) return fail('操作できません', 403);
+      if (b.title !== undefined) {   // 内容の編集（頼んだ人だけ）
+        if (t.from_name !== who) return fail('頼んだ人だけ編集できます', 403);
+        const f = await planFields(env, b); if (f.error) return fail(f.error);
+        if (!f.to.length) return fail('宛先を選んでください');
+        const due = jstMs(b.due, b.time), was = sj(t.to_names, []), add = f.to.filter((n) => !was.includes(n));
+        await env.DB.prepare('UPDATE tasks SET title = ?, to_names = ?, project_id = ?, project_name = ?, due = ?, due_t = ? WHERE id = ?').bind(f.title, JSON.stringify(f.to), f.pid, f.pname, due ? due.ms : null, due ? due.t : 0, t.id).run();
+        if (add.length && !t.done_at) bg.push(pushTask(env, { ...t, title: f.title, to_names: JSON.stringify(add), due: due ? due.ms : null, due_t: due ? due.t : 0 }, false, url.origin).catch(() => {}));
+        return json({ ok: true, id: t.id });
+      }
       if (b.done) await env.DB.prepare('UPDATE tasks SET done_at = ?, done_by = ? WHERE id = ?').bind(now, who, t.id).run();
       else await env.DB.prepare('UPDATE tasks SET done_at = NULL, done_by = NULL, remind_at = ? WHERE id = ?').bind(now, t.id).run();
       return json({ ok: true, done_at: b.done ? now : null, done_by: b.done ? who : null });
@@ -2543,6 +2564,29 @@ async function requestAccess(env, name, it, origin, bg) {
       if (t.from_name !== who) return fail('頼んだ人だけ消せます', 403);
       await env.DB.prepare('DELETE FROM tasks WHERE id = ?').bind(String(url.searchParams.get('id'))).run();
       return json({ ok: true });
+    }
+  }
+
+  // ---- カレンダーの予定（試作：管理者のみ）：本番・印刷・場当たりなど。読むのは /api/tasks でまとめて ----
+  if (p === '/api/cal') {
+    if (role !== 'admin') return fail('まだ使えません', 403);
+    await ensureTasks(env);
+    const now = Date.now();
+    if (m === 'DELETE') { await env.DB.prepare('DELETE FROM cal_events WHERE id = ?').bind(String(url.searchParams.get('id') || '')).run(); return json({ ok: true }); }
+    if (m === 'POST' || m === 'PUT') {
+      const b = await req.json().catch(() => ({})), f = await planFields(env, b); if (f.error) return fail(f.error);
+      const s = jstMs(b.start, b.stime); if (!s) return fail('開始の日付を選んでください');
+      const e = jstMs(b.end || b.start, b.etime) || s; if (!b.end && !b.etime) { e.ms = s.ms; e.t = 0; }
+      if (e.t || s.t ? (e.t ? e.ms < s.ms : jst0(e.ms) < jst0(s.ms)) : e.ms < s.ms) return fail('終了が開始より前になっています');
+      const color = Math.min(5, Math.max(0, parseInt(b.color, 10) || 0));
+      if (m === 'PUT') {
+        if (!await env.DB.prepare('SELECT 1 AS x FROM cal_events WHERE id = ?').bind(String(b.id || '')).first()) return fail('見つかりません', 404);
+        await env.DB.prepare('UPDATE cal_events SET title = ?, s_at = ?, st = ?, e_at = ?, et = ?, color = ?, to_names = ?, project_id = ?, project_name = ?, updated_at = ? WHERE id = ?').bind(f.title, s.ms, s.t, e.ms, e.t, color, JSON.stringify(f.to), f.pid, f.pname, now, String(b.id || '')).run();
+        return json({ ok: true, id: b.id });
+      }
+      const id = newId();
+      await env.DB.prepare('INSERT INTO cal_events (id, title, s_at, st, e_at, et, color, from_name, to_names, project_id, project_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(id, f.title, s.ms, s.t, e.ms, e.t, color, who, JSON.stringify(f.to), f.pid, f.pname, now, now).run();
+      return json({ ok: true, id });
     }
   }
 

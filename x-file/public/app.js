@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.72';
+const VERSION = '0.99.73';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -416,7 +416,7 @@ function goFromHash(h) {
 async function route() {
   if (goFromHash(location.hash)) return route();
   // 通知から：管理者のリクエスト一覧・メンバー
-  if (/^#\/tasks/.test(location.hash) && state.role === 'admin') { history.replaceState(null, '', '#/'); setTimeout(tasksSheet, 400); }
+  if (/^#\/tasks/.test(location.hash) && state.role === 'admin') { history.replaceState(null, '', '#/'); setTimeout(() => tasksSheet('open'), 400); }
   if (/^#\/(requests|members)/.test(location.hash)) { const k = location.hash.slice(2); history.replaceState(null, '', '#/'); setTimeout(() => (k.startsWith('requests') ? requestsSheet() : membersSheet()), 300); }
   setTimeout(pingPlace, 0);
   const al = albumFromHash();
@@ -1834,6 +1834,7 @@ function renderSideMore() {
     ${L('about', ICON.info, 'アプリの説明')}
     ${state.role === 'admin' ? `<div class="side-sep"></div><div class="side-cap">管理者</div>
       ${L('tasks', ICON.bell, 'タスク（試作）')}
+      ${L('cal', '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>', 'カレンダー（試作）')}
       ${L('members', ICON.users, 'メンバー')}
       ${L('guide', ICON.info, '案内の試運転')}
       ${L('guideL', ICON.info, '案内の試運転（劇団員以外）')}
@@ -1873,7 +1874,8 @@ $('#side').addEventListener('click', (e) => {
   if (a === 'theme') themeSheet();
   if (a === 'about') aboutSheet();
   if (a === 'members') membersSheet();
-  if (a === 'tasks') tasksSheet();
+  if (a === 'tasks') tasksSheet(tTab === 'cal' ? 'open' : tTab);
+  if (a === 'cal') tasksSheet('cal');
   if (a === 'guide' || a === 'guideL') setTimeout(() => maybeGuide(a === 'guide' ? true : 'limited'), 300);
   if (a === 'requests') requestsSheet();
   if (a === 'adminpw') adminPasswordSheet();
@@ -6362,10 +6364,14 @@ function paintBn() {
   nav.classList.toggle('n4', !adm);
 }
 let tList = [], tMe = '';
-const tDue = (t) => t.due ? new Date(t.due + 9 * 3600e3) : null;
-const tDueTx = (t) => { const d = tDue(t); return d ? `${d.getUTCMonth() + 1}/${d.getUTCDate()}` : ''; };
-const tOver = (t) => t.due && !t.done_at && Date.now() >= t.due + 86400e3;
-const tNear = (t) => t.due && !t.done_at && Date.now() >= t.due - 86400e3;
+// 日付は、どの端末でも日本時間で扱う
+const J9 = 9 * 3600e3, DAY1 = 86400e3, WD = '日月火水木金土', j2 = (n) => String(n).padStart(2, '0');
+const jd = (ms) => new Date(ms + J9), j0 = (ms) => Math.floor((ms + J9) / DAY1) * DAY1 - J9;
+const jMD = (ms) => `${jd(ms).getUTCMonth() + 1}/${jd(ms).getUTCDate()}`, jW = (ms) => WD[jd(ms).getUTCDay()], jHM = (ms) => `${jd(ms).getUTCHours()}:${j2(jd(ms).getUTCMinutes())}`;
+const isoD = (ms) => `${jd(ms).getUTCFullYear()}-${j2(jd(ms).getUTCMonth() + 1)}-${j2(jd(ms).getUTCDate())}`, isoT = (ms) => `${j2(jd(ms).getUTCHours())}:${j2(jd(ms).getUTCMinutes())}`;
+const tDueTx = (t) => t.due ? `${jMD(t.due)} ${jW(t.due)}${t.due_t ? ' ' + jHM(t.due) : ''}` : '';
+const tOver = (t) => t.due && !t.done_at && Date.now() >= (t.due_t ? t.due : t.due + DAY1);
+const tNear = (t) => t.due && !t.done_at && Date.now() >= j0(t.due) - DAY1;
 async function tPoll() {
   if (state.role !== 'admin') return;
   try {
@@ -6374,7 +6380,7 @@ async function tPoll() {
     const dot = $('#tkDot'); if (dot) dot.hidden = !mine.length;
     let bar = $('#tBar');
     if (!mine.length) { bar?.remove(); return; }
-    if (!bar) { bar = document.createElement('button'); bar.id = 'tBar'; bar.type = 'button'; document.body.appendChild(bar); bar.addEventListener('click', () => tasksSheet()); }
+    if (!bar) { bar = document.createElement('button'); bar.id = 'tBar'; bar.type = 'button'; document.body.appendChild(bar); bar.addEventListener('click', () => tasksSheet('open')); }
     bar.classList.toggle('over', mine.some(tOver));
     bar.innerHTML = `タスク <b>${mine.length}件</b>　${esc(mine[0].from_name)}：${esc(mine[0].title.slice(0, 24))}`;
     if (document.body.classList.contains('has-q') !== !!$('#qBar')) document.body.classList.toggle('has-q', !!$('#qBar'));
@@ -6390,77 +6396,140 @@ function tCard(html, ms) {
 }
 const tSent = (to, title) => tCard(`<div class="tk-s1">タスクを送信</div><div class="tk-s3">${to.map((n) => `<span class="tk-w">${avatarHtml(n, 'xs')}${esc(n)}</span>`).join('')}</div><div class="tk-s4">${esc(title)}</div>`, 1700);
 const tStamp = (title) => tCard(`<div class="tk-s2">済</div><div class="tk-s4">${esc(title)}</div>`, 1500);
-let tTab = 'open';
-async function tasksSheet() {
-  let d = store.get('tasksC', null), names = d?.names || [];
-  const sel = new Set(), DAY = 86400e3, me = () => tMe || state.name;
-  const who = (n) => `<span class="tk-w">${avatarHtml(n, 'xs')}${esc(n)}</span>`;
+let tTab = 'open', calAt = null, calDay = null;
+const CAL_C = ['#e5484d', '#e8703a', '#c99700', '#2f9e5f', '#3f7df0', '#9b5cf6'];
+async function tasksSheet(tab) {
+  if (typeof tab === 'string') tTab = tab;
+  let d = store.get('tasksC', null), names = d?.names || [], openId = null, form = null;   // form = { kind: 'task' | 'ev', it }
+  const sel = new Set(), me = () => tMe || state.name, wide = () => matchMedia('(min-width: 900px)').matches;
+  const who = (n) => `<span class="tk-w${[...n].length > 12 ? ' lg' : ''}">${avatarHtml(n, 'xs')}<span>${esc(n)}</span></span>`;
+  const ppl = (a) => a?.length ? `<div class="tk-ppl">${a.map(who).join('')}</div>` : '—';
   const isTo = (t) => (t.to_names || []).includes(me()), isFrom = (t) => t.from_name === me();
-  const md = (ms) => { const x = new Date(ms); return `${x.getMonth() + 1}/${x.getDate()}`; };
-  let openId = null;
-  const CS = () => (matchMedia('(min-width: 900px)').matches ? 6 : 5);
+  const kv = (k, v) => v ? `<div class="tk-k">${k}</div><div class="tk-v">${v}</div>` : '';
+  const acts = (own, done) => `<div class="tk-acts">${done || ''}${own ? '<button type="button" class="tk-e">編集</button><button type="button" class="tk-x">削除</button>' : ''}</div>`;
+  const when = (ms, t) => `<span class="tk-d">${jMD(ms)}</span><span class="tk-dw">${jW(ms)}${t ? ' ' + jHM(ms) : ''}</span>`;
+  // ---- タスクの表 ----
+  const taskDt = (t, cs, cal) => `<tr class="tk-dt" data-id="${esc(t.id)}"><td colspan="${cs}"><div class="tk-kv">${kv('内容', esc(t.title))}${kv('依頼', who(t.from_name))}${kv('担当', (t.to_names || []).map(who).join(''))}${kv('依頼日', jMD(t.created_at))}${kv('期限', tDueTx(t))}${kv('プロジェクト', esc(t.project_name || ''))}${kv('完了', t.done_at ? `${jMD(t.done_at)}　${esc(t.done_by || '')}` : '')}</div>${acts(isFrom(t), cal && (isTo(t) || isFrom(t)) ? `<button type="button" class="tk-fin">${t.done_at ? '未完了' : '完了'}</button>` : '')}</td></tr>`;
   const row = (t) => {
-    const can = isTo(t) || isFrom(t), kv = (k, v) => v ? `<div class="tk-k">${k}</div><div class="tk-v">${v}</div>` : '';
-    return `<tr class="tk${t.done_at ? ' done' : ''}${tOver(t) ? ' over' : tNear(t) ? ' near' : ''}${openId === t.id ? ' open' : ''}" data-id="${esc(t.id)}"><td class="tk-c1">${can ? `<button type="button" class="tk-ck" aria-label="${t.done_at ? '未完了に戻す' : '完了'}">${t.done_at ? '✓' : ''}</button>` : `<span class="tk-ck no">${t.done_at ? '✓' : ''}</span>`}</td><td class="tk-c2"><div class="tk-t">${esc(t.title)}</div>${t.project_name ? `<div class="tk-pjs">${esc(t.project_name)}</div>` : ''}</td><td class="tk-c3"><span class="tk-nm">${esc(t.from_name)}</span></td><td class="tk-c4">${(t.to_names || []).map((n) => `<span class="tk-nm">${esc(n)}</span>`).join('')}</td><td class="tk-c5">${tTab === 'arch' ? md(t.done_at) : t.due ? `<span class="tk-d">${tDueTx(t)}</span>` : '—'}</td><td class="tk-c6">${esc(t.project_name || '—')}</td></tr>`
-      + (openId === t.id ? `<tr class="tk-dt" data-id="${esc(t.id)}"><td colspan="${CS()}"><div class="tk-kv">${kv('内容', esc(t.title))}${kv('依頼', who(t.from_name))}${kv('担当', (t.to_names || []).map(who).join(''))}${kv('依頼日', md(t.created_at))}${kv('期限', t.due ? tDueTx(t) : '')}${kv('プロジェクト', esc(t.project_name || ''))}${kv('完了', t.done_at ? `${md(t.done_at)}　${esc(t.done_by || '')}` : '')}</div>${isFrom(t) ? '<button type="button" class="tk-x">削除</button>' : ''}</td></tr>` : '');
+    const can = isTo(t) || isFrom(t), arch = tTab === 'arch';
+    return `<tr class="tk${t.done_at ? ' done' : ''}${tOver(t) ? ' over' : tNear(t) ? ' near' : ''}${openId === t.id ? ' open' : ''}" data-id="${esc(t.id)}"><td class="tk-c1">${can ? `<button type="button" class="tk-ck" aria-label="${t.done_at ? '未完了に戻す' : '完了'}">${t.done_at ? '✓' : ''}</button>` : `<span class="tk-ck no">${t.done_at ? '✓' : ''}</span>`}</td><td class="tk-c2"><div class="tk-t">${esc(t.title)}</div>${t.project_name ? `<div class="tk-pjs">${esc(t.project_name)}</div>` : ''}<div class="tk-by">依頼${who(t.from_name)}</div></td><td class="tk-c3">${ppl([t.from_name])}</td><td class="tk-c4">${ppl(t.to_names)}</td><td class="tk-c5">${arch ? when(t.done_at, 0) : t.due ? when(t.due, t.due_t) : '—'}</td><td class="tk-c6">${esc(t.project_name || '—')}</td></tr>`
+      + (openId === t.id ? taskDt(t, wide() ? 6 : 4) : '');
   };
-  const grp = (cap, a) => a.length ? `<tr class="tk-g"><th colspan="${CS()}">${cap}　${a.length}</th></tr>${a.map(row).join('')}` : '';
+  const grp = (cap, a) => a.length ? `<tr class="tk-g"><th colspan="${wide() ? 6 : 4}">${cap}　${a.length}</th></tr>${a.map(row).join('')}` : '';
   const table = (rows) => rows ? `<table class="tk-tb"><thead><tr><th class="tk-c1">完了</th><th class="tk-c2">内容</th><th class="tk-c3">依頼</th><th class="tk-c4">担当</th><th class="tk-c5">${tTab === 'arch' ? '完了日' : '期限'}</th><th class="tk-c6">プロジェクト</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="ns-empty">なし</div>';
+  // ---- カレンダー ----
+  const evEnd = (e) => { const x = j0(e.end ?? e.start); return e.et && e.end > e.start && e.end === x ? x - DAY1 : Math.max(x, j0(e.start)); };
+  const calItems = () => {
+    const pj = store.get('calPj', ''), ok = (x) => !pj || x.project_id === pj;
+    return [...(d?.events || []).filter(ok).map((e) => ({ k: 'ev', id: e.id, o: e, sd: j0(e.start), ed: evEnd(e), at: e.start, c: CAL_C[e.color] || CAL_C[4] })),
+      ...(d?.tasks || []).filter((t) => t.due && ok(t)).map((t) => ({ k: 'task', id: t.id, o: t, sd: j0(t.due), ed: j0(t.due), at: t.due, c: t.done_at ? '#2f9e5f' : tOver(t) ? '#ff5252' : tNear(t) ? '#f0a030' : '#4f8ef7' }))]
+      .sort((a, b) => a.sd - b.sd || (b.ed - b.sd) - (a.ed - a.sd) || (a.k === 'task') - (b.k === 'task') || a.at - b.at);
+  };
+  const calRow = (x) => {
+    const o = x.o, ev = x.k === 'ev', on = openId === x.id, multi = x.ed > x.sd;
+    const t1 = ev && multi ? `<span class="tk-d">${jMD(o.start)} ${jW(o.start)}</span><span class="tk-d">〜${jMD(x.ed)} ${jW(x.ed)}</span>` : ev ? when(o.start, o.st) + (o.et && o.end > o.start ? `<span class="tk-dw">〜${jHM(o.end)}</span>` : '') : when(o.due, o.due_t);
+    return `<tr class="tk ${x.k}${o.done_at ? ' done' : ''}${on ? ' open' : ''}" data-id="${esc(x.id)}" style="--c:${x.c}"><td class="cal-c1">${t1}</td><td class="tk-c2"><div class="tk-t">${esc(o.title)}</div><div class="tk-pjs show">${ev ? '' : '<span class="cal-tag">タスク</span>'}${esc(o.project_name || '')}</div></td><td class="tk-c4">${ppl(o.to_names)}</td></tr>`
+      + (!on ? '' : !ev ? taskDt(o, 3, true) : `<tr class="tk-dt" data-id="${esc(x.id)}"><td colspan="3"><div class="tk-kv">${kv('内容', esc(o.title))}${kv('開始', `${jMD(o.start)} ${jW(o.start)}${o.st ? ' ' + jHM(o.start) : ''}`)}${multi || o.et ? kv('終了', `${jMD(o.end)} ${jW(o.end)}${o.et ? ' ' + jHM(o.end) : ''}`) : ''}${kv('担当', (o.to_names || []).map(who).join(''))}${kv('プロジェクト', esc(o.project_name || ''))}${kv('作成', who(o.from_name))}</div>${acts(true)}</td></tr>`);
+  };
+  const cal = () => {
+    const today = j0(Date.now()); calAt ??= Date.UTC(jd(today).getUTCFullYear(), jd(today).getUTCMonth(), 1) - J9;
+    const y = jd(calAt).getUTCFullYear(), mo = jd(calAt).getUTCMonth(), next = Date.UTC(y, mo + 1, 1) - J9, first = calAt - jd(calAt).getUTCDay() * DAY1;
+    const items = calItems(), L = wide() ? 3 : 2, weeks = [];
+    for (let w = first; w < next; w += 7 * DAY1) {
+      const lanes = [], more = Array(7).fill(0); let bars = '';
+      for (const x of items) {
+        if (x.ed < w || x.sd >= w + 7 * DAY1) continue;
+        const a = Math.max(0, Math.round((x.sd - w) / DAY1)), b = Math.min(6, Math.round((x.ed - w) / DAY1));
+        let n = 0; while (lanes[n]?.some(([p, q]) => a <= q && b >= p)) n++;
+        (lanes[n] ||= []).push([a, b]);
+        if (n >= L) { for (let i = a; i <= b; i++) more[i]++; continue; }
+        bars += `<i class="cal-b ${x.k}${x.o.done_at ? ' done' : ''}${x.sd < w ? ' pl' : ''}${x.ed >= w + 7 * DAY1 ? ' pr' : ''}" style="grid-column:${a + 1}/${b + 2};grid-row:${n + 2};--c:${x.c}">${esc(x.o.title)}</i>`;
+      }
+      let days = '';
+      for (let i = 0; i < 7; i++) { const t = w + i * DAY1; days += `<button type="button" class="cal-d${t < calAt || t >= next ? ' out' : ''}${t === today ? ' today' : ''}${t === calDay ? ' on' : ''}${i === 0 ? ' su' : i === 6 ? ' sa' : ''}" data-day="${t}" style="grid-column:${i + 1}"><span>${jd(t).getUTCDate()}</span></button>${more[i] ? `<i class="cal-m" style="grid-column:${i + 1};grid-row:${L + 2}">+${more[i]}</i>` : ''}`; }
+      weeks.push(`<div class="cal-w" style="--l:${L}">${days}${bars}</div>`);
+    }
+    const list = items.filter((x) => calDay != null ? x.sd <= calDay && x.ed >= calDay : x.sd < next && x.ed >= calAt), pj = store.get('calPj', '');
+    const cap = calDay != null ? `${jMD(calDay)} ${jW(calDay)}` : `${mo + 1}月`;
+    return `<div class="cal-h"><button type="button" class="cal-a" data-cm="-1" aria-label="前の月"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b>${y}年${mo + 1}月</b><button type="button" class="cal-a" data-cm="1" aria-label="次の月"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><button type="button" class="cal-t" data-cm="0">今日</button><select class="cal-pj" aria-label="プロジェクト"><option value="">すべて</option>${(d?.projects || []).map((p) => `<option value="${esc(p.id)}"${p.id === pj ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+      <div class="cal-g"><div class="cal-wd">${[...WD].map((c, i) => `<span class="${i === 0 ? 'su' : i === 6 ? 'sa' : ''}">${c}</span>`).join('')}</div>${weeks.join('')}</div>
+      <table class="tk-tb cal-tb"><thead><tr><th class="cal-c1">日時</th><th class="tk-c2">内容</th><th class="tk-c4">担当</th></tr></thead><tbody><tr class="tk-g"><th colspan="3">${cap}　${list.length}</th></tr>${list.map(calRow).join('')}</tbody></table>`;
+  };
   const body = () => {
     const all = d?.tasks || [], now = Date.now(), open = all.filter((t) => !t.done_at);
-    const recent = all.filter((t) => t.done_at && now - t.done_at < DAY), arch = all.filter((t) => t.done_at && now - t.done_at >= DAY).sort((a, b) => b.done_at - a.done_at);
+    const recent = all.filter((t) => t.done_at && now - t.done_at < DAY1), arch = all.filter((t) => t.done_at && now - t.done_at >= DAY1).sort((a, b) => b.done_at - a.done_at);
     const mine = open.filter(isTo), from = open.filter((t) => !isTo(t) && isFrom(t)), rest = open.filter((t) => !isTo(t) && !isFrom(t));
-    return `<div class="seg tk-seg"><button type="button" data-tt="open" class="${tTab === 'open' ? 'on' : ''}">進行中 ${open.length}</button><button type="button" data-tt="arch" class="${tTab === 'arch' ? 'on' : ''}">アーカイブ ${arch.length}</button></div>`
-      + (!d ? '<div class="skeleton tk-sk"></div>' : table(tTab === 'arch' ? arch.map(row).join('') : grp('自分宛て', mine) + grp('自分から', from) + grp('ほかのメンバー', rest) + grp('完了', recent)));
+    const tb = (k, tx) => `<button type="button" data-tt="${k}" class="${tTab === k ? 'on' : ''}">${tx}</button>`;
+    return `<div class="seg tk-seg">${tb('open', `進行中 ${open.length}`)}${tb('cal', 'カレンダー')}${tb('arch', `アーカイブ ${arch.length}`)}</div>`
+      + (!d ? '<div class="skeleton tk-sk"></div>' : tTab === 'cal' ? cal() : table(tTab === 'arch' ? arch.map(row).join('') : grp('自分宛て', mine) + grp('自分から', from) + grp('ほかのメンバー', rest) + grp('完了', recent)));
   };
+  // ---- 入力 ----
   const people = () => names.map((n) => `<button type="button" class="tk-p${sel.has(n) ? ' on' : ''}" data-n="${esc(n)}">${avatarHtml(n, 'xs')}<span class="tk-pn">${esc(n)}</span><span class="tk-box"></span></button>`).join('');
-  const projs = () => `<option value="">なし</option>${(d?.projects || []).map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}`;
-  const sheet = openSheet(`<h2>タスク</h2>
-    <button type="button" class="ns-ans tk-open">依頼</button>
-    <div class="tk-new" hidden><input class="tk-in" maxlength="200" placeholder="内容"><div class="tk-pp"></div>
-      <div class="tk-opt"><label>期限<input type="date" class="tk-due"></label><label>プロジェクト<select class="tk-pj"></select></label></div>
-      <button type="button" class="ns-ans tk-add">送信</button></div>
-    <div class="tk-body"></div>`);
+  const dt = (cap, k, ms, t) => `<div class="tk-2"><label>${cap}<input type="date" class="tk-in2" data-f="${k}d" value="${ms != null ? isoD(ms) : ''}"></label><label>時刻<input type="time" class="tk-in2" data-f="${k}t" value="${ms != null && t ? isoT(ms) : ''}"></label></div>`;
+  const formHtml = () => {
+    const o = form.it, ev = form.kind === 'ev', pid = o ? o.project_id : ev ? store.get('calPj', '') || state.project?.id : state.project?.id;
+    const ms = ev ? (o ? o.start : calDay ?? j0(Date.now())) : o?.due, col = o?.color ?? 4;
+    return `<input class="tk-in" maxlength="200" placeholder="${ev ? '予定' : '内容'}" value="${esc(o?.title || '')}">
+      ${ev ? dt('開始', 's', ms, o?.st) + dt('終了', 'e', o && (evEnd(o) > j0(o.start) || o.et) ? o.end : null, o?.et) : dt('期限', 's', ms, o?.due_t)}
+      <label class="tk-lb">プロジェクト<select class="tk-pj"><option value="">なし</option>${(d?.projects || []).map((p) => `<option value="${esc(p.id)}"${p.id === pid ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+      ${ev ? `<div class="tk-lb">色<div class="cal-cs">${CAL_C.map((c, i) => `<button type="button" class="cal-sw${i === col ? ' on' : ''}" data-col="${i}" style="--c:${c}" aria-label="色${i + 1}"></button>`).join('')}</div></div>` : ''}
+      <div class="tk-lb">担当<div class="tk-pp">${people()}</div></div>
+      <button type="button" class="ns-ans tk-add">${o ? '保存' : ev ? '追加' : '送信'}</button>`;
+  };
+  const sheet = openSheet(`<h2>タスク</h2><button type="button" class="ns-ans tk-open"></button><div class="tk-new" hidden></div><div class="tk-body"></div>`);
   sheet.classList.add('tk-sheet');
   const $s = (q) => sheet.querySelector(q);
-  const paint = () => { if (!sheet.isConnected) return; $s('.tk-body').innerHTML = body(); };
-  const paintForm = () => { if (!sheet.isConnected) return; const v = $s('.tk-pj').value; $s('.tk-pp').innerHTML = people(); $s('.tk-pj').innerHTML = projs(); $s('.tk-pj').value = v; };
+  const paint = () => { if (!sheet.isConnected) return; const o = $s('.tk-open'); o.textContent = form ? '閉じる' : tTab === 'cal' ? '予定追加' : '依頼'; o.classList.toggle('sub', !!form); $s('.tk-new').hidden = !form; $s('.tk-body').hidden = !!form; if (!form) $s('.tk-body').innerHTML = body(); };
+  const setForm = (f) => { form = f; sel.clear(); (f?.it?.to_names || []).forEach((n) => sel.add(n)); $s('.tk-new').innerHTML = f ? formHtml() : ''; paint(); if (f) sheet.scrollTop = 0; };
   const pull = async () => {
     try {
       const [a, nm] = await Promise.all([api('/api/tasks', { fresh: true }), api('/api/people/names').then((r) => r.names || []).catch(() => names)]);
-      tMe = a.me || state.name; names = [...new Set([tMe, ...nm])].filter(Boolean); d = { ...a, names }; tList = a.tasks; store.set('tasksC', d);
-      paint(); paintForm();
+      tMe = a.me || state.name; const grew = !names.length; names = [...new Set([tMe, ...nm])].filter(Boolean); d = { ...a, names }; tList = a.tasks; store.set('tasksC', d);
+      if (!sheet.isConnected) return; if (!form) paint(); else if (grew) $s('.tk-pp').innerHTML = people();
     } catch (er) { if (sheet.isConnected) toast(er.message, 3000); }
   };
-  paint(); paintForm(); pull();
-  const form = (on) => { $s('.tk-new').hidden = !on; $s('.tk-open').textContent = on ? '閉じる' : '依頼'; $s('.tk-open').classList.toggle('sub', on); };
+  paint(); pull();
+  sheet.addEventListener('change', (e) => { if (e.target.matches('.cal-pj')) { store.set('calPj', e.target.value); paint(); } });
+  const finish = async (t) => {
+    const was = [t.done_at, t.done_by], on = !t.done_at;
+    t.done_at = on ? Date.now() : null; t.done_by = on ? me() : null; paint(); if (on) tStamp(t.title);   // 押したらすぐ反映
+    try { await api('/api/tasks', { method: 'PUT', json: { id: t.id, done: on } }); store.set('tasksC', d); tPoll(); } catch (er) { [t.done_at, t.done_by] = was; paint(); document.querySelector('.tk-stamp')?.remove(); toast(er.message, 4000); }
+  };
   sheet.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b) { const tr = e.target.closest('tr.tk'); if (tr) { openId = openId === tr.dataset.id ? null : tr.dataset.id; paint(); } return; }
     b.blur();
-    if (b.matches('.tk-open')) { form($s('.tk-new').hidden); return; }
+    if (b.matches('.tk-open')) { setForm(form ? null : { kind: tTab === 'cal' ? 'ev' : 'task' }); return; }
     if (b.dataset.tt) { tTab = b.dataset.tt; openId = null; paint(); return; }
+    if (b.dataset.cm) {
+      const k = +b.dataset.cm; openId = null; calDay = null;
+      calAt = k ? Date.UTC(jd(calAt).getUTCFullYear(), jd(calAt).getUTCMonth() + k, 1) - J9 : null; paint(); return;
+    }
+    if (b.dataset.day) { const t = +b.dataset.day; openId = null; calDay = calDay === t ? null : t; paint(); if (calDay != null) $s('.cal-tb')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+    if (b.dataset.col) { sheet.querySelectorAll('.cal-sw').forEach((x) => x.classList.toggle('on', x === b)); return; }
     if (b.matches('.tk-p')) { const n = b.dataset.n; b.classList.toggle('on') ? sel.add(n) : sel.delete(n); return; }
     if (b.matches('.tk-add')) {
-      const title = $s('.tk-in').value.trim(); if (!title) { toast('内容を入力'); return; } if (!sel.size) { toast('宛先を選択'); return; }
-      const to = [...sel]; b.disabled = true; b.textContent = '送信中';
+      const f = form, ev = f.kind === 'ev', v = (k) => $s(`[data-f="${k}"]`)?.value || null, title = $s('.tk-in').value.trim(), to = [...sel], project = $s('.tk-pj').value || null;
+      if (!title) { toast('内容を入力'); return; } if (!ev && !to.length) { toast('担当を選択'); return; }
+      if (ev ? !v('sd') : v('st') && !v('sd')) { toast('日付を選択'); return; }
+      const tx = b.textContent; b.disabled = true; b.textContent = '保存中';
       try {
-        await api('/api/tasks', { method: 'POST', json: { title, to, due: $s('.tk-due').value || null, project: $s('.tk-pj').value || null } });
-        tSent(to, title); if (sheet.isConnected) { $s('.tk-in').value = ''; $s('.tk-due').value = ''; sel.clear(); form(false); tTab = 'open'; } await pull(); tPoll();
-      } catch (er) { toast(er.message, 4000); }
-      b.disabled = false; b.textContent = '送信'; return;
-    }
-    const r = b.closest('tr[data-id]'); if (!r) return; const t = d.tasks.find((x) => x.id === r.dataset.id); if (!t) return;
-    if (b.matches('.tk-ck')) {
-      const was = [t.done_at, t.done_by], on = !t.done_at;
-      t.done_at = on ? Date.now() : null; t.done_by = on ? me() : null; paint(); if (on) tStamp(t.title);   // 押したらすぐ反映
-      try { await api('/api/tasks', { method: 'PUT', json: { id: t.id, done: on } }); store.set('tasksC', d); tPoll(); } catch (er) { [t.done_at, t.done_by] = was; paint(); document.querySelector('.tk-stamp')?.remove(); toast(er.message, 4000); }
+        const method = f.it ? 'PUT' : 'POST', id = f.it?.id;
+        if (ev) await api('/api/cal', { method, json: { id, title, to, project, start: v('sd'), stime: v('st'), end: v('ed'), etime: v('et'), color: $s('.cal-sw.on')?.dataset.col } });
+        else await api('/api/tasks', { method, json: { id, title, to, project, due: v('sd'), time: v('st') } });
+        if (ev) { const t = Date.parse(v('sd') + 'T00:00:00+09:00'); calAt = Date.UTC(jd(t).getUTCFullYear(), jd(t).getUTCMonth(), 1) - J9; if (calDay != null) calDay = t; }
+        if (!ev && !f.it) { tSent(to, title); tTab = 'open'; } else toastMid(f.it ? '保存済み' : '追加済み', 1000);
+        if (sheet.isConnected) setForm(null); await pull(); tPoll();
+      } catch (er) { toast(er.message, 4000); b.disabled = false; b.textContent = tx; }
       return;
     }
+    const r = b.closest('tr[data-id]'); if (!r) return; const t = d.tasks.find((x) => x.id === r.dataset.id), ev = t ? null : (d.events || []).find((x) => x.id === r.dataset.id), it = t || ev; if (!it) return;
+    if (t && b.matches('.tk-ck, .tk-fin')) return finish(t);
+    if (b.matches('.tk-e')) { setForm({ kind: t ? 'task' : 'ev', it }); return; }
     if (b.matches('.tk-x')) {
       if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = '削除を確定'; return; }
       b.disabled = true;
-      try { await api('/api/tasks?id=' + encodeURIComponent(t.id), { method: 'DELETE' }); d.tasks = d.tasks.filter((x) => x !== t); store.set('tasksC', d); paint(); tPoll(); } catch (er) { b.disabled = false; toast(er.message, 4000); }
+      try { await api((t ? '/api/tasks?id=' : '/api/cal?id=') + encodeURIComponent(it.id), { method: 'DELETE' }); if (t) d.tasks = d.tasks.filter((x) => x !== t); else d.events = d.events.filter((x) => x !== ev); openId = null; store.set('tasksC', d); paint(); tPoll(); } catch (er) { b.disabled = false; toast(er.message, 4000); }
     }
   });
 }

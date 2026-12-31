@@ -2186,3 +2186,40 @@ tr.tk > td:first-child { box-shadow: inset 4px 0 0 #4f8ef7; } tr.tk.near > td:fi
 .dy-b { display: block; overflow: visible; } .dy-x { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-all; }
 @media (max-width: 899px) { .tk-tb .tk-c3, .tk-tb .tk-c4 { width: 62px; } .tk-tb .tk-c5 { width: 48px; } .tk-tb td.tk-c3, .tk-tb td.tk-c4 { padding-left: 3px; padding-right: 3px; } }
 .tk-tb .tk-c5 { padding-left: 2px; padding-right: 2px; font-size: 13px; }
+
+/* タスク：担当は、アイコンと名前を必ず全部見せる */
+.tk-tb { table-layout: auto; }
+.tk-tb .tk-c1 { width: 40px; min-width: 40px; } .tk-tb .tk-c2 { width: 100%; } .tk-tb .tk-c3, .tk-tb .tk-c4 { width: auto; padding-left: 7px; padding-right: 7px; } .tk-tb .tk-c5 { width: auto; min-width: 46px; font-size: 13px; padding-left: 4px; padding-right: 4px; }
+.tk-tb thead th { font-size: 11.5px !important; }
+.tk-ppl { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 6px; vertical-align: middle; }
+.tk-tb .tk-w { font-size: 12.5px; } .tk-w.lg { white-space: normal; overflow-wrap: anywhere; text-align: left; } .tk-w .av { flex: none; }
+.tk-by { display: flex; align-items: center; gap: 6px; font-size: 11.5px; opacity: .8; margin-top: 5px; white-space: nowrap; } .tk-tb .tk-by .tk-w { font-size: 11.5px; } .tk-by .av.xs { width: 17px; height: 17px; font-size: 9px; }
+.tk-tb .tk-d { display: block; } .tk-dw { display: block; font-size: 11px; opacity: .85; margin-top: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tk-tb .tk-c3 { display: none; }
+.tk-acts { display: flex; justify-content: center; gap: 12px; margin-top: 12px; } .tk-acts:empty { display: none; }
+.tk-acts button { margin: 0 !important; font-size: 14px; padding: 8px 18px; border-radius: 16px; background: rgba(255,255,255,.12); color: inherit; white-space: nowrap; } .tk-dt .tk-acts .tk-x { background: rgba(255,138,128,.14); color: #ff8a80; } .tk-acts .tk-fin { background: #2e9d57; color: #fff; }
+.tk-seg button { padding-left: 4px; padding-right: 4px; font-size: 13px; }
+.tk-body[hidden] { display: none; }
+.tk-2 { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 10px; } .tk-2 label, .tk-lb { display: grid; gap: 6px; font-size: 13px; min-width: 0; }
+.tk-in2 { box-sizing: border-box; display: block; width: 100%; max-width: 100%; min-width: 0; height: 48px; margin: 0; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: inherit; font: inherit; font-size: 16px; -webkit-appearance: none; appearance: none; text-align: left; line-height: 46px; color-scheme: dark; }
+.tk-in2::-webkit-date-and-time-value { text-align: left; }
+.cal-cs { display: flex; gap: 14px; padding: 2px; } .cal-sw { width: 34px; height: 34px; border-radius: 50%; background: var(--c); } .cal-sw.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--text); }
+/* カレンダー */
+.cal-h { display: flex; align-items: center; gap: 4px; margin: 4px -6px 8px; } .cal-h b { font-size: 16px; white-space: nowrap; min-width: 92px; text-align: center; }
+.cal-a { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none; } .cal-a svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.cal-t, .cal-pj { height: 32px; border-radius: 16px; background: rgba(255,255,255,.1); color: inherit; border: 0; font: inherit; font-size: 13px; padding: 0 12px; white-space: nowrap; flex: none; } .cal-pj { flex: 1 1 0; min-width: 0; max-width: 220px; margin-left: auto; text-overflow: ellipsis; text-align: center; text-align-last: center; -webkit-appearance: none; appearance: none; }
+.cal-g { margin: 0 -12px 14px; border: 1px solid rgba(255,255,255,.14); border-bottom: 0; } .cal-wd { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); font-size: 11px; text-align: center; background: rgba(255,255,255,.12); padding: 4px 0; font-weight: 700; }
+.cal-g .su { color: #ff8a80; } .cal-g .sa { color: #82b1ff; }
+.cal-w { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: 21px repeat(var(--l), 17px) 13px; border-bottom: 1px solid rgba(255,255,255,.14); }
+.cal-d { grid-row: 1 / -1; border-right: 1px solid rgba(255,255,255,.1); display: flex; justify-content: center; align-items: flex-start; padding: 2px 0 0; font-size: 12px; border-radius: 0; } .cal-d:nth-of-type(7n) { border-right: 0; }
+.cal-d span { min-width: 18px; height: 18px; line-height: 18px; border-radius: 9px; text-align: center; font-variant-numeric: tabular-nums; } .cal-d.out { opacity: .4; } .cal-d.today span { background: var(--accent); color: #fff; font-weight: 800; } .cal-d.on { background: rgba(255,255,255,.14); }
+.cal-b { pointer-events: none; z-index: 1; margin: 1px 2px; height: 15px; line-height: 15px; border-radius: 3px; background: var(--c); color: #fff; font-style: normal; font-size: 10px; font-weight: 700; padding: 0 3px; white-space: nowrap; overflow: hidden; }
+.cal-b.task { background: color-mix(in srgb, var(--c) 24%, transparent); box-shadow: inset 0 0 0 1px var(--c); color: inherit; } .cal-b.done { opacity: .6; text-decoration: line-through; } .cal-b.pl { margin-left: 0; border-radius: 0 3px 3px 0; } .cal-b.pr { margin-right: 0; border-radius: 3px 0 0 3px; } .cal-b.pl.pr { border-radius: 0; }
+.cal-m { pointer-events: none; z-index: 1; font-style: normal; font-size: 10px; line-height: 12px; text-align: center; opacity: .8; }
+.cal-tb .cal-c1 { min-width: 48px; white-space: nowrap; padding: 8px 6px 8px 9px; font-size: 13px; } .cal-tb tr.tk > td:first-child { box-shadow: inset 4px 0 0 var(--c); } .tk-pjs.show { display: flex !important; align-items: center; gap: 6px; } .tk-pjs.show:empty { display: none !important; }
+.cal-tag { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: rgba(79,142,247,.3); flex: none; }
+@media (min-width: 900px) {
+  .tk-tb .tk-c3 { display: table-cell; } .tk-by { display: none; } .tk-tb .tk-c3, .tk-tb .tk-c4, .tk-tb .tk-c5, .tk-tb .tk-c6 { width: auto; padding-left: 12px; padding-right: 12px; } .tk-tb .tk-c6 { white-space: nowrap; }
+  .tk-tb .tk-w { font-size: 13.5px; } .cal-w { grid-template-rows: 24px repeat(var(--l), 20px) 15px; } .cal-b { height: 18px; line-height: 18px; font-size: 12px; padding: 0 6px; } .cal-d { font-size: 13px; } .cal-tb .cal-c1 { padding: 9px 16px; }
+}
+.cal-h .cal-pj { height: 32px !important; min-height: 0; padding: 0 12px !important; border-radius: 16px; line-height: 32px; }
