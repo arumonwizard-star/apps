@@ -76,7 +76,7 @@ async function renameAll(env, from, to, merge) {
   const D = env.DB, st = [], add = (sql, ...a) => st.push(D.prepare(sql).bind(...a));
   const { results: tb } = await D.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table'").all();
   const def = new Map(tb.map((r) => [r.name, String(r.sql || '')])), has = (t, c) => def.has(t) && new RegExp(`\\b${c}\\b`).test(def.get(t));
-  const COLS = { items: ['added_by', 'owner', 'pdf_req_by'], comments: ['who_name'], activity: ['who_name', 'owner'], album_items: ['added_by'], albums: ['created_by'], trash: ['deleted_by'], access_requests: ['name', 'done_by'], members: ['name'], push_subs: ['name'], doc_notes: ['who_name', 'answered_by'], folder_memos: ['by_name'], folder_replies: ['who_name'], pins: ['who_name'], note_replies: ['who_name'], diary: ['who_name'], tasks: ['from_name', 'done_by'], cal_events: ['from_name'], groups: ['created_by'] };
+  const COLS = { items: ['added_by', 'owner', 'pdf_req_by'], comments: ['who_name'], activity: ['who_name', 'owner'], album_items: ['added_by'], albums: ['created_by'], trash: ['deleted_by'], access_requests: ['name', 'done_by'], members: ['name'], push_subs: ['name'], doc_notes: ['who_name', 'answered_by'], folder_memos: ['by_name'], folder_replies: ['who_name'], pins: ['who_name'], note_replies: ['who_name'], diary: ['who_name'], tasks: ['from_name', 'done_by'], cal_events: ['from_name'], wishes: ['who_name'], groups: ['created_by'] };
   for (const [t, cs] of Object.entries(COLS)) for (const c of cs) if (has(t, c)) add(`UPDATE ${t} SET ${c} = ? WHERE ${c} = ?`, to, from);
   // 名前の一覧（JSON）
   const swap = (v) => { const a = sj(v, null); return Array.isArray(a) && a.includes(from) ? JSON.stringify([...new Set(a.map((x) => (x === from ? to : x)))]) : null; };
@@ -503,7 +503,7 @@ async function driveBackup(env, force = false) {
       members: await all('SELECT id, name, created_at, last_seen, dev FROM members'), users: await all('SELECT name, created_at FROM users'),
       settings: (await all('SELECT key, value FROM settings')).filter((x) => BK_SAFE_SETTINGS.test(x.key)), folder_icons: {},
     };
-    for (const t of ['doc_notes', 'pins', 'note_replies', 'folder_memos', 'folder_replies', 'diary', 'tasks', 'cal_events']) d[t] = await all('SELECT * FROM ' + t).catch(() => []);
+    for (const t of ['doc_notes', 'pins', 'note_replies', 'folder_memos', 'folder_replies', 'diary', 'tasks', 'cal_events', 'wishes']) d[t] = await all('SELECT * FROM ' + t).catch(() => []);
     for (const f of d.items.filter((i) => i.icon)) { const buf = await env.PDFS?.get('ficon:' + f.id, 'arrayBuffer'); if (buf) { let bin = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 8192) bin += String.fromCharCode(...u.subarray(i, i + 8192)); d.folder_icons[f.id] = btoa(bin); } }
     const folder = await bkFolder(env, 'X-FILE バックアップ', null, b.folder);
     const day = jstDay(d.made_at).replace(/\//g, '-');
@@ -2589,6 +2589,39 @@ async function requestAccess(env, name, it, origin, bg) {
       if (!t) return json({ ok: true });
       if (t.from_name !== who) return fail('頼んだ人だけ消せます', 403);
       await env.DB.prepare('DELETE FROM tasks WHERE id = ?').bind(String(url.searchParams.get('id'))).run();
+      return json({ ok: true });
+    }
+  }
+
+  // ---- 機能リクエスト：だれでも送れる。劇団員は全員分、劇団員以外は自分の分だけ見える。返事は管理者 ----
+  if (p === '/api/wishes') {
+    if (role !== 'admin' && role !== 'member') return fail('使えません', 403);
+    if (!globalThis.__wish) { await env.DB.prepare('CREATE TABLE IF NOT EXISTS wishes (id TEXT PRIMARY KEY, who_name TEXT, body TEXT, at INTEGER, status INTEGER DEFAULT 0, reply TEXT, replied_at INTEGER)').run(); globalThis.__wish = 1; }
+    const now = Date.now(), clean = (s, n) => String(s || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, n);
+    const quiet = async (n) => inQuiet(prefOf(await allPrefs(env), n).quiet);
+    if (m === 'GET') {
+      const { results } = limited ? await env.DB.prepare('SELECT * FROM wishes WHERE who_name = ? ORDER BY at DESC LIMIT 200').bind(who).all() : await env.DB.prepare('SELECT * FROM wishes ORDER BY at DESC LIMIT 500').all();
+      return json({ wishes: results || [], me: who });
+    }
+    const b = m === 'DELETE' ? {} : await req.json().catch(() => ({}));
+    if (m === 'POST') {
+      const body = clean(b.body, 1000); if (!body) return fail('内容を入力してください');
+      const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM wishes WHERE who_name = ? AND at > ?').bind(who, now - 3600e3).first();
+      if ((n?.n || 0) >= 20) return fail('続けて送りすぎています。時間をおいてください', 429);
+      const id = newId(); await env.DB.prepare('INSERT INTO wishes (id, who_name, body, at, status) VALUES (?, ?, ?, ?, 0)').bind(id, who, body, now).run();
+      bg.push((async () => { for (const a of sj(await getSetting(env, 'admin_names'), []) || []) if (a !== who && !(await quiet(a))) await notifyName(env, a, `機能リクエスト　${who}：${body.slice(0, 80)}`, '/#/wish', url.origin); })().catch(() => {}));
+      return json({ ok: true, id });
+    }
+    const id = String((m === 'DELETE' ? url.searchParams.get('id') : b.id) || ''), x = await env.DB.prepare('SELECT * FROM wishes WHERE id = ?').bind(id).first(); if (!x) return fail('見つかりません', 404);
+    if (m === 'DELETE') {
+      if (role !== 'admin' && x.who_name !== who) return fail('送った人だけ消せます', 403);
+      await env.DB.prepare('DELETE FROM wishes WHERE id = ?').bind(id).run(); return json({ ok: true });
+    }
+    if (m === 'PUT') {
+      if (role !== 'admin') return fail('管理者だけができます', 403);
+      const st = Math.min(3, Math.max(0, parseInt(b.status, 10) || 0)), rp = clean(b.reply, 1000);
+      await env.DB.prepare('UPDATE wishes SET status = ?, reply = ?, replied_at = ? WHERE id = ?').bind(st, rp || null, now, id).run();
+      if (x.who_name !== who && (st !== x.status || rp !== (x.reply || ''))) bg.push((async () => { if (!(await quiet(x.who_name))) await notifyName(env, x.who_name, `機能リクエスト「${x.body.slice(0, 30)}」${['受付', '検討中', '対応済み', '見送り'][st]}${rp ? `：${rp.slice(0, 80)}` : ''}`, '/#/wish', url.origin); })().catch(() => {}));
       return json({ ok: true });
     }
   }

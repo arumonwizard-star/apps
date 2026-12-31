@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.75';
+const VERSION = '0.99.76';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -363,6 +363,7 @@ async function start() {
   pollFeed(true);
   if (state.pendingShare) { const s = state.pendingShare; state.pendingShare = null; handleSharedLink(s); }
   setTimeout(maybeGuide, 1500); setTimeout(warmStart, 1800);
+  if (state.role === 'admin') api('/api/wishes', { quiet: true }).then((r) => wishCount(r.wishes)).catch(() => {});
   if (!state.limited && state.role !== 'reviewer') api('/api/access-requests').then((r) => { state.reqCount = r.requests.length; renderSideMore(); }).catch(() => {});
 }
 // はじめてログインした人には、キャラクターが機能を案内する（ほかの画面が開いているあいだは待つ）
@@ -417,6 +418,7 @@ async function route() {
   if (goFromHash(location.hash)) return route();
   // 通知から：管理者のリクエスト一覧・メンバー
   if (/^#\/tasks/.test(location.hash) && state.role === 'admin') { const id = (location.hash.match(/^#\/tasks\/([\w-]+)/) || [])[1]; history.replaceState(null, '', '#/'); setTimeout(() => tasksSheet('open', id ? [id] : null), 400); }
+  if (/^#\/wish/.test(location.hash) && state.token) { history.replaceState(null, '', '#/'); setTimeout(wishSheet, 400); }
   if (/^#\/(requests|members)/.test(location.hash)) { const k = location.hash.slice(2); history.replaceState(null, '', '#/'); setTimeout(() => (k.startsWith('requests') ? requestsSheet() : membersSheet()), 300); }
   setTimeout(pingPlace, 0);
   const al = albumFromHash();
@@ -1831,6 +1833,7 @@ function renderSideMore() {
     ${L('trash', ICON.trash, 'ゴミ箱')}
     ${state.limited ? '' : L('groups', ICON.users, 'グループ')}
     ${L('settings', ICON.gear, '設定')}
+    ${state.role === 'reviewer' ? '' : L('wish', '<svg viewBox="0 0 24 24"><path d="M9.5 17.5h5M10.5 20.5h3M8.6 14.4a6 6 0 1 1 6.8 0c-.6.5-.9 1-.9 1.7v.4h-5v-.4c0-.7-.3-1.2-.9-1.7z"/></svg>', '機能リクエスト', state.role === 'admin' && state.wishN ? `<i class="dot tk-num num">${state.wishN}</i>` : '')}
     ${L('about', ICON.info, 'アプリの説明')}
     ${state.role === 'admin' ? `<div class="side-sep"></div><div class="side-cap">管理者</div>
       ${L('tasks', ICON.bell, 'タスク（試作）', '<i class="dot tk-bdg" hidden></i>')}
@@ -1874,6 +1877,7 @@ $('#side').addEventListener('click', (e) => {
   if (a === 'settings') settingsSheet();
   if (a === 'theme') themeSheet();
   if (a === 'about') aboutSheet();
+  if (a === 'wish') wishSheet();
   if (a === 'members') membersSheet();
   if (a === 'tasks') tasksSheet(tTab === 'cal' ? 'open' : tTab);
   if (a === 'cal') tasksSheet('cal');
@@ -6597,6 +6601,44 @@ async function tasksSheet(tab, hit) {   // hit：光らせるタスク（帯や�
       if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = b.textContent.startsWith('取り消し') ? '取り消しを確定' : '削除を確定'; return; }
       b.disabled = true;
       try { await api((t ? '/api/tasks?id=' : '/api/cal?id=') + encodeURIComponent(it.id), { method: 'DELETE' }); if (t) d.tasks = d.tasks.filter((x) => x !== t); else d.events = d.events.filter((x) => x !== ev); openId = null; store.set('tasksC', d); paint(); tPoll(); } catch (er) { b.disabled = false; toast(er.message, 4000); }
+    }
+  });
+}
+// ---- 機能リクエスト：だれでも送れる窓口。状態と返事が付く ----
+const WISH = [['受付', '#4f8ef7'], ['検討中', '#e09a20'], ['対応済み', '#2e9d57'], ['見送り', '#7c8496']];
+function wishCount(a) { state.wishN = (a || []).filter((x) => !x.status).length; if (state.role === 'admin') renderSideMore(); }
+async function wishSheet() {
+  let list = store.get('wishC', null), openId = null;
+  const adm = () => state.role === 'admin', me = () => state.name;
+  const row = (x) => {
+    const on = openId === x.id, own = x.who_name === me(), [st, c] = WISH[x.status] || WISH[0];
+    return `<tr class="tk ws" data-id="${esc(x.id)}" style="--c:${c}"><td class="ws-c1"><span class="ws-st">${st}</span></td><td class="tk-c2"><div class="ws-b">${esc(x.body)}</div>${x.reply && !(on && adm()) ? `<div class="ws-r"><b>返事</b>${esc(x.reply)}</div>` : ''}<div class="tk-by"><span class="tk-w">${avatarHtml(x.who_name, 'xs')}<span>${esc(x.who_name)}</span></span>${jMD(x.at)} ${jW(x.at)}</div></td></tr>`
+      + (on && (adm() || own) ? `<tr class="tk-dt" data-id="${esc(x.id)}"><td colspan="2">${adm() ? `<div class="tg-chips ws-ch">${WISH.map(([n], i) => `<button type="button" class="tg-chip${i === x.status ? ' on' : ''}" data-st="${i}">${n}</button>`).join('')}</div><textarea class="dy-ta ws-rp" rows="3" maxlength="1000" placeholder="返事">${esc(x.reply || '')}</textarea>` : ''}<div class="tk-acts">${adm() ? '<button type="button" class="tk-fin ws-ok">保存</button>' : ''}<button type="button" class="tk-x">削除</button></div></td></tr>` : '');
+  };
+  const sheet = openSheet(`<h2>機能リクエスト</h2><textarea class="dy-ta ws-in" rows="4" maxlength="1000" placeholder="欲しい機能・直してほしいところ"></textarea><button type="button" class="ns-ans tk-open ws-add">送信</button><div class="ws-list"></div>`);
+  sheet.classList.add('ws-sheet');
+  const $s = (q) => sheet.querySelector(q);
+  const paint = () => { if (!sheet.isConnected) return; const g = WISH.map(([n], i) => { const a = (list || []).filter((x) => (x.status || 0) === i); return a.length ? `<tr class="tk-g"><th colspan="2">${n}　${a.length}</th></tr>${a.map(row).join('')}` : ''; }).join(''); $s('.ws-list').innerHTML = list ? (g ? `<table class="tk-tb"><thead><tr><th class="ws-c1">状態</th><th class="tk-c2">内容</th></tr></thead><tbody>${g}</tbody></table>` : '<div class="ns-empty">なし</div>') : '<div class="skeleton tk-sk"></div>'; };
+  const pull = async () => { try { list = (await api('/api/wishes')).wishes; store.set('wishC', list); wishCount(list); if (!$s('.ws-rp')) paint(); } catch (er) { if (sheet.isConnected) toast(er.message, 3000); } };
+  paint(); pull();
+  sheet.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) { const tr = e.target.closest('tr.ws'); if (tr) { const x = list.find((y) => y.id === tr.dataset.id); if (adm() || x?.who_name === me()) { openId = openId === x.id ? null : x.id; paint(); } } return; }
+    if (b.matches('.ws-add')) {
+      const body = $s('.ws-in').value.trim(); if (!body) { toast('内容を入力'); return; } b.disabled = true; b.textContent = '送信中';
+      try { await api('/api/wishes', { method: 'POST', json: { body } }); $s('.ws-in').value = ''; $s('.ws-in').blur(); toastMid('送信済み', 1200); openId = null; await pull(); } catch (er) { toast(er.message, 4000); }
+      b.disabled = false; b.textContent = '送信'; return;
+    }
+    if (b.dataset.st) { b.parentElement.querySelectorAll('.tg-chip').forEach((x) => x.classList.toggle('on', x === b)); return; }
+    const x = list?.find((y) => y.id === b.closest('tr[data-id]')?.dataset.id); if (!x) return;
+    if (b.matches('.ws-ok')) {
+      const status = +($s('.ws-ch .on')?.dataset.st || 0), reply = $s('.ws-rp').value.trim(); b.disabled = true;
+      try { await api('/api/wishes', { method: 'PUT', json: { id: x.id, status, reply } }); x.status = status; x.reply = reply || null; openId = null; paint(); wishCount(list); store.set('wishC', list); toastMid('保存済み', 1000); } catch (er) { b.disabled = false; toast(er.message, 4000); }
+      return;
+    }
+    if (b.matches('.tk-x')) {
+      if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = '削除を確定'; return; }
+      b.disabled = true; try { await api('/api/wishes?id=' + encodeURIComponent(x.id), { method: 'DELETE' }); list = list.filter((y) => y !== x); openId = null; paint(); wishCount(list); store.set('wishC', list); } catch (er) { b.disabled = false; toast(er.message, 4000); }
     }
   });
 }

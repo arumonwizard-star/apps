@@ -2236,9 +2236,17 @@ tr.sw.mv > td > * { transform: translateX(var(--dx, 0)); } tr.sw.mv.an > td > * 
 .tk-swc { position: absolute; overflow: hidden; pointer-events: none; z-index: 3; } .tk-swp { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-start; padding: 0 18px; background: #5b6b8c; color: #fff; font-size: 14px; font-weight: 700; white-space: nowrap; transform: translateX(100%); } .tk-swp.r { justify-content: flex-end; } .tk-swp.ok { background: #2e9d57; } .tk-swp.an { transition: transform .2s ease-out; }
 
 /* タスク：件数の印・担当ごとの完了 */
-.tk-bdg.num { width: auto !important; height: 17px !important; min-width: 17px; box-sizing: border-box; padding: 0 5px; border-radius: 9px !important; background: #ff3b30 !important; color: #fff; font-style: normal; font-size: 11px; font-weight: 800; line-height: 17px; text-align: center; font-variant-numeric: tabular-nums; }
+.tk-bdg.num, .tk-num.num { width: auto !important; height: 17px !important; min-width: 17px; box-sizing: border-box; padding: 0 5px; border-radius: 9px !important; background: #ff3b30 !important; color: #fff; font-style: normal; font-size: 11px; font-weight: 800; line-height: 17px; text-align: center; font-variant-numeric: tabular-nums; }
 .bn-ic .tk-bdg.num { top: -2px; right: auto; left: 50%; margin-left: 5px; }
 .tk-tb .tk-ck.ok { background: #2e9d57; border-color: #2e9d57; border-style: solid; color: #fff; opacity: 1; }
 .tk-pg { font-size: 11px; font-weight: 700; margin-top: 4px; opacity: .85; font-variant-numeric: tabular-nums; }
 .tk-w.dn .av, .dn.tk-w .av { position: relative; overflow: visible; } .dn.tk-w .av img { border-radius: 50%; }
 .dn.tk-w .av::after { content: ''; position: absolute; right: -4px; bottom: -3px; width: 12px; height: 12px; border-radius: 50%; background: #2e9d57 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6.2l2 2 4-4.4' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px; }
+
+/* 機能リクエスト */
+.ws-in { min-height: 96px; } .ws-add { margin: 10px 0 16px !important; }
+.ws-list .ws-c1 { width: 72px; min-width: 72px; padding-left: 8px; padding-right: 4px; } .ws-st { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 4px 8px; border-radius: 10px; background: var(--c); color: #fff; white-space: nowrap; }
+tr.tk.ws > td:first-child { box-shadow: inset 4px 0 0 var(--c); } .ws-b { font-size: 15px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ws-r { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.07); font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; } .ws-r b { display: block; font-size: 11px; opacity: .7; }
+.ws-sheet .tk-by { display: flex; } .ws-ch { padding-bottom: 10px; } .ws-ch .tg-chip { height: 36px; padding: 0 12px; font-size: 13.5px; white-space: nowrap; } .ws-rp { min-height: 76px; }
+@media (min-width: 900px) { .sheet.ws-sheet { width: min(640px, 92vw); } }
