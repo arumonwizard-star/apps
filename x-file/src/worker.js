@@ -71,10 +71,56 @@ function devLabel(ua) {
   ua = String(ua || '');
   return /iPad/.test(ua) ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : /Macintosh|Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux|CrOS/.test(ua) ? 'PC' : null;
 }
+// 名前を、過去の記録・付箋・タスク・ほかの端末まで全部つけかえる。1回のまとまりで行うので、途中で半端に終わらない
+async function renameAll(env, from, to, merge) {
+  const D = env.DB, st = [], add = (sql, ...a) => st.push(D.prepare(sql).bind(...a));
+  const { results: tb } = await D.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table'").all();
+  const def = new Map(tb.map((r) => [r.name, String(r.sql || '')])), has = (t, c) => def.has(t) && new RegExp(`\\b${c}\\b`).test(def.get(t));
+  const COLS = { items: ['added_by', 'owner', 'pdf_req_by'], comments: ['who_name'], activity: ['who_name', 'owner'], album_items: ['added_by'], albums: ['created_by'], trash: ['deleted_by'], access_requests: ['name', 'done_by'], members: ['name'], push_subs: ['name'], doc_notes: ['who_name', 'answered_by'], folder_memos: ['by_name'], folder_replies: ['who_name'], pins: ['who_name'], note_replies: ['who_name'], diary: ['who_name'], tasks: ['from_name', 'done_by'], groups: ['created_by'] };
+  for (const [t, cs] of Object.entries(COLS)) for (const c of cs) if (has(t, c)) add(`UPDATE ${t} SET ${c} = ? WHERE ${c} = ?`, to, from);
+  // 名前の一覧（JSON）
+  const swap = (v) => { const a = sj(v, null); return Array.isArray(a) && a.includes(from) ? JSON.stringify([...new Set(a.map((x) => (x === from ? to : x)))]) : null; };
+  for (const [t, c] of [['items', 'shared'], ['items', 'vis_names'], ['doc_notes', 'to_names'], ['tasks', 'to_names'], ['groups', 'members']]) {
+    if (!has(t, c)) continue;
+    const { results } = await D.prepare(`SELECT id, ${c} AS v FROM ${t} WHERE instr(${c}, ?) > 0`).bind(from).all();
+    for (const r of results) { const v = swap(r.v); if (v) add(`UPDATE ${t} SET ${c} = ? WHERE id = ?`, v, r.id); }
+  }
+  // ゴミ箱の中身
+  if (def.has('trash_items')) {
+    const { results } = await D.prepare('SELECT item_id, data FROM trash_items WHERE instr(data, ?) > 0').bind(from).all();
+    for (const r of results) { const o = sj(r.data, null); if (!o) continue; let ch = false; for (const k of ['added_by', 'owner', 'pdf_req_by']) if (o[k] === from) { o[k] = to; ch = true; } for (const k of ['shared', 'vis_names']) { const v = swap(o[k]); if (v) { o[k] = v; ch = true; } } if (ch) add('UPDATE trash_items SET data = ? WHERE item_id = ?', JSON.stringify(o), r.item_id); }
+  }
+  for (const [t, c] of [['reactions', 'who_name'], ['views', 'who'], ['bookmarks', 'who_name'], ['users', 'name']]) if (def.has(t)) { add(`UPDATE OR IGNORE ${t} SET ${c} = ? WHERE ${c} = ?`, to, from); add(`DELETE FROM ${t} WHERE ${c} = ?`, from); }
+  if (def.has('presence')) add('DELETE FROM presence WHERE name = ?', from);
+  // 写真：ある方を残す。両方にあれば、あとから設定した方
+  const { results: av } = await D.prepare('SELECT name, updated_at FROM avatars WHERE name IN (?, ?)').bind(from, to).all();
+  const af = av.find((r) => r.name === from), at = av.find((r) => r.name === to);
+  if (af && (!at || af.updated_at > at.updated_at)) { add('DELETE FROM avatars WHERE name = ?', to); add('UPDATE avatars SET name = ? WHERE name = ?', to, from); } else if (af) add('DELETE FROM avatars WHERE name = ?', from);
+  // 見られる範囲：名前の変更では引き継ぐ。統合では残す名前の設定のまま
+  if (def.has('limited')) { if (!merge) add('INSERT OR IGNORE INTO limited (name, at) SELECT ?, at FROM limited WHERE name = ?', to, from); add('DELETE FROM limited WHERE name = ?', from); }
+  // 設定
+  for (const k of ['theme:', 'npref:', 'seen:']) { add('UPDATE OR IGNORE settings SET key = ? WHERE key = ?', k + to, k + from); add('DELETE FROM settings WHERE key = ?', k + from); }
+  const { results: la } = await D.prepare("SELECT key, value FROM settings WHERE substr(key, 1, 3) = 'la.' AND instr(value, ?) > 0").bind(from).all();
+  for (const r of la) { const o = sj(r.value, null); if (!o || typeof o !== 'object') continue; let ch = false; for (const k of Object.keys(o)) if (o[k] === from) { o[k] = to; ch = true; } if (ch) add('UPDATE settings SET value = ? WHERE key = ?', JSON.stringify(o), r.key); }
+  const put = (k, v) => add('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', k, JSON.stringify(v));
+  const rd = async (k, d) => sj((await D.prepare('SELECT value FROM settings WHERE key = ?').bind(k).first())?.value, d) || d;
+  const an = await rd('admin_names', []); if (an.includes(from)) put('admin_names', [...new Set(an.map((x) => (x === from ? to : x)))]);
+  const al = await rd('name_alias', {}); for (const k of Object.keys(al)) if (al[k] === from) al[k] = to; delete al[to]; al[from] = to; put('name_alias', al);   // 古い名前で入っても、この人になる
+  await D.batch(st);
+  SET_CACHE.clear(); globalThis.__adminNames = null;
+}
+async function nameTaken(env, name) {
+  if (/^(名無し|システム|Mac（自動）)$/.test(name)) return true;
+  return !!(await env.DB.prepare('SELECT 1 AS x FROM users WHERE name = ? UNION SELECT 1 FROM members WHERE name = ?').bind(name, name).first());
+}
 async function isAdminName(env, name) {
   const c = globalThis.__adminNames;
   if (!c || Date.now() - c.at > 60e3) globalThis.__adminNames = { at: Date.now(), list: sj(await getSetting(env, 'admin_names'), []) || [] };
-  if (!globalThis.__adminNames.list.includes(name)) return false;
+  if (!globalThis.__adminNames.list.includes(name)) {
+    if (Date.now() - globalThis.__adminNames.at < 5e3) return false;
+    globalThis.__adminNames = { at: Date.now(), list: sj(await getSetting(env, 'admin_names'), []) || [] };   // 名前を変えた直後のため、読み直す
+    if (!globalThis.__adminNames.list.includes(name)) return false;
+  }
   return !!(await env.DB.prepare('SELECT 1 FROM users WHERE name = ?').bind(name).first());
 }
 async function verifyToken(env, token, ua = null) {
@@ -1363,9 +1409,13 @@ const extOf = (n) => (String(n).match(/(\.[A-Za-z0-9]{1,8})$/) || [])[1] || '';
 // ---- DB ヘルパー ----
 // 名前が似ているか（1〜2文字の打ち間違い、または片方がもう片方を含む）
 function nameNear(a, b) {
-  a = String(a).normalize('NFKC').toLowerCase().replace(/\s/g, ''); b = String(b).normalize('NFKC').toLowerCase().replace(/\s/g, '');
+  const nz = (s) => String(s).normalize('NFKC').toLowerCase().replace(/[\s!?！？・･.。、,]/g, '').replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
+  a = nz(a); b = nz(b);
   if (!a || !b) return false; if (a === b) return true;
-  if (Math.min(a.length, b.length) >= 2 && (a.includes(b) || b.includes(a))) return true;
+  const S = [...a].length <= [...b].length ? [...a] : [...b], L = S.join('') === a ? [...b] : [...a];
+  if (S.length < 2) return false;
+  if (L.join('').includes(S.join(''))) return true;
+  if (S.length >= 3) { let k = 0; for (const c of L) if (c === S[k]) k++; if (k === S.length) return true; }   // 間に字が足されただけ（例：鈴木楓 と 鈴木愛夏楓）
   const x = [...a], y = [...b]; if (Math.abs(x.length - y.length) > 2) return false;
   let prev = Array.from({ length: y.length + 1 }, (_, i) => i);
   for (let i = 1; i <= x.length; i++) { const cur = [i]; for (let j = 1; j <= y.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1)); prev = cur; }
@@ -1630,9 +1680,7 @@ async function api(req, env, url, bg = []) {
     // はじめての名前が、今いる人の名前とよく似ていたら、打ち間違いかもしれないので聞き返す
     if (first && !body.newName) {
       const { results: ns } = await env.DB.prepare('SELECT DISTINCT name FROM members').all();
-      const { results: lm } = await env.DB.prepare('SELECT name FROM limited').all();
-      const out = new Set(lm.map((r) => r.name)), all = ns.map((r) => r.name).filter((n) => n && n !== name && n !== '名無し');
-      const near = all.filter((n) => nameNear(n, name)), names = [...near, ...all.filter((n) => !near.includes(n) && !out.has(n)).sort((a, b) => a.localeCompare(b, 'ja'))];
+      const names = ns.map((r) => r.name).filter((n) => n && n !== name && n !== '名無し' && nameNear(n, name));
       if (names.length) return json({ similar: names[0], names });
     }
     if (first) await env.DB.prepare('INSERT OR IGNORE INTO limited (name, at) VALUES (?, ?)').bind(name, Date.now()).run();
@@ -1752,7 +1800,8 @@ async function requestAccess(env, name, it, origin, bg) {
   if (!auth) return fail('ログインしてください', 401);
   const role = auth.role;
   // 「誰が追加したか」：メンバーは登録した名前、管理者は端末で設定した名前
-  const who = (auth.name || headerName(req)) || '名無し';
+  let who = auth.name || headerName(req) || '名無し';
+  if (!auth.name && role === 'admin') { const al = sj(await getSetting(env, 'name_alias'), {}) || {}; if (Object.hasOwn(al, who)) who = al[who]; }
   const actor = { id: auth.memberId || auth.role, name: who, bg, origin: url.origin };
   // 共有されたものだけ見られる人（リンクから入った人）：履歴・アルバム・メンバーなどは見せない
   const limited = role === 'member' && !!(await env.DB.prepare('SELECT 1 FROM limited WHERE name = ?').bind(who).first().catch(() => null));
@@ -1860,15 +1909,9 @@ async function requestAccess(env, name, it, origin, bg) {
     }
     const name = cleanName(String(body.name || '').normalize('NFKC'), 40);
     if (!name) return fail('名前を入力してください');
-    if (name !== who && role === 'member') {
-      // 自分のパスワードを持っている名前は、ほかの人は使えない
-      if (await env.DB.prepare('SELECT 1 AS x FROM users WHERE name = ?').bind(name).first()) return fail('その名前はほかの人が使っています');
-      await env.DB.prepare('UPDATE users SET name = ? WHERE name = ?').bind(name, who).run();
-    }
-    if (auth.memberId) await env.DB.prepare('UPDATE members SET name = ? WHERE id = ?').bind(name, auth.memberId).run();
-    if (name !== who) {
-      // アイコンも新しい名前に引き継ぐ
-      await env.DB.prepare('INSERT OR IGNORE INTO avatars (name, data, updated_at) SELECT ?, data, ? FROM avatars WHERE name = ?').bind(name, Date.now(), who).run();
+    if (name !== who && who !== '名無し' && (auth.memberId || role === 'admin')) {
+      if (await nameTaken(env, name)) return fail('その名前は使用中です');
+      await renameAll(env, who, name, false);
       await act(env, { ...actor, name }, 'profile', null, `表示名を「${who}」から変えました`);
     }
     return json({ name });
@@ -1989,46 +2032,22 @@ async function requestAccess(env, name, it, origin, bg) {
     return json({ ok: true });
   }
   // 打ち間違いでできた名前を、正しい名前にまとめる（追加したもの・コメント・履歴なども全部つけかえる）
+  if (p === '/api/admin/rename' && m === 'POST') {
+    if (role !== 'admin') return fail('管理者だけができます', 403);
+    const b = await req.json().catch(() => ({})), from = String(b.from || ''), to = cleanName(String(b.to || '').normalize('NFKC'), 40);
+    if (!from || !to) return fail('名前を入力してください');
+    if (from === to) return json({ ok: true, name: to });
+    if (await nameTaken(env, to)) return fail('その名前は使用中です');
+    await renameAll(env, from, to, false);
+    await writeLog(env, who || 'admin', 'admin', 'rename', `${from} → ${to}`);
+    return json({ ok: true, name: to });
+  }
   if (p === '/api/admin/merge-name' && m === 'POST') {
     if (role !== 'admin') return fail('管理者だけができます', 403);
     const b = await req.json().catch(() => ({}));
     const from = String(b.from || ''), to = String(b.to || '');
     if (!from || !to || from === to) return fail('名前を選んでください');
-    const D = env.DB, run = (sql, ...a) => D.prepare(sql).bind(...a).run();
-    const swapJson = async (col) => {
-      const { results } = await D.prepare(`SELECT id, ${col} AS v FROM items WHERE ${col} LIKE ?`).bind('%' + from + '%').all();
-      for (const r of results) { const arr = sj(r.v, null); if (!Array.isArray(arr) || !arr.includes(from)) continue; await run(`UPDATE items SET ${col} = ? WHERE id = ?`, JSON.stringify([...new Set(arr.map((x) => x === from ? to : x))]), r.id); }
-    };
-    await run('UPDATE items SET added_by = ? WHERE added_by = ?', to, from);
-    await run('UPDATE items SET owner = ? WHERE owner = ?', to, from);
-    await run('UPDATE items SET pdf_req_by = ? WHERE pdf_req_by = ?', to, from);
-    await swapJson('shared'); await swapJson('vis_names');
-    await run('UPDATE comments SET who_name = ? WHERE who_name = ?', to, from);
-    await run('UPDATE activity SET who_name = ? WHERE who_name = ?', to, from);
-    await run('UPDATE album_items SET added_by = ? WHERE added_by = ?', to, from);
-    await run('UPDATE albums SET created_by = ? WHERE created_by = ?', to, from);
-    await run('UPDATE trash SET deleted_by = ? WHERE deleted_by = ?', to, from);
-    await run('UPDATE access_requests SET name = ? WHERE name = ?', to, from);
-    for (const [t, c] of [['reactions', 'who_name'], ['views', 'who'], ['bookmarks', 'who_name']]) { await run(`UPDATE OR IGNORE ${t} SET ${c} = ? WHERE ${c} = ?`, to, from); await run(`DELETE FROM ${t} WHERE ${c} = ?`, from); }
-    await run('UPDATE members SET name = ? WHERE name = ?', to, from);
-    await run('UPDATE push_subs SET name = ? WHERE name = ?', to, from);
-    await run('DELETE FROM presence WHERE name = ?', from);
-    await run('UPDATE OR IGNORE avatars SET name = ? WHERE name = ?', to, from); await run('DELETE FROM avatars WHERE name = ?', from);
-    await run('UPDATE OR IGNORE users SET name = ? WHERE name = ?', to, from); await run('DELETE FROM users WHERE name = ?', from);
-    // 付箋・質問・返信・フォルダの付箋・日記・タスク・グループの作成者
-    const opt = async (sql, ...a) => { try { await run(sql, ...a); } catch (e) { if (!/no such (table|column)/i.test(String(e?.message || e))) throw e; } };
-    for (const [t, c] of [['doc_notes', 'who_name'], ['doc_notes', 'answered_by'], ['folder_memos', 'by_name'], ['folder_replies', 'who_name'], ['pins', 'who_name'], ['note_replies', 'who_name'], ['diary', 'who_name'], ['tasks', 'from_name'], ['tasks', 'done_by'], ['groups', 'created_by'], ['access_requests', 'done_by']]) await opt(`UPDATE ${t} SET ${c} = ? WHERE ${c} = ?`, to, from);
-    for (const t of ['doc_notes', 'tasks']) {
-      const { results } = await D.prepare(`SELECT id, to_names AS v FROM ${t} WHERE to_names LIKE ?`).bind('%' + from + '%').all().catch(() => ({ results: [] }));
-      for (const r of results) { const arr = sj(r.v, null); if (Array.isArray(arr) && arr.includes(from)) await run(`UPDATE ${t} SET to_names = ? WHERE id = ?`, JSON.stringify([...new Set(arr.map((x) => x === from ? to : x))]), r.id); }
-    }
-    for (const k of ['npref:', 'seen:']) { await run('UPDATE OR IGNORE settings SET key = ? WHERE key = ?', k + to, k + from); await run('DELETE FROM settings WHERE key = ?', k + from); }
-    { const al = sj(await getSetting(env, 'name_alias'), {}) || {}; for (const k of Object.keys(al)) if (al[k] === from) al[k] = to; delete al[to]; al[from] = to; await setSetting(env, 'name_alias', JSON.stringify(al)); }
-    SET_CACHE.clear();
-    await run('DELETE FROM limited WHERE name = ?', from);
-    await run('UPDATE OR IGNORE settings SET key = ? WHERE key = ?', 'theme:' + to, 'theme:' + from); await run('DELETE FROM settings WHERE key = ?', 'theme:' + from);
-    const { results: gs } = await D.prepare('SELECT id, members FROM groups').all();
-    for (const g of gs) { const arr = sj(g.members, []); if (arr.includes(from)) await run('UPDATE groups SET members = ? WHERE id = ?', JSON.stringify([...new Set(arr.map((x) => x === from ? to : x))]), g.id); }
+    await renameAll(env, from, to, true);
     await writeLog(env, who || 'admin', 'admin', 'merge-name', `${from} → ${to}`);
     return json({ ok: true });
   }
@@ -2110,7 +2129,7 @@ async function requestAccess(env, name, it, origin, bg) {
     const out = {
       role,
       limited,
-      name: auth.name,
+      name: auth.name || (role === 'admin' && who !== '名無し' && who !== headerName(req) ? who : null),
       directUpload,
       directUploadEnabled: env.YT_DIRECT_UPLOAD === 'true' || (env.YT_DIRECT_UPLOAD === 'admin' && (role === 'admin' || role === 'reviewer')),
       imageHost: imageHost(env),
@@ -2549,7 +2568,7 @@ async function requestAccess(env, name, it, origin, bg) {
     }
     if (m === 'POST') {
       const b = await req.json().catch(() => ({}));
-      const body = String(b.body || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, 80);
+      const body = String(b.body || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, 500);
       const projects = [...new Set((Array.isArray(b.projects) ? b.projects : []).map((x) => String(x).replace(/[^a-z0-9]/gi, '')).filter(Boolean))].slice(0, 30);
       if (!body) return fail('内容を入力してください');
       if (!projects.length) return fail('載せるプロジェクトを選んでください');
