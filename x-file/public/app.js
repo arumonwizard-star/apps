@@ -1,5 +1,5 @@
 // X-FILE — 画面側
-const VERSION = '0.99.73';
+const VERSION = '0.99.74';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -416,7 +416,7 @@ function goFromHash(h) {
 async function route() {
   if (goFromHash(location.hash)) return route();
   // 通知から：管理者のリクエスト一覧・メンバー
-  if (/^#\/tasks/.test(location.hash) && state.role === 'admin') { history.replaceState(null, '', '#/'); setTimeout(() => tasksSheet('open'), 400); }
+  if (/^#\/tasks/.test(location.hash) && state.role === 'admin') { const id = (location.hash.match(/^#\/tasks\/([\w-]+)/) || [])[1]; history.replaceState(null, '', '#/'); setTimeout(() => tasksSheet('open', id ? [id] : null), 400); }
   if (/^#\/(requests|members)/.test(location.hash)) { const k = location.hash.slice(2); history.replaceState(null, '', '#/'); setTimeout(() => (k.startsWith('requests') ? requestsSheet() : membersSheet()), 300); }
   setTimeout(pingPlace, 0);
   const al = albumFromHash();
@@ -6372,17 +6372,44 @@ const isoD = (ms) => `${jd(ms).getUTCFullYear()}-${j2(jd(ms).getUTCMonth() + 1)}
 const tDueTx = (t) => t.due ? `${jMD(t.due)} ${jW(t.due)}${t.due_t ? ' ' + jHM(t.due) : ''}` : '';
 const tOver = (t) => t.due && !t.done_at && Date.now() >= (t.due_t ? t.due : t.due + DAY1);
 const tNear = (t) => t.due && !t.done_at && Date.now() >= j0(t.due) - DAY1;
+// 画面の下の帯：一度見るか、横にスライドすると消える。次の通知の時刻（1日・3時間・2時間）か、期限が近づいた・過ぎたときに、また出る
+const tStage = (t, at) => !t.due ? 0 : at >= (t.due_t ? t.due : t.due + DAY1) ? 2 : at >= j0(t.due) - DAY1 ? 1 : 0;
+const tHushed = (t, now = Date.now()) => { const a = tSeen[t.id]; return !!a && tStage(t, a) === tStage(t, now) && now - a < [24, 3, 2][tStage(t, now)] * 3600e3; };
+let tSeen = store.get('tSeen', {}) || {};
+function tMark(ids) {
+  const now = Date.now(); ids = ids.filter((id) => !(now - tSeen[id] < 60e3)); if (!ids.length) return;
+  for (const id of ids) tSeen[id] = now; store.set('tSeen', tSeen); tBarPaint();
+  api('/api/tasks', { method: 'PUT', quiet: true, json: { seen: ids } }).catch(() => {});
+}
+const tMine = () => tList.filter((t) => !t.done_at && (t.to_names || []).includes(tMe));
+function tBarPaint() {
+  const mine = tMine(), show = mine.filter((t) => !tHushed(t)), dot = $('#tkDot'); if (dot) dot.hidden = !mine.length;
+  let bar = $('#tBar');
+  if (!show.length) { if (bar && !bar._out) bar.remove(); return; }
+  if (!bar || bar._out) { bar?.remove(); bar = document.createElement('button'); bar.id = 'tBar'; bar.type = 'button'; document.body.appendChild(bar); tBarSwipe(bar); }
+  bar._ids = show.map((t) => t.id);
+  bar.classList.toggle('over', show.some(tOver));
+  bar.innerHTML = `タスク <b>${show.length}件</b>　${esc(show[0].from_name)}：${esc(show[0].title.slice(0, 24))}`;
+}
+function tBarSwipe(bar) {
+  let x0 = 0, y0 = 0, dx = 0, on = false, act = false, t0 = 0;
+  bar.addEventListener('pointerdown', (e) => { if (bar._out) return; on = true; act = false; dx = 0; x0 = e.clientX; y0 = e.clientY; t0 = performance.now(); bar.style.transition = 'none'; });
+  bar.addEventListener('pointermove', (e) => { if (!on) return; dx = e.clientX - x0; if (!act && Math.abs(dx) > 7) { act = true; try { bar.setPointerCapture(e.pointerId); } catch {} } if (act) { bar.style.transform = `translateX(${dx}px)`; bar.style.opacity = Math.max(.25, 1 - Math.abs(dx) / 320); } });
+  const end = (e) => {
+    if (!on) return; on = false; bar.style.transition = 'transform .2s ease-out, opacity .2s ease-out';
+    const go = act && e.type === 'pointerup' && (Math.abs(dx) > 80 || Math.abs(dx) / (performance.now() - t0) > .45);
+    if (go) { bar._out = true; bar.style.transform = `translateX(${dx > 0 ? 110 : -110}vw)`; bar.style.opacity = 0; const ids = bar._ids; setTimeout(() => bar.remove(), 220); tMark(ids); }
+    else { bar.style.transform = ''; bar.style.opacity = ''; }
+  };
+  bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
+  bar.addEventListener('click', () => { if (act || bar._out) { act = false; return; } tasksSheet('open', bar._ids); });
+}
 async function tPoll() {
   if (state.role !== 'admin') return;
   try {
     const d = await api('/api/tasks', { fresh: true, quiet: true }); tList = d.tasks || []; tMe = d.me || state.name; store.set('tasksC', { ...d, names: store.get('tasksC', null)?.names || [] });
-    const mine = tList.filter((t) => !t.done_at && (t.to_names || []).includes(tMe));
-    const dot = $('#tkDot'); if (dot) dot.hidden = !mine.length;
-    let bar = $('#tBar');
-    if (!mine.length) { bar?.remove(); return; }
-    if (!bar) { bar = document.createElement('button'); bar.id = 'tBar'; bar.type = 'button'; document.body.appendChild(bar); bar.addEventListener('click', () => tasksSheet('open')); }
-    bar.classList.toggle('over', mine.some(tOver));
-    bar.innerHTML = `タスク <b>${mine.length}件</b>　${esc(mine[0].from_name)}：${esc(mine[0].title.slice(0, 24))}`;
+    for (const [k, v] of Object.entries(d.seen || {})) if (!(tSeen[k] >= v)) tSeen[k] = v;
+    store.set('tSeen', tSeen); tBarPaint();
     if (document.body.classList.contains('has-q') !== !!$('#qBar')) document.body.classList.toggle('has-q', !!$('#qBar'));
   } catch {}
 }
@@ -6398,7 +6425,8 @@ const tSent = (to, title) => tCard(`<div class="tk-s1">タスクを送信</div><
 const tStamp = (title) => tCard(`<div class="tk-s2">済</div><div class="tk-s4">${esc(title)}</div>`, 1500);
 let tTab = 'open', calAt = null, calDay = null;
 const CAL_C = ['#e5484d', '#e8703a', '#c99700', '#2f9e5f', '#3f7df0', '#9b5cf6'];
-async function tasksSheet(tab) {
+async function tasksSheet(tab, hit) {   // hit：光らせるタスク（帯や通知から開いたとき）
+  const hits = new Set(hit || []), hitAt = Date.now();
   if (typeof tab === 'string') tTab = tab;
   let d = store.get('tasksC', null), names = d?.names || [], openId = null, form = null;   // form = { kind: 'task' | 'ev', it }
   const sel = new Set(), me = () => tMe || state.name, wide = () => matchMedia('(min-width: 900px)').matches;
@@ -6406,13 +6434,14 @@ async function tasksSheet(tab) {
   const ppl = (a) => a?.length ? `<div class="tk-ppl">${a.map(who).join('')}</div>` : '—';
   const isTo = (t) => (t.to_names || []).includes(me()), isFrom = (t) => t.from_name === me();
   const kv = (k, v) => v ? `<div class="tk-k">${k}</div><div class="tk-v">${v}</div>` : '';
-  const acts = (own, done) => `<div class="tk-acts">${done || ''}${own ? '<button type="button" class="tk-e">編集</button><button type="button" class="tk-x">削除</button>' : ''}</div>`;
+  const isArch = (t) => t.done_at && (t.arch || Date.now() - t.done_at >= DAY1);
+  const acts = (own, done, del = '削除') => `<div class="tk-acts">${done || ''}${own ? `<button type="button" class="tk-e">編集</button>${del ? `<button type="button" class="tk-x">${del}</button>` : ''}` : ''}</div>`;
   const when = (ms, t) => `<span class="tk-d">${jMD(ms)}</span><span class="tk-dw">${jW(ms)}${t ? ' ' + jHM(ms) : ''}</span>`;
   // ---- タスクの表 ----
-  const taskDt = (t, cs, cal) => `<tr class="tk-dt" data-id="${esc(t.id)}"><td colspan="${cs}"><div class="tk-kv">${kv('内容', esc(t.title))}${kv('依頼', who(t.from_name))}${kv('担当', (t.to_names || []).map(who).join(''))}${kv('依頼日', jMD(t.created_at))}${kv('期限', tDueTx(t))}${kv('プロジェクト', esc(t.project_name || ''))}${kv('完了', t.done_at ? `${jMD(t.done_at)}　${esc(t.done_by || '')}` : '')}</div>${acts(isFrom(t), cal && (isTo(t) || isFrom(t)) ? `<button type="button" class="tk-fin">${t.done_at ? '未完了' : '完了'}</button>` : '')}</td></tr>`;
+  const taskDt = (t, cs, cal) => `<tr class="tk-dt" data-id="${esc(t.id)}"><td colspan="${cs}"><div class="tk-kv">${kv('内容', esc(t.title))}${kv('依頼', who(t.from_name))}${kv('担当', (t.to_names || []).map(who).join(''))}${kv('依頼日', jMD(t.created_at))}${kv('期限', tDueTx(t))}${kv('プロジェクト', esc(t.project_name || ''))}${kv('完了', t.done_at ? `${jMD(t.done_at)}　${esc(t.done_by || '')}` : '')}</div>${acts(isFrom(t), !isTo(t) && !isFrom(t) ? '' : cal ? `<button type="button" class="tk-fin">${t.done_at ? '未完了' : '完了'}</button>` : t.done_at && !isArch(t) ? '<button type="button" class="tk-ar2">アーカイブ</button>' : '', t.done_at ? '削除' : cal ? '取り消し' : '')}</td></tr>`;
   const row = (t) => {
     const can = isTo(t) || isFrom(t), arch = tTab === 'arch';
-    return `<tr class="tk${t.done_at ? ' done' : ''}${tOver(t) ? ' over' : tNear(t) ? ' near' : ''}${openId === t.id ? ' open' : ''}" data-id="${esc(t.id)}"><td class="tk-c1">${can ? `<button type="button" class="tk-ck" aria-label="${t.done_at ? '未完了に戻す' : '完了'}">${t.done_at ? '✓' : ''}</button>` : `<span class="tk-ck no">${t.done_at ? '✓' : ''}</span>`}</td><td class="tk-c2"><div class="tk-t">${esc(t.title)}</div>${t.project_name ? `<div class="tk-pjs">${esc(t.project_name)}</div>` : ''}<div class="tk-by">依頼${who(t.from_name)}</div></td><td class="tk-c3">${ppl([t.from_name])}</td><td class="tk-c4">${ppl(t.to_names)}</td><td class="tk-c5">${arch ? when(t.done_at, 0) : t.due ? when(t.due, t.due_t) : '—'}</td><td class="tk-c6">${esc(t.project_name || '—')}</td></tr>`
+    return `<tr class="tk${t.done_at ? ' done' : ''}${tOver(t) ? ' over' : tNear(t) ? ' near' : ''}${openId === t.id ? ' open' : ''}${can && t.done_at && !isArch(t) ? ' sw' : ''}${hits.has(t.id) ? ' hit' : ''}" data-id="${esc(t.id)}"${hits.has(t.id) ? ` style="--hd:-${Date.now() - hitAt}ms"` : ''}><td class="tk-c1">${can ? `<button type="button" class="tk-ck" aria-label="${t.done_at ? '未完了に戻す' : '完了'}">${t.done_at ? '✓' : ''}</button>` : `<span class="tk-ck no">${t.done_at ? '✓' : ''}</span>`}</td><td class="tk-c2"><div class="tk-t">${esc(t.title)}</div>${t.project_name ? `<div class="tk-pjs">${esc(t.project_name)}</div>` : ''}<div class="tk-by">依頼${who(t.from_name)}</div>${isFrom(t) && !t.done_at ? '<button type="button" class="tk-x tk-cx">取り消し</button>' : ''}</td><td class="tk-c3">${ppl([t.from_name])}</td><td class="tk-c4">${ppl(t.to_names)}</td><td class="tk-c5">${arch ? when(t.done_at, 0) : t.due ? when(t.due, t.due_t) : '—'}</td><td class="tk-c6">${esc(t.project_name || '—')}</td></tr>`
       + (openId === t.id ? taskDt(t, wide() ? 6 : 4) : '');
   };
   const grp = (cap, a) => a.length ? `<tr class="tk-g"><th colspan="${wide() ? 6 : 4}">${cap}　${a.length}</th></tr>${a.map(row).join('')}` : '';
@@ -6456,8 +6485,8 @@ async function tasksSheet(tab) {
       <table class="tk-tb cal-tb"><thead><tr><th class="cal-c1">日時</th><th class="tk-c2">内容</th><th class="tk-c4">担当</th></tr></thead><tbody><tr class="tk-g"><th colspan="3">${cap}　${list.length}</th></tr>${list.map(calRow).join('')}</tbody></table>`;
   };
   const body = () => {
-    const all = d?.tasks || [], now = Date.now(), open = all.filter((t) => !t.done_at);
-    const recent = all.filter((t) => t.done_at && now - t.done_at < DAY1), arch = all.filter((t) => t.done_at && now - t.done_at >= DAY1).sort((a, b) => b.done_at - a.done_at);
+    const all = d?.tasks || [], open = all.filter((t) => !t.done_at);
+    const recent = all.filter((t) => t.done_at && !isArch(t)), arch = all.filter(isArch).sort((a, b) => b.done_at - a.done_at);
     const mine = open.filter(isTo), from = open.filter((t) => !isTo(t) && isFrom(t)), rest = open.filter((t) => !isTo(t) && !isFrom(t));
     const tb = (k, tx) => `<button type="button" data-tt="${k}" class="${tTab === k ? 'on' : ''}">${tx}</button>`;
     return `<div class="seg tk-seg">${tb('open', `進行中 ${open.length}`)}${tb('cal', 'カレンダー')}${tb('arch', `アーカイブ ${arch.length}`)}</div>`
@@ -6479,21 +6508,44 @@ async function tasksSheet(tab) {
   const sheet = openSheet(`<h2>タスク</h2><button type="button" class="ns-ans tk-open"></button><div class="tk-new" hidden></div><div class="tk-body"></div>`);
   sheet.classList.add('tk-sheet');
   const $s = (q) => sheet.querySelector(q);
-  const paint = () => { if (!sheet.isConnected) return; const o = $s('.tk-open'); o.textContent = form ? '閉じる' : tTab === 'cal' ? '予定追加' : '依頼'; o.classList.toggle('sub', !!form); $s('.tk-new').hidden = !form; $s('.tk-body').hidden = !!form; if (!form) $s('.tk-body').innerHTML = body(); };
+  const paint = () => { if (!sheet.isConnected) return; const o = $s('.tk-open'); o.textContent = form ? '閉じる' : tTab === 'cal' ? '予定追加' : '依頼'; o.classList.toggle('sub', !!form); $s('.tk-new').hidden = !form; $s('.tk-body').hidden = !!form; if (!form) { $s('.tk-body').innerHTML = body(); if (tTab === 'open') tMark(tMine().map((t) => t.id)); } };
   const setForm = (f) => { form = f; sel.clear(); (f?.it?.to_names || []).forEach((n) => sel.add(n)); $s('.tk-new').innerHTML = f ? formHtml() : ''; paint(); if (f) sheet.scrollTop = 0; };
   const pull = async () => {
     try {
       const [a, nm] = await Promise.all([api('/api/tasks', { fresh: true }), api('/api/people/names').then((r) => r.names || []).catch(() => names)]);
       tMe = a.me || state.name; const grew = !names.length; names = [...new Set([tMe, ...nm])].filter(Boolean); d = { ...a, names }; tList = a.tasks; store.set('tasksC', d);
-      if (!sheet.isConnected) return; if (!form) paint(); else if (grew) $s('.tk-pp').innerHTML = people();
+      if (!sheet.isConnected) return; if (!form && !swiping) paint(); else if (grew) $s('.tk-pp').innerHTML = people();
     } catch (er) { if (sheet.isConnected) toast(er.message, 3000); }
   };
+  let swiping = null, swAt = 0;
   paint(); pull();
+  if (hits.size) setTimeout(() => $s('tr.hit')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 260);
+  // 終わったタスクを横にスライド → アーカイブ
+  const archive = async (t) => { t.arch = 1; openId = null; paint(); try { await api('/api/tasks', { method: 'PUT', json: { id: t.id, arch: true } }); store.set('tasksC', d); } catch (er) { t.arch = null; paint(); toast(er.message, 4000); } };
+  sheet.addEventListener('pointerdown', (e) => { const tr = e.target.closest('tr.sw'); if (tr && !swiping) swiping = { tr, id: tr.dataset.id, x: e.clientX, y: e.clientY, dx: 0, at: performance.now() }; });
+  sheet.addEventListener('pointermove', (e) => {
+    const w = swiping; if (!w || w.end) return; const dx = e.clientX - w.x, dy = e.clientY - w.y;
+    if (!w.box) {
+      if (Math.abs(dy) > 9 && Math.abs(dy) > Math.abs(dx)) { swiping = null; return; } if (Math.abs(dx) < 9) return;
+      const r = w.tr.getBoundingClientRect(), b = $s('.tk-body').getBoundingClientRect();
+      w.box = document.createElement('div'); w.box.className = 'tk-swc'; w.box.style.cssText = `left:${r.left - b.left}px;top:${r.top - b.top}px;width:${r.width}px;height:${r.height}px`; w.box.innerHTML = '<div class="tk-swp">アーカイブ</div>'; $s('.tk-body').appendChild(w.box); w.w = r.width;
+      w.tr.classList.add('mv'); try { sheet.setPointerCapture(e.pointerId); } catch {}
+    }
+    w.dx = dx; w.tr.style.setProperty('--dx', dx + 'px'); const p = w.box.firstChild; p.classList.toggle('r', dx > 0); p.style.transform = `translateX(${dx > 0 ? dx - w.w : w.w + dx}px)`; p.classList.toggle('ok', Math.abs(dx) > w.w * .3);
+  });
+  const swEnd = (e) => {
+    const w = swiping; if (!w || w.end) return; if (!w.box) { swiping = null; return; }
+    w.end = true; swAt = performance.now(); const go = e.type === 'pointerup' && (Math.abs(w.dx) > w.w * .3 || Math.abs(w.dx) / (swAt - w.at) > .6), p = w.box.firstChild;
+    w.tr.classList.add('an'); p.classList.add('an'); w.tr.style.setProperty('--dx', go ? (w.dx > 0 ? w.w : -w.w) + 'px' : '0px'); p.style.transform = go ? 'none' : `translateX(${w.dx > 0 ? -w.w : w.w}px)`;
+    setTimeout(() => { w.box.remove(); swiping = null; if (go) { const t = d.tasks.find((x) => x.id === w.id); if (t) archive(t); } else { w.tr.classList.remove('mv', 'an'); w.tr.style.removeProperty('--dx'); } }, 210);
+  };
+  sheet.addEventListener('pointerup', swEnd); sheet.addEventListener('pointercancel', swEnd);
+  sheet.addEventListener('click', (e) => { if (performance.now() - swAt < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
   sheet.addEventListener('change', (e) => { if (e.target.matches('.cal-pj')) { store.set('calPj', e.target.value); paint(); } });
   const finish = async (t) => {
-    const was = [t.done_at, t.done_by], on = !t.done_at;
-    t.done_at = on ? Date.now() : null; t.done_by = on ? me() : null; paint(); if (on) tStamp(t.title);   // 押したらすぐ反映
-    try { await api('/api/tasks', { method: 'PUT', json: { id: t.id, done: on } }); store.set('tasksC', d); tPoll(); } catch (er) { [t.done_at, t.done_by] = was; paint(); document.querySelector('.tk-stamp')?.remove(); toast(er.message, 4000); }
+    const was = [t.done_at, t.done_by, t.arch], on = !t.done_at;
+    t.arch = null; t.done_at = on ? Date.now() : null; t.done_by = on ? me() : null; paint(); if (on) tStamp(t.title);   // 押したらすぐ反映
+    try { await api('/api/tasks', { method: 'PUT', json: { id: t.id, done: on } }); store.set('tasksC', d); tPoll(); } catch (er) { [t.done_at, t.done_by, t.arch] = was; paint(); document.querySelector('.tk-stamp')?.remove(); toast(er.message, 4000); }
   };
   sheet.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
@@ -6525,9 +6577,10 @@ async function tasksSheet(tab) {
     }
     const r = b.closest('tr[data-id]'); if (!r) return; const t = d.tasks.find((x) => x.id === r.dataset.id), ev = t ? null : (d.events || []).find((x) => x.id === r.dataset.id), it = t || ev; if (!it) return;
     if (t && b.matches('.tk-ck, .tk-fin')) return finish(t);
+    if (t && b.matches('.tk-ar2')) return archive(t);
     if (b.matches('.tk-e')) { setForm({ kind: t ? 'task' : 'ev', it }); return; }
     if (b.matches('.tk-x')) {
-      if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = '削除を確定'; return; }
+      if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = b.textContent.startsWith('取り消し') ? '取り消しを確定' : '削除を確定'; return; }
       b.disabled = true;
       try { await api((t ? '/api/tasks?id=' : '/api/cal?id=') + encodeURIComponent(it.id), { method: 'DELETE' }); if (t) d.tasks = d.tasks.filter((x) => x !== t); else d.events = d.events.filter((x) => x !== ev); openId = null; store.set('tasksC', d); paint(); tPoll(); } catch (er) { b.disabled = false; toast(er.message, 4000); }
     }

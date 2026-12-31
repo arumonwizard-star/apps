@@ -99,7 +99,7 @@ async function renameAll(env, from, to, merge) {
   // 見られる範囲：名前の変更では引き継ぐ。統合では残す名前の設定のまま
   if (def.has('limited')) { if (!merge) add('INSERT OR IGNORE INTO limited (name, at) SELECT ?, at FROM limited WHERE name = ?', to, from); add('DELETE FROM limited WHERE name = ?', from); }
   // 設定
-  for (const k of ['theme:', 'npref:', 'seen:']) { add('UPDATE OR IGNORE settings SET key = ? WHERE key = ?', k + to, k + from); add('DELETE FROM settings WHERE key = ?', k + from); }
+  for (const k of ['theme:', 'npref:', 'seen:', 'tseen:']) { add('UPDATE OR IGNORE settings SET key = ? WHERE key = ?', k + to, k + from); add('DELETE FROM settings WHERE key = ?', k + from); }
   const { results: la } = await D.prepare("SELECT key, value FROM settings WHERE substr(key, 1, 3) = 'la.' AND instr(value, ?) > 0").bind(from).all();
   for (const r of la) { const o = sj(r.value, null); if (!o || typeof o !== 'object') continue; let ch = false; for (const k of Object.keys(o)) if (o[k] === from) { o[k] = to; ch = true; } if (ch) add('UPDATE settings SET value = ? WHERE key = ?', JSON.stringify(o), r.key); }
   const put = (k, v) => add('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', k, JSON.stringify(v));
@@ -685,7 +685,8 @@ async function pushQuestion(env, it, note, origin, remind) {
 async function ensureTasks(env) {
   if (globalThis.__tasks) return;
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, title TEXT, from_name TEXT, to_names TEXT, project_id TEXT, project_name TEXT, due INTEGER, created_at INTEGER, done_at INTEGER, done_by TEXT, remind_at INTEGER)').run();
-  await env.DB.prepare('ALTER TABLE tasks ADD COLUMN due_t INTEGER').run().catch(() => {});   // 1 = 時刻まで指定
+  await env.DB.prepare('ALTER TABLE tasks ADD COLUMN due_t INTEGER').run().catch(() => {});
+  await env.DB.prepare('ALTER TABLE tasks ADD COLUMN arch INTEGER').run().catch(() => {});   // 1 = 時刻まで指定
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS cal_events (id TEXT PRIMARY KEY, title TEXT, s_at INTEGER, st INTEGER, e_at INTEGER, et INTEGER, color INTEGER, from_name TEXT, to_names TEXT, project_id TEXT, project_name TEXT, created_at INTEGER, updated_at INTEGER)').run();
   globalThis.__tasks = 1;
 }
@@ -715,7 +716,7 @@ async function pushTask(env, t, remind, origin) {
   const over = t.due && now >= taskEnd(t);
   const dd = t.due ? new Date(t.due + 9 * 3600e3) : null;
   const dueTx = dd ? `　期限 ${dd.getUTCMonth() + 1}/${dd.getUTCDate()}${t.due_t ? ` ${dd.getUTCHours()}:${String(dd.getUTCMinutes()).padStart(2, '0')}` : ''}${over ? '（過ぎています）' : ''}` : '';
-  const msg = { title: over ? 'タスク（期限切れ）' : remind ? 'タスク（未完了）' : 'タスク', body: `${t.from_name}：${String(t.title).slice(0, 80)}${dueTx}`, tag: 'task-' + t.id, url: '/#/tasks', sticky: true };
+  const msg = { title: over ? 'タスク（期限切れ）' : remind ? 'タスク（未完了）' : 'タスク', body: `${t.from_name}：${String(t.title).slice(0, 80)}${dueTx}`, tag: 'task-' + t.id, url: '/#/tasks/' + t.id, sticky: true };
   for (const nm of names) {
     if (inQuiet(prefOf(prefs, nm).quiet)) continue;
     const subs = (await env.DB.prepare('SELECT * FROM push_subs WHERE name = ?').bind(nm).all()).results;
@@ -2529,7 +2530,7 @@ async function requestAccess(env, name, it, origin, bg) {
       const { results } = await env.DB.prepare('SELECT * FROM tasks WHERE done_at IS NULL OR done_at > ? ORDER BY done_at IS NOT NULL, IFNULL(due, 9e15), created_at DESC LIMIT 400').bind(now - 90 * 86400e3).all();
       const ev = await env.DB.prepare('SELECT * FROM cal_events WHERE e_at > ? ORDER BY s_at LIMIT 1500').bind(now - 400 * 86400e3).all();
       const pr = await env.DB.prepare('SELECT id, name FROM items WHERE proj = 1 AND parent_id IS NULL ORDER BY name').all();
-      return json({ tasks: (results || []).map((t) => ({ ...t, to_names: sj(t.to_names, []) })), events: (ev.results || []).map((t) => ({ ...t, start: t.s_at, end: t.e_at, to_names: sj(t.to_names, []) })), projects: pr.results || [], me: who });
+      return json({ tasks: (results || []).map((t) => ({ ...t, to_names: sj(t.to_names, []) })), events: (ev.results || []).map((t) => ({ ...t, start: t.s_at, end: t.e_at, to_names: sj(t.to_names, []) })), projects: pr.results || [], me: who, seen: sj(await getSetting(env, 'tseen:' + who), {}) || {} });
     }
     if (m === 'POST') {
       const b = await req.json().catch(() => ({}));
@@ -2543,6 +2544,11 @@ async function requestAccess(env, name, it, origin, bg) {
     }
     if (m === 'PUT') {
       const b = await req.json().catch(() => ({}));
+      if (Array.isArray(b.seen)) {   // 画面の下の帯を「見た」記録（アカウントごと。次の通知の時刻まで帯を出さない）
+        const cur = sj(await getSetting(env, 'tseen:' + who), {}) || {}; for (const k of Object.keys(cur)) if (now - cur[k] > 40 * 86400e3) delete cur[k];
+        for (const id of b.seen.slice(0, 200)) if (/^[\w-]{1,40}$/.test(String(id))) cur[id] = now;
+        await setSetting(env, 'tseen:' + who, JSON.stringify(cur)); return json({ ok: true, seen: cur });
+      }
       const t = await env.DB.prepare('SELECT * FROM tasks WHERE id = ?').bind(String(b.id || '')).first(); if (!t) return fail('見つかりません', 404);
       if (t.from_name !== who && !sj(t.to_names, []).includes(who)) return fail('操作できません', 403);
       if (b.title !== undefined) {   // 内容の編集（頼んだ人だけ）
@@ -2554,8 +2560,12 @@ async function requestAccess(env, name, it, origin, bg) {
         if (add.length && !t.done_at) bg.push(pushTask(env, { ...t, title: f.title, to_names: JSON.stringify(add), due: due ? due.ms : null, due_t: due ? due.t : 0 }, false, url.origin).catch(() => {}));
         return json({ ok: true, id: t.id });
       }
+      if (b.arch !== undefined) {   // 終わったものだけ、すぐアーカイブへ
+        if (!t.done_at) return fail('完了したタスクだけアーカイブできます');
+        await env.DB.prepare('UPDATE tasks SET arch = ? WHERE id = ?').bind(b.arch ? 1 : null, t.id).run(); return json({ ok: true });
+      }
       if (b.done) await env.DB.prepare('UPDATE tasks SET done_at = ?, done_by = ? WHERE id = ?').bind(now, who, t.id).run();
-      else await env.DB.prepare('UPDATE tasks SET done_at = NULL, done_by = NULL, remind_at = ? WHERE id = ?').bind(now, t.id).run();
+      else await env.DB.prepare('UPDATE tasks SET done_at = NULL, done_by = NULL, arch = NULL, remind_at = ? WHERE id = ?').bind(now, t.id).run();
       return json({ ok: true, done_at: b.done ? now : null, done_by: b.done ? who : null });
     }
     if (m === 'DELETE') {

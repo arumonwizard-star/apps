@@ -2223,3 +2223,14 @@ tr.tk > td:first-child { box-shadow: inset 4px 0 0 #4f8ef7; } tr.tk.near > td:fi
   .tk-tb .tk-w { font-size: 13.5px; } .cal-w { grid-template-rows: 24px repeat(var(--l), 20px) 15px; } .cal-b { height: 18px; line-height: 18px; font-size: 12px; padding: 0 6px; } .cal-d { font-size: 13px; } .cal-tb .cal-c1 { padding: 9px 16px; }
 }
 .cal-h .cal-pj { height: 32px !important; min-height: 0; padding: 0 12px !important; border-radius: 16px; line-height: 32px; }
+
+/* 帯・通知から開いたタスクを光らせる */
+tr.hit > td { position: relative; } tr.hit > td::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: #ffe14d; opacity: .16; animation: tkhit .55s ease-in-out 6 alternate var(--hd, 0s); }
+@keyframes tkhit { from { opacity: .62; } to { opacity: .05; } }
+#tBar { touch-action: pan-y; }
+/* 取り消し・スライドでアーカイブ */
+.tk-cx { display: inline-block !important; margin: 8px 0 0 !important; padding: 0 12px !important; height: 28px; line-height: 28px; border-radius: 14px; font-size: 12px !important; background: rgba(255,138,128,.16); color: #ff9c93; white-space: nowrap; } .tk-x.arm { background: #d32f2f !important; color: #fff !important; }
+.tk-acts .tk-ar2 { background: #5b6b8c; color: #fff; }
+.tk-body { position: relative; } tr.sw > td { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+tr.sw.mv > td > * { transform: translateX(var(--dx, 0)); } tr.sw.mv.an > td > * { transition: transform .2s ease-out; }
+.tk-swc { position: absolute; overflow: hidden; pointer-events: none; z-index: 3; } .tk-swp { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-start; padding: 0 18px; background: #5b6b8c; color: #fff; font-size: 14px; font-weight: 700; white-space: nowrap; transform: translateX(100%); } .tk-swp.r { justify-content: flex-end; } .tk-swp.ok { background: #2e9d57; } .tk-swp.an { transition: transform .2s ease-out; }
