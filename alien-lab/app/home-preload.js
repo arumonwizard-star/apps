@@ -5,4 +5,5 @@ contextBridge.exposeInMainWorld('H', {
   newProject: () => ipcRenderer.invoke('home:new'),
   openDialog: () => ipcRenderer.invoke('home:dialog'),
   version: () => ipcRenderer.invoke('home:version'),
+  forget: (p) => ipcRenderer.invoke('home:forget', p),
 });

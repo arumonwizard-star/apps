@@ -15,6 +15,8 @@ button:hover{background:#383838}button.p{background:#2f8f5a;border-color:#2f8f5a
 .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
 .d{color:#777;font-size:11px;max-width:45%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
 .t{color:#777;font-size:11px;width:92px;text-align:right;flex:none}
+.x{flex:none;width:22px;height:22px;border:0;border-radius:11px;padding:0;background:none;display:flex;align-items:center;justify-content:center;visibility:hidden}.r:hover .x,.r.s .x{visibility:visible}.x:hover{background:#444}.x svg{width:12px;height:12px;stroke:#aaa;stroke-width:2}
+.d bdi{unicode-bidi:isolate}
 </style>
 <header><img src="home-icon.png"><div><b>Alien Lab</b><i id="v"></i></div></header>
 <div class="btns"><button class="p" id="nw">新規プロジェクト</button><button id="op">プロジェクトを開く…</button></div>
@@ -23,9 +25,10 @@ button:hover{background:#383838}button.p{background:#2f8f5a;border-color:#2f8f5a
 const $=(i)=>document.getElementById(i);let sel=-1,items=[];
 const ic='<svg viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/></svg>';
 const fmt=(t)=>{const d=new Date(t),n=new Date();const p=(x)=>String(x).padStart(2,'0');return d.getFullYear()===n.getFullYear()?`${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`:`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`};
-function draw(){const l=$('l');l.textContent='';items.forEach((it,i)=>{const r=document.createElement('div');r.className='r'+(i===sel?' s':'');r.innerHTML=ic+'<span class="n"></span><span class="d"></span><span class="t"></span>';r.children[1].textContent=it.name;r.children[2].textContent=it.dir;r.children[3].textContent=fmt(it.mtime);r.onclick=()=>{sel=i;draw()};r.ondblclick=()=>H.open(it.path);l.appendChild(r)})}
+function draw(){const l=$('l');l.textContent='';items.forEach((it,i)=>{const r=document.createElement('div');r.className='r'+(i===sel?' s':'');r.innerHTML=ic+'<span class="n"></span><span class="d"><bdi dir="ltr"></bdi></span><span class="t"></span><button class="x"><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>';r.children[1].textContent=it.name;r.children[2].firstChild.textContent=it.dir;r.children[4].onclick=(e)=>{e.stopPropagation();forget(it.path)};r.children[3].textContent=fmt(it.mtime);r.onclick=()=>{sel=i;draw()};r.ondblclick=()=>H.open(it.path);l.appendChild(r)})}
+async function forget(p){await H.forget(p);sel=-1;load()}
 async function load(){items=await H.recent();draw()}
 $('nw').onclick=()=>H.newProject();$('op').onclick=()=>H.openDialog();
-addEventListener('keydown',(e)=>{if(e.key==='ArrowDown'){sel=Math.min(items.length-1,sel+1);draw();e.preventDefault()}else if(e.key==='ArrowUp'){sel=Math.max(0,sel-1);draw();e.preventDefault()}else if(e.key==='Enter'&&items[sel])H.open(items[sel].path)});
+addEventListener('keydown',(e)=>{if(e.key==='ArrowDown'){sel=Math.min(items.length-1,sel+1);draw();e.preventDefault()}else if(e.key==='ArrowUp'){sel=Math.max(0,sel-1);draw();e.preventDefault()}else if(e.key==='Enter'&&items[sel])H.open(items[sel].path);else if((e.key==='Backspace'||e.key==='Delete')&&items[sel])forget(items[sel].path)});
 H.version().then((v)=>{$('v').textContent='v'+v});load();addEventListener('focus',load);
 </script></html>

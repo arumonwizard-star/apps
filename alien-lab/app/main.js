@@ -518,11 +518,15 @@ ipcMain.handle('home:recent', () => {
   const out = []; const seen = new Set(); const st = readState();
   for (const p of [...(st.recent || []), ...(st.last ? [st.last] : [])]) {
     if (seen.has(p)) continue; seen.add(p);
-    try { const s = fs.statSync(p); if (s.isFile() || s.isDirectory()) out.push({ path: p, name: nameOf(p), dir: path.dirname(p).replace(app.getPath('home'), '~'), mtime: s.mtimeMs }); } catch {}
+    // 実際に中身（project.json）があるものだけ。ゴミ箱の中や、消したあとに残った空のフォルダは出さない
+    if (/\/\.Trash\//.test(p)) continue;
+    try { const s = fs.statSync(p); let ok = s.isFile() && s.size > 0; if (s.isDirectory()) { try { ok = fs.statSync(path.join(p, 'project.json')).size > 0; } catch { ok = false; } } if (ok) out.push({ path: p, name: nameOf(p), dir: path.dirname(p).replace(app.getPath('home'), '~'), mtime: s.mtimeMs }); } catch {}
   }
   return out;
 });
 ipcMain.handle('home:open', async (e, p) => { await openPath(p); });
+// 一覧から外す（ファイルは消さない）
+ipcMain.handle('home:forget', (e, p) => { const st = readState(); writeState({ recent: (st.recent || []).filter((x) => x !== p), ...(st.last === p ? { last: null } : {}) }); return true; });
 ipcMain.handle('home:new', () => { createWindow({}); closeHome(); });
 ipcMain.handle('home:dialog', async () => { const r = await dialog.showOpenDialog(homeWin, { properties: IS_MAC ? ['openFile', 'multiSelections'] : ['openDirectory', 'multiSelections'], filters: [{ name: 'Alien Lab', extensions: [EXT, 'json'] }] }); if (!r.canceled) for (const f of r.filePaths) await openPath(f); });
 ipcMain.handle('home:version', () => { try { return verOf(fs.readFileSync(path.join(uiDir, 'index.html'), 'utf8')); } catch { return app.getVersion(); } });
