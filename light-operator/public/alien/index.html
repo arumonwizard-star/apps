@@ -153,7 +153,7 @@ button{font:inherit;color:inherit}
 .row .r{justify-content:flex-end;font-variant-numeric:tabular-nums}
 .row .t{font-variant-numeric:tabular-nums;color:#cfcfcf}
 .row .zero{color:var(--dimmer)}
-.row.sel{background:var(--sel)!important}
+.row.sel{background:var(--sel)!important;box-shadow:inset 0 0 0 2px #fff!important} /* 選択中は白い枠：青い色のキューと見分けるため */
 .row.sel .zero{color:#a7bfdf}
 .row.ph{box-shadow:inset 0 0 0 1px #6b9be0}
 .row.droponto{box-shadow:inset 0 0 0 2px #e8c53a!important}
@@ -182,8 +182,7 @@ body.hc-num .cols>:nth-child(4),body.hc-num .row>:nth-child(4),body.hc-snd .cols
 .row .disc svg{width:10px;height:10px}
 .row .colorbar{position:absolute;left:0;top:0;bottom:0;width:5px}
 .row.sel .colorbar{width:8px}
-.row.sel.colored{background:var(--rc)!important;box-shadow:inset 0 0 0 2px #9cc2ff}
-.row.sel.colored.ph{box-shadow:inset 0 0 0 2px #9cc2ff}
+.row.sel.colored{background:var(--rc)!important}
 .row.colored .zero{color:#c9c9c9}
 .row .tgt{color:#bdbdbd}
 .row .tgt.bad{color:var(--err)}
@@ -799,8 +798,8 @@ body.placing #rows{cursor:copy}
 const APP = window.alienApp || null; if(APP) document.documentElement.classList.add('app');
 
 "use strict";
-const VERSION = '1.2.9';
-const BUILT_AT = 1798652277000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
+const VERSION = '1.2.10';
+const BUILT_AT = 1798880253000; // 送った時刻。直後に届いた更新だけその場で入れ替えるのに使う
 const DBK = new Set(['lvL','lvR','inL','inR','xpL','xpR','trim']);
 const BLENDS=[['normal','通常'],['multiply','乗算'],['screen','スクリーン'],['overlay','オーバーレイ'],['darken','比較（暗）'],['lighten','比較（明）'],['color-dodge','覆い焼き'],['color-burn','焼き込み'],['hard-light','ハードライト'],['soft-light','ソフトライト'],['difference','差'],['exclusion','除外'],['hue','色相'],['saturation','彩度'],['color','カラー'],['luminosity','輝度'],['plus-lighter','加算']];
 const blendOp=c=>{ const b=c&&c.blend||'normal'; return b==='normal'?'source-over':b==='plus-lighter'?'lighter':b; };
@@ -2233,6 +2232,8 @@ function buildPhones(){ const box=$('phones'); box.innerHTML=''; phones.length=0
 // マスターのメーターの横：カメラごとに、つながっているか（青＝接続中・橙＝映像なし・赤＝切断）
 /* このプロジェクトのキューで使っているカメラだけ（予備カメラも含む） */
 function usedCams(){ const used=new Set(); walkAll(c=>{ if(c.type==='camera' && c.camDevice){ used.add(c.camDevice); const bk=camBackup(camOf(c)); if(bk) used.add(bk.id); } }); return (settings.cameras||[]).filter(x=>x.type!=='sim' && used.has(x.id)); }
+// 押したカメラを使っているキューへ順番に飛ぶ（いらないカメラを使っているキューを探すため）
+let camJumpI=0; function camJump(id){ const hit=[]; walkAll(c=>{ if(c.type==='camera' && c.camDevice){ const m=camOf(c), bk=camBackup(m); if(c.camDevice===id || (bk && bk.id===id)) hit.push(c); } }); if(!hit.length) return; const c=hit[camJumpI++ % hit.length]; const L=listOf(c.id); if(L && L.id!==activeId) setActive(L.id); selected=c.id; playhead=c.id; render(); scrollToSel(); }
 const camStLog=new Map();
 function renderCamSt(){ const box=$('camst'); if(!box) return; const cams=usedCams();
   for(const cm of cams){ const t=camStat(cm)[1]; if(camStLog.has(cm.id) && camStLog.get(cm.id)!==t){ const pc=cm.type==='phone'?phonePc.get(cm.phoneId):null; log(`カメラの表示 ${cm.name}: ${camStLog.get(cm.id)} → ${t}（${pc?'接続 '+pc.connectionState+'・最後のコマ '+(pc._rx?Math.round((Date.now()-pc._rx)/100)/10+'秒前':'なし'):'—'}）`); } camStLog.set(cm.id,t); }
@@ -2243,7 +2244,7 @@ function renderPhoneConn(){ const box=$('phoneConn'); if(!box || $('phonewin').c
   if(!box._init){ box._init=true; box.innerHTML='<div class="ph" id="pcCamH">カメラ</div><div class="pcams" id="pcCams"></div><div class="ph" id="pcDevH">操作・表示</div><div id="pcDevs"></div><div class="pr" id="pcNone"><i>つながっているスマホはありません</i></div>'; box._tiles=new Map(); }
   const wrap=$('pcCams'), T=box._tiles, ids=new Set(cams.map(x=>x.id));
   for(const [id,el] of T) if(!ids.has(id)){ el.remove(); T.delete(id); }
-  for(const cm of cams){ let el=T.get(cm.id); if(!el){ el=document.createElement('div'); el.className='pcam'; el.innerHTML='<video muted playsinline autoplay></video><div class="pcn"><b></b><span></span></div><div class="pst"></div>'; wrap.appendChild(el); T.set(cm.id,el); }
+  for(const cm of cams){ let el=T.get(cm.id); if(!el){ el=document.createElement('div'); el.className='pcam'; el.innerHTML='<video muted playsinline autoplay></video><div class="pcn"><b></b><span></span></div><div class="pst"></div>'; wrap.appendChild(el); T.set(cm.id,el); el.style.cursor='pointer'; el.onclick=()=>camJump(cm.id); }
     const v=el.querySelector('video'), st=(cm.type==='phone'?phoneSt.get(cm.phoneId):null)||camStreams.get(cm.id)||null; /* 映像は一度つないだら外さない（つなぎ直しのたびに消えたり出たりしてチカチカしないように）。新しい映像が来たときだけ差し替える */ if(st && st.active && v.srcObject!==st){ v.srcObject=st; v.play().catch(()=>{}); } if(v.srcObject && v.paused) v.play().catch(()=>{}); { const al=camAlive(cm); if(al) el._offT=0; else if(!el._offT) el._offT=Date.now(); el.classList.toggle('off', !al && Date.now()-el._offT>5000); } { const sx=camSx.get(cm.id), q=el.querySelector('.pst'), tx=sx?sx.txt:''; if(q.textContent!==tx) q.textContent=tx; }
     const [col,t]=camStat(cm); el.querySelector('b').textContent=cm.name; const sp=el.querySelector('span'); if(sp.textContent!==t){ sp.textContent=t; } sp.style.color=col; }
   $('pcCamH').style.display=cams.length?'':'none';
