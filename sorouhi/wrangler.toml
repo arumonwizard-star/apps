@@ -1,3 +1,4 @@
+# deploy: actions
 name = "sorouhi"
 main = "src/worker.js"
 compatibility_date = "2025-06-01"

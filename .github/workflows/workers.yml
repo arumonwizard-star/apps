@@ -1,0 +1,28 @@
+# wrangler.toml に「# deploy: actions」と書いてあるアプリを Cloudflare に公開する。
+# 新しいアプリも、この1行を入れて main に送信するだけで公開される（Cloudflare の画面での登録は不要）。
+# 鍵は GitHub の Secrets の CLOUDFLARE_API_TOKEN だけ。登録前は何もせずに終わる。
+name: Workers
+on:
+  push:
+    branches: [main]
+    paths: ["**/wrangler.toml", "sorouhi/**", ".github/workflows/workers.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: workers
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::notice::CLOUDFLARE_API_TOKEN 未登録"; exit 0; fi
+          for f in $(grep -l '^# deploy: actions' */wrangler.toml); do
+            d=$(dirname "$f"); echo "== $d"
+            (cd "$d" && { [ ! -f test/logic.mjs ] || node test/logic.mjs; } && npx -y wrangler@4 deploy) || bad=1
+          done
+          exit ${bad:-0}

@@ -18,5 +18,5 @@ http://localhost:8787 を開く。
 ## 反映のしかた
 
 版の番号は src/worker.js と public/app.js の VER を両方上げる（同じ番号）。開いたままの画面も、触っていないときに自動で新しい版になる。
-Cloudflare の Git 連携（リポジトリ apps、ルートディレクトリ sorouhi、ビルドコマンドなし、デプロイコマンド `npx wrangler deploy`）。main に送信すると自動で本番に入る。
+main に送信すると GitHub Actions（.github/workflows/workers.yml）が公開する。Cloudflare の画面での登録は不要。
 公開先：https://sorouhi.arumonwizard.workers.dev/
